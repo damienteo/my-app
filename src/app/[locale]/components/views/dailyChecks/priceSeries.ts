@@ -18,6 +18,7 @@ export type PriceSeriesId = 'sp500' | 'gold' | 'bitcoin'
 export type PriceSeriesConfig = {
   id: PriceSeriesId
   symbol: string
+  accentColor: string
   url: (period: PricePeriod) => string
   /** Shown when the request fails, before the translated fallback. */
   fetchError: string
@@ -29,6 +30,7 @@ export const priceSeries: PriceSeriesConfig[] = [
   {
     id: 'sp500',
     symbol: 'SPX',
+    accentColor: 'var(--color-accent)',
     url: (period) => `/api/sp500?period=${period}`,
     fetchError: 'Failed to fetch S&P 500 data',
     withDollar: false,
@@ -36,6 +38,7 @@ export const priceSeries: PriceSeriesConfig[] = [
   {
     id: 'gold',
     symbol: 'XAU',
+    accentColor: '#eab308',
     url: (period) => `/api/gold?period=${period}`,
     fetchError: 'Failed to fetch gold data',
     withDollar: false,
@@ -43,6 +46,7 @@ export const priceSeries: PriceSeriesConfig[] = [
   {
     id: 'bitcoin',
     symbol: 'BTC',
+    accentColor: '#fb923c',
     url: (period) => `/api/crypto?crypto=bitcoin&period=${period}`,
     fetchError: 'Failed to fetch Bitcoin data',
     withDollar: true,

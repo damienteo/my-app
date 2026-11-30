@@ -433,6 +433,9 @@
   "DailyChecksPage": {
     "title": "日次チェック",
     "briefing": "モーニングブリーフィング",
+    "refresh": "更新",
+    "retry": "再試行",
+    "updatedAt": "{time} 更新",
     "periods": {
       "1week": "1週間",
       "1month": "1ヶ月",
@@ -479,6 +482,7 @@
       "subtitle": "基準レートと履歴推移",
       "loading": "為替データを読み込み中...",
       "error": "為替データの読み込みエラー",
+      "timeout": "為替プロバイダーがタイムアウトしました。",
       "rates": {
         "usdToSgd": "USD/SGD",
         "sgdToJpy": "SGD/JPY",

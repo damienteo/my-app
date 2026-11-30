@@ -1,10 +1,10 @@
 'use client'
 
-import React from 'react'
+import React, { useId } from 'react'
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -31,9 +31,18 @@ const PriceLineChart: React.FunctionComponent<PriceLineChartProps> = ({
   domain,
   stroke = 'var(--color-accent)',
 }) => {
+  const rawId = useId()
+  const gradientId = `area-${rawId.replace(/:/g, '')}`
+
   return (
     <ResponsiveContainer width="100%" height={300}>
-      <LineChart data={data}>
+      <AreaChart data={data}>
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={stroke} stopOpacity={0.22} />
+            <stop offset="100%" stopColor={stroke} stopOpacity={0} />
+          </linearGradient>
+        </defs>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--color-raised)" />
         <XAxis
           dataKey="date"
@@ -60,18 +69,20 @@ const PriceLineChart: React.FunctionComponent<PriceLineChartProps> = ({
           contentStyle={{
             backgroundColor: 'var(--color-surface)',
             border: '1px solid var(--color-raised)',
-            borderRadius: '4px',
+            borderRadius: '8px',
             color: 'var(--color-ink)',
           }}
         />
-        <Line
+        <Area
           type="monotone"
           dataKey="value"
           stroke={stroke}
           strokeWidth={2}
+          fill={`url(#${gradientId})`}
           dot={false}
+          activeDot={{ r: 4, strokeWidth: 0, fill: stroke }}
         />
-      </LineChart>
+      </AreaChart>
     </ResponsiveContainer>
   )
 }
