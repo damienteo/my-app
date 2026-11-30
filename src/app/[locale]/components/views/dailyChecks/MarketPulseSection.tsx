@@ -1,0 +1,312 @@
+'use client'
+
+import React, { useEffect, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
+import { useTranslations } from 'next-intl'
+import { focusRing, surfaceCard } from '../../common/classes'
+import Sparkline from './Sparkline'
+import {
+  chartDomain,
+  formatChartDate,
+  formatMoney,
+  formatSignedMoney,
+  formatSignedPercent,
+  isRateLimitError,
+  priceSeries,
+  type ChartPoint,
+  type PricePeriod,
+  type PriceSeriesId,
+} from './priceSeries'
+
+const PriceLineChart = dynamic(() => import('./PriceLineChart'), {
+  ssr: false,
+  loading: () => <div className="h-[300px]" />,
+})
+
+type SeriesData = {
+  current: {
+    price: number
+    change: number
+    changePercent: number
+  }
+  historical: ChartPoint[]
+  source?: string
+}
+
+type AssetState = {
+  data: SeriesData | null
+  loading: boolean
+  error: string | null
+}
+
+type AssetStateMap = Record<PriceSeriesId, AssetState>
+
+const INITIAL_STATE: AssetStateMap = {
+  sp500: { data: null, loading: true, error: null },
+  gold: { data: null, loading: true, error: null },
+  bitcoin: { data: null, loading: true, error: null },
+}
+
+const MarketPulseSection = ({ period }: { period: PricePeriod }) => {
+  const t = useTranslations('DailyChecksPage')
+  const [selectedId, setSelectedId] = useState<PriceSeriesId>('sp500')
+  const [assets, setAssets] = useState<AssetStateMap>(INITIAL_STATE)
+  const generationRef = useRef(0)
+
+  useEffect(() => {
+    const abortController = new AbortController()
+    const generation = ++generationRef.current
+
+    setAssets((prev) => ({
+      sp500: { ...prev.sp500, loading: true, error: null },
+      gold: { ...prev.gold, loading: true, error: null },
+      bitcoin: { ...prev.bitcoin, loading: true, error: null },
+    }))
+
+    priceSeries.forEach((series) => {
+      const fetchOne = async () => {
+        try {
+          const res = await fetch(series.url(period), {
+            signal: abortController.signal,
+          })
+          if (!res.ok) {
+            throw new Error(series.fetchError)
+          }
+          const body = (await res.json()) as SeriesData
+          if (
+            !abortController.signal.aborted &&
+            generation === generationRef.current
+          ) {
+            setAssets((prev) => ({
+              ...prev,
+              [series.id]: { data: body, loading: false, error: null },
+            }))
+          }
+        } catch (err) {
+          if (
+            err instanceof Error &&
+            err.name !== 'AbortError' &&
+            !abortController.signal.aborted &&
+            generation === generationRef.current
+          ) {
+            setAssets((prev) => ({
+              ...prev,
+              [series.id]: {
+                ...prev[series.id],
+                loading: false,
+                error: err.message,
+              },
+            }))
+          }
+        }
+      }
+
+      void fetchOne()
+    })
+
+    return () => {
+      abortController.abort()
+    }
+  }, [period])
+
+  const selectedConfig =
+    priceSeries.find((s) => s.id === selectedId) ?? priceSeries[0]
+  const selectedAsset = assets[selectedConfig.id]
+
+  return (
+    <section className="space-y-4">
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-semibold text-ink">
+            {t('marketPulse.title')}
+          </h2>
+          <p className="text-xs text-muted">{t('marketPulse.subtitle')}</p>
+        </div>
+        <span className="font-mono text-xs text-muted">
+          {t(`shortPeriods.${period}`)}
+        </span>
+      </div>
+
+      {/* 3-Up Asset Cards */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {priceSeries.map((series) => {
+          const state = assets[series.id]
+          const isSelected = selectedConfig.id === series.id
+          const data = state.data
+          const positive = (data?.current.change ?? 0) >= 0
+
+          return (
+            <button
+              key={series.id}
+              type="button"
+              onClick={() => setSelectedId(series.id)}
+              aria-pressed={isSelected}
+              className={`${surfaceCard} p-4 text-left transition ${focusRing} ${
+                isSelected ? 'ring-2 ring-accent' : 'hover:ring-gray-500/60'
+              }`}
+            >
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="rounded-md bg-raised px-2 py-0.5 font-mono text-xs font-semibold text-ink">
+                    {series.symbol}
+                  </span>
+                  <span className="text-sm font-semibold text-ink">
+                    {t(`${series.id}.title`)}
+                  </span>
+                </div>
+                {data ? (
+                  <span
+                    className={`rounded-full bg-raised px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
+                      positive ? 'text-up' : 'text-down'
+                    }`}
+                  >
+                    {formatSignedPercent(data.current.changePercent)}
+                  </span>
+                ) : null}
+              </div>
+
+              {state.loading && !data ? (
+                <p className="py-3 text-xs text-muted">
+                  {t(`${series.id}.loading`)}
+                </p>
+              ) : state.error && !data ? (
+                <p className="py-3 text-xs text-down">
+                  {isRateLimitError(state.error)
+                    ? t('price.rateLimitError')
+                    : t(`${series.id}.error`)}
+                </p>
+              ) : data ? (
+                <div className="flex items-end justify-between gap-3">
+                  <div>
+                    <p className="font-mono text-xl font-bold text-ink tabular-nums">
+                      {formatMoney(data.current.price, series.withDollar)}
+                    </p>
+                    <p
+                      className={`mt-0.5 font-mono text-xs tabular-nums ${
+                        positive ? 'text-up' : 'text-down'
+                      }`}
+                    >
+                      {formatSignedMoney(
+                        data.current.change,
+                        series.withDollar
+                      )}
+                    </p>
+                  </div>
+                  <div className="w-24 shrink-0">
+                    <Sparkline
+                      data={data.historical}
+                      stroke={
+                        positive ? 'var(--color-up)' : 'var(--color-down)'
+                      }
+                    />
+                  </div>
+                </div>
+              ) : null}
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Focused Deep-Dive Chart */}
+      <div className={`${surfaceCard} relative p-5`}>
+        {selectedAsset.loading && selectedAsset.data ? (
+          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-canvas/50 backdrop-blur-[1px]">
+            <div className="flex items-center gap-2.5 rounded-lg bg-surface px-4 py-2.5 ring-1 ring-raised">
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+              <span className="text-xs text-muted">
+                {t(`${selectedConfig.id}.loading`)}
+              </span>
+            </div>
+          </div>
+        ) : null}
+
+        {selectedAsset.loading && !selectedAsset.data ? (
+          <div className="flex h-[340px] items-center justify-center">
+            <p className="text-sm text-muted">
+              {t(`${selectedConfig.id}.loading`)}
+            </p>
+          </div>
+        ) : selectedAsset.error && !selectedAsset.data ? (
+          <div className="flex h-[200px] flex-col items-center justify-center text-center">
+            {isRateLimitError(selectedAsset.error) ? (
+              <>
+                <p className="mb-1 text-sm font-medium text-yellow-400">
+                  {t('price.rateLimitError')}
+                </p>
+                <p className="text-xs text-muted">
+                  {t('price.rateLimitMessage')}
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-down">
+                {selectedAsset.error || t(`${selectedConfig.id}.error`)}
+              </p>
+            )}
+          </div>
+        ) : selectedAsset.data ? (
+          <>
+            <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-3">
+                <span className="rounded-md bg-raised px-2.5 py-1 font-mono text-xs font-semibold text-ink">
+                  {selectedConfig.symbol}
+                </span>
+                <div>
+                  <h3 className="text-base font-semibold text-ink">
+                    {t(`${selectedConfig.id}.title`)}
+                  </h3>
+                  {selectedAsset.data.source ? (
+                    <p className="text-xs text-muted">
+                      {t('price.dataSource')}: {selectedAsset.data.source}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+              <div className="flex items-baseline gap-3">
+                <span className="font-mono text-2xl font-bold text-ink tabular-nums">
+                  {formatMoney(
+                    selectedAsset.data.current.price,
+                    selectedConfig.withDollar
+                  )}
+                </span>
+                <span
+                  className={`font-mono text-sm font-semibold tabular-nums ${
+                    selectedAsset.data.current.change >= 0
+                      ? 'text-up'
+                      : 'text-down'
+                  }`}
+                >
+                  {formatSignedMoney(
+                    selectedAsset.data.current.change,
+                    selectedConfig.withDollar
+                  )}{' '}
+                  (
+                  {formatSignedPercent(
+                    selectedAsset.data.current.changePercent
+                  )}
+                  )
+                </span>
+              </div>
+            </div>
+
+            {selectedAsset.data.historical.length > 0 ? (
+              <PriceLineChart
+                data={selectedAsset.data.historical}
+                formatDate={formatChartDate}
+                formatValue={(value) =>
+                  formatMoney(value, selectedConfig.withDollar)
+                }
+                domain={chartDomain(selectedAsset.data.historical)}
+              />
+            ) : (
+              <p className="py-12 text-center text-sm text-muted">
+                {t('price.noHistoricalData')}
+              </p>
+            )}
+          </>
+        ) : null}
+      </div>
+    </section>
+  )
+}
+
+export default MarketPulseSection

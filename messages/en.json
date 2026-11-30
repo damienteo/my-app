@@ -432,12 +432,24 @@
   },
   "DailyChecksPage": {
     "title": "Daily Checks",
+    "briefing": "Morning Briefing",
     "periods": {
       "1week": "1 Week",
       "1month": "1 Month",
       "3months": "3 Months",
       "6months": "6 Months",
       "1year": "1 Year"
+    },
+    "shortPeriods": {
+      "1week": "1W",
+      "1month": "1M",
+      "3months": "3M",
+      "6months": "6M",
+      "1year": "1Y"
+    },
+    "marketPulse": {
+      "title": "Market Pulse",
+      "subtitle": "Select an asset card to inspect its detailed trend"
     },
     "price": {
       "noHistoricalData": "Historical data not available",
@@ -457,12 +469,14 @@
       "pressure": "Pressure",
       "visibility": "Visibility",
       "forecast": "5-Day Forecast",
+      "forecastSubtitle": "Day & night temperature outlook",
       "day": "Day",
       "night": "Night",
       "noData": "No data available"
     },
     "forex": {
       "title": "Forex Rates",
+      "subtitle": "Live reference rates & historical movement",
       "loading": "Loading forex data...",
       "error": "Error loading forex data",
       "rates": {
