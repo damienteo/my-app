@@ -32,7 +32,6 @@ Testing is done with Jest.
 CPF-forecast TODOs:
 
 - Add tests for FE (Cypress or Playwright)
-- Add option for multiple bonuses in a year
 
 Other TODOs:
 
