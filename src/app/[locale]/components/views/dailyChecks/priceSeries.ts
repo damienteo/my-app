@@ -13,10 +13,11 @@ export type ChartPoint = {
   value: number
 }
 
-type PriceSeriesId = 'sp500' | 'gold' | 'bitcoin'
+export type PriceSeriesId = 'sp500' | 'gold' | 'bitcoin'
 
 export type PriceSeriesConfig = {
   id: PriceSeriesId
+  symbol: string
   url: (period: PricePeriod) => string
   /** Shown when the request fails, before the translated fallback. */
   fetchError: string
@@ -27,18 +28,21 @@ export type PriceSeriesConfig = {
 export const priceSeries: PriceSeriesConfig[] = [
   {
     id: 'sp500',
+    symbol: 'SPX',
     url: (period) => `/api/sp500?period=${period}`,
     fetchError: 'Failed to fetch S&P 500 data',
     withDollar: false,
   },
   {
     id: 'gold',
+    symbol: 'XAU',
     url: (period) => `/api/gold?period=${period}`,
     fetchError: 'Failed to fetch gold data',
     withDollar: false,
   },
   {
     id: 'bitcoin',
+    symbol: 'BTC',
     url: (period) => `/api/crypto?crypto=bitcoin&period=${period}`,
     fetchError: 'Failed to fetch Bitcoin data',
     withDollar: true,

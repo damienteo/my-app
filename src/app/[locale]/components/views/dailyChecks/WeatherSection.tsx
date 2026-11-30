@@ -2,7 +2,15 @@
 
 import React, { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { Section } from '../../common'
+import { focusRing, surfaceCard } from '../../common/classes'
+
+interface ForecastSide {
+  temp: number | null
+  tempMin: number | null
+  tempMax: number | null
+  description: string
+  icon: string
+}
 
 interface WeatherData {
   current: {
@@ -17,30 +25,21 @@ interface WeatherData {
   }
   forecast: Array<{
     date: string
-    day: {
-      temp: number | null
-      tempMin: number | null
-      tempMax: number | null
-      description: string
-      icon: string
-    }
-    night: {
-      temp: number | null
-      tempMin: number | null
-      tempMax: number | null
-      description: string
-      icon: string
-    }
+    day: ForecastSide
+    night: ForecastSide
     tempMin: number | null
     tempMax: number | null
   }>
 }
+
+type ForecastMode = 'day' | 'night'
 
 const WeatherSection = () => {
   const t = useTranslations('DailyChecksPage.weather')
   const [weather, setWeather] = useState<WeatherData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [mode, setMode] = useState<ForecastMode>('day')
 
   useEffect(() => {
     const fetchWeather = async () => {
@@ -60,8 +59,7 @@ const WeatherSection = () => {
       }
     }
 
-    fetchWeather()
-    // Refresh every 10 minutes
+    void fetchWeather()
     const interval = setInterval(
       () => {
         void fetchWeather()
@@ -73,145 +71,148 @@ const WeatherSection = () => {
 
   if (loading) {
     return (
-      <Section>
-        <p className="text-gray-300">{t('loading')}</p>
-      </Section>
+      <section className={`${surfaceCard} p-6`}>
+        <p className="text-sm text-muted">{t('loading')}</p>
+      </section>
     )
   }
 
   if (error || !weather) {
     return (
-      <Section>
-        <p className="text-red-400">{error || t('error')}</p>
-      </Section>
+      <section className={`${surfaceCard} p-6`}>
+        <p className="text-sm text-down">{error || t('error')}</p>
+      </section>
     )
   }
 
-  return (
-    <Section>
-      <h2 className="text-2xl font-bold text-gray-200 mb-4">{t('title')}</h2>
+  const telemetry = [
+    { label: t('humidity'), value: `${weather.current.humidity}%` },
+    { label: t('windSpeed'), value: `${weather.current.windSpeed} m/s` },
+    { label: t('pressure'), value: `${weather.current.pressure} hPa` },
+    {
+      label: t('visibility'),
+      value: `${(weather.current.visibility / 1000).toFixed(1)} km`,
+    },
+  ]
 
-      {/* Current Weather */}
-      <div className="mb-6 p-4 bg-gray-700 rounded-lg">
-        <div className="flex items-center gap-4 mb-4">
-          <img
-            src={`https://openweathermap.org/img/wn/${weather.current.icon}@2x.png`}
-            alt={weather.current.description}
-            className="w-20 h-20"
-          />
+  return (
+    <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      {/* Current Weather Hero */}
+      <div
+        className={`${surfaceCard} flex flex-col justify-between p-5 lg:col-span-5`}
+      >
+        <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-3xl font-mono tabular-nums font-bold text-ink">
-              {Math.round(weather.current.temp)}°C
+            <p className="text-xs font-medium tracking-wider text-muted uppercase">
+              {t('title')}
             </p>
-            <p className="text-gray-300 capitalize">
+            <div className="mt-2 flex items-baseline gap-3">
+              <span className="font-mono text-4xl font-bold text-ink tabular-nums sm:text-5xl">
+                {Math.round(weather.current.temp)}°C
+              </span>
+              <span className="text-sm text-muted">
+                {t('feelsLike')} {Math.round(weather.current.feelsLike)}°C
+              </span>
+            </div>
+            <p className="mt-1 text-sm font-medium text-gray-200 capitalize">
               {weather.current.description}
             </p>
-            <p className="text-sm text-gray-400">
-              {t('feelsLike')} {Math.round(weather.current.feelsLike)}°C
-            </p>
+          </div>
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-raised ring-1 ring-gray-600/50">
+            <img
+              src={`https://openweathermap.org/img/wn/${weather.current.icon}@2x.png`}
+              alt={weather.current.description}
+              className="h-12 w-12"
+            />
           </div>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm text-gray-300">
-          <div>
-            <span className="text-gray-400">{t('humidity')}:</span>{' '}
-            {weather.current.humidity}%
-          </div>
-          <div>
-            <span className="text-gray-400">{t('windSpeed')}:</span>{' '}
-            {weather.current.windSpeed} m/s
-          </div>
-          <div>
-            <span className="text-gray-400">{t('pressure')}:</span>{' '}
-            {weather.current.pressure} hPa
-          </div>
-          <div>
-            <span className="text-gray-400">{t('visibility')}:</span>{' '}
-            {(weather.current.visibility / 1000).toFixed(1)} km
-          </div>
-        </div>
-      </div>
 
-      {/* 5-Day Forecast */}
-      <div>
-        <h3 className="text-xl font-semibold text-gray-200 mb-3">
-          {t('forecast')}
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-          {weather.forecast.map((day, index) => (
-            <div key={index} className="p-3 bg-gray-700 rounded-lg">
-              <p className="text-sm text-gray-400 mb-3 text-center">
-                {new Date(day.date).toLocaleDateString('en-US', {
-                  weekday: 'short',
-                  month: 'short',
-                  day: 'numeric',
-                })}
+        <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-raised pt-4 text-xs">
+          {telemetry.map((item) => (
+            <div key={item.label} className="rounded-lg bg-raised/70 px-3 py-2">
+              <p className="text-muted">{item.label}</p>
+              <p className="mt-0.5 font-mono text-sm font-semibold text-ink tabular-nums">
+                {item.value}
               </p>
-
-              {/* Day Section */}
-              <div className="mb-3 pb-3 border-b border-gray-600">
-                <p className="text-xs text-gray-400 mb-1">{t('day')}</p>
-                {day.day.temp !== null ? (
-                  <>
-                    <div className="flex items-center justify-center gap-2 mb-1">
-                      <img
-                        src={`https://openweathermap.org/img/wn/${day.day.icon}.png`}
-                        alt={day.day.description}
-                        className="w-8 h-8"
-                      />
-                      <p className="text-lg font-bold text-white">
-                        {Math.round(day.day.temp)}°C
-                      </p>
-                    </div>
-                    {day.day.tempMin !== null && day.day.tempMax !== null && (
-                      <p className="text-xs text-gray-400">
-                        {Math.round(day.day.tempMin)}° /{' '}
-                        {Math.round(day.day.tempMax)}°
-                      </p>
-                    )}
-                    <p className="text-xs text-gray-400 capitalize mt-1">
-                      {day.day.description}
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-xs text-gray-500 italic">{t('noData')}</p>
-                )}
-              </div>
-
-              {/* Night Section */}
-              <div>
-                <p className="text-xs text-gray-400 mb-1">{t('night')}</p>
-                {day.night.temp !== null ? (
-                  <>
-                    <div className="flex items-center justify-center gap-2 mb-1">
-                      <img
-                        src={`https://openweathermap.org/img/wn/${day.night.icon}.png`}
-                        alt={day.night.description}
-                        className="w-8 h-8"
-                      />
-                      <p className="text-lg font-bold text-white">
-                        {Math.round(day.night.temp)}°C
-                      </p>
-                    </div>
-                    {day.night.tempMin !== null &&
-                      day.night.tempMax !== null && (
-                        <p className="text-xs text-gray-400">
-                          {Math.round(day.night.tempMin)}° /{' '}
-                          {Math.round(day.night.tempMax)}°
-                        </p>
-                      )}
-                    <p className="text-xs text-gray-400 capitalize mt-1">
-                      {day.night.description}
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-xs text-gray-500 italic">{t('noData')}</p>
-                )}
-              </div>
             </div>
           ))}
         </div>
       </div>
-    </Section>
+
+      {/* 5-Day Forecast */}
+      <div
+        className={`${surfaceCard} flex flex-col justify-between p-5 lg:col-span-7`}
+      >
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-ink">
+              {t('forecast')}
+            </h2>
+            <p className="text-xs text-muted">{t('forecastSubtitle')}</p>
+          </div>
+          <div className="inline-flex rounded-lg bg-canvas p-0.5 text-xs ring-1 ring-raised">
+            {(['day', 'night'] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setMode(option)}
+                className={`rounded-md px-2.5 py-1 transition ${focusRing} ${
+                  mode === option
+                    ? 'bg-raised font-medium text-ink shadow-sm'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                {t(option)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+          {weather.forecast.map((entry) => {
+            const slot = mode === 'day' ? entry.day : entry.night
+            return (
+              <div
+                key={entry.date}
+                className="flex flex-col items-center gap-1 rounded-xl bg-raised/60 p-3 text-center ring-1 ring-raised"
+              >
+                <span className="text-xs font-medium text-muted">
+                  {new Date(entry.date).toLocaleDateString('en-US', {
+                    weekday: 'short',
+                    day: 'numeric',
+                  })}
+                </span>
+                {slot.temp !== null ? (
+                  <>
+                    <img
+                      src={`https://openweathermap.org/img/wn/${slot.icon}.png`}
+                      alt={slot.description}
+                      className="h-9 w-9"
+                    />
+                    <span className="font-mono text-base font-bold text-ink tabular-nums">
+                      {Math.round(slot.temp)}°C
+                    </span>
+                    {slot.tempMin !== null && slot.tempMax !== null ? (
+                      <span className="font-mono text-xs text-muted tabular-nums">
+                        {Math.round(slot.tempMin)}° / {Math.round(slot.tempMax)}
+                        °
+                      </span>
+                    ) : null}
+                    <span className="mt-0.5 max-w-full truncate text-xs text-muted capitalize">
+                      {slot.description}
+                    </span>
+                  </>
+                ) : (
+                  <span className="py-6 text-xs text-muted italic">
+                    {t('noData')}
+                  </span>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </section>
   )
 }
 
