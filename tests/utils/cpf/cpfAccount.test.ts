@@ -131,7 +131,6 @@ describe('CPFAccount should not have positive values in their final balance if t
   })
 })
 
-// TODO: Update following test to check that entries in every object does not have Category: Contribution
 describe('CPFAccount should not have contributions in history if monthly salary is 0', () => {
   const nextValues = {
     ...zeroValues,
@@ -149,21 +148,19 @@ describe('CPFAccount should not have contributions in history if monthly salary 
   it('Histories should not have entries with category: Contribution', async () => {
     const accountValues = instance.accountValues
 
-    expect(accountValues.history).toEqual(
-      expect.arrayContaining([
-        expect.not.objectContaining({
-          category: 'Contribution',
-        }),
-      ])
-    )
+    expect(accountValues.history.length).toBeGreaterThan(0)
+    expect(
+      accountValues.history.every(
+        (entry: Entry) => entry.category !== 'Contribution'
+      )
+    ).toBe(true)
 
-    expect(accountValues.historyAfterWithdrawalAge).toEqual(
-      expect.arrayContaining([
-        expect.not.objectContaining({
-          category: 'Contribution',
-        }),
-      ])
-    )
+    expect(accountValues.historyAfterWithdrawalAge.length).toBeGreaterThan(0)
+    expect(
+      accountValues.historyAfterWithdrawalAge.every(
+        (entry: Entry) => entry.category !== 'Contribution'
+      )
+    ).toBe(true)
   })
 })
 
@@ -494,8 +491,9 @@ describe('CPFAccount should have entries in history which show deduction of hous
 
     const { housingMonthlyPayment = '' } = errors
 
-    // TODO: Update error message expected to match error message received, instead of comparing string length
-    expect(housingMonthlyPayment.length).toBeGreaterThan(90)
+    expect(housingMonthlyPayment).toBe(
+      `There is only $0.00 in your ordinary account on ${currentDateString}, and you need $2,000.00 for the housing loan monthly payment `
+    )
   })
 
   it('If specialAccountOnly is selected, there should not be any funds in Ordinary Account.', async () => {
@@ -517,8 +515,6 @@ describe('CPFAccount should have entries in history which show deduction of hous
     expect(transfer.category).toBe('Transfer')
     expect(transfer.specialAccount).toEqual(0)
   })
-
-  // TODO: Write tests for housing loan
 
   it('should not have Bonus amounts in history if monthsOfBonus is 0', async () => {
     const nextValues = {
@@ -573,6 +569,4 @@ describe('CPFAccount should have entries in history which show deduction of hous
     )
     expect(historyAfterWithdrawalAgeBonusEntry).toBeDefined()
   })
-
-  // TODO: Add test for calculation of contribution
 })

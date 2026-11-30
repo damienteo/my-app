@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import dayjs, { Dayjs } from 'dayjs'
 import { CurrencyInput, ExternalLink, InfoPopup, Section } from '../../common'
@@ -20,6 +20,8 @@ interface UserInputProps {
   setCalculating: (isCalculating: boolean) => void
   setFutureValues: (values: FutureValues) => void
 }
+
+const CPF_STORAGE_KEY = 'cpf-forecast-inputs-v1'
 
 const minDate = dayjs().subtract(withdrawalAge, 'y')
 const maxDate = dayjs().subtract(16, 'y')
@@ -62,6 +64,93 @@ const UserInput: React.FunctionComponent<UserInputProps> = (props) => {
   const [specialAccountOnly, setSpecialAccountOnly] = useState<boolean>(false)
   const [errors, setErrors] = useState<ErrorValues>({})
   const [snackbarOpen, setSnackbarOpen] = useState<boolean>(false)
+  const hasLoadedStorage = useRef(false)
+
+  useEffect(() => {
+    let cancelled = false
+
+    void Promise.resolve().then(() => {
+      if (cancelled) return
+      try {
+        const raw = window.localStorage.getItem(CPF_STORAGE_KEY)
+        if (raw) {
+          const parsed = JSON.parse(raw) as {
+            values?: Record<string, unknown>
+            selectedDate?: string | null
+            housingLumpSumDate?: string
+            housingLoanDate?: string
+            specialAccountOnly?: boolean
+          }
+          if (parsed.values && typeof parsed.values === 'object') {
+            const savedValues = parsed.values
+            setValues((prev) => {
+              const merged: Values = { ...prev }
+              for (const key of Object.keys(prev)) {
+                const candidate = savedValues[key]
+                if (typeof candidate === 'string') {
+                  merged[key] = candidate
+                }
+              }
+              return merged
+            })
+          }
+          if (parsed.selectedDate) {
+            const parsedDob = dayjs(parsed.selectedDate)
+            if (parsedDob.isValid()) handleDateChange(parsedDob)
+          }
+          if (parsed.housingLumpSumDate) {
+            const parsedLump = dayjs(parsed.housingLumpSumDate)
+            if (parsedLump.isValid()) handleHousingLumpSumDateChange(parsedLump)
+          }
+          if (parsed.housingLoanDate) {
+            const parsedLoan = dayjs(parsed.housingLoanDate)
+            if (parsedLoan.isValid()) handleHousingLoanDateChange(parsedLoan)
+          }
+          if (typeof parsed.specialAccountOnly === 'boolean') {
+            setSpecialAccountOnly(parsed.specialAccountOnly)
+          }
+        }
+      } catch {
+        // Ignore invalid or inaccessible localStorage
+      } finally {
+        hasLoadedStorage.current = true
+      }
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!hasLoadedStorage.current) return
+    try {
+      window.localStorage.setItem(
+        CPF_STORAGE_KEY,
+        JSON.stringify({
+          values,
+          selectedDate: selectedDate?.isValid()
+            ? selectedDate.format('YYYY-MM-DD')
+            : null,
+          housingLumpSumDate: housingLumpSumDate.isValid()
+            ? housingLumpSumDate.format('YYYY-MM-DD')
+            : null,
+          housingLoanDate: housingLoanDate.isValid()
+            ? housingLoanDate.format('YYYY-MM-DD')
+            : null,
+          specialAccountOnly,
+        })
+      )
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }, [
+    values,
+    selectedDate,
+    housingLumpSumDate,
+    housingLoanDate,
+    specialAccountOnly,
+  ])
 
   const dateError = (date: Dayjs) => {
     if (!date.isValid()) return t('errors.dateRequired')
