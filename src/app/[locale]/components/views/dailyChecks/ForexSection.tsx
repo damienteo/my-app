@@ -23,9 +23,11 @@ interface ForexData {
 
 const PAIRS: Array<{ key: PairKey; digits: number; stroke: string }> = [
   { key: 'usdToSgd', digits: 4, stroke: 'var(--color-accent)' },
-  { key: 'sgdToJpy', digits: 2, stroke: 'var(--color-accent)' },
-  { key: 'usdToJpy', digits: 2, stroke: 'var(--color-muted)' },
+  { key: 'sgdToJpy', digits: 2, stroke: '#38bdf8' },
+  { key: 'usdToJpy', digits: 2, stroke: '#a78bfa' },
 ]
+
+const FOREX_TIMEOUT_MS = 12_000
 
 function computeSeriesDelta(points: readonly ChartPoint[]): number | null {
   if (points.length < 2) return null
@@ -35,8 +37,32 @@ function computeSeriesDelta(points: readonly ChartPoint[]): number | null {
   return ((last - first) / first) * 100
 }
 
-const ForexSection = () => {
+function ForexSkeleton() {
+  return (
+    <section
+      className={`${surfaceCard} animate-pulse space-y-5 p-5`}
+      aria-busy="true"
+    >
+      <div className="flex items-center justify-between">
+        <div className="space-y-1.5">
+          <div className="h-5 w-32 rounded bg-raised" />
+          <div className="h-3 w-48 rounded bg-raised" />
+        </div>
+        <div className="h-7 w-28 rounded-lg bg-raised" />
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="h-20 rounded-xl bg-raised/60" />
+        ))}
+      </div>
+      <div className="h-[300px] rounded-xl bg-raised/50" />
+    </section>
+  )
+}
+
+const ForexSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   const t = useTranslations('DailyChecksPage.forex')
+  const pageT = useTranslations('DailyChecksPage')
   const shortPeriods = useTranslations('DailyChecksPage.shortPeriods')
   const price = useTranslations('DailyChecksPage.price')
   const [period, setPeriod] = useState<Period>('1month')
@@ -44,10 +70,16 @@ const ForexSection = () => {
   const [forex, setForex] = useState<ForexData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [localRetry, setLocalRetry] = useState(0)
 
   useEffect(() => {
     let isMounted = true
+    let timedOut = false
     const abortController = new AbortController()
+    const timeoutId = setTimeout(() => {
+      timedOut = true
+      abortController.abort()
+    }, FOREX_TIMEOUT_MS)
 
     const fetchForex = async () => {
       try {
@@ -64,10 +96,14 @@ const ForexSection = () => {
           setForex(data)
         }
       } catch (err) {
-        if (err instanceof Error && err.name !== 'AbortError' && isMounted) {
+        if (!isMounted) return
+        if (timedOut) {
+          setError(t('timeout'))
+        } else if (err instanceof Error && err.name !== 'AbortError') {
           setError(err.message)
         }
       } finally {
+        clearTimeout(timeoutId)
         if (isMounted) {
           setLoading(false)
         }
@@ -78,22 +114,29 @@ const ForexSection = () => {
 
     return () => {
       isMounted = false
+      clearTimeout(timeoutId)
       abortController.abort()
     }
-  }, [period])
+  }, [period, refreshKey, localRetry, t])
 
   if (loading && !forex) {
-    return (
-      <section className={`${surfaceCard} p-6`}>
-        <p className="text-sm text-muted">{t('loading')}</p>
-      </section>
-    )
+    return <ForexSkeleton />
   }
 
-  if ((error || !forex) && !forex) {
+  if (error && !forex) {
     return (
-      <section className={`${surfaceCard} p-6`}>
-        <p className="text-sm text-down">{error || t('error')}</p>
+      <section className={`${surfaceCard} flex flex-col items-start gap-3 p-6`}>
+        <div>
+          <h2 className="text-lg font-semibold text-ink">{t('title')}</h2>
+          <p className="mt-1 text-sm text-down">{error || t('error')}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setLocalRetry((n) => n + 1)}
+          className={`rounded-lg bg-raised px-3.5 py-1.5 text-xs font-medium text-ink ring-1 ring-gray-600 transition hover:ring-accent ${focusRing}`}
+        >
+          {pageT('retry')}
+        </button>
       </section>
     )
   }

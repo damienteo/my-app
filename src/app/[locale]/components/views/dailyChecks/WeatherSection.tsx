@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { focusRing, surfaceCard } from '../../common/classes'
+import WeatherIcon from './WeatherIcon'
 
 interface ForecastSide {
   temp: number | null
@@ -34,7 +35,38 @@ interface WeatherData {
 
 type ForecastMode = 'day' | 'night'
 
-const WeatherSection = () => {
+function WeatherSkeleton() {
+  return (
+    <section
+      className="grid grid-cols-1 gap-4 lg:grid-cols-12"
+      aria-busy="true"
+    >
+      <div className={`${surfaceCard} animate-pulse p-5 lg:col-span-5`}>
+        <div className="h-3 w-28 rounded bg-raised" />
+        <div className="mt-4 h-10 w-24 rounded bg-raised" />
+        <div className="mt-2 h-3 w-32 rounded bg-raised" />
+        <div className="mt-6 grid grid-cols-2 gap-2.5 border-t border-raised pt-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-14 rounded-lg bg-raised/70" />
+          ))}
+        </div>
+      </div>
+      <div className={`${surfaceCard} animate-pulse p-5 lg:col-span-7`}>
+        <div className="mb-4 flex items-center justify-between">
+          <div className="h-4 w-32 rounded bg-raised" />
+          <div className="h-7 w-24 rounded-lg bg-raised" />
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-36 rounded-xl bg-raised/60" />
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const WeatherSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   const t = useTranslations('DailyChecksPage.weather')
   const [weather, setWeather] = useState<WeatherData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -50,7 +82,7 @@ const WeatherSection = () => {
         if (!res.ok) {
           throw new Error('Failed to fetch weather')
         }
-        const data = await res.json()
+        const data = (await res.json()) as WeatherData
         setWeather(data)
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unknown error')
@@ -67,23 +99,21 @@ const WeatherSection = () => {
       10 * 60 * 1000
     )
     return () => clearInterval(interval)
-  }, [])
+  }, [refreshKey])
 
-  if (loading) {
-    return (
-      <section className={`${surfaceCard} p-6`}>
-        <p className="text-sm text-muted">{t('loading')}</p>
-      </section>
-    )
+  if (loading && !weather) {
+    return <WeatherSkeleton />
   }
 
-  if (error || !weather) {
+  if (error && !weather) {
     return (
       <section className={`${surfaceCard} p-6`}>
         <p className="text-sm text-down">{error || t('error')}</p>
       </section>
     )
   }
+
+  if (!weather) return null
 
   const telemetry = [
     { label: t('humidity'), value: `${weather.current.humidity}%` },
@@ -94,6 +124,16 @@ const WeatherSection = () => {
       value: `${(weather.current.visibility / 1000).toFixed(1)} km`,
     },
   ]
+
+  const allMins = weather.forecast
+    .map((e) => (mode === 'day' ? e.day.tempMin : e.night.tempMin))
+    .filter((v): v is number => v !== null)
+  const allMaxs = weather.forecast
+    .map((e) => (mode === 'day' ? e.day.tempMax : e.night.tempMax))
+    .filter((v): v is number => v !== null)
+  const weekMin = allMins.length ? Math.min(...allMins) : 0
+  const weekMax = allMaxs.length ? Math.max(...allMaxs) : 30
+  const weekSpan = weekMax - weekMin || 1
 
   return (
     <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -119,11 +159,7 @@ const WeatherSection = () => {
             </p>
           </div>
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-raised ring-1 ring-gray-600/50">
-            <img
-              src={`https://openweathermap.org/img/wn/${weather.current.icon}@2x.png`}
-              alt={weather.current.description}
-              className="h-12 w-12"
-            />
+            <WeatherIcon code={weather.current.icon} className="h-8 w-8" />
           </div>
         </div>
 
@@ -171,10 +207,18 @@ const WeatherSection = () => {
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
           {weather.forecast.map((entry) => {
             const slot = mode === 'day' ? entry.day : entry.night
+            const hasRange = slot.tempMin !== null && slot.tempMax !== null
+            const leftPct = hasRange
+              ? ((slot.tempMin! - weekMin) / weekSpan) * 100
+              : 0
+            const widthPct = hasRange
+              ? Math.max(((slot.tempMax! - slot.tempMin!) / weekSpan) * 100, 14)
+              : 0
+
             return (
               <div
                 key={entry.date}
-                className="flex flex-col items-center gap-1 rounded-xl bg-raised/60 p-3 text-center ring-1 ring-raised"
+                className="flex flex-col items-center gap-1.5 rounded-xl bg-raised/60 p-3 text-center ring-1 ring-raised"
               >
                 <span className="text-xs font-medium text-muted">
                   {new Date(entry.date).toLocaleDateString('en-US', {
@@ -184,21 +228,30 @@ const WeatherSection = () => {
                 </span>
                 {slot.temp !== null ? (
                   <>
-                    <img
-                      src={`https://openweathermap.org/img/wn/${slot.icon}.png`}
-                      alt={slot.description}
-                      className="h-9 w-9"
-                    />
+                    <div className="my-0.5 flex h-9 w-9 items-center justify-center">
+                      <WeatherIcon code={slot.icon} className="h-7 w-7" />
+                    </div>
                     <span className="font-mono text-base font-bold text-ink tabular-nums">
                       {Math.round(slot.temp)}°C
                     </span>
-                    {slot.tempMin !== null && slot.tempMax !== null ? (
-                      <span className="font-mono text-xs text-muted tabular-nums">
-                        {Math.round(slot.tempMin)}° / {Math.round(slot.tempMax)}
-                        °
-                      </span>
+                    {hasRange ? (
+                      <div className="w-full space-y-1">
+                        <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-canvas">
+                          <div
+                            className="absolute top-0 h-full rounded-full bg-gradient-to-r from-sky-400 to-amber-400"
+                            style={{
+                              left: `${leftPct.toFixed(0)}%`,
+                              width: `${Math.min(widthPct, 100 - leftPct).toFixed(0)}%`,
+                            }}
+                          />
+                        </div>
+                        <p className="font-mono text-xs text-muted tabular-nums">
+                          {Math.round(slot.tempMin!)}° /{' '}
+                          {Math.round(slot.tempMax!)}°
+                        </p>
+                      </div>
                     ) : null}
-                    <span className="mt-0.5 max-w-full truncate text-xs text-muted capitalize">
+                    <span className="max-w-full truncate text-xs text-muted capitalize">
                       {slot.description}
                     </span>
                   </>

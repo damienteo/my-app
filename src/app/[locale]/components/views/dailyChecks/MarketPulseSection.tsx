@@ -47,7 +47,13 @@ const INITIAL_STATE: AssetStateMap = {
   bitcoin: { data: null, loading: true, error: null },
 }
 
-const MarketPulseSection = ({ period }: { period: PricePeriod }) => {
+const MarketPulseSection = ({
+  period,
+  refreshKey = 0,
+}: {
+  period: PricePeriod
+  refreshKey?: number
+}) => {
   const t = useTranslations('DailyChecksPage')
   const [selectedId, setSelectedId] = useState<PriceSeriesId>('sp500')
   const [assets, setAssets] = useState<AssetStateMap>(INITIAL_STATE)
@@ -107,7 +113,7 @@ const MarketPulseSection = ({ period }: { period: PricePeriod }) => {
     return () => {
       abortController.abort()
     }
-  }, [period])
+  }, [period, refreshKey])
 
   const selectedConfig =
     priceSeries.find((s) => s.id === selectedId) ?? priceSeries[0]
@@ -147,6 +153,10 @@ const MarketPulseSection = ({ period }: { period: PricePeriod }) => {
             >
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
+                  <span
+                    className="inline-block h-2 w-2 rounded-full"
+                    style={{ backgroundColor: series.accentColor }}
+                  />
                   <span className="rounded-md bg-raised px-2 py-0.5 font-mono text-xs font-semibold text-ink">
                     {series.symbol}
                   </span>
@@ -166,9 +176,13 @@ const MarketPulseSection = ({ period }: { period: PricePeriod }) => {
               </div>
 
               {state.loading && !data ? (
-                <p className="py-3 text-xs text-muted">
-                  {t(`${series.id}.loading`)}
-                </p>
+                <div className="flex animate-pulse items-end justify-between gap-3 py-1">
+                  <div className="space-y-2">
+                    <div className="h-6 w-24 rounded bg-raised" />
+                    <div className="h-3 w-16 rounded bg-raised" />
+                  </div>
+                  <div className="h-9 w-24 rounded bg-raised" />
+                </div>
               ) : state.error && !data ? (
                 <p className="py-3 text-xs text-down">
                   {isRateLimitError(state.error)
@@ -221,10 +235,12 @@ const MarketPulseSection = ({ period }: { period: PricePeriod }) => {
         ) : null}
 
         {selectedAsset.loading && !selectedAsset.data ? (
-          <div className="flex h-[340px] items-center justify-center">
-            <p className="text-sm text-muted">
-              {t(`${selectedConfig.id}.loading`)}
-            </p>
+          <div className="animate-pulse space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="h-5 w-40 rounded bg-raised" />
+              <div className="h-7 w-32 rounded bg-raised" />
+            </div>
+            <div className="h-[300px] rounded-xl bg-raised/50" />
           </div>
         ) : selectedAsset.error && !selectedAsset.data ? (
           <div className="flex h-[200px] flex-col items-center justify-center text-center">
@@ -247,6 +263,10 @@ const MarketPulseSection = ({ period }: { period: PricePeriod }) => {
           <>
             <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div className="flex items-center gap-3">
+                <span
+                  className="inline-block h-2.5 w-2.5 rounded-full"
+                  style={{ backgroundColor: selectedConfig.accentColor }}
+                />
                 <span className="rounded-md bg-raised px-2.5 py-1 font-mono text-xs font-semibold text-ink">
                   {selectedConfig.symbol}
                 </span>
@@ -296,6 +316,7 @@ const MarketPulseSection = ({ period }: { period: PricePeriod }) => {
                   formatMoney(value, selectedConfig.withDollar)
                 }
                 domain={chartDomain(selectedAsset.data.historical)}
+                stroke={selectedConfig.accentColor}
               />
             ) : (
               <p className="py-12 text-center text-sm text-muted">

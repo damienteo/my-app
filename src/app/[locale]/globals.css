@@ -7,9 +7,9 @@
 /* One accent. Text on dark surfaces uses a lighter mix of that same blue
    so links clear WCAG AA; fills stay #1761FF with white label text. */
 @theme {
-  --color-canvas: #0a0a0b;
-  --color-surface: #18181b;
-  --color-raised: #27272a;
+  --color-canvas: #0b0e14;
+  --color-surface: #131822;
+  --color-raised: #1d2433;
   --color-muted: #a1a1aa;
   --color-ink: #fafafa;
   --color-accent: #1761ff;
@@ -17,11 +17,11 @@
   --color-up: #4ade80;
   --color-down: #f87171;
 
-  --color-gray-950: #0a0a0b;
-  --color-gray-900: #0a0a0b;
-  --color-gray-800: #18181b;
-  --color-gray-700: #27272a;
-  --color-gray-600: #3f3f46;
+  --color-gray-950: #0b0e14;
+  --color-gray-900: #0b0e14;
+  --color-gray-800: #131822;
+  --color-gray-700: #1d2433;
+  --color-gray-600: #2e384d;
   --color-gray-500: #a1a1aa;
   --color-gray-400: #a1a1aa;
   --color-gray-300: #d4d4d8;

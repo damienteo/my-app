@@ -433,6 +433,9 @@
   "DailyChecksPage": {
     "title": "Daily Checks",
     "briefing": "Morning Briefing",
+    "refresh": "Refresh",
+    "retry": "Retry",
+    "updatedAt": "Updated {time}",
     "periods": {
       "1week": "1 Week",
       "1month": "1 Month",
@@ -479,6 +482,7 @@
       "subtitle": "Live reference rates & historical movement",
       "loading": "Loading forex data...",
       "error": "Error loading forex data",
+      "timeout": "Forex provider timed out. Free-tier rates can be slow.",
       "rates": {
         "usdToSgd": "USD to SGD",
         "sgdToJpy": "SGD to JPY",
