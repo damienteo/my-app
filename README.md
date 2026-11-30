@@ -12,7 +12,7 @@ yarn dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can start editing the page by modifying `pages/index.js`. The page auto-updates as you edit the file.
+You can start editing the page by modifying `src/app/[locale]/page.tsx`. The page auto-updates as you edit the file.
 
 ## Learn More
 
@@ -25,22 +25,15 @@ You can check out [the Next.js GitHub repository](https://github.com/zeit/next.j
 
 ## More Info
 
-This site was created with a mixture of: React.js, Next.js, and Material UI.
+This site was created with a mixture of: React.js, Next.js, and Tailwind CSS.
 Essentially, it's just Javascript (with Typescript), HTML, and CSS.
 Testing is done with Jest.
 
 CPF-forecast TODOs:
 
-- Add more tests specifically for Accounts class
-- Add more tests specifically for calculation of allocation amounts
-- Add tests for Housing Loan
-- Add tests for FE
-- Fix bug found in cpfForecast.ts (months lef till EOY if person is already 54 this year)
-- Fix issue with first month of contribution
-- Fix issue where Housing Loan deduction in December is after Balance
+- Add tests for FE (Cypress or Playwright)
 - Add option for multiple bonuses in a year
 
 Other TODOs:
 
 - Add Blog component
-- Add route.js file
