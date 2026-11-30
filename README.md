@@ -32,7 +32,13 @@ Testing is done with Jest.
 CPF-forecast TODOs:
 
 - Add tests for FE (Cypress or Playwright)
+- In `tests/utils/cpf/cpfAccount.test.ts`, verify no history entry has `Category: Contribution` when salary is `0`
+- In `tests/utils/cpf/cpfAccount.test.ts`, assert the exact error message string instead of comparing string length
+- Remove stale housing loan / contribution TODO comments in `tests/utils/cpf/cpfAccount.test.ts`
+- In `tests/utils/cpf/accounts.test.ts`, add more tests for `accrueInterest` across accounts
 
 Other TODOs:
 
 - Add Blog component
+- Fix initial-load hydration warning for `lastUpdated` in `DailyChecksClient.tsx` (move `new Date()` into `useEffect`)
+- Clean up 15 pre-existing ESLint warnings in `src/app/api/crypto/route.ts`
