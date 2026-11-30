@@ -13,7 +13,7 @@ export type ChartPoint = {
   value: number
 }
 
-type PriceSeriesId = 'sp500' | 'gold' | 'bitcoin' | 'ethereum'
+type PriceSeriesId = 'sp500' | 'gold' | 'bitcoin'
 
 export type PriceSeriesConfig = {
   id: PriceSeriesId
@@ -41,12 +41,6 @@ export const priceSeries: PriceSeriesConfig[] = [
     id: 'bitcoin',
     url: (period) => `/api/crypto?crypto=bitcoin&period=${period}`,
     fetchError: 'Failed to fetch Bitcoin data',
-    withDollar: true,
-  },
-  {
-    id: 'ethereum',
-    url: (period) => `/api/crypto?crypto=ethereum&period=${period}`,
-    fetchError: 'Failed to fetch Ethereum data',
     withDollar: true,
   },
 ]

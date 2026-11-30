@@ -72,7 +72,7 @@ describe('price formatting', () => {
 })
 
 describe('shared daily-checks copy', () => {
-  const assetIds = ['sp500', 'gold', 'bitcoin', 'ethereum'] as const
+  const assetIds = ['sp500', 'gold', 'bitcoin'] as const
 
   it.each([
     ['en', en],
@@ -104,10 +104,9 @@ describe('shared daily-checks copy', () => {
       '/api/sp500?period=1month',
       '/api/gold?period=1month',
       '/api/crypto?crypto=bitcoin&period=1month',
-      '/api/crypto?crypto=ethereum&period=1month',
     ])
     expect(
       priceSeries.filter((series) => series.withDollar).map((s) => s.id)
-    ).toEqual(['bitcoin', 'ethereum'])
+    ).toEqual(['bitcoin'])
   })
 })

@@ -10,13 +10,12 @@ interface HistoricalDataPoint {
   value: number
 }
 
-type CryptoId = 'bitcoin' | 'ethereum'
-type CoinCapId = 'bitcoin' | 'ethereum'
+type CryptoId = 'bitcoin'
+type CoinCapId = 'bitcoin'
 
 // CoinGecko ID to CoinCap ID mapping
 const COINCAP_ID_MAP: Record<CryptoId, CoinCapId> = {
   bitcoin: 'bitcoin',
-  ethereum: 'ethereum',
 }
 
 // Fetch crypto price from CoinGecko (no API key required)
@@ -189,9 +188,9 @@ export async function GET(request: Request) {
     '1week' | '1month' | '3months' | '6months' | '1year'
 
   // Validate crypto parameter
-  if (crypto !== 'bitcoin' && crypto !== 'ethereum') {
+  if (crypto !== 'bitcoin') {
     return NextResponse.json(
-      { error: 'Invalid crypto parameter. Use "bitcoin" or "ethereum"' },
+      { error: 'Invalid crypto parameter. Use "bitcoin"' },
       { status: 400 }
     )
   }
