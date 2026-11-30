@@ -26,7 +26,7 @@ const maxDate = dayjs().subtract(16, 'y')
 
 const fieldLabel = 'mb-1 block text-sm font-medium text-gray-300'
 
-const instructionClass = 'mb-4 text-justify text-gray-300 hyphens-auto'
+const instructionClass = 'mb-4 text-left text-sm leading-relaxed text-gray-300'
 
 const fieldClass =
   'block w-full rounded-md border border-gray-600 bg-gray-800 px-3 py-2 text-gray-200 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500'

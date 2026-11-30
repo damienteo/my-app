@@ -37,12 +37,24 @@ const CPFForecastPageClient = () => {
 
       <RulesNote />
 
-      <UserInput
-        setCalculating={setCalculating}
-        setFutureValues={setFutureValues}
-      />
-
-      {isCalculating && <Results futureValues={futureValues} />}
+      {isCalculating ? (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          <div className="lg:sticky lg:top-20 lg:col-span-5">
+            <UserInput
+              setCalculating={setCalculating}
+              setFutureValues={setFutureValues}
+            />
+          </div>
+          <div className="space-y-6 lg:col-span-7">
+            <Results futureValues={futureValues} />
+          </div>
+        </div>
+      ) : (
+        <UserInput
+          setCalculating={setCalculating}
+          setFutureValues={setFutureValues}
+        />
+      )}
     </PageContainer>
   )
 }

@@ -1,8 +1,7 @@
 import React, { useState } from 'react'
 import { useTranslations } from 'next-intl'
 
-import { Section } from '../../common'
-import { primaryPill } from '../../common/classes'
+import { primaryPill, surfaceCard } from '../../common/classes'
 import HistoryTable from './results/HistoryTable'
 import WithdrawalAgeInfo from './results/WithdrawalAgeInfo'
 import PayoutAgeInfo from './results/PayoutAgeInfo'
@@ -49,9 +48,9 @@ const Results: React.FunctionComponent<ResultsProps> = (props) => {
     useState<boolean>(false)
 
   return (
-    <>
+    <div className="space-y-6">
       {/* OA and SA during Withdrawal Age (55)*/}
-      <Section>
+      <section className={`${surfaceCard} p-5 text-gray-300 sm:p-6`}>
         <WithdrawalAgeInfo futureValues={futureValues} />
 
         {/* History Table for Transactions up to 55 years old */}
@@ -78,10 +77,10 @@ const Results: React.FunctionComponent<ResultsProps> = (props) => {
             />
           </>
         )}
-      </Section>
+      </section>
 
       {/* OA and SA during Retirement Age (65)*/}
-      <Section>
+      <section className={`${surfaceCard} p-5 text-gray-300 sm:p-6`}>
         <PayoutAgeInfo futureValues={futureValues} />
 
         {/* History Table for Transactions from 55 to 65 years old */}
@@ -112,8 +111,8 @@ const Results: React.FunctionComponent<ResultsProps> = (props) => {
             />
           </>
         )}
-      </Section>
-    </>
+      </section>
+    </div>
   )
 }
 
