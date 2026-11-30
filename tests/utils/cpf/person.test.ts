@@ -51,18 +51,31 @@ describe('Person', () => {
   })
 
   describe('#updateTimePeriod', () => {
-    const newAccount = new Person(values)
+    let newAccount: Person
 
-    for (let i = 0; i < 120; i++) {
-      newAccount.updateTimePeriod()
-    }
+    beforeAll(() => {
+      jest.useFakeTimers()
+      jest.setSystemTime(new Date('2026-01-15T00:00:00.000Z'))
+
+      newAccount = new Person({
+        ...values,
+        selectedDate: dayjs().subtract(16, 'year'),
+      })
+
+      for (let i = 0; i < 120; i++) {
+        newAccount.updateTimePeriod()
+      }
+    })
+
+    afterAll(() => {
+      jest.useRealTimers()
+    })
 
     test('Returns the age as twenty six years old after 120 months (10 years)', () => {
       expect(newAccount.age).toBe(26)
     })
 
     test('Returns the current date as ten years in the future after 120 months (10 years)', () => {
-      // Adding one month to dayjs object (29/01/2021) ends up with dayjs object (28/02/2021)
       const nextDate = dayjs().add(10, 'year').format('DD/MM/YYYY')
       expect(newAccount.date.format('DD/MM/YYYY')).toBe(nextDate)
     })
