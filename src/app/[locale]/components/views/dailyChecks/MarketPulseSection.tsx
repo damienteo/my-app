@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import { focusRing, surfaceCard } from '../../common/classes'
 import Sparkline from './Sparkline'
 import {
+  PRICE_PERIODS,
   chartDomain,
   formatChartDate,
   formatMoney,
@@ -47,14 +48,9 @@ const INITIAL_STATE: AssetStateMap = {
   bitcoin: { data: null, loading: true, error: null },
 }
 
-const MarketPulseSection = ({
-  period,
-  refreshKey = 0,
-}: {
-  period: PricePeriod
-  refreshKey?: number
-}) => {
+const MarketPulseSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   const t = useTranslations('DailyChecksPage')
+  const [period, setPeriod] = useState<PricePeriod>('1month')
   const [selectedId, setSelectedId] = useState<PriceSeriesId>('sp500')
   const [assets, setAssets] = useState<AssetStateMap>(INITIAL_STATE)
   const generationRef = useRef(0)
@@ -121,16 +117,38 @@ const MarketPulseSection = ({
 
   return (
     <section className="space-y-4">
-      <div className="flex items-end justify-between gap-4">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-lg font-semibold text-ink">
             {t('marketPulse.title')}
           </h2>
           <p className="text-xs text-muted">{t('marketPulse.subtitle')}</p>
         </div>
-        <span className="font-mono text-xs text-muted">
-          {t(`shortPeriods.${period}`)}
-        </span>
+
+        <div
+          className="inline-flex w-fit items-center rounded-lg bg-surface p-1 text-xs ring-1 ring-raised"
+          role="group"
+          aria-label={t('marketPulse.title')}
+        >
+          {PRICE_PERIODS.map((item) => {
+            const active = period === item
+            return (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setPeriod(item)}
+                aria-pressed={active}
+                className={`rounded-md px-3 py-1.5 font-medium transition ${focusRing} ${
+                  active
+                    ? 'bg-accent text-white shadow-sm'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                {t(`shortPeriods.${item}`)}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {/* 3-Up Asset Cards */}
