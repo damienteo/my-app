@@ -602,11 +602,6 @@
       "title": "Bitcoin Price",
       "loading": "Loading Bitcoin data...",
       "error": "Error loading Bitcoin data"
-    },
-    "ethereum": {
-      "title": "Ethereum Price",
-      "loading": "Loading Ethereum data...",
-      "error": "Error loading Ethereum data"
     }
   },
   "StocksWatchPage": {
