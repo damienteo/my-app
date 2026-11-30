@@ -21,9 +21,9 @@ import {
 } from './icons'
 import { usePrefersReducedMotion } from './usePrefersReducedMotion'
 
-const roundButton = `flex h-11 w-11 items-center justify-center rounded-full border border-zinc-600 bg-zinc-900/85 text-ink shadow-lg hover:border-zinc-400 hover:bg-zinc-800 ${focusRing}`
+const roundButton = `flex h-11 w-11 items-center justify-center rounded-full border border-raised bg-surface/90 text-ink shadow-lg transition hover:border-accent hover:bg-raised ${focusRing}`
 
-const closeButton = `flex h-11 w-11 items-center justify-center rounded-full border border-white bg-white text-zinc-950 shadow-lg hover:bg-zinc-200 ${focusRing}`
+const closeButton = `flex h-11 w-11 items-center justify-center rounded-full border border-ink bg-ink text-canvas shadow-lg transition hover:bg-gray-200 ${focusRing}`
 
 // The open clip is React state, not `?clip=`. The dialog only exists on
 // the client, and a query param would make the Back button close it
