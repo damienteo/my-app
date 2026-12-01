@@ -40,7 +40,7 @@ function computeSeriesDelta(points: readonly ChartPoint[]): number | null {
 function ForexSkeleton() {
   return (
     <section
-      className={`${surfaceCard} animate-pulse space-y-5 p-5`}
+      className={`${surfaceCard} animate-pulse space-y-5 p-5 motion-reduce:animate-none`}
       aria-busy="true"
     >
       <div className="flex items-center justify-between">

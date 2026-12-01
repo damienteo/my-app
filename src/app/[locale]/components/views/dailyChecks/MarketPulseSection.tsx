@@ -194,7 +194,7 @@ const MarketPulseSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
               </div>
 
               {state.loading && !data ? (
-                <div className="flex animate-pulse items-end justify-between gap-3 py-1">
+                <div className="flex animate-pulse items-end justify-between gap-3 py-1 motion-reduce:animate-none">
                   <div className="space-y-2">
                     <div className="h-6 w-24 rounded bg-raised" />
                     <div className="h-3 w-16 rounded bg-raised" />
@@ -253,7 +253,7 @@ const MarketPulseSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
         ) : null}
 
         {selectedAsset.loading && !selectedAsset.data ? (
-          <div className="animate-pulse space-y-4">
+          <div className="animate-pulse space-y-4 motion-reduce:animate-none">
             <div className="flex items-center justify-between">
               <div className="h-5 w-40 rounded bg-raised" />
               <div className="h-7 w-32 rounded bg-raised" />

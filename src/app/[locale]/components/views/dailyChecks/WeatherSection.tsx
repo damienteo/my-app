@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { focusRing, surfaceCard } from '../../common/classes'
 import WeatherIcon from './WeatherIcon'
 
@@ -41,7 +41,9 @@ function WeatherSkeleton() {
       className="grid grid-cols-1 gap-4 lg:grid-cols-12"
       aria-busy="true"
     >
-      <div className={`${surfaceCard} animate-pulse p-5 lg:col-span-5`}>
+      <div
+        className={`${surfaceCard} animate-pulse p-5 motion-reduce:animate-none lg:col-span-5`}
+      >
         <div className="h-3 w-28 rounded bg-raised" />
         <div className="mt-4 h-10 w-24 rounded bg-raised" />
         <div className="mt-2 h-3 w-32 rounded bg-raised" />
@@ -51,7 +53,9 @@ function WeatherSkeleton() {
           ))}
         </div>
       </div>
-      <div className={`${surfaceCard} animate-pulse p-5 lg:col-span-7`}>
+      <div
+        className={`${surfaceCard} animate-pulse p-5 motion-reduce:animate-none lg:col-span-7`}
+      >
         <div className="mb-4 flex items-center justify-between">
           <div className="h-4 w-32 rounded bg-raised" />
           <div className="h-7 w-24 rounded-lg bg-raised" />
@@ -68,6 +72,8 @@ function WeatherSkeleton() {
 
 const WeatherSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   const t = useTranslations('DailyChecksPage.weather')
+  const locale = useLocale()
+  const dateLocale = locale === 'jp' ? 'ja-JP' : 'en-US'
   const [weather, setWeather] = useState<WeatherData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -221,7 +227,7 @@ const WeatherSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
                 className="flex flex-col items-center gap-1.5 rounded-xl bg-raised/60 p-3 text-center ring-1 ring-raised"
               >
                 <span className="text-xs font-medium text-muted">
-                  {new Date(entry.date).toLocaleDateString('en-US', {
+                  {new Date(entry.date).toLocaleDateString(dateLocale, {
                     weekday: 'short',
                     day: 'numeric',
                   })}

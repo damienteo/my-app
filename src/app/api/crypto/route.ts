@@ -10,15 +10,20 @@ interface HistoricalDataPoint {
   value: number
 }
 
+interface CoinCapHistoryItem {
+  time: number
+  priceUsd: string
+}
+
 type CryptoId = 'bitcoin'
 type CoinCapId = 'bitcoin'
+type CryptoPeriod = '1week' | '1month' | '3months' | '6months' | '1year'
 
 // CoinGecko ID to CoinCap ID mapping
 const COINCAP_ID_MAP: Record<CryptoId, CoinCapId> = {
   bitcoin: 'bitcoin',
 }
 
-// Fetch crypto price from CoinGecko (no API key required)
 async function fetchCryptoFromCoinGecko(cryptoId: CryptoId): Promise<{
   price: number
   change: number
@@ -31,28 +36,25 @@ async function fetchCryptoFromCoinGecko(cryptoId: CryptoId): Promise<{
     })
 
     if (res.ok) {
-      const data = await res.json()
+      const data = (await res.json()) as Record<
+        string,
+        { usd?: number; usd_24h_change?: number }
+      >
       const crypto = data[cryptoId]
-      if (crypto && crypto.usd) {
+      if (crypto?.usd) {
         return {
           price: crypto.usd,
-          change: crypto.usd_24h_change || 0,
-          changePercent: crypto.usd_24h_change || 0,
+          change: crypto.usd_24h_change ?? 0,
+          changePercent: crypto.usd_24h_change ?? 0,
         }
       }
-    } else {
-      const errorText = await res.text().catch(() => res.statusText)
-      console.warn(
-        `CoinGecko error for ${cryptoId}: ${res.status} ${res.statusText} - ${errorText}`
-      )
     }
-  } catch (error) {
-    console.warn(`CoinGecko error for ${cryptoId}:`, error)
+  } catch {
+    // Fall through to CoinCap fallback
   }
   return null
 }
 
-// Fallback: CoinCap API (no API key required)
 async function fetchCryptoFromCoinCap(cryptoId: CryptoId): Promise<{
   price: number
   change: number
@@ -66,36 +68,31 @@ async function fetchCryptoFromCoinCap(cryptoId: CryptoId): Promise<{
     })
 
     if (res.ok) {
-      const data = await res.json()
+      const data = (await res.json()) as {
+        data?: { priceUsd?: string; changePercent24Hr?: string }
+      }
       const crypto = data.data
-      if (crypto && crypto.priceUsd) {
+      if (crypto?.priceUsd) {
         const price = parseFloat(crypto.priceUsd)
-        const change24h = parseFloat(crypto.changePercent24Hr || '0')
+        const change24h = parseFloat(crypto.changePercent24Hr ?? '0')
         return {
           price,
           change: (price * change24h) / 100,
           changePercent: change24h,
         }
       }
-    } else {
-      const errorText = await res.text().catch(() => res.statusText)
-      console.warn(
-        `CoinCap error for ${cryptoId}: ${res.status} ${res.statusText} - ${errorText}`
-      )
     }
-  } catch (error) {
-    console.warn(`CoinCap error for ${cryptoId}:`, error)
+  } catch {
+    // Return null so caller handles failure
   }
   return null
 }
 
-// Fetch historical data from CoinGecko
 async function fetchHistoricalFromCoinGecko(
   cryptoId: CryptoId,
-  period: '1week' | '1month' | '3months' | '6months' | '1year'
+  period: CryptoPeriod
 ): Promise<HistoricalDataPoint[]> {
   try {
-    // Map period to days
     const days =
       period === '1week'
         ? 7
@@ -113,29 +110,23 @@ async function fetchHistoricalFromCoinGecko(
     })
 
     if (res.ok) {
-      const data = await res.json()
-      if (data.prices && Array.isArray(data.prices)) {
-        return data.prices.map(([timestamp, price]: [number, number]) => ({
+      const data = (await res.json()) as { prices?: [number, number][] }
+      if (Array.isArray(data.prices)) {
+        return data.prices.map(([timestamp, price]) => ({
           date: new Date(timestamp).toISOString().split('T')[0],
           value: price,
         }))
       }
-    } else {
-      const errorText = await res.text().catch(() => res.statusText)
-      console.warn(
-        `CoinGecko historical error for ${cryptoId}: ${res.status} ${res.statusText} - ${errorText}`
-      )
     }
-  } catch (error) {
-    console.warn(`CoinGecko historical error for ${cryptoId}:`, error)
+  } catch {
+    // Fall through to CoinCap historical fallback
   }
   return []
 }
 
-// Fallback: CoinCap historical data
 async function fetchHistoricalFromCoinCap(
   cryptoId: CryptoId,
-  period: '1week' | '1month' | '3months' | '6months' | '1year'
+  period: CryptoPeriod
 ): Promise<HistoricalDataPoint[]> {
   try {
     const coinCapId = COINCAP_ID_MAP[cryptoId]
@@ -148,35 +139,25 @@ async function fetchHistoricalFromCoinCap(
     else if (period === '1year')
       startDate.setFullYear(startDate.getFullYear() - 1)
 
-    const startMs = startDate.getTime()
-    const endMs = endDate.getTime()
-
-    const url = `${COINCAP_BASE}/assets/${coinCapId}/history?interval=d1&start=${startMs}&end=${endMs}`
+    const url = `${COINCAP_BASE}/assets/${coinCapId}/history?interval=d1&start=${startDate.getTime()}&end=${endDate.getTime()}`
     const res = await fetch(url, {
       next: { revalidate: 3600 },
     })
 
     if (res.ok) {
-      const data = await res.json()
-      if (data.data && Array.isArray(data.data)) {
+      const data = (await res.json()) as { data?: CoinCapHistoryItem[] }
+      if (Array.isArray(data.data)) {
         return data.data
-          .map((item: any) => ({
+          .map((item) => ({
             date: new Date(item.time).toISOString().split('T')[0],
             value: parseFloat(item.priceUsd),
           }))
-          .filter((d: HistoricalDataPoint) => !isNaN(d.value) && d.value > 0)
-          .sort((a: HistoricalDataPoint, b: HistoricalDataPoint) =>
-            a.date.localeCompare(b.date)
-          )
+          .filter((d) => !isNaN(d.value) && d.value > 0)
+          .sort((a, b) => a.date.localeCompare(b.date))
       }
-    } else {
-      const errorText = await res.text().catch(() => res.statusText)
-      console.warn(
-        `CoinCap historical error for ${cryptoId}: ${res.status} ${res.statusText} - ${errorText}`
-      )
     }
-  } catch (error) {
-    console.warn(`CoinCap historical error for ${cryptoId}:`, error)
+  } catch {
+    // Return empty array when fallback fails
   }
   return []
 }
@@ -184,10 +165,8 @@ async function fetchHistoricalFromCoinCap(
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const crypto = (searchParams.get('crypto') || 'bitcoin') as CryptoId
-  const period = (searchParams.get('period') || '1month') as
-    '1week' | '1month' | '3months' | '6months' | '1year'
+  const period = (searchParams.get('period') || '1month') as CryptoPeriod
 
-  // Validate crypto parameter
   if (crypto !== 'bitcoin') {
     return NextResponse.json(
       { error: 'Invalid crypto parameter. Use "bitcoin"' },
@@ -196,12 +175,8 @@ export async function GET(request: Request) {
   }
 
   try {
-    // Try CoinGecko first (no API key required)
     let cryptoData = await fetchCryptoFromCoinGecko(crypto)
-
-    // Fallback to CoinCap if CoinGecko fails
     if (!cryptoData) {
-      console.log(`CoinGecko failed for ${crypto}, trying CoinCap fallback`)
       cryptoData = await fetchCryptoFromCoinCap(crypto)
     }
 
@@ -212,16 +187,11 @@ export async function GET(request: Request) {
       )
     }
 
-    // Fetch historical data
     let historical = await fetchHistoricalFromCoinGecko(crypto, period)
     if (historical.length === 0) {
-      console.log(
-        `CoinGecko historical failed for ${crypto}, trying CoinCap fallback`
-      )
       historical = await fetchHistoricalFromCoinCap(crypto, period)
     }
 
-    // Calculate change based on period (compare current to first historical data point)
     let change = cryptoData.change
     let changePercent = cryptoData.changePercent
     if (historical.length > 0) {
@@ -229,9 +199,6 @@ export async function GET(request: Request) {
       change = cryptoData.price - firstPrice
       changePercent = firstPrice > 0 ? (change / firstPrice) * 100 : 0
     }
-
-    // Determine source
-    const source = 'CoinGecko / CoinCap'
 
     return NextResponse.json({
       current: {
@@ -242,10 +209,9 @@ export async function GET(request: Request) {
       historical,
       period,
       timestamp: new Date().toISOString(),
-      source,
+      source: 'CoinGecko / CoinCap',
     })
-  } catch (error: any) {
-    console.error(`Error fetching ${crypto} data:`, error)
+  } catch {
     return NextResponse.json(
       { error: `Failed to fetch ${crypto} data` },
       { status: 500 }
