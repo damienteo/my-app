@@ -3,23 +3,42 @@ import { NextResponse } from 'next/server'
 export const revalidate = 3600 // Revalidate every 1 hour
 
 const CURRENCYAPI_KEY = process.env.CURRENCYAPI_KEY
+const FRANKFURTER_BASE = 'https://api.frankfurter.app'
+const CACHE_TTL_MS = 60 * 60 * 1000
+const FETCH_TIMEOUT_MS = 5000
 
 interface HistoricalDataPoint {
   date: string
   value: number
 }
 
-async function fetchHistoricalRates(
-  period: string,
-  apiKey: string
-): Promise<{
+interface ForexHistorical {
   usdToSgd: HistoricalDataPoint[]
   sgdToJpy: HistoricalDataPoint[]
   usdToJpy: HistoricalDataPoint[]
-}> {
+}
+
+interface ForexPayload {
+  current: {
+    usdToSgd: number
+    sgdToJpy: number
+    usdToJpy: number
+  }
+  historical: ForexHistorical
+  dataAvailability: {
+    firstDate: string
+    lastDate: string
+    dataPoints: number
+    requestedStart: string
+    requestedEnd: string
+    note: string
+  }
+}
+
+const forexCache = new Map<string, { expiresAt: number; data: ForexPayload }>()
+
+function computeDateRange(period: string): { start: string; end: string } {
   const endDate = new Date()
-  // Set to end of day to include today
-  endDate.setHours(23, 59, 59, 999)
   const startDate = new Date()
 
   if (period === '1week') {
@@ -28,195 +47,214 @@ async function fetchHistoricalRates(
     startDate.setMonth(startDate.getMonth() - 1)
   } else if (period === '3months') {
     startDate.setMonth(startDate.getMonth() - 3)
-    startDate.setHours(0, 0, 0, 0)
-  } else {
-    startDate.setHours(0, 0, 0, 0)
   }
 
-  // CurrencyAPI historical endpoint
-  // We'll fetch data for each day in the range
+  return {
+    start: startDate.toISOString().split('T')[0],
+    end: endDate.toISOString().split('T')[0],
+  }
+}
+
+/** Single-request historical series from Frankfurter (free, no key required). */
+async function fetchHistoricalFromFrankfurter(
+  start: string,
+  end: string
+): Promise<ForexHistorical | null> {
+  try {
+    const url = `${FRANKFURTER_BASE}/${start}..${end}?from=USD&to=SGD,JPY`
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      next: { revalidate: 3600 },
+    })
+    if (!res.ok) return null
+
+    const body = (await res.json()) as {
+      rates?: Record<string, { SGD?: number; JPY?: number }>
+    }
+    if (!body.rates) return null
+
+    const historical: ForexHistorical = {
+      usdToSgd: [],
+      sgdToJpy: [],
+      usdToJpy: [],
+    }
+
+    for (const [date, dayRates] of Object.entries(body.rates)) {
+      const usdToSgd = dayRates?.SGD ?? 0
+      const usdToJpy = dayRates?.JPY ?? 0
+      if (usdToSgd > 0 && usdToJpy > 0) {
+        historical.usdToSgd.push({ date, value: usdToSgd })
+        historical.usdToJpy.push({ date, value: usdToJpy })
+        historical.sgdToJpy.push({ date, value: usdToJpy / usdToSgd })
+      }
+    }
+
+    historical.usdToSgd.sort((a, b) => a.date.localeCompare(b.date))
+    historical.sgdToJpy.sort((a, b) => a.date.localeCompare(b.date))
+    historical.usdToJpy.sort((a, b) => a.date.localeCompare(b.date))
+
+    return historical.usdToSgd.length > 0 ? historical : null
+  } catch {
+    return null
+  }
+}
+
+async function fetchCurrentRates(): Promise<{
+  usdToSgd: number
+  usdToJpy: number
+  sgdToJpy: number
+}> {
+  try {
+    const res = await fetch('https://api.exchangerate-api.com/v4/latest/USD', {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      next: { revalidate: 3600 },
+    })
+    if (res.ok) {
+      const data = (await res.json()) as {
+        rates?: { SGD?: number; JPY?: number }
+      }
+      const usdToSgd = data.rates?.SGD ?? 0
+      const usdToJpy = data.rates?.JPY ?? 0
+      if (usdToSgd > 0 && usdToJpy > 0) {
+        return { usdToSgd, usdToJpy, sgdToJpy: usdToJpy / usdToSgd }
+      }
+    }
+  } catch {
+    // Fall through to Frankfurter latest
+  }
+
+  const fallback = await fetch(
+    `${FRANKFURTER_BASE}/latest?from=USD&to=SGD,JPY`,
+    {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      next: { revalidate: 3600 },
+    }
+  )
+  if (!fallback.ok) {
+    throw new Error('Failed to fetch current rates')
+  }
+  const data = (await fallback.json()) as {
+    rates?: { SGD?: number; JPY?: number }
+  }
+  const usdToSgd = data.rates?.SGD ?? 0
+  const usdToJpy = data.rates?.JPY ?? 0
+  if (usdToSgd <= 0 || usdToJpy <= 0) {
+    throw new Error('Invalid forex rate payload')
+  }
+  return { usdToSgd, usdToJpy, sgdToJpy: usdToJpy / usdToSgd }
+}
+
+async function fetchHistoricalFromCurrencyApi(
+  period: string,
+  apiKey: string
+): Promise<ForexHistorical> {
+  const { start, end } = computeDateRange(period)
   const dates: string[] = []
-  const currentDate = new Date(startDate)
+  const cursor = new Date(start)
+  const endObj = new Date(end)
 
-  while (currentDate <= endDate) {
-    dates.push(currentDate.toISOString().split('T')[0])
-    currentDate.setDate(currentDate.getDate() + 1)
+  while (cursor <= endObj) {
+    dates.push(cursor.toISOString().split('T')[0])
+    cursor.setDate(cursor.getDate() + 1)
   }
 
-  // For free tier, limit to reasonable number of requests
-  // Sample dates strategically to stay within API limits
-  // IMPORTANT: Fetch from most recent dates backwards to prioritize recent data
-  let sampledDates = dates
-  if (period === '3months') {
-    // For 3 months, sample every 2 days to get ~45 data points
-    sampledDates = dates.filter((_, index) => index % 2 === 0)
-  } else if (period === '1month') {
-    // For 1 month, sample every other day to get ~15 data points
-    sampledDates = dates.filter((_, index) => index % 2 === 0)
-  }
-  // For 1 week, use all dates (7 data points)
+  const sampled =
+    period === '1week'
+      ? dates.reverse()
+      : dates.filter((_, idx) => idx % 2 === 0).reverse()
 
-  // Reverse the array to fetch from most recent dates first
-  // This ensures we get the most current data available
-  sampledDates = sampledDates.reverse()
-
-  const historicalData: {
-    usdToSgd: HistoricalDataPoint[]
-    sgdToJpy: HistoricalDataPoint[]
-    usdToJpy: HistoricalDataPoint[]
-  } = {
+  const historical: ForexHistorical = {
     usdToSgd: [],
     sgdToJpy: [],
     usdToJpy: [],
   }
 
-  // Fetch historical data for each date
-  // Note: CurrencyAPI free tier has 300 requests/month, so we'll fetch strategically
-  // Also note: CurrencyAPI free tier may have limited historical data availability
-  for (const date of sampledDates) {
+  for (const date of sampled) {
     try {
       const url = `https://api.currencyapi.com/v3/historical?apikey=${apiKey}&base_currency=USD&date=${date}&currencies=SGD,JPY`
-      const response = await fetch(url, { next: { revalidate: 3600 } })
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        next: { revalidate: 3600 },
+      })
 
       if (response.ok) {
-        const data = await response.json()
-        const usdToSgd = data.data?.SGD?.value || 0
-        const usdToJpy = data.data?.JPY?.value || 0
-        const sgdToJpy = usdToSgd > 0 ? usdToJpy / usdToSgd : 0
-
-        // Only add if we got valid data
+        const data = (await response.json()) as {
+          data?: { SGD?: { value?: number }; JPY?: { value?: number } }
+        }
+        const usdToSgd = data.data?.SGD?.value ?? 0
+        const usdToJpy = data.data?.JPY?.value ?? 0
         if (usdToSgd > 0 && usdToJpy > 0) {
-          historicalData.usdToSgd.push({ date, value: usdToSgd })
-          historicalData.usdToJpy.push({ date, value: usdToJpy })
-          historicalData.sgdToJpy.push({ date, value: sgdToJpy })
+          historical.usdToSgd.push({ date, value: usdToSgd })
+          historical.usdToJpy.push({ date, value: usdToJpy })
+          historical.sgdToJpy.push({ date, value: usdToJpy / usdToSgd })
         }
       } else if (response.status === 429) {
-        // Rate limit hit - break and return what we have
-        console.warn('CurrencyAPI rate limit reached, returning partial data')
         break
-      } else if (response.status === 422 || response.status === 400) {
-        // Invalid date or date out of range - skip this date
-        // CurrencyAPI free tier may have limited historical data
-        console.warn(
-          `CurrencyAPI: No data available for ${date} (status: ${response.status})`
-        )
-        continue
-      } else {
-        // Log other error statuses for debugging
-        const errorText = await response.text().catch(() => 'Unknown error')
-        console.warn(
-          `CurrencyAPI: Error for ${date} - Status: ${response.status}, Error: ${errorText}`
-        )
-        continue
       }
-
-      // Small delay to avoid rate limiting
-      await new Promise((resolve) => setTimeout(resolve, 100))
-    } catch (error) {
-      console.error(`Error fetching historical data for ${date}:`, error)
-      // Continue to next date even if one fails
+    } catch {
+      // Continue with partial results
     }
   }
 
-  // Sort by date to ensure chronological order
-  historicalData.usdToSgd.sort((a, b) => a.date.localeCompare(b.date))
-  historicalData.sgdToJpy.sort((a, b) => a.date.localeCompare(b.date))
-  historicalData.usdToJpy.sort((a, b) => a.date.localeCompare(b.date))
-
-  // Log data availability info
-  if (historicalData.usdToSgd.length > 0) {
-    const firstDate = historicalData.usdToSgd[0].date
-    const lastDate =
-      historicalData.usdToSgd[historicalData.usdToSgd.length - 1].date
-    const requestedStart = startDate.toISOString().split('T')[0]
-    const requestedEnd = endDate.toISOString().split('T')[0]
-    console.log(
-      `CurrencyAPI: Requested ${period} period (${requestedStart} to ${requestedEnd}), got ${historicalData.usdToSgd.length} data points from ${firstDate} to ${lastDate}`
-    )
-  } else {
-    const requestedStart = startDate.toISOString().split('T')[0]
-    const requestedEnd = endDate.toISOString().split('T')[0]
-    console.warn(
-      `CurrencyAPI: No historical data available for ${period} period (${requestedStart} to ${requestedEnd})`
-    )
-  }
-
-  return historicalData
+  historical.usdToSgd.sort((a, b) => a.date.localeCompare(b.date))
+  historical.sgdToJpy.sort((a, b) => a.date.localeCompare(b.date))
+  historical.usdToJpy.sort((a, b) => a.date.localeCompare(b.date))
+  return historical
 }
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const period = searchParams.get('period') || '1month'
 
+  const cached = forexCache.get(period)
+  if (cached && cached.expiresAt > Date.now()) {
+    return NextResponse.json(cached.data)
+  }
+
   try {
-    // Current rates - ExchangeRate-API (free, no key needed)
-    const currentUrl = 'https://api.exchangerate-api.com/v4/latest/USD'
-    const currentRes = await fetch(currentUrl, {
-      next: { revalidate: 3600 },
-    })
+    const { start, end } = computeDateRange(period)
+    const [current, frankfurterHistory] = await Promise.all([
+      fetchCurrentRates(),
+      fetchHistoricalFromFrankfurter(start, end),
+    ])
 
-    if (!currentRes.ok) {
-      throw new Error('Failed to fetch current rates')
+    let historical: ForexHistorical = frankfurterHistory ?? {
+      usdToSgd: [],
+      sgdToJpy: [],
+      usdToJpy: [],
     }
 
-    const currentData = await currentRes.json()
-
-    const usdToSgd = currentData.rates.SGD
-    const usdToJpy = currentData.rates.JPY
-    const sgdToJpy = usdToSgd > 0 ? usdToJpy / usdToSgd : 0
-
-    // Historical data - CurrencyAPI
-    let historical = {
-      usdToSgd: [] as HistoricalDataPoint[],
-      sgdToJpy: [] as HistoricalDataPoint[],
-      usdToJpy: [] as HistoricalDataPoint[],
+    if (historical.usdToSgd.length === 0 && CURRENCYAPI_KEY) {
+      historical = await fetchHistoricalFromCurrencyApi(period, CURRENCYAPI_KEY)
     }
 
-    if (CURRENCYAPI_KEY) {
-      try {
-        historical = await fetchHistoricalRates(period, CURRENCYAPI_KEY)
-      } catch (error) {
-        console.error('Error fetching historical forex data:', error)
-        // Continue without historical data if API fails
-      }
-    }
-
-    // Calculate requested date range for comparison
-    const requestedStartDate = new Date()
-    if (period === '1week') {
-      requestedStartDate.setDate(requestedStartDate.getDate() - 7)
-    } else if (period === '1month') {
-      requestedStartDate.setMonth(requestedStartDate.getMonth() - 1)
-    } else if (period === '3months') {
-      requestedStartDate.setMonth(requestedStartDate.getMonth() - 3)
-    }
-    const requestedStart = requestedStartDate.toISOString().split('T')[0]
-    const requestedEnd = new Date().toISOString().split('T')[0]
-
-    // Determine actual date range of historical data
     const firstDate = historical.usdToSgd[0]?.date || 'N/A'
     const lastDate =
       historical.usdToSgd[historical.usdToSgd.length - 1]?.date || 'N/A'
-    const dataPoints = historical.usdToSgd.length
 
-    return NextResponse.json({
-      current: {
-        usdToSgd,
-        sgdToJpy,
-        usdToJpy,
-      },
+    const payload: ForexPayload = {
+      current,
       historical,
       dataAvailability: {
         firstDate,
         lastDate,
-        dataPoints,
-        requestedStart,
-        requestedEnd,
-        note: 'CurrencyAPI free tier may have limited historical data availability. Data shown reflects what is available from the API.',
+        dataPoints: historical.usdToSgd.length,
+        requestedStart: start,
+        requestedEnd: end,
+        note: 'Historical rates are provided by Frankfurter (ECB) with CurrencyAPI fallback.',
       },
+    }
+
+    forexCache.set(period, {
+      expiresAt: Date.now() + CACHE_TTL_MS,
+      data: payload,
     })
-  } catch (error) {
-    console.error('Error fetching forex data:', error)
+
+    return NextResponse.json(payload)
+  } catch {
+    if (cached) {
+      return NextResponse.json(cached.data)
+    }
     return NextResponse.json(
       { error: 'Failed to fetch forex data' },
       { status: 500 }

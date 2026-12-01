@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import PageContainer from '../components/layout/PageContainer'
 import { focusRing } from '../components/common/classes'
@@ -15,9 +15,19 @@ function formatUpdatedTime(date: Date): string {
 const DailyChecksClient = () => {
   const t = useTranslations('DailyChecksPage')
   const [refreshKey, setRefreshKey] = useState(0)
-  const [lastUpdated, setLastUpdated] = useState(() =>
-    formatUpdatedTime(new Date())
-  )
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        setLastUpdated(formatUpdatedTime(new Date()))
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const handleRefresh = () => {
     setRefreshKey((k) => k + 1)
@@ -33,10 +43,14 @@ const DailyChecksClient = () => {
               <div className="mb-1 flex items-center gap-2 text-xs font-medium tracking-wider text-muted uppercase">
                 <span className="inline-block h-2 w-2 rounded-full bg-up" />
                 <span>{t('briefing')}</span>
-                <span>•</span>
-                <span className="font-mono normal-case">
-                  {t('updatedAt', { time: lastUpdated })}
-                </span>
+                {lastUpdated ? (
+                  <>
+                    <span>•</span>
+                    <span className="font-mono normal-case">
+                      {t('updatedAt', { time: lastUpdated })}
+                    </span>
+                  </>
+                ) : null}
               </div>
               <h1 className="text-3xl font-bold tracking-tight text-ink">
                 {t('title')}
