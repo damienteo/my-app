@@ -36,4 +36,3 @@ CPF-forecast TODOs:
 Other TODOs:
 
 - Add Blog component
-- Re-test default Turbopack `next build` on future Next.js upgrades (`globals.css` panic workaround uses `--webpack`)
