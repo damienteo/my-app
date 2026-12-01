@@ -527,9 +527,17 @@
       "subtitle": "Sign in with your Supabase author account to write and publish posts.",
       "email": "Email",
       "password": "Password",
-      "submit": "Sign In",
+      "submit": "Continue",
       "signingIn": "Signing in...",
-      "error": "Failed to sign in"
+      "error": "Failed to sign in",
+      "otpTitle": "Email Verification (2FA)",
+      "otpSubtitle": "Enter the 6-digit code sent to {email}.",
+      "otpLabel": "6-digit code",
+      "verifyOtp": "Verify & Sign In",
+      "verifyingOtp": "Verifying...",
+      "resendOtp": "Resend code",
+      "otpSent": "A new code has been sent to your email.",
+      "back": "Back"
     },
     "editor": {
       "title": "Blog Editor",

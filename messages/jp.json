@@ -527,9 +527,17 @@
       "subtitle": "記事の作成・公開を行うにはSupabaseアカウントでサインインしてください。",
       "email": "メールアドレス",
       "password": "パスワード",
-      "submit": "サインイン",
+      "submit": "次へ",
       "signingIn": "サインイン中...",
-      "error": "サインインに失敗しました"
+      "error": "サインインに失敗しました",
+      "otpTitle": "メール認証（2段階認証）",
+      "otpSubtitle": "{email} に送信された6桁のコードを入力してください。",
+      "otpLabel": "6桁のコード",
+      "verifyOtp": "認証してサインイン",
+      "verifyingOtp": "認証中...",
+      "resendOtp": "コードを再送信",
+      "otpSent": "新しいコードをメールで送信しました。",
+      "back": "戻る"
     },
     "editor": {
       "title": "ブログエディタ",

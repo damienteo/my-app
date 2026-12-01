@@ -71,8 +71,7 @@ const NavBar: React.FunctionComponent = () => {
     return (
       <Link
         key={url}
-        href={url}
-        as={url}
+        href={`/${locale}/${url}`}
         aria-current={active ? 'page' : undefined}
         onClick={() => setMenuOpen(false)}
         className={`rounded-sm py-1 text-sm ${focusRing} ${
