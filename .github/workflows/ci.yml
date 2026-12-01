@@ -26,4 +26,4 @@ jobs:
 
       - run: npx eslint 'src/**/*.{ts,tsx}' 'tests/**/*.{ts,tsx}' 'utils/**/*.{ts,tsx}'
 
-      - run: npx next build --webpack
+      - run: npm run build
