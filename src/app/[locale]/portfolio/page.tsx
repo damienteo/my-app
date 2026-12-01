@@ -48,10 +48,7 @@ const PortfolioPage: React.FunctionComponent = () => {
         {t('resume.end')}
       </Paragraph>
 
-      <ol
-        className="list-none space-y-8 p-0 md:border-l md:border-raised md:pl-8"
-        aria-label={t('timeline')}
-      >
+      <ol className="list-none space-y-8 p-0" aria-label={t('timeline')}>
         {portfolioProjects.map((project, index) => (
           <PortfolioEntry
             key={project.id}
@@ -76,13 +73,7 @@ function PortfolioEntry({
   const linkGroups = groupPortfolioLinks(project.links)
 
   return (
-    <li className="relative">
-      <span
-        className={`hidden md:block absolute -left-[39px] top-7 h-3 w-3 rounded-full ring-4 ring-canvas ${
-          priority ? 'bg-accent' : 'bg-gray-600'
-        }`}
-        aria-hidden="true"
-      />
+    <li>
       <article className={`${surfaceCard} p-4 sm:p-6`}>
         <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 md:gap-6">
           <div className="md:sticky md:top-20">
