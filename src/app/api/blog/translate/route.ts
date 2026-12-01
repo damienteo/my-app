@@ -54,19 +54,40 @@ export async function POST(request: Request) {
       `Content HTML:\n${body.content}`,
     ].join('\n')
 
-    const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
-    const response = await ai.models.generateContent({
-      model,
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-      },
-    })
+    const candidates = Array.from(
+      new Set(
+        [
+          process.env.GEMINI_MODEL,
+          'gemini-3.5-flash',
+          'gemini-3.8-flash',
+          'gemini-2.5-flash',
+        ].filter((m): m is string => Boolean(m))
+      )
+    )
 
-    const rawText = response.text?.trim()
+    let rawText: string | undefined
+    for (const model of candidates) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            responseMimeType: 'application/json',
+          },
+        })
+        const text = response.text?.trim()
+        if (text) {
+          rawText = text
+          break
+        }
+      } catch {
+        // Try next candidate model if current one is unavailable or overloaded
+      }
+    }
+
     if (!rawText) {
       return NextResponse.json(
-        { error: 'Empty response from Gemini' },
+        { error: 'Failed to translate post with Gemini' },
         { status: 502 }
       )
     }
