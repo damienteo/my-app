@@ -8,6 +8,60 @@ interface TranslateRequest {
   content?: string
 }
 
+const FALLBACK_MODELS = [
+  'gemini-3.8-flash',
+  'gemini-3.5-flash',
+  'gemini-2.5-flash',
+]
+const MODEL_CACHE_TTL_MS = 24 * 60 * 60 * 1000
+
+let cachedModels: { expiresAt: number; models: string[] } | null = null
+
+function parseFlashVersion(name: string): [number, number] | null {
+  const match = /^models\/gemini-(\d+)\.(\d+)-flash$/.exec(name)
+  if (!match) return null
+  return [Number(match[1]), Number(match[2])]
+}
+
+async function discoverFlashModels(ai: GoogleGenAI): Promise<string[]> {
+  if (cachedModels && cachedModels.expiresAt > Date.now()) {
+    return cachedModels.models
+  }
+
+  try {
+    const pager = await ai.models.list()
+    const found: Array<{ id: string; version: [number, number] }> = []
+
+    for await (const model of pager) {
+      if (!model.name) continue
+      const supportsGenerate =
+        model.supportedActions?.includes('generateContent') ?? true
+      if (!supportsGenerate) continue
+
+      const version = parseFlashVersion(model.name)
+      if (version) {
+        found.push({
+          id: model.name.replace(/^models\//, ''),
+          version,
+        })
+      }
+    }
+
+    if (found.length > 0) {
+      found.sort(
+        (a, b) => b.version[0] - a.version[0] || b.version[1] - a.version[1]
+      )
+      const models = found.map((m) => m.id)
+      cachedModels = { expiresAt: Date.now() + MODEL_CACHE_TTL_MS, models }
+      return models
+    }
+  } catch {
+    // Fall back to static list if models.list() fails
+  }
+
+  return FALLBACK_MODELS
+}
+
 export async function POST(request: Request) {
   const supabase = await createSupabaseServerClient()
   if (!supabase) {
@@ -54,14 +108,12 @@ export async function POST(request: Request) {
       `Content HTML:\n${body.content}`,
     ].join('\n')
 
+    const discovered = await discoverFlashModels(ai)
     const candidates = Array.from(
       new Set(
-        [
-          process.env.GEMINI_MODEL,
-          'gemini-3.8-flash',
-          'gemini-3.5-flash',
-          'gemini-2.5-flash',
-        ].filter((m): m is string => Boolean(m))
+        [process.env.GEMINI_MODEL, ...discovered, ...FALLBACK_MODELS].filter(
+          (m): m is string => Boolean(m)
+        )
       )
     )
 
