@@ -42,8 +42,8 @@ const BlogListClient: React.FC<BlogListClientProps> = ({
 
   return (
     <div className="space-y-6">
-      <header className="relative overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_top_left,rgba(23,97,255,0.14),transparent_60%)] pb-4 pt-1">
-        <div className="flex flex-col justify-between gap-4 border-b border-raised pb-4 sm:flex-row sm:items-end">
+      <header className="relative overflow-hidden rounded-2xl border border-raised bg-[radial-gradient(ellipse_at_top_left,rgba(23,97,255,0.14),transparent_60%)] px-5 py-5 sm:px-6">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-3xl font-bold tracking-tight text-ink">
               {title}
@@ -52,7 +52,7 @@ const BlogListClient: React.FC<BlogListClientProps> = ({
           </div>
           <Link
             href="/blog/editor"
-            className={`inline-flex w-fit items-center rounded-lg bg-surface px-3.5 py-2 text-xs font-medium text-ink ring-1 ring-raised transition hover:ring-accent ${focusRing}`}
+            className={`inline-flex w-fit shrink-0 items-center rounded-lg bg-surface px-3.5 py-2 text-xs font-medium text-ink ring-1 ring-raised transition hover:ring-accent ${focusRing}`}
           >
             {t('writePost')}
           </Link>
