@@ -32,7 +32,3 @@ Testing is done with Jest.
 CPF-forecast TODOs:
 
 - Add tests for FE (Cypress or Playwright) — KIV (lowest priority)
-
-Other TODOs:
-
-- Add Blog component

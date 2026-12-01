@@ -15,6 +15,10 @@
       "title": "ポートフォリオ",
       "description": "2018年から2025年までのダミアン・テオの事例紹介です。益子焼、ハッカソン、サイドプロジェクトを含みます。"
     },
+    "blog": {
+      "title": "ブログ",
+      "description": "ソフトウェア開発、AI、東京での暮らしについての記事とメモ。"
+    },
     "dailyChecks": {
       "title": "日次チェック",
       "description": "新宿の天気、為替、金、S&P 500、ビットコイン、イーサリアム。"
@@ -39,6 +43,7 @@
     "title": "ダミアン・テオのサイト",
     "about": "アバウト",
     "portfolio": "ポートフォリオ",
+    "blog": "ブログ",
     "cpf forecast": "CPF予測",
     "daily checks": "日次チェック",
     "animals": "動物たち"
@@ -504,6 +509,54 @@
       "title": "ビットコイン価格",
       "loading": "ビットコインデータを読み込み中...",
       "error": "ビットコインデータの読み込みエラー"
+    }
+  },
+  "BlogPage": {
+    "title": "ブログ",
+    "subtitle": "エンジニアリングやAI、ものづくりについてのメモ。",
+    "writePost": "記事を書く・管理",
+    "allTags": "すべて",
+    "empty": "公開された記事はまだありません。",
+    "notConfigured": "ブログのストレージがまだ設定されていません。",
+    "readMore": "記事を読む",
+    "readingTime": "約{minutes}分",
+    "backToBlog": "ブログ一覧に戻る",
+    "jpFallbackNotice": "この記事の日本語訳はまだありません。英語版を表示しています。",
+    "login": {
+      "title": "著者サインイン",
+      "subtitle": "記事の作成・公開を行うにはSupabaseアカウントでサインインしてください。",
+      "email": "メールアドレス",
+      "password": "パスワード",
+      "submit": "サインイン",
+      "signingIn": "サインイン中...",
+      "error": "サインインに失敗しました"
+    },
+    "editor": {
+      "title": "ブログエディタ",
+      "newPost": "新規記事",
+      "signOut": "サインアウト",
+      "yourPosts": "記事一覧",
+      "noPosts": "まだ記事がありません。最初の記事を作成しましょう。",
+      "draft": "下書き",
+      "published": "公開済み",
+      "tabEn": "英語",
+      "tabJp": "日本語",
+      "titleLabel": "タイトル",
+      "slugLabel": "URLスラッグ",
+      "excerptLabel": "概要",
+      "tagsLabel": "タグ（カンマ区切り）",
+      "coverLabel": "カバー画像",
+      "uploadCover": "カバー画像をアップロード",
+      "uploadInline": "画像を挿入",
+      "uploading": "アップロード中...",
+      "translateBtn": "日本語に翻訳（Gemini）",
+      "translating": "翻訳中...",
+      "saveDraft": "下書き保存",
+      "publish": "公開する",
+      "saving": "保存中...",
+      "delete": "削除",
+      "saved": "記事を保存しました。",
+      "translated": "日本語訳を生成しました。内容を確認して保存してください。"
     }
   }
 }

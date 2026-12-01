@@ -15,6 +15,10 @@
       "title": "Portfolio",
       "description": "A 2018–2025 case-study timeline of Damien Teo's work, including Mashiko Pottery, hackathons, and side projects."
     },
+    "blog": {
+      "title": "Blog",
+      "description": "Articles and notes on software engineering, AI, and life in Tokyo."
+    },
     "dailyChecks": {
       "title": "Daily Checks",
       "description": "Shinjuku weather, forex, gold, S&P 500, Bitcoin, and Ethereum."
@@ -39,6 +43,7 @@
     "title": "Damien Teo's Site",
     "about": "about",
     "portfolio": "portfolio",
+    "blog": "blog",
     "cpf forecast": "cpf forecast",
     "daily checks": "daily checks",
     "animals": "animals"
@@ -504,6 +509,54 @@
       "title": "Bitcoin Price",
       "loading": "Loading Bitcoin data...",
       "error": "Error loading Bitcoin data"
+    }
+  },
+  "BlogPage": {
+    "title": "Blog",
+    "subtitle": "Notes on engineering, AI, and building things.",
+    "writePost": "Write / Manage",
+    "allTags": "All",
+    "empty": "No published posts yet.",
+    "notConfigured": "Blog storage is not configured yet.",
+    "readMore": "Read article",
+    "readingTime": "{minutes} min read",
+    "backToBlog": "Back to blog",
+    "jpFallbackNotice": "This post is not yet translated into Japanese. Showing the English version.",
+    "login": {
+      "title": "Author Sign In",
+      "subtitle": "Sign in with your Supabase author account to write and publish posts.",
+      "email": "Email",
+      "password": "Password",
+      "submit": "Sign In",
+      "signingIn": "Signing in...",
+      "error": "Failed to sign in"
+    },
+    "editor": {
+      "title": "Blog Editor",
+      "newPost": "New Post",
+      "signOut": "Sign Out",
+      "yourPosts": "Your Posts",
+      "noPosts": "No posts yet. Create your first post.",
+      "draft": "Draft",
+      "published": "Published",
+      "tabEn": "English",
+      "tabJp": "Japanese",
+      "titleLabel": "Title",
+      "slugLabel": "URL Slug",
+      "excerptLabel": "Excerpt",
+      "tagsLabel": "Tags (comma-separated)",
+      "coverLabel": "Cover Image",
+      "uploadCover": "Upload Cover",
+      "uploadInline": "Insert Image",
+      "uploading": "Uploading...",
+      "translateBtn": "Translate to Japanese (Gemini)",
+      "translating": "Translating...",
+      "saveDraft": "Save Draft",
+      "publish": "Publish",
+      "saving": "Saving...",
+      "delete": "Delete",
+      "saved": "Post saved.",
+      "translated": "Japanese translation generated. Review and save when ready."
     }
   }
 }
