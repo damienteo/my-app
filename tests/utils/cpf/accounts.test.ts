@@ -110,5 +110,23 @@ describe('Accounts', () => {
     expect(specialAccountOnly.specialAccount).toBe(3000 + 3000)
   })
 
-  //   TODO: Write more tests for accrue interest for the various accounts
+  test('accrueMonthlyInterest accrues OA, SA, and MA interest below 55', () => {
+    const accounts = new Accounts(10000, 10000, false, 10000)
+    accounts.accrueMonthlyInterest(false)
+
+    expect(accounts.accruedOrdinaryInterest).toBeGreaterThan(0)
+    expect(accounts.accruedSpecialInterest).toBeGreaterThan(0)
+    expect(accounts.accruedMediSaveInterest).toBeGreaterThan(0)
+    expect(accounts.accruedRetirementInterest).toBe(0)
+  })
+
+  test('accrueMonthlyInterest accrues OA, RA, and MA interest at 55 and above', () => {
+    const accounts = new Accounts(10000, 0, false, 10000)
+    accounts.retirementAccount = 20000
+    accounts.accrueMonthlyInterest(true)
+
+    expect(accounts.accruedOrdinaryInterest).toBeGreaterThan(0)
+    expect(accounts.accruedRetirementInterest).toBeGreaterThan(0)
+    expect(accounts.accruedMediSaveInterest).toBeGreaterThan(0)
+  })
 })
