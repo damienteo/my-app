@@ -72,7 +72,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = (props) => {
     void Promise.resolve().then(() => {
       if (cancelled) return
       try {
-        const raw = window.localStorage.getItem(CPF_STORAGE_KEY)
+        const raw = window.sessionStorage.getItem(CPF_STORAGE_KEY)
         if (raw) {
           const parsed = JSON.parse(raw) as {
             values?: Record<string, unknown>
@@ -111,7 +111,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = (props) => {
           }
         }
       } catch {
-        // Ignore invalid or inaccessible localStorage
+        // Ignore invalid or inaccessible sessionStorage
       } finally {
         hasLoadedStorage.current = true
       }
@@ -125,7 +125,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = (props) => {
   useEffect(() => {
     if (!hasLoadedStorage.current) return
     try {
-      window.localStorage.setItem(
+      window.sessionStorage.setItem(
         CPF_STORAGE_KEY,
         JSON.stringify({
           values,
