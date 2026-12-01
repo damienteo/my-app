@@ -14,6 +14,7 @@ const FALLBACK_MODELS = [
   'gemini-2.5-flash',
 ]
 const MODEL_CACHE_TTL_MS = 24 * 60 * 60 * 1000
+const MODEL_TIMEOUT_MS = 20_000
 
 let cachedModels: { expiresAt: number; models: string[] } | null = null
 
@@ -125,6 +126,7 @@ export async function POST(request: Request) {
           contents: prompt,
           config: {
             responseMimeType: 'application/json',
+            abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
           },
         })
         const text = response.text?.trim()
