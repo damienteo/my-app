@@ -1,6 +1,6 @@
 import {
   estimateReadingTime,
-  extractBlogImagePaths,
+  extractCloudinaryPublicIds,
   resolveLocalizedPost,
   slugify,
 } from '../../src/lib/blog/utils'
@@ -63,29 +63,28 @@ describe('resolveLocalizedPost', () => {
   })
 })
 
-describe('extractBlogImagePaths', () => {
-  it('extracts deduplicated blog-images storage paths from cover and HTML bodies', () => {
+describe('extractCloudinaryPublicIds', () => {
+  it('extracts deduplicated Cloudinary public IDs scoped to the user prefix', () => {
     const cover =
-      'https://proj.supabase.co/storage/v1/object/public/blog-images/user-1/123-cover.webp'
+      'https://res.cloudinary.com/demo/image/upload/v1796101604/portfolio-blog/user-1/cover.webp'
     const inline =
-      'https://proj.supabase.co/storage/v1/object/public/blog-images/user-1/456-inline.webp'
+      'https://res.cloudinary.com/demo/image/upload/f_auto,q_auto/v1796101605/portfolio-blog/user-1/inline.webp'
+    const otherUser =
+      'https://res.cloudinary.com/demo/image/upload/v1796101605/portfolio-blog/user-2/other.webp'
 
     expect(
-      extractBlogImagePaths({
-        cover_image_url: cover,
-        content_en: `<p>Hi</p><img src="${inline}" alt="" /><img src="https://example.com/other.png" />`,
-        content_jp: `<p>こんにちは</p><img src="${inline}" alt="" />`,
-      })
-    ).toEqual(['user-1/123-cover.webp', 'user-1/456-inline.webp'])
+      extractCloudinaryPublicIds(
+        [
+          cover,
+          `<p>Hi</p><img src="${inline}" alt="" /><img src="${otherUser}" />`,
+          `<p>こんにちは</p><img src="${inline}" alt="" />`,
+        ],
+        'portfolio-blog/user-1/'
+      )
+    ).toEqual(['portfolio-blog/user-1/cover', 'portfolio-blog/user-1/inline'])
   })
 
-  it('returns an empty array when no storage URLs are present', () => {
-    expect(
-      extractBlogImagePaths({
-        cover_image_url: null,
-        content_en: '<p>No images</p>',
-        content_jp: null,
-      })
-    ).toEqual([])
+  it('returns an empty array when no Cloudinary URLs match', () => {
+    expect(extractCloudinaryPublicIds([null, '<p>No images</p>'])).toEqual([])
   })
 })

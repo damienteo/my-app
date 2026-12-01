@@ -5,11 +5,7 @@ import { useTranslations } from 'next-intl'
 import { useRouter } from '@/src/i18n/navigation'
 import { createSupabaseBrowserClient } from '@/src/lib/supabase/client'
 import type { BlogPost, BlogStatus } from '@/src/lib/blog/types'
-import {
-  estimateReadingTime,
-  extractBlogImagePaths,
-  slugify,
-} from '@/src/lib/blog/utils'
+import { estimateReadingTime, slugify } from '@/src/lib/blog/utils'
 import {
   blueButton,
   focusRing,
@@ -137,23 +133,24 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
     setErrorMessage(null)
     try {
       const processedFile = await compressImageForUpload(file)
-      const supabase = createSupabaseBrowserClient()
-      const cleanName = processedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')
-      const path = `${userId}/${Date.now()}-${cleanName}`
-      const { error } = await supabase.storage
-        .from('blog-images')
-        .upload(path, processedFile, {
-          contentType: processedFile.type || undefined,
-          upsert: true,
-        })
+      const formData = new FormData()
+      formData.append('file', processedFile)
 
-      if (error) {
-        setErrorMessage(error.message)
+      const res = await fetch('/api/blog/upload', {
+        method: 'POST',
+        body: formData,
+      })
+      const data = (await res.json().catch(() => null)) as {
+        url?: string
+        error?: string
+      } | null
+
+      if (!res.ok || !data?.url) {
+        setErrorMessage(data?.error ?? 'Upload failed')
         return null
       }
 
-      const { data } = supabase.storage.from('blog-images').getPublicUrl(path)
-      return data.publicUrl
+      return data.url
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Upload failed')
       return null
@@ -293,9 +290,17 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
       setErrorMessage(error.message)
       return
     }
-    const imagePaths = extractBlogImagePaths(post)
-    if (imagePaths.length > 0) {
-      await supabase.storage.from('blog-images').remove(imagePaths)
+    const sources = [
+      post.cover_image_url,
+      post.content_en,
+      post.content_jp,
+    ].filter(Boolean)
+    if (sources.length > 0) {
+      await fetch('/api/blog/upload', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sources }),
+      }).catch(() => null)
     }
     setPosts((prev) => prev.filter((p) => p.id !== post.id))
     if (editingId === post.id) {

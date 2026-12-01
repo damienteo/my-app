@@ -54,31 +54,35 @@ export function resolveLocalizedPost(
   }
 }
 
-const BLOG_IMAGES_PATH_REGEX =
-  /\/storage\/v1\/object\/public\/blog-images\/([^\s"'<>?#]+)/g
+const CLOUDINARY_PUBLIC_ID_REGEX =
+  /https?:\/\/res\.cloudinary\.com\/[^/\s"'<>]+\/image\/upload\/(?:[^/\s"'<>]+\/)*?(portfolio-blog\/[^\s"'<>?#]+?)(?:\.[a-zA-Z0-9]+)?(?=[\s"'<>?#]|$)/g
 
 /**
- * Extract deduplicated `blog-images` Storage object paths referenced by a post's
- * cover image or inline HTML content.
+ * Extract deduplicated Cloudinary public IDs (`portfolio-blog/...`) from post
+ * cover URLs and HTML content, optionally scoped to a folder prefix.
  */
-export function extractBlogImagePaths(
-  post: Pick<BlogPost, 'cover_image_url' | 'content_en' | 'content_jp'>
+export function extractCloudinaryPublicIds(
+  sources: Array<string | null | undefined>,
+  requiredPrefix = 'portfolio-blog/'
 ): string[] {
-  const paths = new Set<string>()
-  const sources = [post.cover_image_url, post.content_en, post.content_jp]
+  const ids = new Set<string>()
 
   for (const source of sources) {
     if (!source) continue
-    for (const match of source.matchAll(BLOG_IMAGES_PATH_REGEX)) {
-      const rawPath = match[1]
-      if (!rawPath) continue
+    for (const match of source.matchAll(CLOUDINARY_PUBLIC_ID_REGEX)) {
+      const rawId = match[1]
+      if (!rawId) continue
+      let decoded = rawId
       try {
-        paths.add(decodeURIComponent(rawPath))
+        decoded = decodeURIComponent(rawId)
       } catch {
-        paths.add(rawPath)
+        // Keep raw value if percent-decoding fails
+      }
+      if (decoded.startsWith(requiredPrefix)) {
+        ids.add(decoded)
       }
     }
   }
 
-  return Array.from(paths)
+  return Array.from(ids)
 }
