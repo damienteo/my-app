@@ -54,8 +54,9 @@ export async function POST(request: Request) {
       `Content HTML:\n${body.content}`,
     ].join('\n')
 
+    const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash'
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model,
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
