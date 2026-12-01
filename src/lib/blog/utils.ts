@@ -53,3 +53,32 @@ export function resolveLocalizedPost(
     isFallback: locale === 'jp',
   }
 }
+
+const BLOG_IMAGES_PATH_REGEX =
+  /\/storage\/v1\/object\/public\/blog-images\/([^\s"'<>?#]+)/g
+
+/**
+ * Extract deduplicated `blog-images` Storage object paths referenced by a post's
+ * cover image or inline HTML content.
+ */
+export function extractBlogImagePaths(
+  post: Pick<BlogPost, 'cover_image_url' | 'content_en' | 'content_jp'>
+): string[] {
+  const paths = new Set<string>()
+  const sources = [post.cover_image_url, post.content_en, post.content_jp]
+
+  for (const source of sources) {
+    if (!source) continue
+    for (const match of source.matchAll(BLOG_IMAGES_PATH_REGEX)) {
+      const rawPath = match[1]
+      if (!rawPath) continue
+      try {
+        paths.add(decodeURIComponent(rawPath))
+      } catch {
+        paths.add(rawPath)
+      }
+    }
+  }
+
+  return Array.from(paths)
+}

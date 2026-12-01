@@ -5,7 +5,11 @@ import { useTranslations } from 'next-intl'
 import { useRouter } from '@/src/i18n/navigation'
 import { createSupabaseBrowserClient } from '@/src/lib/supabase/client'
 import type { BlogPost, BlogStatus } from '@/src/lib/blog/types'
-import { estimateReadingTime, slugify } from '@/src/lib/blog/utils'
+import {
+  estimateReadingTime,
+  extractBlogImagePaths,
+  slugify,
+} from '@/src/lib/blog/utils'
 import {
   blueButton,
   focusRing,
@@ -17,6 +21,54 @@ interface BlogEditorClientProps {
   userId: string
   userEmail: string
   initialPosts: BlogPost[]
+}
+
+const MAX_IMAGE_WIDTH = 1600
+const IMAGE_WEBP_QUALITY = 0.82
+
+/**
+ * Resize oversized raster images to MAX_IMAGE_WIDTH and re-encode as WebP
+ * client-side before uploading to Supabase Storage.
+ */
+async function compressImageForUpload(file: File): Promise<File> {
+  if (
+    !file.type.startsWith('image/') ||
+    file.type === 'image/svg+xml' ||
+    file.type === 'image/gif'
+  ) {
+    return file
+  }
+
+  let bitmap: ImageBitmap | null = null
+  try {
+    bitmap = await createImageBitmap(file)
+    const scale =
+      bitmap.width > MAX_IMAGE_WIDTH ? MAX_IMAGE_WIDTH / bitmap.width : 1
+    const width = Math.max(1, Math.round(bitmap.width * scale))
+    const height = Math.max(1, Math.round(bitmap.height * scale))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return file
+
+    ctx.drawImage(bitmap, 0, 0, width, height)
+
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(resolve, 'image/webp', IMAGE_WEBP_QUALITY)
+    })
+    if (!blob || (scale === 1 && blob.size >= file.size)) {
+      return file
+    }
+
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'image'
+    return new File([blob], `${baseName}.webp`, { type: 'image/webp' })
+  } catch {
+    return file
+  } finally {
+    bitmap?.close()
+  }
 }
 
 const inputStyle = `w-full rounded-lg border border-raised bg-canvas px-3 py-2 text-sm text-ink ${focusRing}`
@@ -84,12 +136,16 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
   const uploadImage = async (file: File): Promise<string | null> => {
     setErrorMessage(null)
     try {
+      const processedFile = await compressImageForUpload(file)
       const supabase = createSupabaseBrowserClient()
-      const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
+      const cleanName = processedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')
       const path = `${userId}/${Date.now()}-${cleanName}`
       const { error } = await supabase.storage
         .from('blog-images')
-        .upload(path, file, { upsert: true })
+        .upload(path, processedFile, {
+          contentType: processedFile.type || undefined,
+          upsert: true,
+        })
 
       if (error) {
         setErrorMessage(error.message)
@@ -226,16 +282,23 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
     }
   }
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (post: BlogPost) => {
     setErrorMessage(null)
     const supabase = createSupabaseBrowserClient()
-    const { error } = await supabase.from('blog_posts').delete().eq('id', id)
+    const { error } = await supabase
+      .from('blog_posts')
+      .delete()
+      .eq('id', post.id)
     if (error) {
       setErrorMessage(error.message)
       return
     }
-    setPosts((prev) => prev.filter((p) => p.id !== id))
-    if (editingId === id) {
+    const imagePaths = extractBlogImagePaths(post)
+    if (imagePaths.length > 0) {
+      await supabase.storage.from('blog-images').remove(imagePaths)
+    }
+    setPosts((prev) => prev.filter((p) => p.id !== post.id))
+    if (editingId === post.id) {
       resetForm()
     }
     router.refresh()
@@ -313,7 +376,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      void handleDelete(post.id)
+                      void handleDelete(post)
                     }}
                     className={`shrink-0 rounded px-2 py-1 text-xs text-down hover:bg-raised ${focusRing}`}
                   >
