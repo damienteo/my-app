@@ -242,7 +242,6 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
   }
 
   const handleSignOut = async () => {
-    await fetch('/api/blog/2fa', { method: 'DELETE' }).catch(() => null)
     const supabase = createSupabaseBrowserClient()
     await supabase.auth.signOut()
     router.push('/blog')

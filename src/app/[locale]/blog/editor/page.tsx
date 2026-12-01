@@ -1,8 +1,6 @@
 import React from 'react'
-import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createSupabaseServerClient } from '@/src/lib/supabase/server'
-import { BLOG_2FA_COOKIE } from '@/src/app/api/blog/2fa/route'
 import type { BlogPost } from '@/src/lib/blog/types'
 import PageContainer from '../../components/layout/PageContainer'
 import BlogEditorClient from './BlogEditorClient'
@@ -24,10 +22,10 @@ export default async function BlogEditorPage({
     data: { user },
   } = await supabase.auth.getUser()
 
-  const cookieStore = await cookies()
-  const verifiedUid = cookieStore.get(BLOG_2FA_COOKIE)?.value
+  const { data: aalData } =
+    await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
 
-  if (!user || verifiedUid !== user.id) {
+  if (!user || aalData?.currentLevel !== 'aal2') {
     redirect(`/${locale}/blog/login`)
   }
 

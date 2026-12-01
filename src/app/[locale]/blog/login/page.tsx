@@ -11,21 +11,24 @@ import {
   surfaceCard,
 } from '../../components/common/classes'
 
+type LoginStep = 'password' | 'enroll' | 'verify'
+
 export default function BlogLoginPage() {
   const t = useTranslations('BlogPage.login')
   const router = useRouter()
-  const [step, setStep] = useState<'password' | 'otp'>('password')
+  const [step, setStep] = useState<LoginStep>('password')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [otp, setOtp] = useState('')
+  const [factorId, setFactorId] = useState<string | null>(null)
+  const [qrCode, setQrCode] = useState<string | null>(null)
+  const [totpSecret, setTotpSecret] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
-    setMessage(null)
     setLoading(true)
 
     try {
@@ -40,17 +43,49 @@ export default function BlogLoginPage() {
         return
       }
 
-      const { error: otpError } = await supabase.auth.signInWithOtp({
-        email,
-        options: { shouldCreateUser: false },
-      })
-
-      if (otpError) {
-        setError(otpError.message || t('error'))
+      const { data: aalData } =
+        await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+      if (aalData?.currentLevel === 'aal2') {
+        router.push('/blog/editor')
+        router.refresh()
         return
       }
 
-      setStep('otp')
+      const { data: factorsData, error: factorsError } =
+        await supabase.auth.mfa.listFactors()
+      if (factorsError) {
+        setError(factorsError.message || t('error'))
+        return
+      }
+
+      const verifiedTotp = factorsData.totp.find((f) => f.status === 'verified')
+
+      if (verifiedTotp) {
+        setFactorId(verifiedTotp.id)
+        setStep('verify')
+        return
+      }
+
+      // Remove any stale unverified TOTP factors before enrolling a fresh one
+      for (const unverified of factorsData.totp) {
+        await supabase.auth.mfa.unenroll({ factorId: unverified.id })
+      }
+
+      const { data: enrolled, error: enrollError } =
+        await supabase.auth.mfa.enroll({
+          factorType: 'totp',
+          friendlyName: 'Portfolio Blog',
+        })
+
+      if (enrollError || !enrolled) {
+        setError(enrollError?.message || t('error'))
+        return
+      }
+
+      setFactorId(enrolled.id)
+      setQrCode(enrolled.totp.qr_code)
+      setTotpSecret(enrolled.totp.secret)
+      setStep('enroll')
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error'))
     } finally {
@@ -58,28 +93,30 @@ export default function BlogLoginPage() {
     }
   }
 
-  const handleOtpSubmit = async (e: React.FormEvent) => {
+  const handleTotpSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!factorId) return
     setError(null)
-    setMessage(null)
     setLoading(true)
 
     try {
       const supabase = createSupabaseBrowserClient()
-      const { error: verifyError } = await supabase.auth.verifyOtp({
-        email,
-        token: otp.trim(),
-        type: 'email',
+      const { data: challenge, error: challengeError } =
+        await supabase.auth.mfa.challenge({ factorId })
+
+      if (challengeError || !challenge) {
+        setError(challengeError?.message || t('error'))
+        return
+      }
+
+      const { error: verifyError } = await supabase.auth.mfa.verify({
+        factorId,
+        challengeId: challenge.id,
+        code: otp.trim(),
       })
 
       if (verifyError) {
         setError(verifyError.message || t('error'))
-        return
-      }
-
-      const res = await fetch('/api/blog/2fa', { method: 'POST' })
-      if (!res.ok) {
-        setError(t('error'))
         return
       }
 
@@ -92,36 +129,22 @@ export default function BlogLoginPage() {
     }
   }
 
-  const handleResendOtp = async () => {
-    setError(null)
-    setMessage(null)
-    setLoading(true)
-    try {
-      const supabase = createSupabaseBrowserClient()
-      const { error: otpError } = await supabase.auth.signInWithOtp({
-        email,
-        options: { shouldCreateUser: false },
-      })
-      if (otpError) {
-        setError(otpError.message || t('error'))
-        return
-      }
-      setMessage(t('otpSent'))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('error'))
-    } finally {
-      setLoading(false)
-    }
-  }
-
   return (
     <PageContainer width="prose">
       <div className={`${surfaceCard} mx-auto max-w-md p-6 sm:p-8`}>
         <h1 className="text-2xl font-bold text-ink">
-          {step === 'password' ? t('title') : t('otpTitle')}
+          {step === 'password'
+            ? t('title')
+            : step === 'enroll'
+              ? t('totpEnrollTitle')
+              : t('totpVerifyTitle')}
         </h1>
         <p className="mt-1.5 text-sm text-muted">
-          {step === 'password' ? t('subtitle') : t('otpSubtitle', { email })}
+          {step === 'password'
+            ? t('subtitle')
+            : step === 'enroll'
+              ? t('totpEnrollSubtitle')
+              : t('totpVerifySubtitle')}
         </p>
 
         {step === 'password' ? (
@@ -178,10 +201,29 @@ export default function BlogLoginPage() {
         ) : (
           <form
             onSubmit={(e) => {
-              void handleOtpSubmit(e)
+              void handleTotpSubmit(e)
             }}
             className="mt-6 space-y-4"
           >
+            {step === 'enroll' && qrCode ? (
+              <div className="space-y-3 rounded-xl bg-canvas p-4 text-center ring-1 ring-raised">
+                <div className="mx-auto inline-block rounded-lg bg-white p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={qrCode}
+                    alt="Authenticator QR code"
+                    className="h-40 w-40"
+                  />
+                </div>
+                {totpSecret ? (
+                  <p className="break-all font-mono text-xs text-muted">
+                    {t('totpManualSecret')}:{' '}
+                    <span className="text-ink">{totpSecret}</span>
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
             <div>
               <label
                 htmlFor="blog-login-otp"
@@ -203,7 +245,6 @@ export default function BlogLoginPage() {
             </div>
 
             {error ? <p className="text-xs text-down">{error}</p> : null}
-            {message ? <p className="text-xs text-up">{message}</p> : null}
 
             <button
               type="submit"
@@ -213,30 +254,17 @@ export default function BlogLoginPage() {
               {loading ? t('verifyingOtp') : t('verifyOtp')}
             </button>
 
-            <div className="flex items-center justify-between pt-1 text-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  setStep('password')
-                  setOtp('')
-                  setError(null)
-                  setMessage(null)
-                }}
-                className={`text-muted hover:text-ink ${focusRing}`}
-              >
-                ← {t('back')}
-              </button>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => {
-                  void handleResendOtp()
-                }}
-                className={`text-accent-text hover:underline disabled:opacity-50 ${focusRing}`}
-              >
-                {t('resendOtp')}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setStep('password')
+                setOtp('')
+                setError(null)
+              }}
+              className={`text-xs text-muted hover:text-ink ${focusRing}`}
+            >
+              ← {t('back')}
+            </button>
           </form>
         )}
       </div>

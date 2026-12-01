@@ -530,13 +530,14 @@
       "submit": "次へ",
       "signingIn": "サインイン中...",
       "error": "サインインに失敗しました",
-      "otpTitle": "メール認証（2段階認証）",
-      "otpSubtitle": "{email} に送信された6桁のコードを入力してください。",
+      "totpEnrollTitle": "認証アプリを設定（2段階認証）",
+      "totpEnrollSubtitle": "Google Authenticator、1Password、またはAuthyでQRコードをスキャンし、6桁のコードを入力してください。",
+      "totpVerifyTitle": "2段階認証",
+      "totpVerifySubtitle": "認証アプリに表示されている6桁のコードを入力してください。",
+      "totpManualSecret": "手動設定キー",
       "otpLabel": "6桁のコード",
       "verifyOtp": "認証してサインイン",
       "verifyingOtp": "認証中...",
-      "resendOtp": "コードを再送信",
-      "otpSent": "新しいコードをメールで送信しました。",
       "back": "戻る"
     },
     "editor": {

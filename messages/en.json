@@ -530,13 +530,14 @@
       "submit": "Continue",
       "signingIn": "Signing in...",
       "error": "Failed to sign in",
-      "otpTitle": "Email Verification (2FA)",
-      "otpSubtitle": "Enter the 6-digit code sent to {email}.",
+      "totpEnrollTitle": "Set Up Authenticator (2FA)",
+      "totpEnrollSubtitle": "Scan this QR code with Google Authenticator, 1Password, or Authy, then enter the 6-digit code.",
+      "totpVerifyTitle": "Two-Factor Verification",
+      "totpVerifySubtitle": "Enter the 6-digit code from your authenticator app.",
+      "totpManualSecret": "Manual setup key",
       "otpLabel": "6-digit code",
       "verifyOtp": "Verify & Sign In",
       "verifyingOtp": "Verifying...",
-      "resendOtp": "Resend code",
-      "otpSent": "A new code has been sent to your email.",
       "back": "Back"
     },
     "editor": {
