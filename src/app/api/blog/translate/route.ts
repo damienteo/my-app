@@ -58,8 +58,8 @@ export async function POST(request: Request) {
       new Set(
         [
           process.env.GEMINI_MODEL,
-          'gemini-3.5-flash',
           'gemini-3.8-flash',
+          'gemini-3.5-flash',
           'gemini-2.5-flash',
         ].filter((m): m is string => Boolean(m))
       )
