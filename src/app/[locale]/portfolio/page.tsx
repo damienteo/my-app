@@ -108,7 +108,7 @@ function PortfolioEntry({
                   <ExternalLink
                     url={project.badge.url}
                     label={t(project.badge.labelKey)}
-                    className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-medium ${blueButton} ${focusRing}`}
+                    className={`inline-flex items-center rounded-full bg-accent/15 px-3 py-1 text-xs font-medium text-accent-text ring-1 ring-accent/40 transition hover:bg-accent/25 ${focusRing}`}
                   />
                 ) : null}
               </div>

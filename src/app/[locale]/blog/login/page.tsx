@@ -4,6 +4,7 @@ import React, { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useRouter } from '@/src/i18n/navigation'
+import { Link } from '@/src/i18n/navigation'
 import { createSupabaseBrowserClient } from '@/src/lib/supabase/client'
 import { sanitizeNextPath } from '@/src/lib/supabase/redirect'
 import PageContainer from '../../components/layout/PageContainer'
@@ -17,6 +18,7 @@ type LoginStep = 'password' | 'enroll' | 'verify'
 
 function BlogLoginForm() {
   const t = useTranslations('BlogPage.login')
+  const blogT = useTranslations('BlogPage')
   const router = useRouter()
   const searchParams = useSearchParams()
   const nextPath = sanitizeNextPath(searchParams.get('next'), '/blog/editor')
@@ -135,6 +137,14 @@ function BlogLoginForm() {
 
   return (
     <PageContainer width="prose">
+      <div className="mx-auto mb-4 w-full max-w-md">
+        <Link
+          href="/blog"
+          className={`inline-flex min-h-10 items-center gap-1.5 text-sm text-muted transition hover:text-ink sm:min-h-0 ${focusRing}`}
+        >
+          ← {blogT('backToBlog')}
+        </Link>
+      </div>
       <div className={`${surfaceCard} mx-auto w-full max-w-md p-5 sm:p-8`}>
         <h1 className="text-2xl font-bold text-ink">
           {step === 'password'

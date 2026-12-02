@@ -49,6 +49,14 @@ html[lang='ja'] {
   --font-display: var(--font-grotesk), var(--font-noto), sans-serif;
 }
 
+html[lang='ja'] p,
+html[lang='ja'] h1,
+html[lang='ja'] h2,
+html[lang='ja'] dd {
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
 :root {
   color-scheme: dark;
   --foreground-rgb: 250, 250, 250;
