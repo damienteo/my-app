@@ -175,21 +175,20 @@ export async function GET(request: Request) {
   }
 
   try {
-    let cryptoData = await fetchCryptoFromCoinGecko(crypto)
-    if (!cryptoData) {
-      cryptoData = await fetchCryptoFromCoinCap(crypto)
-    }
+    const [cryptoData, historical] = await Promise.all([
+      fetchCryptoFromCoinGecko(crypto).then(
+        (res) => res ?? fetchCryptoFromCoinCap(crypto)
+      ),
+      fetchHistoricalFromCoinGecko(crypto, period).then((res) =>
+        res.length > 0 ? res : fetchHistoricalFromCoinCap(crypto, period)
+      ),
+    ])
 
     if (!cryptoData) {
       return NextResponse.json(
         { error: `Failed to fetch ${crypto} price from available APIs` },
         { status: 500 }
       )
-    }
-
-    let historical = await fetchHistoricalFromCoinGecko(crypto, period)
-    if (historical.length === 0) {
-      historical = await fetchHistoricalFromCoinCap(crypto, period)
     }
 
     let change = cryptoData.change
@@ -200,17 +199,24 @@ export async function GET(request: Request) {
       changePercent = firstPrice > 0 ? (change / firstPrice) * 100 : 0
     }
 
-    return NextResponse.json({
-      current: {
-        price: cryptoData.price,
-        change,
-        changePercent,
+    return NextResponse.json(
+      {
+        current: {
+          price: cryptoData.price,
+          change,
+          changePercent,
+        },
+        historical,
+        period,
+        timestamp: new Date().toISOString(),
+        source: 'CoinGecko / CoinCap',
       },
-      historical,
-      period,
-      timestamp: new Date().toISOString(),
-      source: 'CoinGecko / CoinCap',
-    })
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=7200',
+        },
+      }
+    )
   } catch {
     return NextResponse.json(
       { error: `Failed to fetch ${crypto} data` },
