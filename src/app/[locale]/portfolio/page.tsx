@@ -83,7 +83,7 @@ function PortfolioEntry({
                 alt={t(`projects.${project.id}.imageAlt`)}
                 width={project.image.width}
                 height={project.image.height}
-                priority={priority}
+                preload={priority}
                 sizes={project.image.sizes}
                 className="h-auto w-full rounded-lg object-cover"
               />
