@@ -576,6 +576,10 @@
   "TranscribePage": {
     "title": "Japanese Live Practice",
     "subtitle": "On-device Silero VAD + Gemini single-pass transcription, romaji & English.",
+    "login": {
+      "title": "Sign In",
+      "subtitle": "Sign in with your Supabase account to access Japanese Live Practice."
+    },
     "status": {
       "idle": "Ready",
       "loading": "Loading model...",
