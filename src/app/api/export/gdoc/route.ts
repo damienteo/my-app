@@ -1,0 +1,112 @@
+import { NextResponse } from 'next/server'
+import { requireMfa } from '@/src/lib/supabase/requireMfa'
+import {
+  GdocExportError,
+  exportToGoogleDoc,
+} from '@/src/lib/transcribe/gdocExport'
+import type { ExportGdocLine } from '@/src/lib/transcribe/types'
+
+const NO_STORE_HEADERS = { 'cache-control': 'no-store' }
+
+export async function POST(request: Request) {
+  const auth = await requireMfa()
+  if (!auth.ok) {
+    return NextResponse.json(
+      {
+        error:
+          auth.reason === 'unconfigured'
+            ? 'Supabase is not configured'
+            : 'Unauthorized',
+      },
+      {
+        status: auth.reason === 'unconfigured' ? 503 : 401,
+        headers: NO_STORE_HEADERS,
+      }
+    )
+  }
+
+  const webhookUrl = process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL?.trim()
+  if (!webhookUrl) {
+    return NextResponse.json(
+      { error: 'GOOGLE_APPS_SCRIPT_WEBHOOK_URL is not configured' },
+      { status: 503, headers: NO_STORE_HEADERS }
+    )
+  }
+
+  const body = (await request.json().catch(() => null)) as {
+    sessionTitle?: unknown
+    createdAt?: unknown
+    lines?: unknown
+    docId?: unknown
+  } | null
+
+  if (!body || !Array.isArray(body.lines) || body.lines.length === 0) {
+    return NextResponse.json(
+      { error: 'At least one transcript line is required' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
+  }
+
+  const lines: ExportGdocLine[] = body.lines
+    .filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item) && typeof item === 'object'
+    )
+    .map((item) => ({
+      japanese: typeof item.japanese === 'string' ? item.japanese.trim() : '',
+      romaji: typeof item.romaji === 'string' ? item.romaji.trim() : '',
+      english: typeof item.english === 'string' ? item.english.trim() : '',
+      ...(typeof item.timestamp === 'string' && item.timestamp.trim()
+        ? { timestamp: item.timestamp.trim() }
+        : {}),
+    }))
+    .filter((line) => line.japanese || line.english)
+
+  if (lines.length === 0) {
+    return NextResponse.json(
+      { error: 'No valid transcript lines to export' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
+  }
+
+  const sessionTitle =
+    typeof body.sessionTitle === 'string' && body.sessionTitle.trim()
+      ? body.sessionTitle.trim()
+      : 'Japanese Practice Session'
+  const createdAt =
+    typeof body.createdAt === 'string' && body.createdAt.trim()
+      ? body.createdAt.trim()
+      : new Date().toISOString()
+  const docId =
+    typeof body.docId === 'string' && body.docId.trim()
+      ? body.docId.trim()
+      : null
+
+  try {
+    const result = await exportToGoogleDoc(
+      { sessionTitle, createdAt, lines, docId },
+      {
+        webhookUrl,
+        secret: process.env.GOOGLE_APPS_SCRIPT_SECRET?.trim(),
+      }
+    )
+    return NextResponse.json(result, { headers: NO_STORE_HEADERS })
+  } catch (err) {
+    if (err instanceof GdocExportError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.status, headers: NO_STORE_HEADERS }
+      )
+    }
+
+    const message =
+      err instanceof Error && err.name === 'TimeoutError'
+        ? 'Google Apps Script webhook timed out'
+        : 'Failed to export to Google Doc'
+
+    return NextResponse.json(
+      { error: message },
+      { status: 502, headers: NO_STORE_HEADERS }
+    )
+  }
+}

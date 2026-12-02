@@ -31,6 +31,10 @@
       "title": "動物たち",
       "description": "旅行中に見かけました。"
     },
+    "transcribe": {
+      "title": "日本語ライブ練習",
+      "description": "日本語の発話を文字起こし・ローマ字・英語にリアルタイム変換します。"
+    },
     "notFound": {
       "title": "ページが見つかりません",
       "description": "このページは存在しません。",
@@ -566,6 +570,49 @@
       "delete": "削除",
       "saved": "記事を保存しました。",
       "translated": "日本語訳を生成しました。内容を確認して保存してください。"
+    }
+  },
+  "TranscribePage": {
+    "title": "日本語ライブ練習",
+    "subtitle": "端末内Silero VAD + Geminiによる文字起こし・ローマ字・英訳。",
+    "status": {
+      "idle": "待機中",
+      "loading": "モデル読込中...",
+      "listening": "リスニング中",
+      "speaking": "発話検出",
+      "translating": "翻訳中...",
+      "paused": "一時停止",
+      "interrupted": "音声が中断されました — 再開をタップ",
+      "error": "マイクエラー"
+    },
+    "controls": {
+      "start": "開始",
+      "pause": "一時停止",
+      "resume": "再開",
+      "stop": "停止",
+      "newSession": "新規セッション",
+      "confirmClear": "このセッションの履歴をすべて消去しますか？",
+      "saveGdoc": "Googleドキュメントに保存",
+      "savingGdoc": "保存中...",
+      "shareNotes": "メモに共有",
+      "retry": "再試行",
+      "dismiss": "閉じる",
+      "deleteLine": "行を削除"
+    },
+    "pendingLabel": "文字起こし・翻訳中...",
+    "emptyTitle": "「開始」をタップして日本語で話してください",
+    "emptyBody": "発話区間は端末内で検出され、日本語・ローマ字・英語にまとめて変換されます。",
+    "freeTierBadge": "無料枠フォールバック",
+    "wakeLockUnavailable": "このブラウザでは画面スリープ防止が利用できません。",
+    "savedGdoc": "Googleドキュメントに保存しました",
+    "appendedGdoc": "Googleドキュメントに新しい行を追記しました",
+    "openDoc": "ドキュメントを開く",
+    "copiedNotes": "フォーマット済みのテキストをクリップボードにコピーしました。",
+    "gdocNothingNew": "すべての行はすでにこのGoogleドキュメントに保存済みです。",
+    "errors": {
+      "micPermission": "マイクへのアクセスが拒否されたか利用できません。",
+      "transcribeFailed": "文字起こしに失敗しました。再試行をタップしてください。",
+      "gdocFailed": "Googleドキュメントへの保存に失敗しました。"
     }
   }
 }

@@ -1,9 +1,11 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { Suspense, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useRouter } from '@/src/i18n/navigation'
 import { createSupabaseBrowserClient } from '@/src/lib/supabase/client'
+import { sanitizeNextPath } from '@/src/lib/supabase/redirect'
 import PageContainer from '../../components/layout/PageContainer'
 import {
   blueButton,
@@ -13,9 +15,11 @@ import {
 
 type LoginStep = 'password' | 'enroll' | 'verify'
 
-export default function BlogLoginPage() {
+function BlogLoginForm() {
   const t = useTranslations('BlogPage.login')
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const nextPath = sanitizeNextPath(searchParams.get('next'), '/blog/editor')
   const [step, setStep] = useState<LoginStep>('password')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -46,7 +50,7 @@ export default function BlogLoginPage() {
       const { data: aalData } =
         await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
       if (aalData?.currentLevel === 'aal2') {
-        router.push('/blog/editor')
+        router.push(nextPath)
         router.refresh()
         return
       }
@@ -120,7 +124,7 @@ export default function BlogLoginPage() {
         return
       }
 
-      router.push('/blog/editor')
+      router.push(nextPath)
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error'))
@@ -269,5 +273,13 @@ export default function BlogLoginPage() {
         )}
       </div>
     </PageContainer>
+  )
+}
+
+export default function BlogLoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <BlogLoginForm />
+    </Suspense>
   )
 }
