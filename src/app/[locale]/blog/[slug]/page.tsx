@@ -1,5 +1,6 @@
 import React, { cache } from 'react'
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { Link } from '@/src/i18n/navigation'
@@ -90,12 +91,17 @@ export default async function BlogArticlePage({
 
       <article className={`${surfaceCard} overflow-hidden p-5 sm:p-8`}>
         {post.cover_image_url ? (
-          <div className="mb-6 aspect-[16/9] w-full overflow-hidden rounded-xl bg-canvas">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+          <div className="relative mb-6 aspect-[16/9] w-full overflow-hidden rounded-xl bg-canvas">
+            <Image
               src={post.cover_image_url}
               alt={localized.title}
-              className="h-full w-full object-cover"
+              fill
+              sizes="(min-width: 768px) 720px, 95vw"
+              preload
+              unoptimized={
+                !post.cover_image_url.startsWith('https://res.cloudinary.com/')
+              }
+              className="object-cover"
             />
           </div>
         ) : null}

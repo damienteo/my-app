@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useMemo, useState } from 'react'
+import Image from 'next/image'
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/src/i18n/navigation'
 import { focusRing, surfaceCard } from '../components/common/classes'
@@ -99,7 +100,7 @@ const BlogListClient: React.FC<BlogListClientProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          {filteredPosts.map((post) => {
+          {filteredPosts.map((post, index) => {
             const localized = resolveLocalizedSummary(post, locale)
             const dateStr = post.published_at ?? post.created_at
             return (
@@ -109,13 +110,19 @@ const BlogListClient: React.FC<BlogListClientProps> = ({
                 className={`group flex flex-col overflow-hidden ${surfaceCard} transition hover:bg-raised/60 hover:ring-accent ${focusRing}`}
               >
                 {post.cover_image_url ? (
-                  <div className="aspect-[16/9] w-full overflow-hidden bg-canvas">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                  <div className="relative aspect-[16/9] w-full overflow-hidden bg-canvas">
+                    <Image
                       src={post.cover_image_url}
                       alt={localized.title}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                      fill
+                      sizes="(min-width: 768px) 480px, 95vw"
+                      preload={index === 0}
+                      unoptimized={
+                        !post.cover_image_url.startsWith(
+                          'https://res.cloudinary.com/'
+                        )
+                      }
+                      className="object-cover transition duration-300 group-hover:scale-[1.02]"
                     />
                   </div>
                 ) : null}

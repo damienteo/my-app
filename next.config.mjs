@@ -4,6 +4,15 @@ import bundleAnalyzer from '@next/bundle-analyzer'
 
 const nextConfig = {
   allowedDevOrigins: ['local-origin.dev', '*.local-origin.dev'],
+  images: {
+    formats: ['image/avif', 'image/webp'],
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'res.cloudinary.com',
+      },
+    ],
+  },
 }
 
 const withNextIntl = createNextIntlPlugin()
