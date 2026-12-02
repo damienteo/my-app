@@ -14,14 +14,14 @@ const LocaleToggle: React.FunctionComponent<{
   toggleLocale: () => void
 }> = ({ locale, toggleLocale }) => {
   return (
-    <div className="flex items-center gap-2 text-sm">
+    <div className="flex items-center gap-3 text-sm md:gap-2">
       <button
         type="button"
         onClick={() => {
           if (locale !== 'en') toggleLocale()
         }}
         aria-pressed={locale === 'en'}
-        className={`rounded-sm px-0.5 ${focusRing} ${
+        className={`inline-flex min-h-11 items-center rounded-sm px-2.5 md:min-h-0 md:px-0.5 ${focusRing} ${
           locale === 'en'
             ? 'text-accent underline decoration-2 underline-offset-4'
             : 'text-muted hover:text-ink'
@@ -35,7 +35,7 @@ const LocaleToggle: React.FunctionComponent<{
           if (locale !== 'jp') toggleLocale()
         }}
         aria-pressed={locale === 'jp'}
-        className={`rounded-sm px-0.5 ${focusRing} ${
+        className={`inline-flex min-h-11 items-center rounded-sm px-2.5 md:min-h-0 md:px-0.5 ${focusRing} ${
           locale === 'jp'
             ? 'text-accent underline decoration-2 underline-offset-4'
             : 'text-muted hover:text-ink'
@@ -74,7 +74,7 @@ const NavBar: React.FunctionComponent = () => {
         href={`/${locale}/${url}`}
         aria-current={active ? 'page' : undefined}
         onClick={() => setMenuOpen(false)}
-        className={`rounded-sm py-1 text-sm ${focusRing} ${
+        className={`flex min-h-11 items-center rounded-sm py-1 text-sm md:inline-flex md:min-h-0 ${focusRing} ${
           active
             ? 'text-accent underline decoration-2 underline-offset-4'
             : 'text-muted hover:text-ink'
@@ -99,7 +99,7 @@ const NavBar: React.FunctionComponent = () => {
 
         <button
           type="button"
-          className={`rounded-sm text-sm text-ink md:hidden ${focusRing}`}
+          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2 text-sm text-ink md:hidden ${focusRing}`}
           aria-label={t('menu')}
           aria-expanded={isMenuOpen}
           onClick={() => setMenuOpen((open) => !open)}
@@ -109,9 +109,9 @@ const NavBar: React.FunctionComponent = () => {
       </nav>
 
       {isMenuOpen && (
-        <div className="border-t border-raised bg-canvas px-4 py-3 md:hidden">
-          <div className="flex flex-col gap-3">{links}</div>
-          <div className="mt-4 border-t border-raised pt-3">
+        <div className="border-t border-raised bg-canvas px-4 py-2 md:hidden">
+          <div className="flex flex-col gap-1">{links}</div>
+          <div className="mt-2 border-t border-raised pt-2">
             <LocaleToggle locale={locale} toggleLocale={toggleLocale} />
           </div>
         </div>

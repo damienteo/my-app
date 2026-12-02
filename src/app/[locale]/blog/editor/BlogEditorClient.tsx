@@ -74,7 +74,7 @@ async function compressImageForUpload(file: File): Promise<File> {
   }
 }
 
-const inputStyle = `w-full rounded-lg border border-raised bg-canvas px-3 py-2 text-sm text-ink ${focusRing}`
+const inputStyle = `min-h-11 w-full rounded-lg border border-raised bg-canvas px-3 py-2 text-base text-ink sm:min-h-0 sm:text-sm ${focusRing}`
 
 const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
   userId,
