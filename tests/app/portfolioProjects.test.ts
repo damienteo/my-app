@@ -47,7 +47,7 @@ describe('portfolioProjects', () => {
       portfolioProjects.map((project) => [project.id, project.image])
     )
 
-    expect(byId.mashikoPottery).toMatchObject({ width: 1440, height: 900 })
+    expect(byId.mashikoPottery).toMatchObject({ width: 1024, height: 640 })
     expect(byId.paymentsAgreement).toMatchObject({ width: 2850, height: 1536 })
     expect(byId.thunderdome).toMatchObject({ width: 2872, height: 1586 })
     expect(byId.budgetPlanner).toMatchObject({ width: 1277, height: 826 })
