@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
+import dynamic from 'next/dynamic'
 import { useTranslations } from 'next-intl'
 import { useRouter } from '@/src/i18n/navigation'
 import { createSupabaseBrowserClient } from '@/src/lib/supabase/client'
@@ -11,7 +12,13 @@ import {
   focusRing,
   surfaceCard,
 } from '../../components/common/classes'
-import RichTextEditor from './RichTextEditor'
+
+const RichTextEditor = dynamic(() => import('./RichTextEditor'), {
+  ssr: false,
+  loading: () => (
+    <div className="min-h-[320px] animate-pulse rounded-xl border border-raised bg-canvas/60 motion-reduce:animate-none" />
+  ),
+})
 
 interface BlogEditorClientProps {
   userId: string

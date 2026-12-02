@@ -93,6 +93,7 @@ export default async function RootLayout({
   // The URL locale is "jp", which is not a BCP 47 language tag. Hyphenation
   // and justification follow the html lang: English is "en", Japanese is "ja".
   const htmlLang = locale === 'jp' ? 'ja' : locale
+  const gaId = process.env.NEXT_PUBLIC_GA_TRACKING_ID
 
   return (
     <html
@@ -109,7 +110,7 @@ export default async function RootLayout({
           </div>
         </NextIntlClientProvider>
 
-        <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_TRACKING_ID || ''} />
+        {gaId ? <GoogleAnalytics gaId={gaId} /> : null}
         <SpeedInsights />
       </body>
     </html>
