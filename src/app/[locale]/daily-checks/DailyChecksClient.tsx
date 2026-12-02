@@ -37,8 +37,8 @@ const DailyChecksClient = () => {
   return (
     <PageContainer>
       <div className="space-y-6">
-        <header className="relative overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_top_left,rgba(23,97,255,0.14),transparent_60%)] pt-1 pb-4">
-          <div className="flex flex-col justify-between gap-4 border-b border-raised pb-4 sm:flex-row sm:items-end">
+        <header className="relative overflow-hidden rounded-2xl border border-raised bg-[radial-gradient(ellipse_at_top_left,rgba(23,97,255,0.14),transparent_60%)] px-5 py-5 sm:px-6">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
               <div className="mb-1 flex items-center gap-2 text-xs font-medium tracking-wider text-muted uppercase">
                 <span className="inline-block h-2 w-2 rounded-full bg-up" />
@@ -60,7 +60,7 @@ const DailyChecksClient = () => {
             <button
               type="button"
               onClick={handleRefresh}
-              className={`inline-flex w-fit items-center gap-1.5 rounded-lg bg-surface px-3 py-2 text-xs font-medium text-ink ring-1 ring-raised transition hover:ring-accent ${focusRing}`}
+              className={`inline-flex min-h-10 w-fit shrink-0 items-center gap-1.5 rounded-lg bg-surface px-3.5 py-2 text-xs font-medium text-ink ring-1 ring-raised transition hover:ring-accent sm:min-h-9 ${focusRing}`}
             >
               <svg
                 viewBox="0 0 24 24"

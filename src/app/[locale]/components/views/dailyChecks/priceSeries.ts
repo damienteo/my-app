@@ -87,13 +87,17 @@ export function isRateLimitError(message: string): boolean {
 }
 
 export function formatMoney(value: number, withDollar: boolean): string {
-  return `${withDollar ? '$' : ''}${formatFixed(value)}`
+  const sign = value < 0 ? '-' : ''
+  const formatted = Math.abs(value).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+  return `${sign}${withDollar ? '$' : ''}${formatted}`
 }
 
 /**
- * A positive change gets a plus. A negative change keeps the minus that
- * `toFixed` already prints, and the dollar sign stays in front of that
- * minus (`$-12.00`), which is how the crypto cards were written.
+ * Format signed monetary deltas with explicit `+` / `-` before any currency
+ * symbol (e.g. `+$12.00`, `-$16,733.41`).
  */
 export function formatSignedMoney(value: number, withDollar: boolean): string {
   const sign = value >= 0 ? '+' : ''

@@ -52,13 +52,14 @@ describe('isRateLimitError', () => {
 })
 
 describe('price formatting', () => {
-  it('leaves the index and gold without a currency sign', () => {
+  it('leaves the index and gold without a currency sign and adds thousands separators', () => {
     expect(formatMoney(12.5, false)).toBe('12.50')
+    expect(formatMoney(59976, true)).toBe('$59,976.00')
   })
 
-  it('puts the dollar sign where the crypto cards put it', () => {
+  it('places the sign before the dollar symbol', () => {
     expect(formatSignedMoney(12, true)).toBe('+$12.00')
-    expect(formatSignedMoney(-12, true)).toBe('$-12.00')
+    expect(formatSignedMoney(-16733.41, true)).toBe('-$16,733.41')
   })
 
   it('keeps the minus that toFixed already prints', () => {
