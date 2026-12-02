@@ -5,6 +5,7 @@ import {
   createPartFromBase64,
   type Schema,
 } from '@google/genai'
+import { extractErrorStatus, type QuotaCooldownStore } from './quotaCooldown'
 import type { TranscribeResponse, TranscriptLine } from './types'
 
 export const DEFAULT_TRANSCRIBE_MODEL = 'gemini-3.1-flash-lite'
@@ -166,7 +167,8 @@ async function defaultGenerateTranscribe({
 
 export async function transcribeAudioWithFallback(
   params: TranscribeCallParams,
-  generateFn: GenerateTranscribeFn = defaultGenerateTranscribe
+  generateFn: GenerateTranscribeFn = defaultGenerateTranscribe,
+  cooldownStore?: QuotaCooldownStore
 ): Promise<TranscribeResponse> {
   const model = params.model?.trim() || DEFAULT_TRANSCRIBE_MODEL
   const prompt = buildTranscribePrompt(params.recentContext)
@@ -179,7 +181,12 @@ export async function transcribeAudioWithFallback(
     )
   }
 
-  if (paidKey) {
+  const skipPaid =
+    Boolean(paidKey) &&
+    Boolean(freeKey) &&
+    Boolean(cooldownStore && (await cooldownStore.isInCooldown()))
+
+  if (paidKey && !skipPaid) {
     try {
       const rawText = await generateFn({
         apiKey: paidKey,
@@ -197,6 +204,7 @@ export async function transcribeAudioWithFallback(
       if (!isQuotaOrBillingError(err) || !freeKey) {
         throw err
       }
+      await cooldownStore?.markCooldown(extractErrorStatus(err))
     }
   }
 

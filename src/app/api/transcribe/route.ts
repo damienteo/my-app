@@ -6,6 +6,7 @@ import {
   sanitizeRecentContext,
   transcribeAudioWithFallback,
 } from '@/src/lib/transcribe/geminiTranscribe'
+import { createSupabaseCooldownStore } from '@/src/lib/transcribe/quotaCooldown'
 
 export const MAX_AUDIO_BYTES = 3_500_000
 
@@ -76,14 +77,18 @@ export async function POST(request: Request) {
     const audioBase64 = Buffer.from(await audio.arrayBuffer()).toString(
       'base64'
     )
-    const result = await transcribeAudioWithFallback({
-      audioBase64,
-      mimeType,
-      recentContext,
-      model: process.env.GEMINI_TRANSCRIBE_MODEL,
-      paidApiKey: process.env.GEMINI_API_KEY_PAID,
-      freeApiKey: process.env.GEMINI_API_KEY_FREE,
-    })
+    const result = await transcribeAudioWithFallback(
+      {
+        audioBase64,
+        mimeType,
+        recentContext,
+        model: process.env.GEMINI_TRANSCRIBE_MODEL,
+        paidApiKey: process.env.GEMINI_API_KEY_PAID,
+        freeApiKey: process.env.GEMINI_API_KEY_FREE,
+      },
+      undefined,
+      createSupabaseCooldownStore(auth.supabase)
+    )
 
     return NextResponse.json(result, { headers: NO_STORE_HEADERS })
   } catch (err) {
