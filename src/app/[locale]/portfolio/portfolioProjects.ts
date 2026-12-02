@@ -46,8 +46,8 @@ export const portfolioProjects: readonly PortfolioProject[] = [
     year: 2025,
     image: {
       src: '/mashiko-pottery.png',
-      width: 1440,
-      height: 900,
+      width: 1024,
+      height: 640,
       sizes: PORTFOLIO_IMAGE_SIZES,
     },
     links: [
