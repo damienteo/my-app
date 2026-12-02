@@ -1,4 +1,7 @@
+export type TranscriptLanguage = 'ja' | 'zh' | 'en' | 'mixed'
+
 export interface TranscriptLine {
+  language?: TranscriptLanguage
   japanese: string
   romaji: string
   english: string

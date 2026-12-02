@@ -578,34 +578,41 @@ export default function TranscribeClient() {
 
             return (
               <div key={entry.id} className={`${surfaceCard} space-y-3 p-4`}>
-                {entry.lines.map((line, idx) => (
-                  <div
-                    key={`${entry.id}-${idx}`}
-                    className={
-                      idx > 0 ? 'border-t border-raised pt-3' : undefined
-                    }
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-lg leading-snug font-medium text-ink">
-                        {line.japanese}
-                      </p>
-                      <button
-                        type="button"
-                        aria-label={t('controls.deleteLine')}
-                        onClick={() => handleDeleteLine(entry.id, idx)}
-                        className={`shrink-0 rounded-md px-2 py-1 text-xs text-muted hover:bg-raised hover:text-ink ${focusRing}`}
-                      >
-                        ×
-                      </button>
+                {entry.lines.map((line, idx) => {
+                  const hasPrimaryScript = Boolean(line.japanese)
+                  return (
+                    <div
+                      key={`${entry.id}-${idx}`}
+                      className={
+                        idx > 0 ? 'border-t border-raised pt-3' : undefined
+                      }
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-lg leading-snug font-medium text-ink">
+                          {hasPrimaryScript ? line.japanese : line.english}
+                        </p>
+                        <button
+                          type="button"
+                          aria-label={t('controls.deleteLine')}
+                          onClick={() => handleDeleteLine(entry.id, idx)}
+                          className={`shrink-0 rounded-md px-2 py-1 text-xs text-muted hover:bg-raised hover:text-ink ${focusRing}`}
+                        >
+                          ×
+                        </button>
+                      </div>
+                      {line.romaji ? (
+                        <p className="mt-1 text-sm text-accent">
+                          {line.romaji}
+                        </p>
+                      ) : null}
+                      {hasPrimaryScript && line.english ? (
+                        <p className="mt-1 text-sm text-muted">
+                          {line.english}
+                        </p>
+                      ) : null}
                     </div>
-                    {line.romaji ? (
-                      <p className="mt-1 text-sm text-accent">{line.romaji}</p>
-                    ) : null}
-                    {line.english ? (
-                      <p className="mt-1 text-sm text-muted">{line.english}</p>
-                    ) : null}
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )
           })

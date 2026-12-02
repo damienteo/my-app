@@ -575,7 +575,7 @@
   },
   "TranscribePage": {
     "title": "日本語ライブ練習",
-    "subtitle": "端末内Silero VAD + Geminiによる文字起こし・ローマ字・英訳。",
+    "subtitle": "端末内Silero VAD + Geminiによる文字起こし（日本語・中国語・英語対応）。",
     "login": {
       "title": "サインイン",
       "subtitle": "日本語ライブ練習を利用するにはSupabaseアカウントでサインインしてください。"

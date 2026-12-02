@@ -7,6 +7,7 @@ import {
 } from '../../src/lib/transcribe/gdocExport'
 import {
   TranscribeConfigError,
+  buildTranscribePrompt,
   isQuotaOrBillingError,
   parseTranscribeJson,
   sanitizeRecentContext,
@@ -180,6 +181,46 @@ describe('Gemini transcription and Paid-to-Free fallback', () => {
     expect(
       sanitizeRecentContext(['  a  ', 'b', 'c', 'd', 'e', 'f'])
     ).toHaveLength(5)
+  })
+
+  it('parses Mandarin Chinese (Hanyu Pinyin) and English-only lines', () => {
+    const prompt = buildTranscribePrompt(['こんにちは'])
+    expect(prompt).toContain('Hanyu Pinyin')
+    expect(prompt).toContain('do NOT translate English')
+
+    const parsed = parseTranscribeJson(
+      JSON.stringify({
+        lines: [
+          {
+            language: 'zh',
+            japanese: '你好吗？',
+            romaji: 'Nǐ hǎo ma?',
+            english: 'How are you?',
+          },
+          {
+            language: 'en',
+            japanese: '',
+            romaji: '',
+            english: 'Let us meet at three.',
+          },
+        ],
+      })
+    )
+
+    expect(parsed).toEqual([
+      {
+        language: 'zh',
+        japanese: '你好吗？',
+        romaji: 'Nǐ hǎo ma?',
+        english: 'How are you?',
+      },
+      {
+        language: 'en',
+        japanese: '',
+        romaji: '',
+        english: 'Let us meet at three.',
+      },
+    ])
   })
 })
 
