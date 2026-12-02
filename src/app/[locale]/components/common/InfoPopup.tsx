@@ -21,11 +21,16 @@ const DialogButton = (props: DialogButtonProps) => {
   const { title, handleClickOpen, iconColor = 'text-gray-300' } = props
   return (
     <button
+      type="button"
       aria-label={`${title} info`}
-      className={`p-0 ${iconColor} mx-1 inline-block align-middle h-6 w-6 bg-gray-700 hover:bg-gray-600 rounded-full cursor-pointer flex items-center justify-center text-xs font-semibold transition-colors`}
+      className="group -my-2.5 inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center align-middle"
       onClick={handleClickOpen}
     >
-      i
+      <span
+        className={`${iconColor} flex h-6 w-6 items-center justify-center rounded-full bg-gray-700 text-xs font-semibold transition-colors group-hover:bg-gray-600`}
+      >
+        i
+      </span>
     </button>
   )
 }
@@ -34,14 +39,15 @@ const DialogTitle = (props: DialogTitleProps) => {
   const { children, onClose, ...other } = props
   return (
     <div
-      className="relative m-0 p-4 text-gray-200 border-b border-gray-700"
+      className="relative m-0 border-b border-gray-700 p-4 pr-12 text-gray-200"
       {...other}
     >
       <h3 className="text-lg font-semibold text-gray-200">{children}</h3>
       {onClose ? (
         <button
+          type="button"
           aria-label="close"
-          className="absolute right-4 top-4 text-gray-400 hover:text-gray-200 transition-colors"
+          className="absolute right-2 top-2 flex min-h-11 min-w-11 items-center justify-center text-gray-400 transition-colors hover:text-gray-200"
           onClick={onClose}
         >
           <svg

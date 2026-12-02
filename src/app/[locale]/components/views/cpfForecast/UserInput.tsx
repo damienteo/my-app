@@ -31,9 +31,9 @@ const fieldLabel = 'mb-1 block text-sm font-medium text-gray-300'
 const instructionClass = 'mb-4 text-left text-sm leading-relaxed text-gray-300'
 
 const fieldClass =
-  'block w-full rounded-md border border-gray-600 bg-gray-800 px-3 py-2 text-gray-200 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500'
+  'block min-h-11 w-full rounded-md border border-gray-600 bg-gray-800 px-3 py-2 text-base text-gray-200 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:min-h-0 sm:text-sm'
 
-const inputClass = `${fieldClass} font-mono text-sm tabular-nums`
+const inputClass = `${fieldClass} font-mono tabular-nums`
 
 const UserInput: React.FunctionComponent<UserInputProps> = (props) => {
   const t = useTranslations('CPFForecastPage.userInput')
