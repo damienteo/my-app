@@ -42,7 +42,7 @@ export default async function TranscribePage({
   const auth = await requireMfa()
 
   if (!auth.ok) {
-    redirect(`/${locale}/blog/login?next=/transcribe`)
+    redirect(`/${locale}/transcribe/login`)
   }
 
   return (

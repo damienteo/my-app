@@ -576,6 +576,10 @@
   "TranscribePage": {
     "title": "日本語ライブ練習",
     "subtitle": "端末内Silero VAD + Geminiによる文字起こし・ローマ字・英訳。",
+    "login": {
+      "title": "サインイン",
+      "subtitle": "日本語ライブ練習を利用するにはSupabaseアカウントでサインインしてください。"
+    },
     "status": {
       "idle": "待機中",
       "loading": "モデル読込中...",
