@@ -5,4 +5,5 @@ export const navLinks = [
   { url: 'daily-checks', text: 'daily checks' },
   { url: 'cpf-forecast', text: 'cpf forecast' },
   { url: 'animals', text: 'animals' },
+  { url: 'transcribe', text: 'transcribe' },
 ]
