@@ -1,3 +1,4 @@
+import { DEFAULT_GDOC_FOLDER } from './docTitle'
 import type { ExportGdocRequest, ExportGdocResponse } from './types'
 
 export const GDOC_TIMEOUT_MS = 20_000
@@ -25,6 +26,7 @@ export async function exportToGoogleDoc(
   const body: Record<string, unknown> = {
     sessionTitle: payload.sessionTitle,
     createdAt: payload.createdAt,
+    folderName: payload.folderName || DEFAULT_GDOC_FOLDER,
     lines: payload.lines,
     ...(payload.docId ? { docId: payload.docId } : {}),
     ...(config.secret ? { secret: config.secret } : {}),
@@ -88,6 +90,7 @@ export async function exportToGoogleDoc(
     ok: true,
     docId: parsed.docId,
     docUrl: parsed.docUrl,
+    docTitle: payload.sessionTitle,
     appended: Boolean(parsed.appended),
   }
 }

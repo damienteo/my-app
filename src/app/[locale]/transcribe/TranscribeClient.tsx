@@ -384,6 +384,9 @@ export default function TranscribeClient() {
 
       setDocId(data.docId)
       setDocUrl(data.docUrl)
+      if (data.docTitle) {
+        setSessionTitle(data.docTitle)
+      }
       setLastExportedCount(finalizedLines.length)
       showToast(data.appended ? t('appendedGdoc') : t('savedGdoc'), 'ok')
     } catch (err) {

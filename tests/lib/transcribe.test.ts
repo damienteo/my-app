@@ -1,5 +1,10 @@
 import { ApiError } from '@google/genai'
 import { sanitizeNextPath } from '../../src/lib/supabase/redirect'
+import {
+  buildGdocTitle,
+  fallbackDescriptiveTitle,
+  formatBracketDate,
+} from '../../src/lib/transcribe/docTitle'
 import { formatLinesForNotes } from '../../src/lib/transcribe/formatNotes'
 import {
   GdocExportError,
@@ -215,8 +220,12 @@ describe('exportToGoogleDoc', () => {
 
     expect(result.docId).toBe('doc-123')
     const [, init] = mockFetch.mock.calls[0]
-    const parsedBody = JSON.parse(init.body as string) as { secret?: string }
+    const parsedBody = JSON.parse(init.body as string) as {
+      secret?: string
+      folderName?: string
+    }
     expect(parsedBody.secret).toBe('my-secret')
+    expect(parsedBody.folderName).toBe('Transcriptions')
   })
 
   it('rejects HTML login pages returned with 200 OK', async () => {
@@ -254,5 +263,58 @@ describe('formatLinesForNotes', () => {
     expect(text).toContain('今日はいい天気ですね。')
     expect(text).toContain('Kyou wa ii tenki desu ne.')
     expect(text).toContain('Nice weather today, isn’t it?')
+  })
+})
+
+describe('Google Doc title formatting and generation', () => {
+  it('formats date as [YYYY^DD^MM] in Asia/Tokyo', () => {
+    expect(formatBracketDate('2026-12-03T01:00:00.000Z', 'Asia/Tokyo')).toBe(
+      '[2026^03^12]'
+    )
+  })
+
+  it('builds [YYYY^DD^MM] title using Gemini summary when available', async () => {
+    const generateFn = jest
+      .fn()
+      .mockResolvedValue('"[2026^03^12] Ordering Coffee and Pastries."')
+
+    const title = await buildGdocTitle(
+      '2026-12-03T01:00:00.000Z',
+      [
+        {
+          japanese: 'コーヒーをください。',
+          romaji: 'Koohii o kudasai.',
+          english: 'Coffee please.',
+        },
+      ],
+      { paidApiKey: 'paid-key', timeZone: 'Asia/Tokyo' },
+      generateFn
+    )
+
+    expect(title).toBe('[2026^03^12] Ordering Coffee and Pastries')
+  })
+
+  it('falls back to first line snippet if Gemini title generation fails', async () => {
+    const generateFn = jest.fn().mockRejectedValue(new Error('Network error'))
+
+    const title = await buildGdocTitle(
+      '2026-12-03T01:00:00.000Z',
+      [
+        {
+          japanese: '駅はどこですか。',
+          romaji: 'Eki wa doko desu ka.',
+          english: 'Where is the train station?',
+        },
+      ],
+      { paidApiKey: 'paid-key', timeZone: 'Asia/Tokyo' },
+      generateFn
+    )
+
+    expect(title).toBe('[2026^03^12] Where is the train station')
+    expect(
+      fallbackDescriptiveTitle([
+        { japanese: '', romaji: '', english: 'Hello world.' },
+      ])
+    ).toBe('Hello world')
   })
 })
