@@ -100,7 +100,7 @@ export default async function RootLayout({
       lang={htmlLang}
       className={`${geist.variable} ${geistMono.variable} ${spaceGrotesk.variable} ${notoVariable}`}
     >
-      <body className="font-sans antialiased">
+      <body className="overflow-x-clip font-sans antialiased">
         <NextIntlClientProvider locale={locale}>
           {/* Navbar */}
           <NavBar />

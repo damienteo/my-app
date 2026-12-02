@@ -135,7 +135,7 @@ function BlogLoginForm() {
 
   return (
     <PageContainer width="prose">
-      <div className={`${surfaceCard} mx-auto max-w-md p-6 sm:p-8`}>
+      <div className={`${surfaceCard} mx-auto w-full max-w-md p-5 sm:p-8`}>
         <h1 className="text-2xl font-bold text-ink">
           {step === 'password'
             ? t('title')
@@ -171,7 +171,7 @@ function BlogLoginForm() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className={`w-full rounded-lg border border-raised bg-canvas px-3 py-2 text-sm text-ink ${focusRing}`}
+                className={`w-full rounded-lg border border-raised bg-canvas px-3 py-2 text-base text-ink sm:text-sm ${focusRing}`}
               />
             </div>
 
@@ -188,7 +188,7 @@ function BlogLoginForm() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className={`w-full rounded-lg border border-raised bg-canvas px-3 py-2 text-sm text-ink ${focusRing}`}
+                className={`w-full rounded-lg border border-raised bg-canvas px-3 py-2 text-base text-ink sm:text-sm ${focusRing}`}
               />
             </div>
 
@@ -244,7 +244,7 @@ function BlogLoginForm() {
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
                 placeholder="123456"
-                className={`w-full rounded-lg border border-raised bg-canvas px-3 py-2 font-mono text-sm tracking-widest text-ink ${focusRing}`}
+                className={`w-full rounded-lg border border-raised bg-canvas px-3 py-2 font-mono text-base tracking-widest text-ink sm:text-sm ${focusRing}`}
               />
             </div>
 
