@@ -202,13 +202,17 @@ async function fetchHistoricalFromCurrencyApi(
   return historical
 }
 
+const FOREX_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=7200',
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const period = searchParams.get('period') || '1month'
 
   const cached = forexCache.get(period)
   if (cached && cached.expiresAt > Date.now()) {
-    return NextResponse.json(cached.data)
+    return NextResponse.json(cached.data, { headers: FOREX_CACHE_HEADERS })
   }
 
   try {
@@ -250,10 +254,10 @@ export async function GET(request: Request) {
       data: payload,
     })
 
-    return NextResponse.json(payload)
+    return NextResponse.json(payload, { headers: FOREX_CACHE_HEADERS })
   } catch {
     if (cached) {
-      return NextResponse.json(cached.data)
+      return NextResponse.json(cached.data, { headers: FOREX_CACHE_HEADERS })
     }
     return NextResponse.json(
       { error: 'Failed to fetch forex data' },

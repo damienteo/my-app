@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useTranslations } from 'next-intl'
 import { focusRing, surfaceCard } from '../../common/classes'
@@ -71,8 +71,26 @@ const ForexSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [localRetry, setLocalRetry] = useState(0)
+  const periodCacheRef = useRef<Map<Period, ForexData>>(new Map())
+  const lastTriggerRef = useRef({ refreshKey, localRetry })
 
   useEffect(() => {
+    if (
+      lastTriggerRef.current.refreshKey !== refreshKey ||
+      lastTriggerRef.current.localRetry !== localRetry
+    ) {
+      lastTriggerRef.current = { refreshKey, localRetry }
+      periodCacheRef.current.clear()
+    }
+
+    const cached = periodCacheRef.current.get(period)
+    if (cached) {
+      setForex(cached)
+      setError(null)
+      setLoading(false)
+      return
+    }
+
     let isMounted = true
     let timedOut = false
     const abortController = new AbortController()
@@ -93,6 +111,7 @@ const ForexSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
         }
         const data = (await res.json()) as ForexData
         if (isMounted) {
+          periodCacheRef.current.set(period, data)
           setForex(data)
         }
       } catch (err) {

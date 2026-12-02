@@ -237,6 +237,11 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
           nextStatus === 'published' ? new Date().toISOString() : null,
       }
 
+      let savedSlug = finalSlug
+      const previousSlug = editingId
+        ? posts.find((p) => p.id === editingId)?.slug
+        : undefined
+
       if (editingId) {
         const { data, error } = await supabase
           .from('blog_posts')
@@ -251,6 +256,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
         }
 
         const updated = data as BlogPost
+        savedSlug = updated.slug
         setPosts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
       } else {
         const { data, error } = await supabase
@@ -265,10 +271,20 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
         }
 
         const created = data as BlogPost
+        savedSlug = created.slug
         setEditingId(created.id)
         setSlug(created.slug)
         setPosts((prev) => [created, ...prev])
       }
+
+      const slugsToRevalidate = [savedSlug, previousSlug].filter(
+        (s): s is string => Boolean(s)
+      )
+      await fetch('/api/blog/revalidate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slugs: slugsToRevalidate }),
+      }).catch(() => null)
 
       setStatusMessage(t('saved'))
       router.refresh()
@@ -302,6 +318,11 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
         body: JSON.stringify({ sources }),
       }).catch(() => null)
     }
+    await fetch('/api/blog/revalidate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slugs: [post.slug] }),
+    }).catch(() => null)
     setPosts((prev) => prev.filter((p) => p.id !== post.id))
     if (editingId === post.id) {
       resetForm()

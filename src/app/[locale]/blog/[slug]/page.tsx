@@ -1,10 +1,11 @@
-import React from 'react'
+import React, { cache } from 'react'
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { Link } from '@/src/i18n/navigation'
-import { createSupabaseServerClient } from '@/src/lib/supabase/server'
+import { routing } from '@/src/i18n/routing'
+import { createSupabasePublicClient } from '@/src/lib/supabase/server'
 import type { BlogPost } from '@/src/lib/blog/types'
 import { resolveLocalizedPost } from '@/src/lib/blog/utils'
 import { sanitizeBlogHtml } from '@/src/lib/blog/sanitize'
@@ -12,21 +13,38 @@ import { pageAlternates } from '@/src/lib/seo'
 import PageContainer from '../../components/layout/PageContainer'
 import { focusRing, surfaceCard } from '../../components/common/classes'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 300
 
-async function getPublishedPost(slug: string): Promise<BlogPost | null> {
-  const supabase = await createSupabaseServerClient()
-  if (!supabase) return null
+export async function generateStaticParams() {
+  const supabase = createSupabasePublicClient()
+  if (!supabase) return []
 
   const { data } = await supabase
     .from('blog_posts')
-    .select('*')
-    .eq('slug', slug)
+    .select('slug')
     .eq('status', 'published')
-    .maybeSingle()
 
-  return (data as BlogPost | null) ?? null
+  if (!Array.isArray(data)) return []
+  return routing.locales.flatMap((locale) =>
+    data.map((row) => ({ locale, slug: row.slug as string }))
+  )
 }
+
+const getPublishedPost = cache(
+  async (slug: string): Promise<BlogPost | null> => {
+    const supabase = createSupabasePublicClient()
+    if (!supabase) return null
+
+    const { data } = await supabase
+      .from('blog_posts')
+      .select('*')
+      .eq('slug', slug)
+      .eq('status', 'published')
+      .maybeSingle()
+
+    return (data as BlogPost | null) ?? null
+  }
+)
 
 export async function generateMetadata({
   params,

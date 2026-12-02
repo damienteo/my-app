@@ -54,8 +54,21 @@ const MarketPulseSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   const [selectedId, setSelectedId] = useState<PriceSeriesId>('sp500')
   const [assets, setAssets] = useState<AssetStateMap>(INITIAL_STATE)
   const generationRef = useRef(0)
+  const periodCacheRef = useRef<Map<PricePeriod, AssetStateMap>>(new Map())
+  const lastRefreshKeyRef = useRef(refreshKey)
 
   useEffect(() => {
+    if (lastRefreshKeyRef.current !== refreshKey) {
+      lastRefreshKeyRef.current = refreshKey
+      periodCacheRef.current.clear()
+    }
+
+    const cached = periodCacheRef.current.get(period)
+    if (cached) {
+      setAssets(cached)
+      return
+    }
+
     const abortController = new AbortController()
     const generation = ++generationRef.current
 
@@ -79,10 +92,23 @@ const MarketPulseSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
             !abortController.signal.aborted &&
             generation === generationRef.current
           ) {
-            setAssets((prev) => ({
-              ...prev,
-              [series.id]: { data: body, loading: false, error: null },
-            }))
+            setAssets((prev) => {
+              const next: AssetStateMap = {
+                ...prev,
+                [series.id]: { data: body, loading: false, error: null },
+              }
+              if (
+                next.sp500.data &&
+                !next.sp500.loading &&
+                next.gold.data &&
+                !next.gold.loading &&
+                next.bitcoin.data &&
+                !next.bitcoin.loading
+              ) {
+                periodCacheRef.current.set(period, next)
+              }
+              return next
+            })
           }
         } catch (err) {
           if (

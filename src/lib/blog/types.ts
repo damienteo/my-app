@@ -18,3 +18,18 @@ export interface BlogPost {
   created_at: string
   updated_at: string
 }
+
+export type BlogListItem = Pick<
+  BlogPost,
+  | 'id'
+  | 'slug'
+  | 'cover_image_url'
+  | 'tags'
+  | 'reading_time_minutes'
+  | 'title_en'
+  | 'excerpt_en'
+  | 'title_jp'
+  | 'excerpt_jp'
+  | 'published_at'
+  | 'created_at'
+>
