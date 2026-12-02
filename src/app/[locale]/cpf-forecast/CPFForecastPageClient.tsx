@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import PageContainer from '../components/layout/PageContainer'
 import UserInput from '../components/views/cpfForecast/UserInput'
 import Intro from '../components/views/cpfForecast/Intro'
@@ -10,6 +10,12 @@ import { FutureValues } from '@/utils/cpf/types'
 
 const CPFForecastPageClient = () => {
   const [isCalculating, setCalculating] = useState<boolean>(false)
+  const resultsRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!isCalculating || window.innerWidth >= 1024) return
+    resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [isCalculating])
 
   const [futureValues, setFutureValues] = useState<FutureValues>({
     monthsTillWithdrawal: 0,
@@ -45,7 +51,10 @@ const CPFForecastPageClient = () => {
               setFutureValues={setFutureValues}
             />
           </div>
-          <div className="space-y-6 lg:col-span-7">
+          <div
+            ref={resultsRef}
+            className="scroll-mt-20 space-y-6 lg:col-span-7"
+          >
             <Results futureValues={futureValues} />
           </div>
         </div>

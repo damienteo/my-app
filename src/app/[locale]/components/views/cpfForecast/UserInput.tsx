@@ -308,14 +308,19 @@ const UserInput: React.FunctionComponent<UserInputProps> = (props) => {
             </InfoPopup>
           </span>
         </p>
-        <div className="w-full min-w-0 max-w-md">
-          <label className={fieldLabel}>{t('dateOfBirth.label')}</label>
-          <input
-            type="date"
-            value={selectedDate?.format('YYYY-MM-DD')}
-            onChange={(e) => handleDateChange(dayjs(e.target.value))}
-            className={`cpf-date box-border min-w-0 max-w-full appearance-none ${inputClass}`}
-          />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="w-full min-w-0">
+            <label htmlFor="cpf-date-of-birth" className={fieldLabel}>
+              {t('dateOfBirth.label')}
+            </label>
+            <input
+              id="cpf-date-of-birth"
+              type="date"
+              value={selectedDate?.format('YYYY-MM-DD')}
+              onChange={(e) => handleDateChange(dayjs(e.target.value))}
+              className={`cpf-date box-border min-w-0 max-w-full appearance-none ${inputClass}`}
+            />
+          </div>
         </div>
       </Section>
       <Section>
@@ -353,8 +358,11 @@ const UserInput: React.FunctionComponent<UserInputProps> = (props) => {
             />
           </div>
           <div>
-            <label className={fieldLabel}>{t('salary.salaryIncrease')}</label>
+            <label htmlFor="cpf-salary-increase" className={fieldLabel}>
+              {t('salary.salaryIncrease')}
+            </label>
             <input
+              id="cpf-salary-increase"
               type="number"
               value={values.salaryIncreaseRate}
               onChange={handleChange('salaryIncreaseRate')}

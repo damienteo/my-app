@@ -69,9 +69,20 @@ h3 {
 
 /* iOS Safari gives date inputs an intrinsic min-width and native padding.
    Reset that so the CPF date of birth field matches the other inputs. */
+input.cpf-date,
+input[type='number'] {
+  color-scheme: dark;
+}
+
 input.cpf-date {
   -webkit-appearance: none;
   appearance: none;
+}
+
+input.cpf-date::-webkit-calendar-picker-indicator {
+  filter: invert(0.85);
+  opacity: 0.85;
+  cursor: pointer;
 }
 
 input.cpf-date::-webkit-date-and-time-value {
