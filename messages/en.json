@@ -50,7 +50,8 @@
     "blog": "blog",
     "cpf forecast": "cpf forecast",
     "daily checks": "daily checks",
-    "animals": "animals"
+    "animals": "animals",
+    "transcribe": "transcribe"
   },
   "AboutPage": {
     "name": "Damien Teo",
