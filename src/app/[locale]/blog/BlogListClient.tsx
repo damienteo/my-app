@@ -4,11 +4,11 @@ import React, { useMemo, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/src/i18n/navigation'
 import { focusRing, surfaceCard } from '../components/common/classes'
-import type { BlogPost } from '@/src/lib/blog/types'
-import { resolveLocalizedPost } from '@/src/lib/blog/utils'
+import type { BlogListItem } from '@/src/lib/blog/types'
+import { resolveLocalizedSummary } from '@/src/lib/blog/utils'
 
 interface BlogListClientProps {
-  posts: BlogPost[]
+  posts: BlogListItem[]
   isConfigured: boolean
   title: string
   subtitle: string
@@ -100,7 +100,7 @@ const BlogListClient: React.FC<BlogListClientProps> = ({
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {filteredPosts.map((post) => {
-            const localized = resolveLocalizedPost(post, locale)
+            const localized = resolveLocalizedSummary(post, locale)
             const dateStr = post.published_at ?? post.created_at
             return (
               <Link

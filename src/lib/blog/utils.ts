@@ -54,6 +54,29 @@ export function resolveLocalizedPost(
   }
 }
 
+export function resolveLocalizedSummary(
+  post: Pick<BlogPost, 'title_en' | 'excerpt_en' | 'title_jp' | 'excerpt_jp'>,
+  locale: string
+): {
+  title: string
+  excerpt: string | null
+  isFallback: boolean
+} {
+  if (locale === 'jp' && post.title_jp?.trim()) {
+    return {
+      title: post.title_jp,
+      excerpt: post.excerpt_jp,
+      isFallback: false,
+    }
+  }
+
+  return {
+    title: post.title_en,
+    excerpt: post.excerpt_en,
+    isFallback: locale === 'jp',
+  }
+}
+
 const CLOUDINARY_PUBLIC_ID_REGEX =
   /https?:\/\/res\.cloudinary\.com\/[^/\s"'<>]+\/image\/upload\/(?:[^/\s"'<>]+\/)*?(portfolio-blog\/[^\s"'<>?#]+?)(?:\.[a-zA-Z0-9]+)?(?=[\s"'<>?#]|$)/g
 

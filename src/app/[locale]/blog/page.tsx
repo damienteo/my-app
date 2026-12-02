@@ -1,12 +1,15 @@
 import React from 'react'
 import { getTranslations } from 'next-intl/server'
 import { generatePageMetadata } from '@/src/lib/pageMetadata'
-import { createSupabaseServerClient } from '@/src/lib/supabase/server'
-import type { BlogPost } from '@/src/lib/blog/types'
+import { createSupabasePublicClient } from '@/src/lib/supabase/server'
+import type { BlogListItem } from '@/src/lib/blog/types'
 import PageContainer from '../components/layout/PageContainer'
 import BlogListClient from './BlogListClient'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 300
+
+const BLOG_LIST_COLUMNS =
+  'id, slug, cover_image_url, tags, reading_time_minutes, title_en, excerpt_en, title_jp, excerpt_jp, published_at, created_at'
 
 export async function generateMetadata({
   params,
@@ -18,20 +21,20 @@ export async function generateMetadata({
 
 export default async function BlogPage() {
   const t = await getTranslations('BlogPage')
-  const supabase = await createSupabaseServerClient()
+  const supabase = createSupabasePublicClient()
 
-  let posts: BlogPost[] = []
+  let posts: BlogListItem[] = []
   const isConfigured = Boolean(supabase)
 
   if (supabase) {
     const { data } = await supabase
       .from('blog_posts')
-      .select('*')
+      .select(BLOG_LIST_COLUMNS)
       .eq('status', 'published')
       .order('published_at', { ascending: false })
 
     if (Array.isArray(data)) {
-      posts = data as BlogPost[]
+      posts = data
     }
   }
 
