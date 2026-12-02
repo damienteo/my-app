@@ -158,7 +158,7 @@ const AnimalsGallery: React.FunctionComponent = () => {
     <>
       <ul
         aria-label={t('gallery')}
-        className="m-0 mt-4 list-none columns-1 gap-3 p-0 md:columns-3 lg:columns-4"
+        className="m-0 mt-4 list-none columns-2 gap-2.5 p-0 sm:gap-3 md:columns-3 lg:columns-4"
       >
         {animalClips.map((clip, index) => (
           // inline-block keeps the tops of the columns aligned. A plain
@@ -166,7 +166,7 @@ const AnimalsGallery: React.FunctionComponent = () => {
           // pushes the next column down.
           <li
             key={clip.name}
-            className="mb-3 inline-block w-full break-inside-avoid"
+            className="mb-2.5 inline-block w-full break-inside-avoid sm:mb-3"
           >
             <AnimalClip
               name={clip.name}

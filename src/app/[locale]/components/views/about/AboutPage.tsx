@@ -245,16 +245,13 @@ function Chip({
   href?: string
   note?: string
 }) {
-  const className = `inline-flex items-center gap-2 rounded-full bg-raised px-3 py-1.5 text-sm text-ink ring-1 ring-raised transition hover:ring-accent ${focusRing}`
-  const content = (
-    <>
-      {label}
-      {note ? <span className="text-xs text-muted">{note}</span> : null}
-    </>
-  )
-
   if (!href) {
-    return <span className={className}>{content}</span>
+    return (
+      <span className="inline-flex min-h-10 items-center gap-2 rounded-full bg-surface/80 px-3 py-2 text-sm text-muted ring-1 ring-raised sm:min-h-0 sm:py-1.5">
+        {label}
+        {note ? <span className="text-xs text-gray-300">{note}</span> : null}
+      </span>
+    )
   }
 
   return (
@@ -262,9 +259,13 @@ function Chip({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={className}
+      className={`inline-flex min-h-10 items-center gap-1.5 rounded-full bg-raised px-3 py-2 text-sm text-ink ring-1 ring-raised transition hover:ring-accent sm:min-h-0 sm:py-1.5 ${focusRing}`}
     >
-      {content}
+      {label}
+      {note ? <span className="text-xs text-gray-300">{note}</span> : null}
+      <span aria-hidden="true" className="text-xs text-muted">
+        ↗
+      </span>
     </a>
   )
 }
