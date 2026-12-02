@@ -181,7 +181,7 @@ const ForexSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
                 key={item}
                 type="button"
                 onClick={() => setPeriod(item)}
-                className={`rounded-md px-2.5 py-1 transition ${focusRing} ${
+                className={`min-h-10 rounded-md px-3 py-1 transition sm:min-h-8 ${focusRing} ${
                   active
                     ? 'bg-raised font-medium text-ink shadow-sm'
                     : 'text-muted hover:text-ink'

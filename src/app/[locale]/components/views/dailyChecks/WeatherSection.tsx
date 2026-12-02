@@ -198,7 +198,7 @@ const WeatherSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
                 key={option}
                 type="button"
                 onClick={() => setMode(option)}
-                className={`rounded-md px-2.5 py-1 transition ${focusRing} ${
+                className={`min-h-10 rounded-md px-3 py-1 transition sm:min-h-8 ${focusRing} ${
                   mode === option
                     ? 'bg-raised font-medium text-ink shadow-sm'
                     : 'text-muted hover:text-ink'
@@ -224,7 +224,7 @@ const WeatherSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
             return (
               <div
                 key={entry.date}
-                className="flex flex-col items-center gap-1.5 rounded-xl bg-raised/60 p-3 text-center ring-1 ring-raised"
+                className="flex flex-col items-center gap-1.5 rounded-xl bg-raised/60 p-3 text-center ring-1 ring-raised last:col-span-2 sm:last:col-span-1"
               >
                 <span className="text-xs font-medium text-muted">
                   {new Date(entry.date).toLocaleDateString(dateLocale, {
@@ -257,7 +257,7 @@ const WeatherSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
                         </p>
                       </div>
                     ) : null}
-                    <span className="max-w-full truncate text-xs text-muted capitalize">
+                    <span className="line-clamp-2 max-w-full text-xs leading-tight text-muted capitalize">
                       {slot.description}
                     </span>
                   </>

@@ -164,7 +164,7 @@ const MarketPulseSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
                 type="button"
                 onClick={() => setPeriod(item)}
                 aria-pressed={active}
-                className={`rounded-md px-3 py-1.5 font-medium transition ${focusRing} ${
+                className={`min-h-10 rounded-md px-3 py-1.5 font-medium transition sm:min-h-8 ${focusRing} ${
                   active
                     ? 'bg-accent text-white shadow-sm'
                     : 'text-muted hover:text-ink'
