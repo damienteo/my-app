@@ -1,0 +1,258 @@
+import { ApiError } from '@google/genai'
+import { sanitizeNextPath } from '../../src/lib/supabase/redirect'
+import { formatLinesForNotes } from '../../src/lib/transcribe/formatNotes'
+import {
+  GdocExportError,
+  exportToGoogleDoc,
+} from '../../src/lib/transcribe/gdocExport'
+import {
+  TranscribeConfigError,
+  isQuotaOrBillingError,
+  parseTranscribeJson,
+  sanitizeRecentContext,
+  transcribeAudioWithFallback,
+} from '../../src/lib/transcribe/geminiTranscribe'
+import {
+  VAD_SAMPLE_RATE,
+  encodeWavBuffer,
+  splitAudioForMaxDuration,
+} from '../../src/lib/transcribe/wav'
+
+describe('sanitizeNextPath', () => {
+  it('allows safe relative paths', () => {
+    expect(sanitizeNextPath('/transcribe')).toBe('/transcribe')
+    expect(sanitizeNextPath('/blog/editor?tab=1')).toBe('/blog/editor?tab=1')
+  })
+
+  it('rejects protocol-relative or external URLs', () => {
+    expect(sanitizeNextPath('//evil.com')).toBe('/blog/editor')
+    expect(sanitizeNextPath('https://evil.com')).toBe('/blog/editor')
+    expect(sanitizeNextPath('/\\evil.com')).toBe('/blog/editor')
+    expect(sanitizeNextPath('/ok\r\nLocation: //evil.com')).toBe('/blog/editor')
+  })
+})
+
+describe('WAV encoder and clip splitting', () => {
+  it('encodes 16-bit mono PCM WAV header and samples', () => {
+    const samples = new Float32Array([0, 0.5, -0.5, 1, -1])
+    const buf = encodeWavBuffer(samples, VAD_SAMPLE_RATE)
+    const view = new DataView(buf)
+
+    expect(buf.byteLength).toBe(44 + samples.length * 2)
+    expect(
+      String.fromCharCode(
+        view.getUint8(0),
+        view.getUint8(1),
+        view.getUint8(2),
+        view.getUint8(3)
+      )
+    ).toBe('RIFF')
+    expect(
+      String.fromCharCode(
+        view.getUint8(8),
+        view.getUint8(9),
+        view.getUint8(10),
+        view.getUint8(11)
+      )
+    ).toBe('WAVE')
+    expect(view.getUint32(24, true)).toBe(16000)
+    expect(view.getUint16(34, true)).toBe(16)
+    expect(view.getInt16(44, true)).toBe(0)
+    expect(view.getInt16(44 + 6, true)).toBe(32767)
+    expect(view.getInt16(44 + 8, true)).toBe(-32768)
+  })
+
+  it('splits utterances longer than maxDurationMs', () => {
+    const samples = new Float32Array(16_000 * 35) // 35s
+    const chunks = splitAudioForMaxDuration(samples, 16_000, 20_000)
+    expect(chunks).toHaveLength(2)
+    expect(chunks[0].length).toBe(16_000 * 20)
+    expect(chunks[1].length).toBe(16_000 * 15)
+  })
+})
+
+describe('Gemini transcription and Paid-to-Free fallback', () => {
+  it('uses paid key first and sets usedFreeTier: false', async () => {
+    const generateFn = jest.fn().mockResolvedValue(
+      JSON.stringify({
+        lines: [
+          {
+            japanese: 'おはようございます',
+            romaji: 'Ohayou gozaimasu',
+            english: 'Good morning',
+          },
+        ],
+      })
+    )
+
+    const result = await transcribeAudioWithFallback(
+      {
+        audioBase64: 'AAAA',
+        mimeType: 'audio/wav',
+        recentContext: ['こんにちは'],
+        paidApiKey: 'paid-key',
+        freeApiKey: 'free-key',
+      },
+      generateFn
+    )
+
+    expect(generateFn).toHaveBeenCalledTimes(1)
+    expect(generateFn.mock.calls[0][0].apiKey).toBe('paid-key')
+    expect(result.usedFreeTier).toBe(false)
+    expect(result.lines).toHaveLength(1)
+  })
+
+  it.each([402, 429])(
+    'falls back to free key when paid key fails with %i',
+    async (status) => {
+      const apiErr = new ApiError({ message: 'Quota exceeded', status })
+      const generateFn = jest
+        .fn()
+        .mockRejectedValueOnce(apiErr)
+        .mockResolvedValueOnce(
+          JSON.stringify({
+            lines: [
+              {
+                japanese: 'ありがとう',
+                romaji: 'Arigatou',
+                english: 'Thank you',
+              },
+            ],
+          })
+        )
+
+      const result = await transcribeAudioWithFallback(
+        {
+          audioBase64: 'AAAA',
+          mimeType: 'audio/wav',
+          recentContext: [],
+          paidApiKey: 'paid-key',
+          freeApiKey: 'free-key',
+        },
+        generateFn
+      )
+
+      expect(generateFn).toHaveBeenCalledTimes(2)
+      expect(generateFn.mock.calls[0][0].apiKey).toBe('paid-key')
+      expect(generateFn.mock.calls[1][0].apiKey).toBe('free-key')
+      expect(result.usedFreeTier).toBe(true)
+      expect(result.lines[0].japanese).toBe('ありがとう')
+    }
+  )
+
+  it('does not fall back on non-billing 400 errors', async () => {
+    const badReq = new ApiError({ message: 'Bad audio', status: 400 })
+    const generateFn = jest.fn().mockRejectedValueOnce(badReq)
+
+    await expect(
+      transcribeAudioWithFallback(
+        {
+          audioBase64: 'AAAA',
+          mimeType: 'audio/wav',
+          recentContext: [],
+          paidApiKey: 'paid-key',
+          freeApiKey: 'free-key',
+        },
+        generateFn
+      )
+    ).rejects.toThrow('Bad audio')
+
+    expect(generateFn).toHaveBeenCalledTimes(1)
+  })
+
+  it('throws TranscribeConfigError when no keys are configured', async () => {
+    await expect(
+      transcribeAudioWithFallback({
+        audioBase64: 'AAAA',
+        mimeType: 'audio/wav',
+        recentContext: [],
+      })
+    ).rejects.toBeInstanceOf(TranscribeConfigError)
+  })
+
+  it('handles empty noise responses cleanly', () => {
+    expect(parseTranscribeJson('{"lines":[]}')).toEqual([])
+    expect(
+      isQuotaOrBillingError(
+        new ApiError({ message: 'Billing disabled', status: 403 })
+      )
+    ).toBe(true)
+    expect(
+      sanitizeRecentContext(['  a  ', 'b', 'c', 'd', 'e', 'f'])
+    ).toHaveLength(5)
+  })
+})
+
+describe('exportToGoogleDoc', () => {
+  it('sends secret in JSON body and returns doc metadata', async () => {
+    const mockFetch = jest.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          docId: 'doc-123',
+          docUrl: 'https://docs.google.com/document/d/doc-123/edit',
+          appended: false,
+        }),
+        {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }
+      )
+    )
+
+    const result = await exportToGoogleDoc(
+      {
+        sessionTitle: 'Practice',
+        createdAt: '2026-12-02T10:00:00.000Z',
+        lines: [{ japanese: '猫', romaji: 'Neko', english: 'Cat' }],
+      },
+      {
+        webhookUrl: 'https://script.google.com/macros/s/abc/exec',
+        secret: 'my-secret',
+      },
+      mockFetch
+    )
+
+    expect(result.docId).toBe('doc-123')
+    const [, init] = mockFetch.mock.calls[0]
+    const parsedBody = JSON.parse(init.body as string) as { secret?: string }
+    expect(parsedBody.secret).toBe('my-secret')
+  })
+
+  it('rejects HTML login pages returned with 200 OK', async () => {
+    const mockFetch = jest.fn().mockResolvedValue(
+      new Response('<html><body>Sign in</body></html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      })
+    )
+
+    await expect(
+      exportToGoogleDoc(
+        {
+          sessionTitle: 'Practice',
+          createdAt: '2026-12-02T10:00:00.000Z',
+          lines: [{ japanese: '猫', romaji: 'Neko', english: 'Cat' }],
+        },
+        { webhookUrl: 'https://script.google.com/macros/s/abc/exec' },
+        mockFetch as unknown as typeof fetch
+      )
+    ).rejects.toBeInstanceOf(GdocExportError)
+  })
+})
+
+describe('formatLinesForNotes', () => {
+  it('formats Japanese, Romaji, and English blocks cleanly', () => {
+    const text = formatLinesForNotes('Session 1', [
+      {
+        japanese: '今日はいい天気ですね。',
+        romaji: 'Kyou wa ii tenki desu ne.',
+        english: 'Nice weather today, isn’t it?',
+      },
+    ])
+    expect(text).toContain('Session 1')
+    expect(text).toContain('今日はいい天気ですね。')
+    expect(text).toContain('Kyou wa ii tenki desu ne.')
+    expect(text).toContain('Nice weather today, isn’t it?')
+  })
+})

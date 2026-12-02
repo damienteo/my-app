@@ -1,0 +1,29 @@
+export interface TranscriptLine {
+  japanese: string
+  romaji: string
+  english: string
+}
+
+export interface TranscribeResponse {
+  lines: TranscriptLine[]
+  usedFreeTier: boolean
+  model: string
+}
+
+export interface ExportGdocLine extends TranscriptLine {
+  timestamp?: string
+}
+
+export interface ExportGdocRequest {
+  sessionTitle: string
+  createdAt: string
+  lines: ExportGdocLine[]
+  docId?: string | null
+}
+
+export interface ExportGdocResponse {
+  ok: true
+  docId: string
+  docUrl: string
+  appended: boolean
+}

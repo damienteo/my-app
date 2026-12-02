@@ -31,6 +31,10 @@
       "title": "Animals",
       "description": "I saw them while I was travelling."
     },
+    "transcribe": {
+      "title": "Japanese Live Practice",
+      "description": "Private live Japanese speech transcription, romaji, and English translation."
+    },
     "notFound": {
       "title": "Page not found",
       "description": "This page does not exist.",
@@ -566,6 +570,49 @@
       "delete": "Delete",
       "saved": "Post saved.",
       "translated": "Japanese translation generated. Review and save when ready."
+    }
+  },
+  "TranscribePage": {
+    "title": "Japanese Live Practice",
+    "subtitle": "On-device Silero VAD + Gemini single-pass transcription, romaji & English.",
+    "status": {
+      "idle": "Ready",
+      "loading": "Loading model...",
+      "listening": "Listening",
+      "speaking": "Speech detected",
+      "translating": "Translating...",
+      "paused": "Paused",
+      "interrupted": "Audio interrupted — tap Resume",
+      "error": "Mic error"
+    },
+    "controls": {
+      "start": "Start",
+      "pause": "Pause",
+      "resume": "Resume",
+      "stop": "Stop",
+      "newSession": "New Session",
+      "confirmClear": "Clear all lines in this session?",
+      "saveGdoc": "Save to Google Doc",
+      "savingGdoc": "Saving...",
+      "shareNotes": "Share to Notes",
+      "retry": "Retry",
+      "dismiss": "Dismiss",
+      "deleteLine": "Delete line"
+    },
+    "pendingLabel": "Transcribing & translating...",
+    "emptyTitle": "Tap Start and speak Japanese",
+    "emptyBody": "Speech segments are detected locally on your device, then transcribed with spaced romaji and English translation.",
+    "freeTierBadge": "Free tier fallback",
+    "wakeLockUnavailable": "Screen Wake Lock is unavailable in this browser; keep screen awake manually.",
+    "savedGdoc": "Saved to Google Doc",
+    "appendedGdoc": "Appended new lines to Google Doc",
+    "openDoc": "Open Doc",
+    "copiedNotes": "Copied formatted notes to clipboard.",
+    "gdocNothingNew": "All lines are already saved to this Google Doc.",
+    "errors": {
+      "micPermission": "Microphone access was denied or is unavailable.",
+      "transcribeFailed": "Transcription failed. Tap Retry to try again.",
+      "gdocFailed": "Failed to save to Google Doc."
     }
   }
 }
