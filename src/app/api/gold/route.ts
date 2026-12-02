@@ -287,8 +287,11 @@ export async function GET(request: Request) {
     '1week' | '1month' | '3months' | '6months' | '1year'
 
   try {
-    // Use free gold APIs (Gold API or Freegoldprice.org) instead of Yahoo Finance
-    const goldData = await fetchGoldFromAPI()
+    // Fetch current price and historical data concurrently
+    const [goldData, historical] = await Promise.all([
+      fetchGoldFromAPI(),
+      fetchHistoricalData(period),
+    ])
 
     if (!goldData) {
       return NextResponse.json(
@@ -296,9 +299,6 @@ export async function GET(request: Request) {
         { status: 500 }
       )
     }
-
-    // Fetch historical data
-    const historical = await fetchHistoricalData(period)
 
     // Calculate change based on period (compare current to first historical data point)
     let change = goldData.change
@@ -314,17 +314,24 @@ export async function GET(request: Request) {
       ? 'Gold API (gold-api.com)'
       : 'Freegoldprice.org'
 
-    return NextResponse.json({
-      current: {
-        price: goldData.price,
-        change,
-        changePercent,
+    return NextResponse.json(
+      {
+        current: {
+          price: goldData.price,
+          change,
+          changePercent,
+        },
+        historical,
+        period,
+        timestamp: new Date().toISOString(),
+        source,
       },
-      historical,
-      period,
-      timestamp: new Date().toISOString(),
-      source,
-    })
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=7200',
+        },
+      }
+    )
   } catch (error: any) {
     console.error('Error fetching gold data:', error)
     console.error('Error stack:', error.stack)

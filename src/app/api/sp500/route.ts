@@ -211,8 +211,7 @@ async function fetchHistoricalData(
     })
 
     if (
-      !chart ||
-      !chart.quotes ||
+      !chart?.quotes ||
       !Array.isArray(chart.quotes) ||
       chart.quotes.length === 0
     ) {
@@ -277,175 +276,118 @@ async function fetchHistoricalData(
   }
 }
 
+const SP500_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+}
+
+async function fetchYahooChart(
+  period: '1week' | '1month' | '3months' | '6months' | '1year'
+): Promise<{
+  currentPrice: number | null
+  previousClose: number | null
+  historical: HistoricalDataPoint[]
+} | null> {
+  const endDate = new Date()
+  const startDate = new Date()
+
+  if (period === '1week') {
+    startDate.setDate(startDate.getDate() - 7)
+  } else if (period === '1month') {
+    startDate.setMonth(startDate.getMonth() - 1)
+  } else if (period === '3months') {
+    startDate.setMonth(startDate.getMonth() - 3)
+  } else if (period === '6months') {
+    startDate.setMonth(startDate.getMonth() - 6)
+  } else if (period === '1year') {
+    startDate.setFullYear(startDate.getFullYear() - 1)
+  }
+
+  const chart = await yahooFinance.chart(SP500_SYMBOL, {
+    period1: Math.floor(startDate.getTime() / 1000),
+    period2: Math.floor(endDate.getTime() / 1000),
+    interval: '1d',
+  })
+
+  if (!chart?.quotes || !Array.isArray(chart.quotes)) {
+    return null
+  }
+
+  const historical = mapYahooChartQuotesToHistorical(chart.quotes)
+  const meta = chart.meta as
+    { regularMarketPrice?: number; chartPreviousClose?: number } | undefined
+  const currentPrice =
+    typeof meta?.regularMarketPrice === 'number'
+      ? meta.regularMarketPrice
+      : (historical[historical.length - 1]?.value ?? null)
+  const previousClose =
+    typeof meta?.chartPreviousClose === 'number'
+      ? meta.chartPreviousClose
+      : null
+
+  return { currentPrice, previousClose, historical }
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const period = (searchParams.get('period') || '1month') as
     '1week' | '1month' | '3months' | '6months' | '1year'
 
   try {
-    // Fetch current price with retry logic for rate limits
-    let quote: any = null
-    let retries = 0
-    const maxRetries = 2 // Reduced retries since we have FRED fallback
-
-    while (retries <= maxRetries) {
-      try {
-        quote = await yahooFinance.quote(SP500_SYMBOL)
-        break // Success, exit retry loop
-      } catch (error: any) {
-        // Check if it's a rate limit error
-        const isRateLimit =
-          error.message?.includes('429') ||
-          error.message?.includes('Too Many Requests') ||
-          error.message?.includes('rate limit') ||
-          error.message?.includes('crumb')
-
-        if (isRateLimit && retries < maxRetries) {
-          retries++
-          // Exponential backoff: wait 2^retries seconds
-          const waitTime = Math.pow(2, retries) * 1000
-          console.warn(
-            `Yahoo Finance rate limited, retrying in ${waitTime}ms (attempt ${retries}/${maxRetries})`
-          )
-          await new Promise((resolve) => setTimeout(resolve, waitTime))
-        } else if (isRateLimit) {
-          // Max retries reached, try FRED fallback
-          console.warn(
-            'Yahoo Finance rate limit exceeded, attempting FRED fallback'
-          )
-          const fredData = await fetchSP500FromFRED()
-          if (fredData) {
-            // Fetch historical data from FRED since Yahoo Finance is rate limited
-            const historical = await fetchHistoricalData(period, true)
-
-            // Calculate change based on period (compare current to first historical data point)
-            let change = fredData.change
-            let changePercent = fredData.changePercent
-            if (historical.length > 0) {
-              const firstPrice = historical[0].value
-              change = fredData.price - firstPrice
-              changePercent = firstPrice > 0 ? (change / firstPrice) * 100 : 0
-            }
-
-            return NextResponse.json({
-              current: {
-                price: fredData.price,
-                change,
-                changePercent,
-              },
-              historical,
-              period,
-              timestamp: new Date().toISOString(),
-              source: 'FRED', // Indicate fallback source
-            })
-          }
-          // FRED also failed, return rate limit error
-          return NextResponse.json(
-            {
-              error: 'Rate limit exceeded. Please try again later.',
-              rateLimited: true,
-            },
-            { status: 429 }
-          )
-        } else {
-          // Not a rate limit error, throw it
-          throw error
+    let rateLimited = false
+    try {
+      const yahoo = await fetchYahooChart(period)
+      if (yahoo && yahoo.currentPrice !== null) {
+        let change = 0
+        let changePercent = 0
+        if (yahoo.historical.length > 0) {
+          const firstPrice = yahoo.historical[0].value
+          change = yahoo.currentPrice - firstPrice
+          changePercent = firstPrice > 0 ? (change / firstPrice) * 100 : 0
+        } else if (yahoo.previousClose && yahoo.previousClose > 0) {
+          change = yahoo.currentPrice - yahoo.previousClose
+          changePercent = (change / yahoo.previousClose) * 100
         }
+
+        return NextResponse.json(
+          {
+            current: {
+              price: yahoo.currentPrice,
+              change,
+              changePercent,
+            },
+            historical: yahoo.historical,
+            period,
+            timestamp: new Date().toISOString(),
+            source: 'Yahoo Finance',
+          },
+          { headers: SP500_CACHE_HEADERS }
+        )
       }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      rateLimited =
+        message.includes('429') ||
+        message.includes('Too Many Requests') ||
+        message.includes('rate limit') ||
+        message.includes('crumb')
     }
 
-    if (!quote || quote.regularMarketPrice === undefined) {
-      // Try FRED as fallback
-      console.warn('Yahoo Finance quote failed, attempting FRED fallback')
-      const fredData = await fetchSP500FromFRED()
-      if (fredData) {
-        // Use FRED for historical data since Yahoo Finance failed
-        const historical = await fetchHistoricalData(period, true)
+    const [fredData, historical] = await Promise.all([
+      fetchSP500FromFRED(),
+      fetchSP500HistoricalFromFRED(period),
+    ])
 
-        // Calculate change based on period (compare current to first historical data point)
-        let change = fredData.change
-        let changePercent = fredData.changePercent
-        if (historical.length > 0) {
-          const firstPrice = historical[0].value
-          change = fredData.price - firstPrice
-          changePercent = firstPrice > 0 ? (change / firstPrice) * 100 : 0
-        }
-
-        return NextResponse.json({
-          current: {
-            price: fredData.price,
-            change,
-            changePercent,
-          },
-          historical,
-          period,
-          timestamp: new Date().toISOString(),
-          source: 'FRED',
-        })
+    if (fredData) {
+      let change = fredData.change
+      let changePercent = fredData.changePercent
+      if (historical.length > 0) {
+        const firstPrice = historical[0].value
+        change = fredData.price - firstPrice
+        changePercent = firstPrice > 0 ? (change / firstPrice) * 100 : 0
       }
 
       return NextResponse.json(
-        { error: 'Failed to fetch S&P 500 current price' },
-        { status: 500 }
-      )
-    }
-
-    const currentPrice = quote.regularMarketPrice
-
-    // Fetch historical data (will fallback to FRED if rate limited)
-    const historical = await fetchHistoricalData(period, false)
-
-    // Calculate change based on period (compare current to first historical data point)
-    let change = 0
-    let changePercent = 0
-    if (historical.length > 0) {
-      const firstPrice = historical[0].value
-      change = currentPrice - firstPrice
-      changePercent = firstPrice > 0 ? (change / firstPrice) * 100 : 0
-    } else {
-      // Fallback to daily change if no historical data available
-      change = quote.regularMarketChange || 0
-      changePercent = quote.regularMarketChangePercent || 0
-    }
-
-    return NextResponse.json({
-      current: {
-        price: currentPrice,
-        change,
-        changePercent,
-      },
-      historical,
-      period,
-      timestamp: new Date().toISOString(),
-      source: 'Yahoo Finance',
-    })
-  } catch (error: any) {
-    console.error('Error fetching S&P 500 data:', error)
-
-    // Check if it's a rate limit error
-    const isRateLimit =
-      error.message?.includes('429') ||
-      error.message?.includes('Too Many Requests') ||
-      error.message?.includes('rate limit') ||
-      error.message?.includes('crumb')
-
-    if (isRateLimit) {
-      // Last attempt: try FRED fallback
-      const fredData = await fetchSP500FromFRED()
-      if (fredData) {
-        // Use FRED for historical data since Yahoo Finance is rate limited
-        const historical = await fetchHistoricalData(period, true)
-
-        // Calculate change based on period (compare current to first historical data point)
-        let change = fredData.change
-        let changePercent = fredData.changePercent
-        if (historical.length > 0) {
-          const firstPrice = historical[0].value
-          change = fredData.price - firstPrice
-          changePercent = firstPrice > 0 ? (change / firstPrice) * 100 : 0
-        }
-
-        return NextResponse.json({
+        {
           current: {
             price: fredData.price,
             change,
@@ -455,9 +397,12 @@ export async function GET(request: Request) {
           period,
           timestamp: new Date().toISOString(),
           source: 'FRED',
-        })
-      }
+        },
+        { headers: SP500_CACHE_HEADERS }
+      )
+    }
 
+    if (rateLimited) {
       return NextResponse.json(
         {
           error: 'Rate limit exceeded. Please try again later.',
@@ -467,6 +412,12 @@ export async function GET(request: Request) {
       )
     }
 
+    return NextResponse.json(
+      { error: 'Failed to fetch S&P 500 current price' },
+      { status: 500 }
+    )
+  } catch (error) {
+    console.error('Error fetching S&P 500 data:', error)
     return NextResponse.json(
       { error: 'Failed to fetch S&P 500 data' },
       { status: 500 }

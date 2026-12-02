@@ -163,19 +163,26 @@ export async function GET() {
         }
       })
 
-    return NextResponse.json({
-      current: {
-        temp: current.main.temp,
-        feelsLike: current.main.feels_like,
-        humidity: current.main.humidity,
-        pressure: current.main.pressure,
-        windSpeed: current.wind.speed,
-        description: current.weather[0].description,
-        icon: current.weather[0].icon,
-        visibility: current.visibility,
+    return NextResponse.json(
+      {
+        current: {
+          temp: current.main.temp,
+          feelsLike: current.main.feels_like,
+          humidity: current.main.humidity,
+          pressure: current.main.pressure,
+          windSpeed: current.wind.speed,
+          description: current.weather[0].description,
+          icon: current.weather[0].icon,
+          visibility: current.visibility,
+        },
+        forecast: dailyForecast,
       },
-      forecast: dailyForecast,
-    })
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=1200',
+        },
+      }
+    )
   } catch (error) {
     console.error('Error fetching weather:', error)
     return NextResponse.json(
