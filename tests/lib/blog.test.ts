@@ -2,6 +2,7 @@ import {
   estimateReadingTime,
   extractCloudinaryPublicIds,
   resolveLocalizedPost,
+  resolveLocalizedSummary,
   slugify,
 } from '../../src/lib/blog/utils'
 
@@ -86,5 +87,35 @@ describe('extractCloudinaryPublicIds', () => {
 
   it('returns an empty array when no Cloudinary URLs match', () => {
     expect(extractCloudinaryPublicIds([null, '<p>No images</p>'])).toEqual([])
+  })
+})
+
+describe('resolveLocalizedSummary', () => {
+  const summary = {
+    title_en: 'English Title',
+    excerpt_en: 'English Excerpt',
+    title_jp: '日本語タイトル',
+    excerpt_jp: '日本語概要',
+  }
+
+  it('returns Japanese summary fields when present', () => {
+    expect(resolveLocalizedSummary(summary, 'jp')).toEqual({
+      title: '日本語タイトル',
+      excerpt: '日本語概要',
+      isFallback: false,
+    })
+  })
+
+  it('falls back to English summary when Japanese title is missing', () => {
+    expect(
+      resolveLocalizedSummary(
+        { ...summary, title_jp: null, excerpt_jp: null },
+        'jp'
+      )
+    ).toEqual({
+      title: 'English Title',
+      excerpt: 'English Excerpt',
+      isFallback: true,
+    })
   })
 })
