@@ -614,6 +614,11 @@
     "openDoc": "Open Doc",
     "copiedNotes": "Copied formatted notes to clipboard.",
     "gdocNothingNew": "All lines are already saved to this Google Doc.",
+    "source": {
+      "label": "Audio source",
+      "mic": "Mic",
+      "tab": "Tab / System"
+    },
     "errors": {
       "micPermission": "Microphone access was denied or is unavailable.",
       "transcribeFailed": "Transcription failed. Tap Retry to try again.",

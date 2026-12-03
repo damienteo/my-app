@@ -614,6 +614,11 @@
     "openDoc": "ドキュメントを開く",
     "copiedNotes": "フォーマット済みのテキストをクリップボードにコピーしました。",
     "gdocNothingNew": "すべての行はすでにこのGoogleドキュメントに保存済みです。",
+    "source": {
+      "label": "音声入力",
+      "mic": "マイク",
+      "tab": "タブ・システム"
+    },
     "errors": {
       "micPermission": "マイクへのアクセスが拒否されたか利用できません。",
       "transcribeFailed": "文字起こしに失敗しました。再試行をタップしてください。",
