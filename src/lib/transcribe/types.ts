@@ -19,11 +19,13 @@ export interface ExportGdocRequest {
   createdAt: string
   lines: ExportGdocLine[]
   docId?: string | null
+  folderName?: string
 }
 
 export interface ExportGdocResponse {
   ok: true
   docId: string
   docUrl: string
+  docTitle?: string
   appended: boolean
 }

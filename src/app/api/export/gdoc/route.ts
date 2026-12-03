@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server'
 import { requireMfa } from '@/src/lib/supabase/requireMfa'
 import {
+  DEFAULT_GDOC_FOLDER,
+  buildGdocTitle,
+} from '@/src/lib/transcribe/docTitle'
+import {
   GdocExportError,
   exportToGoogleDoc,
 } from '@/src/lib/transcribe/gdocExport'
@@ -69,10 +73,6 @@ export async function POST(request: Request) {
     )
   }
 
-  const sessionTitle =
-    typeof body.sessionTitle === 'string' && body.sessionTitle.trim()
-      ? body.sessionTitle.trim()
-      : 'Japanese Practice Session'
   const createdAt =
     typeof body.createdAt === 'string' && body.createdAt.trim()
       ? body.createdAt.trim()
@@ -82,9 +82,25 @@ export async function POST(request: Request) {
       ? body.docId.trim()
       : null
 
+  const sessionTitle = docId
+    ? typeof body.sessionTitle === 'string' && body.sessionTitle.trim()
+      ? body.sessionTitle.trim()
+      : 'Japanese Practice Session'
+    : await buildGdocTitle(createdAt, lines, {
+        model: process.env.GEMINI_TRANSCRIBE_MODEL,
+        paidApiKey: process.env.GEMINI_API_KEY_PAID,
+        freeApiKey: process.env.GEMINI_API_KEY_FREE,
+      })
+
   try {
     const result = await exportToGoogleDoc(
-      { sessionTitle, createdAt, lines, docId },
+      {
+        sessionTitle,
+        createdAt,
+        lines,
+        docId,
+        folderName: DEFAULT_GDOC_FOLDER,
+      },
       {
         webhookUrl,
         secret: process.env.GOOGLE_APPS_SCRIPT_SECRET?.trim(),
