@@ -6,7 +6,11 @@ import {
   type Schema,
 } from '@google/genai'
 import { extractErrorStatus, type QuotaCooldownStore } from './quotaCooldown'
-import type { TranscribeResponse, TranscriptLine } from './types'
+import type {
+  TranscribeResponse,
+  TranscriptLanguage,
+  TranscriptLine,
+} from './types'
 
 export const DEFAULT_TRANSCRIBE_MODEL = 'gemini-3.1-flash-lite'
 export const TRANSCRIBE_TIMEOUT_MS = 28_000
@@ -21,11 +25,15 @@ const TRANSCRIBE_RESPONSE_SCHEMA: Schema = {
       items: {
         type: Type.OBJECT,
         properties: {
+          language: {
+            type: Type.STRING,
+            enum: ['ja', 'zh', 'en', 'mixed'],
+          },
           japanese: { type: Type.STRING },
           romaji: { type: Type.STRING },
           english: { type: Type.STRING },
         },
-        required: ['japanese', 'romaji', 'english'],
+        required: ['language', 'japanese', 'romaji', 'english'],
       },
     },
   },
@@ -51,27 +59,41 @@ export function sanitizeRecentContext(raw: unknown): string[] {
 
 export function buildTranscribePrompt(recentContext: string[]): string {
   const parts = [
-    'You are transcribing live spoken Japanese conversation practice for a learner.',
-    'Listen carefully to the audio clip and return a JSON object with a "lines" array.',
-    'Each item in "lines" must contain:',
-    '- "japanese": Natural Japanese transcription (kanji + kana as spoken).',
-    '- "romaji": Spaced Hepburn romaji (e.g., "Kyou wa ii tenki desu ne"). Leave empty string if the utterance is purely English.',
-    '- "english": Natural English translation.',
+    'You are transcribing live spoken conversation practice (Japanese, Mandarin Chinese, and/or English).',
+    'Listen carefully to the audio clip and return a JSON object with a "lines" array (line by line).',
+    'Each item in "lines" must contain "language", "japanese", "romaji", and "english":',
+    '- If spoken in Japanese:',
+    '  - "language": "ja"',
+    '  - "japanese": Natural Japanese transcription (kanji + kana as spoken).',
+    '  - "romaji": Spaced Hepburn romaji (e.g., "Kyou wa ii tenki desu ne").',
+    '  - "english": Natural English translation.',
+    '- If spoken in Mandarin Chinese:',
+    '  - "language": "zh"',
+    '  - "japanese": Mandarin Chinese transcription in Chinese characters.',
+    '  - "romaji": Spaced Hanyu Pinyin with tone marks (e.g., "Nǐ hǎo ma?").',
+    '  - "english": Natural English translation.',
+    '- If spoken in English:',
+    '  - "language": "en"',
+    '  - "japanese": "" (empty string — do NOT translate English into Japanese or Chinese).',
+    '  - "romaji": "" (empty string).',
+    '  - "english": Exact English transcription only.',
+    '- If mixed languages are spoken in one utterance, use "language": "mixed" and provide the original text in "japanese", pronunciation in "romaji", and English meaning in "english".',
     'Rules:',
     '- If the audio contains only silence, breathing, coughs, laughter, background noise, or unintelligible sound, return {"lines": []}. Never invent or hallucinate filler phrases.',
-    '- If the speaker mixes Japanese and English, or speaks English only, transcribe naturally without forcing bogus Japanese or romaji.',
   ]
 
   if (recentContext.length > 0) {
     parts.push(
       '',
-      'Recent Japanese context (use only to resolve omitted subjects or kanji readings, do not re-transcribe):',
+      'Recent conversation context (use only to resolve omitted subjects or character readings, do not re-transcribe):',
       ...recentContext.map((line, i) => `${i + 1}. ${line}`)
     )
   }
 
   return parts.join('\n')
 }
+
+const VALID_LANGUAGES = new Set<TranscriptLanguage>(['ja', 'zh', 'en', 'mixed'])
 
 export function parseTranscribeJson(rawText: string): TranscriptLine[] {
   const parsed = JSON.parse(rawText) as { lines?: unknown }
@@ -83,12 +105,22 @@ export function parseTranscribeJson(rawText: string): TranscriptLine[] {
     .map((entry): TranscriptLine | null => {
       if (!entry || typeof entry !== 'object') return null
       const obj = entry as Record<string, unknown>
+      const rawLang =
+        typeof obj.language === 'string' ? obj.language.trim() : ''
+      const language = VALID_LANGUAGES.has(rawLang as TranscriptLanguage)
+        ? (rawLang as TranscriptLanguage)
+        : undefined
       const japanese =
         typeof obj.japanese === 'string' ? obj.japanese.trim() : ''
       const romaji = typeof obj.romaji === 'string' ? obj.romaji.trim() : ''
       const english = typeof obj.english === 'string' ? obj.english.trim() : ''
       if (!japanese && !english) return null
-      return { japanese, romaji, english }
+      return {
+        ...(language ? { language } : {}),
+        japanese,
+        romaji,
+        english,
+      }
     })
     .filter((item): item is TranscriptLine => item !== null)
 }

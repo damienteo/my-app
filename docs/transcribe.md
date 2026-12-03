@@ -58,6 +58,13 @@ function doPost(e) {
       var title = payload.sessionTitle || 'Japanese Practice Session';
       doc = DocumentApp.create(title);
       doc.getBody().appendParagraph('Created: ' + (payload.createdAt || ''));
+
+      var folderName = payload.folderName || 'Transcriptions';
+      var folders = DriveApp.getFoldersByName(folderName);
+      var folder = folders.hasNext()
+        ? folders.next()
+        : DriveApp.createFolder(folderName);
+      DriveApp.getFileById(doc.getId()).moveTo(folder);
     }
 
     var body = doc.getBody();

@@ -1,4 +1,7 @@
+export type TranscriptLanguage = 'ja' | 'zh' | 'en' | 'mixed'
+
 export interface TranscriptLine {
+  language?: TranscriptLanguage
   japanese: string
   romaji: string
   english: string
@@ -19,11 +22,13 @@ export interface ExportGdocRequest {
   createdAt: string
   lines: ExportGdocLine[]
   docId?: string | null
+  folderName?: string
 }
 
 export interface ExportGdocResponse {
   ok: true
   docId: string
   docUrl: string
+  docTitle?: string
   appended: boolean
 }
