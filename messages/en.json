@@ -600,6 +600,7 @@
       "saveGdoc": "Save to Google Doc",
       "savingGdoc": "Saving...",
       "shareNotes": "Share to Notes",
+      "resetAll": "Reset",
       "retry": "Retry",
       "dismiss": "Dismiss",
       "deleteLine": "Delete line"
