@@ -21,6 +21,7 @@ import {
   periodPillOn,
   surfaceCard,
 } from '../components/common/classes'
+import InfoPopup from '../components/common/InfoPopup'
 import { type AudioInputSource, useJapaneseVad } from './useJapaneseVad'
 
 const STORAGE_KEY = 'transcribe_session_v1'
@@ -532,6 +533,17 @@ export default function TranscribeClient() {
                 )
               })}
             </div>
+            <InfoPopup title={t('tabAudioGuide.title')}>
+              <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed">
+                <li>{t('tabAudioGuide.step1')}</li>
+                <li>{t('tabAudioGuide.step2')}</li>
+                <li>{t('tabAudioGuide.step3')}</li>
+                <li>{t('tabAudioGuide.step4')}</li>
+                <li>{t('tabAudioGuide.step5')}</li>
+                <li>{t('tabAudioGuide.step6')}</li>
+                <li>{t('tabAudioGuide.step7')}</li>
+              </ol>
+            </InfoPopup>
           </div>
         ) : null}
 
