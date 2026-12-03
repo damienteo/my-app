@@ -600,6 +600,7 @@
       "saveGdoc": "Googleドキュメントに保存",
       "savingGdoc": "保存中...",
       "shareNotes": "メモに共有",
+      "resetAll": "リセット",
       "retry": "再試行",
       "dismiss": "閉じる",
       "deleteLine": "行を削除"

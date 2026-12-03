@@ -494,6 +494,15 @@ export default function TranscribeClient() {
             {t('controls.shareNotes')}
           </button>
 
+          <button
+            type="button"
+            disabled={entries.length === 0}
+            onClick={handleNewSession}
+            className={`rounded-full bg-raised px-4 py-2 text-xs font-medium text-down ring-1 ring-raised transition hover:ring-down disabled:opacity-45 sm:text-sm ${focusRing}`}
+          >
+            {t('controls.resetAll')}
+          </button>
+
           {docUrl ? (
             <a
               href={docUrl}
