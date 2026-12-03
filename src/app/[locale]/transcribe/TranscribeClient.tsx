@@ -438,7 +438,7 @@ export default function TranscribeClient() {
   const isListeningOrSpeaking = status === 'listening' || status === 'speaking'
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-[calc(6rem+env(safe-area-inset-bottom))]">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))]">
       <header className={`${surfaceCard} p-4 sm:p-5`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -678,7 +678,10 @@ export default function TranscribeClient() {
             )
           })
         )}
-        <div ref={feedEndRef} />
+        <div
+          ref={feedEndRef}
+          className="scroll-mb-[calc(6.5rem+env(safe-area-inset-bottom))]"
+        />
       </section>
 
       {/* Sticky thumb-friendly iPhone control bar */}
