@@ -614,6 +614,21 @@
     "openDoc": "Open Doc",
     "copiedNotes": "Copied formatted notes to clipboard.",
     "gdocNothingNew": "All lines are already saved to this Google Doc.",
+    "source": {
+      "label": "Audio source",
+      "mic": "Mic",
+      "tab": "Tab / System"
+    },
+    "tabAudioGuide": {
+      "title": "How to transcribe a Zoom / browser tab",
+      "step1": "Join your Zoom call (or open the video) in a Chrome/Edge browser tab.",
+      "step2": "Keep this Transcribe page open in another tab.",
+      "step3": "Switch Audio source from Mic to Tab / System.",
+      "step4": "Click Start in the bottom bar.",
+      "step5": "In the share popup, pick the Chrome Tab section, select your Zoom/video tab, toggle \"Also share tab audio\" ON, and click Share.",
+      "step6": "Live transcription will appear as people speak in that tab.",
+      "step7": "Click Stop (or Stop sharing) when finished, then tap Save to Google Doc or Share to Notes."
+    },
     "errors": {
       "micPermission": "Microphone access was denied or is unavailable.",
       "transcribeFailed": "Transcription failed. Tap Retry to try again.",

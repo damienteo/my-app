@@ -17,9 +17,12 @@ import {
   blueButton,
   chip,
   focusRing,
+  periodPillOff,
+  periodPillOn,
   surfaceCard,
 } from '../components/common/classes'
-import { useJapaneseVad } from './useJapaneseVad'
+import InfoPopup from '../components/common/InfoPopup'
+import { type AudioInputSource, useJapaneseVad } from './useJapaneseVad'
 
 const STORAGE_KEY = 'transcribe_session_v1'
 
@@ -86,6 +89,8 @@ export default function TranscribeClient() {
     tone: 'ok' | 'err'
   } | null>(null)
   const [hydrated, setHydrated] = useState(false)
+  const [audioSource, setAudioSource] = useState<AudioInputSource>('mic')
+  const [tabAudioSupported, setTabAudioSupported] = useState(false)
 
   const feedEndRef = useRef<HTMLDivElement | null>(null)
   const entriesRef = useRef<FeedEntry[]>(entries)
@@ -124,6 +129,11 @@ export default function TranscribeClient() {
       } finally {
         setHydrated(true)
       }
+      setTabAudioSupported(
+        typeof navigator !== 'undefined' &&
+          Boolean(navigator.mediaDevices) &&
+          'getDisplayMedia' in navigator.mediaDevices
+      )
     })
     return () => cancelAnimationFrame(frameId)
   }, [])
@@ -274,6 +284,7 @@ export default function TranscribeClient() {
     pause,
     stop,
   } = useJapaneseVad({
+    source: audioSource,
     onSpeechSegment: handleSpeechSegment,
   })
 
@@ -495,6 +506,47 @@ export default function TranscribeClient() {
           ) : null}
         </div>
 
+        {tabAudioSupported ? (
+          <div className="mt-3 flex items-center gap-2">
+            <span className="text-xs text-muted">{t('source.label')}:</span>
+            <div
+              role="group"
+              aria-label={t('source.label')}
+              className="inline-flex rounded-full bg-canvas p-0.5 ring-1 ring-raised"
+            >
+              {(['mic', 'tab'] as const).map((mode) => {
+                const selected = audioSource === mode
+                const locked = status !== 'idle' && status !== 'error'
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    disabled={locked}
+                    aria-pressed={selected}
+                    onClick={() => setAudioSource(mode)}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition disabled:opacity-50 ${
+                      selected ? periodPillOn : periodPillOff
+                    } ${focusRing}`}
+                  >
+                    {t(`source.${mode}`)}
+                  </button>
+                )
+              })}
+            </div>
+            <InfoPopup title={t('tabAudioGuide.title')}>
+              <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed">
+                <li>{t('tabAudioGuide.step1')}</li>
+                <li>{t('tabAudioGuide.step2')}</li>
+                <li>{t('tabAudioGuide.step3')}</li>
+                <li>{t('tabAudioGuide.step4')}</li>
+                <li>{t('tabAudioGuide.step5')}</li>
+                <li>{t('tabAudioGuide.step6')}</li>
+                <li>{t('tabAudioGuide.step7')}</li>
+              </ol>
+            </InfoPopup>
+          </div>
+        ) : null}
+
         {!wakeLockSupported ? (
           <p className="mt-2.5 text-xs text-muted">
             {t('wakeLockUnavailable')}
@@ -503,7 +555,9 @@ export default function TranscribeClient() {
 
         {status === 'error' && errorMessage ? (
           <p className="mt-2.5 text-xs text-down">
-            {t('errors.micPermission')} ({errorMessage})
+            {audioSource === 'tab'
+              ? errorMessage
+              : `${t('errors.micPermission')} (${errorMessage})`}
           </p>
         ) : null}
       </header>

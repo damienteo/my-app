@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MicVAD } from '@ricky0123/vad-web'
 
+export type AudioInputSource = 'mic' | 'tab'
+
 export type VadStatus =
   | 'idle'
   | 'loading'
@@ -24,24 +26,34 @@ export const JAPANESE_VAD_CONFIG = {
 } as const
 
 interface UseJapaneseVadOptions {
+  source: AudioInputSource
   onSpeechSegment: (audio: Float32Array) => void
 }
 
-export function useJapaneseVad({ onSpeechSegment }: UseJapaneseVadOptions) {
+export function useJapaneseVad({
+  source,
+  onSpeechSegment,
+}: UseJapaneseVadOptions) {
   const [status, setStatus] = useState<VadStatus>('idle')
   const [speechLevel, setSpeechLevel] = useState(0)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [wakeLockSupported, setWakeLockSupported] = useState(true)
 
   const vadRef = useRef<MicVAD | null>(null)
+  const streamRef = useRef<MediaStream | null>(null)
   const audioContextRef = useRef<AudioContext | null>(null)
   const wakeLockRef = useRef<WakeLockSentinel | null>(null)
   const statusRef = useRef<VadStatus>('idle')
+  const sourceRef = useRef<AudioInputSource>(source)
   const onSpeechSegmentRef = useRef(onSpeechSegment)
 
   useEffect(() => {
     onSpeechSegmentRef.current = onSpeechSegment
   }, [onSpeechSegment])
+
+  useEffect(() => {
+    sourceRef.current = source
+  }, [source])
 
   const updateStatus = useCallback((next: VadStatus) => {
     statusRef.current = next
@@ -83,6 +95,13 @@ export function useJapaneseVad({ onSpeechSegment }: UseJapaneseVadOptions) {
         await vad.destroy()
       } catch {
         // Ignore teardown errors
+      }
+    }
+    const stream = streamRef.current
+    streamRef.current = null
+    if (stream) {
+      for (const track of stream.getTracks()) {
+        track.stop()
       }
     }
     const ctx = audioContextRef.current
@@ -155,15 +174,52 @@ export function useJapaneseVad({ onSpeechSegment }: UseJapaneseVadOptions) {
         ortConfig: (ort) => {
           ort.env.wasm.numThreads = 1
         },
-        getStream: () =>
-          navigator.mediaDevices.getUserMedia({
+        getStream: async () => {
+          if (sourceRef.current === 'tab') {
+            const displayStream = await navigator.mediaDevices.getDisplayMedia({
+              video: true,
+              audio: true,
+            })
+            const audioTracks = displayStream.getAudioTracks()
+            if (audioTracks.length === 0) {
+              for (const track of displayStream.getTracks()) {
+                track.stop()
+              }
+              throw new Error(
+                'No audio track was shared. Check "Share tab audio" or "Share system audio" and try again.'
+              )
+            }
+            audioTracks[0].addEventListener('ended', () => {
+              void destroyVad().then(() => {
+                updateStatus('idle')
+              })
+            })
+            streamRef.current = displayStream
+            return displayStream
+          }
+
+          const micStream = await navigator.mediaDevices.getUserMedia({
             audio: {
               channelCount: 1,
               echoCancellation: true,
               noiseSuppression: true,
               autoGainControl: true,
             },
-          }),
+          })
+          streamRef.current = micStream
+          return micStream
+        },
+        pauseStream: async (stream) => {
+          for (const track of stream.getAudioTracks()) {
+            track.enabled = false
+          }
+        },
+        resumeStream: async (stream) => {
+          for (const track of stream.getAudioTracks()) {
+            track.enabled = true
+          }
+          return stream
+        },
         onFrameProcessed: (probabilities) => {
           setSpeechLevel(probabilities.isSpeech)
         },
