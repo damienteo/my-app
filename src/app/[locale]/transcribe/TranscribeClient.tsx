@@ -288,15 +288,10 @@ export default function TranscribeClient() {
     onSpeechSegment: handleSpeechSegment,
   })
 
-  // Smart auto-scroll when user is near the bottom
+  // Auto-scroll to the latest translation as new entries arrive
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    const distanceFromBottom =
-      document.documentElement.scrollHeight -
-      (window.scrollY + window.innerHeight)
-    if (distanceFromBottom < 140) {
-      feedEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-    }
+    if (typeof window === 'undefined' || entries.length === 0) return
+    feedEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [entries])
 
   const finalizedLines = useMemo(
@@ -715,6 +710,15 @@ export default function TranscribeClient() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              aria-label={t('controls.scrollTop')}
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className={`rounded-full bg-raised px-3 py-2.5 text-xs font-medium text-muted ring-1 ring-raised transition hover:text-ink ${focusRing}`}
+            >
+              ↑ {t('controls.scrollTop')}
+            </button>
+
             {status === 'idle' || status === 'error' ? (
               <button
                 type="button"
