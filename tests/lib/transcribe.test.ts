@@ -19,6 +19,11 @@ import {
   transcribeAudioWithFallback,
 } from '../../src/lib/transcribe/geminiTranscribe'
 import {
+  BILLING_COOLDOWN_MS,
+  RATE_LIMIT_COOLDOWN_MS,
+  cooldownDurationForStatus,
+} from '../../src/lib/transcribe/quotaCooldown'
+import {
   VAD_SAMPLE_RATE,
   encodeWavBuffer,
   splitAudioForMaxDuration,
@@ -186,6 +191,57 @@ describe('Gemini transcription and Paid-to-Free fallback', () => {
     expect(
       sanitizeRecentContext(['  a  ', 'b', 'c', 'd', 'e', 'f'])
     ).toHaveLength(5)
+  })
+
+  it('skips paid key during active cooldown and marks cooldown on quota error', async () => {
+    const cooldownStore = {
+      isInCooldown: jest.fn().mockResolvedValue(true),
+      markCooldown: jest.fn().mockResolvedValue(undefined),
+    }
+    const generateFn = jest
+      .fn()
+      .mockResolvedValue(JSON.stringify({ lines: [] }))
+
+    const result = await transcribeAudioWithFallback(
+      {
+        audioBase64: 'AAAA',
+        mimeType: 'audio/wav',
+        recentContext: [],
+        paidApiKey: 'paid-key',
+        freeApiKey: 'free-key',
+      },
+      generateFn,
+      cooldownStore
+    )
+
+    expect(generateFn).toHaveBeenCalledTimes(1)
+    expect(generateFn.mock.calls[0][0].apiKey).toBe('free-key')
+    expect(result.usedFreeTier).toBe(true)
+
+    const activeStore = {
+      isInCooldown: jest.fn().mockResolvedValue(false),
+      markCooldown: jest.fn().mockResolvedValue(undefined),
+    }
+    const failThenSucceed = jest
+      .fn()
+      .mockRejectedValueOnce(new ApiError({ message: 'Cap', status: 402 }))
+      .mockResolvedValueOnce(JSON.stringify({ lines: [] }))
+
+    await transcribeAudioWithFallback(
+      {
+        audioBase64: 'AAAA',
+        mimeType: 'audio/wav',
+        recentContext: [],
+        paidApiKey: 'paid-key',
+        freeApiKey: 'free-key',
+      },
+      failThenSucceed,
+      activeStore
+    )
+
+    expect(activeStore.markCooldown).toHaveBeenCalledWith(402)
+    expect(cooldownDurationForStatus(402)).toBe(BILLING_COOLDOWN_MS)
+    expect(cooldownDurationForStatus(429)).toBe(RATE_LIMIT_COOLDOWN_MS)
   })
 
   it('parses Mandarin Chinese (Hanyu Pinyin) and English-only lines', () => {
