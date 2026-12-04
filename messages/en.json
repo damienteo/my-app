@@ -604,7 +604,9 @@
       "scrollTop": "Top",
       "retry": "Retry",
       "dismiss": "Dismiss",
-      "deleteLine": "Delete line"
+      "deleteLine": "Delete line",
+      "playAudio": "Play",
+      "stopAudio": "Stop"
     },
     "pendingLabel": "Transcribing & translating...",
     "emptyTitle": "Tap Start and speak Japanese",
@@ -634,7 +636,8 @@
     "errors": {
       "micPermission": "Microphone access was denied or is unavailable.",
       "transcribeFailed": "Transcription failed. Tap Retry to try again.",
-      "gdocFailed": "Failed to save to Google Doc."
+      "gdocFailed": "Failed to save to Google Doc.",
+      "audioUnavailable": "Audio clip is no longer available in this browser."
     }
   }
 }

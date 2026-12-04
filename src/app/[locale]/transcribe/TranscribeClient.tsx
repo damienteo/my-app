@@ -2,6 +2,12 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
+import {
+  clearAudioClips,
+  deleteAudioClip,
+  getAudioClip,
+  saveAudioClip,
+} from '@/src/lib/transcribe/audioStore'
 import { formatLinesForNotes } from '@/src/lib/transcribe/formatNotes'
 import type {
   ExportGdocResponse,
@@ -33,6 +39,7 @@ interface FeedEntry {
   timestamp: string
   lines: TranscriptLine[]
   usedFreeTier?: boolean
+  hasAudio?: boolean
   error?: string
   audioBlob?: Blob
   recentContext?: string[]
@@ -50,6 +57,7 @@ interface PersistedSession {
     durationSec: number
     lines: TranscriptLine[]
     usedFreeTier?: boolean
+    hasAudio?: boolean
   }>
 }
 
@@ -91,9 +99,13 @@ export default function TranscribeClient() {
   const [hydrated, setHydrated] = useState(false)
   const [audioSource, setAudioSource] = useState<AudioInputSource>('mic')
   const [tabAudioSupported, setTabAudioSupported] = useState(false)
+  const [playingEntryId, setPlayingEntryId] = useState<string | null>(null)
 
   const feedEndRef = useRef<HTMLDivElement | null>(null)
   const entriesRef = useRef<FeedEntry[]>(entries)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const activeObjectUrlRef = useRef<string | null>(null)
+  const autoPausedVadRef = useRef(false)
 
   useEffect(() => {
     entriesRef.current = entries
@@ -120,6 +132,7 @@ export default function TranscribeClient() {
                 timestamp: item.timestamp,
                 lines: item.lines,
                 usedFreeTier: item.usedFreeTier,
+                hasAudio: item.hasAudio,
               }))
             )
           }
@@ -155,6 +168,7 @@ export default function TranscribeClient() {
           durationSec: e.durationSec,
           lines: e.lines,
           usedFreeTier: e.usedFreeTier,
+          ...(e.hasAudio ? { hasAudio: true } : {}),
         })),
     }
     try {
@@ -209,6 +223,8 @@ export default function TranscribeClient() {
           return
         }
 
+        const savedAudio = await saveAudioClip(entryId, audioBlob)
+
         setEntries((prev) =>
           prev.map((item) =>
             item.id === entryId
@@ -217,6 +233,7 @@ export default function TranscribeClient() {
                   status: 'done',
                   lines: data.lines,
                   usedFreeTier: data.usedFreeTier,
+                  hasAudio: savedAudio,
                   error: undefined,
                   audioBlob: undefined,
                   recentContext: undefined,
@@ -310,6 +327,89 @@ export default function TranscribeClient() {
   const anyPending = entries.some((e) => e.status === 'pending')
   const usedFreeTierAny = entries.some((e) => e.usedFreeTier)
 
+  const stopPlayback = useCallback(
+    (resumeVad = true) => {
+      if (audioRef.current) {
+        audioRef.current.pause()
+        audioRef.current.currentTime = 0
+        audioRef.current.onended = null
+        audioRef.current.onerror = null
+        audioRef.current.removeAttribute('src')
+      }
+      if (activeObjectUrlRef.current) {
+        URL.revokeObjectURL(activeObjectUrlRef.current)
+        activeObjectUrlRef.current = null
+      }
+      setPlayingEntryId(null)
+      if (resumeVad && autoPausedVadRef.current) {
+        autoPausedVadRef.current = false
+        void start()
+      }
+    },
+    [start]
+  )
+
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause()
+        audioRef.current.onended = null
+        audioRef.current.onerror = null
+      }
+      if (activeObjectUrlRef.current) {
+        URL.revokeObjectURL(activeObjectUrlRef.current)
+        activeObjectUrlRef.current = null
+      }
+    }
+  }, [])
+
+  const handleTogglePlay = async (entryId: string) => {
+    if (playingEntryId === entryId) {
+      stopPlayback(true)
+      return
+    }
+
+    stopPlayback(false)
+
+    if (
+      audioSource === 'mic' &&
+      (status === 'listening' || status === 'speaking')
+    ) {
+      autoPausedVadRef.current = true
+      await pause()
+    }
+
+    const blob = await getAudioClip(entryId)
+    if (!blob) {
+      setEntries((prev) =>
+        prev.map((item) =>
+          item.id === entryId ? { ...item, hasAudio: false } : item
+        )
+      )
+      showToast(t('errors.audioUnavailable'), 'err')
+      if (autoPausedVadRef.current) {
+        autoPausedVadRef.current = false
+        void start()
+      }
+      return
+    }
+
+    const url = URL.createObjectURL(blob)
+    activeObjectUrlRef.current = url
+
+    const audio = new Audio(url)
+    audio.onended = () => stopPlayback(true)
+    audio.onerror = () => stopPlayback(true)
+    audioRef.current = audio
+    setPlayingEntryId(entryId)
+
+    try {
+      await audio.play()
+    } catch {
+      stopPlayback(true)
+    }
+  }
+
   const handleRetry = (entry: FeedEntry) => {
     if (!entry.audioBlob) return
     setEntries((prev) =>
@@ -327,6 +427,16 @@ export default function TranscribeClient() {
   }
 
   const handleDeleteLine = (entryId: string, lineIndex: number) => {
+    const target = entries.find((item) => item.id === entryId)
+    const willRemoveEntry = Boolean(target && target.lines.length <= 1)
+
+    if (willRemoveEntry) {
+      if (playingEntryId === entryId) {
+        stopPlayback(true)
+      }
+      void deleteAudioClip(entryId)
+    }
+
     setEntries((prev) =>
       prev
         .map((item) => {
@@ -342,6 +452,8 @@ export default function TranscribeClient() {
     if (entries.length > 0 && !window.confirm(t('controls.confirmClear'))) {
       return
     }
+    stopPlayback(true)
+    void clearAudioClips()
     setEntries([])
     setSessionTitle(makeDefaultSessionTitle())
     setCreatedAt(new Date().toISOString())
@@ -674,6 +786,36 @@ export default function TranscribeClient() {
                     </div>
                   )
                 })}
+                {entry.hasAudio ? (
+                  <div className="flex items-center pt-1">
+                    <button
+                      type="button"
+                      aria-pressed={playingEntryId === entry.id}
+                      aria-label={
+                        playingEntryId === entry.id
+                          ? t('controls.stopAudio')
+                          : t('controls.playAudio')
+                      }
+                      onClick={() => {
+                        void handleTogglePlay(entry.id)
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
+                        playingEntryId === entry.id
+                          ? 'bg-accent text-white'
+                          : 'bg-raised text-muted ring-1 ring-raised hover:text-ink'
+                      } ${focusRing}`}
+                    >
+                      <span aria-hidden="true">
+                        {playingEntryId === entry.id ? '■' : '▶'}
+                      </span>
+                      <span>
+                        {playingEntryId === entry.id
+                          ? t('controls.stopAudio')
+                          : `${t('controls.playAudio')} (${entry.durationSec.toFixed(1)}s)`}
+                      </span>
+                    </button>
+                  </div>
+                ) : null}
               </div>
             )
           })
