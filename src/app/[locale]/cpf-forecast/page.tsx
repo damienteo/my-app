@@ -1,6 +1,7 @@
 import React from 'react'
 
 import { generatePageMetadata } from '../../../lib/pageMetadata'
+import ScopedIntlProvider from '../../../i18n/ScopedIntlProvider'
 import CPFForecastPageClient from './CPFForecastPageClient'
 
 export async function generateMetadata({
@@ -12,7 +13,11 @@ export async function generateMetadata({
 }
 
 const CPFForecast: React.FunctionComponent = () => {
-  return <CPFForecastPageClient />
+  return (
+    <ScopedIntlProvider namespaces={['CPFForecastPage']}>
+      <CPFForecastPageClient />
+    </ScopedIntlProvider>
+  )
 }
 
 export default CPFForecast

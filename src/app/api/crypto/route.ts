@@ -32,6 +32,7 @@ async function fetchCryptoFromCoinGecko(cryptoId: CryptoId): Promise<{
   try {
     const url = `${COINGECKO_BASE}/simple/price?ids=${cryptoId}&vs_currencies=usd&include_24hr_change=true`
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
       next: { revalidate: 3600 },
     })
 
@@ -64,6 +65,7 @@ async function fetchCryptoFromCoinCap(cryptoId: CryptoId): Promise<{
     const coinCapId = COINCAP_ID_MAP[cryptoId]
     const url = `${COINCAP_BASE}/assets/${coinCapId}`
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
       next: { revalidate: 3600 },
     })
 
@@ -106,6 +108,7 @@ async function fetchHistoricalFromCoinGecko(
 
     const url = `${COINGECKO_BASE}/coins/${cryptoId}/market_chart?vs_currency=usd&days=${days}&interval=daily`
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
       next: { revalidate: 3600 },
     })
 
@@ -141,6 +144,7 @@ async function fetchHistoricalFromCoinCap(
 
     const url = `${COINCAP_BASE}/assets/${coinCapId}/history?interval=d1&start=${startDate.getTime()}&end=${endDate.getTime()}`
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
       next: { revalidate: 3600 },
     })
 

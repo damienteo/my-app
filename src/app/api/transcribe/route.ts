@@ -74,9 +74,12 @@ export async function POST(request: Request) {
   }
 
   try {
-    const audioBase64 = Buffer.from(await audio.arrayBuffer()).toString(
-      'base64'
-    )
+    const cooldownStore = createSupabaseCooldownStore(auth.supabase)
+    const [audioBuffer, inCooldown] = await Promise.all([
+      audio.arrayBuffer(),
+      cooldownStore.isInCooldown(),
+    ])
+    const audioBase64 = Buffer.from(audioBuffer).toString('base64')
     const result = await transcribeAudioWithFallback(
       {
         audioBase64,
@@ -87,7 +90,10 @@ export async function POST(request: Request) {
         freeApiKey: process.env.GEMINI_API_KEY_FREE,
       },
       undefined,
-      createSupabaseCooldownStore(auth.supabase)
+      {
+        isInCooldown: async () => inCooldown,
+        markCooldown: cooldownStore.markCooldown,
+      }
     )
 
     return NextResponse.json(result, { headers: NO_STORE_HEADERS })

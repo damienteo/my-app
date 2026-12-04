@@ -2,6 +2,7 @@ import React from 'react'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
+import ScopedIntlProvider from '@/src/i18n/ScopedIntlProvider'
 import { requireMfa } from '@/src/lib/supabase/requireMfa'
 import PageContainer from '../components/layout/PageContainer'
 import TranscribeClient from './TranscribeClient'
@@ -47,7 +48,9 @@ export default async function TranscribePage({
 
   return (
     <PageContainer width="prose">
-      <TranscribeClient />
+      <ScopedIntlProvider namespaces={['TranscribePage']}>
+        <TranscribeClient />
+      </ScopedIntlProvider>
     </PageContainer>
   )
 }

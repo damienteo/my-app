@@ -40,6 +40,7 @@ async function fetchGoldFromAPI(): Promise<{
 
     const res = await fetch(url, {
       headers,
+      signal: AbortSignal.timeout(8000),
       next: { revalidate: 3600 }, // Cache current price for 1 hour
     })
 
@@ -90,6 +91,7 @@ async function fetchGoldFromAPI(): Promise<{
   // Fallback to Freegoldprice.org (no API key required)
   try {
     const res = await fetch(`${FREE_GOLD_PRICE_API}?currency=USD`, {
+      signal: AbortSignal.timeout(8000),
       next: { revalidate: 3600 }, // Cache for 1 hour
     })
     if (res.ok) {
@@ -173,6 +175,7 @@ async function fetchGoldHistoricalFromAPI(
 
     const res = await fetch(url, {
       headers,
+      signal: AbortSignal.timeout(8000),
       next: { revalidate: 3600 }, // Cache each period for 1 hour to stay within 10 requests/hour limit
     })
 

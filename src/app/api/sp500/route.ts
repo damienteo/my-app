@@ -50,6 +50,7 @@ async function fetchSP500FromFRED(): Promise<{
     // Fetch last 2 observations to calculate change
     const url = `${FRED_BASE_URL}/series/observations?series_id=${FRED_SERIES_ID}&api_key=${apiKey}&file_type=json&sort_order=desc&limit=2`
     const response = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
       next: { revalidate: 300 }, // Cache for 5 minutes
     })
 
@@ -125,6 +126,7 @@ async function fetchSP500HistoricalFromFRED(
 
     const url = `${FRED_BASE_URL}/series/observations?series_id=${FRED_SERIES_ID}&api_key=${apiKey}&file_type=json&observation_start=${startDateStr}&observation_end=${endDateStr}&sort_order=asc`
     const response = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
       next: { revalidate: 300 }, // Cache for 5 minutes
     })
 

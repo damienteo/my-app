@@ -1,6 +1,7 @@
 import React from 'react'
 
 import { generatePageMetadata } from '../../../lib/pageMetadata'
+import ScopedIntlProvider from '../../../i18n/ScopedIntlProvider'
 import DailyChecksClient from './DailyChecksClient'
 
 export async function generateMetadata({
@@ -12,7 +13,11 @@ export async function generateMetadata({
 }
 
 const DailyChecks: React.FunctionComponent = () => {
-  return <DailyChecksClient />
+  return (
+    <ScopedIntlProvider namespaces={['DailyChecksPage']}>
+      <DailyChecksClient />
+    </ScopedIntlProvider>
+  )
 }
 
 export default DailyChecks
