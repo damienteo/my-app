@@ -1,6 +1,7 @@
 import React from 'react'
 import { getTranslations } from 'next-intl/server'
 import { generatePageMetadata } from '@/src/lib/pageMetadata'
+import ScopedIntlProvider from '@/src/i18n/ScopedIntlProvider'
 import { createSupabasePublicClient } from '@/src/lib/supabase/server'
 import type { BlogListItem } from '@/src/lib/blog/types'
 import PageContainer from '../components/layout/PageContainer'
@@ -40,12 +41,14 @@ export default async function BlogPage() {
 
   return (
     <PageContainer>
-      <BlogListClient
-        posts={posts}
-        isConfigured={isConfigured}
-        title={t('title')}
-        subtitle={t('subtitle')}
-      />
+      <ScopedIntlProvider namespaces={['BlogPage']}>
+        <BlogListClient
+          posts={posts}
+          isConfigured={isConfigured}
+          title={t('title')}
+          subtitle={t('subtitle')}
+        />
+      </ScopedIntlProvider>
     </PageContainer>
   )
 }

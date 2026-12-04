@@ -1,5 +1,6 @@
 import React from 'react'
 import { redirect } from 'next/navigation'
+import ScopedIntlProvider from '@/src/i18n/ScopedIntlProvider'
 import { createSupabaseServerClient } from '@/src/lib/supabase/server'
 import type { BlogPost } from '@/src/lib/blog/types'
 import PageContainer from '../../components/layout/PageContainer'
@@ -37,11 +38,13 @@ export default async function BlogEditorPage({
 
   return (
     <PageContainer>
-      <BlogEditorClient
-        userId={user.id}
-        userEmail={user.email ?? ''}
-        initialPosts={(data as BlogPost[] | null) ?? []}
-      />
+      <ScopedIntlProvider namespaces={['BlogPage']}>
+        <BlogEditorClient
+          userId={user.id}
+          userEmail={user.email ?? ''}
+          initialPosts={(data as BlogPost[] | null) ?? []}
+        />
+      </ScopedIntlProvider>
     </PageContainer>
   )
 }

@@ -4,11 +4,12 @@ import React from 'react'
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono, Space_Grotesk } from 'next/font/google'
 import { NextIntlClientProvider, hasLocale } from 'next-intl'
-import { getTranslations } from 'next-intl/server'
+import { getMessages, getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { GoogleAnalytics } from '@next/third-parties/google'
 import { SpeedInsights } from '@vercel/speed-insights/next'
 
+import { pickMessages } from '../../i18n/ScopedIntlProvider'
 import { routing } from '../../i18n/routing'
 import { SITE_URL, ogLocale, otherLocale } from '../../lib/seo'
 
@@ -94,6 +95,7 @@ export default async function RootLayout({
   // and justification follow the html lang: English is "en", Japanese is "ja".
   const htmlLang = locale === 'jp' ? 'ja' : locale
   const gaId = process.env.NEXT_PUBLIC_GA_TRACKING_ID
+  const allMessages = (await getMessages()) as Record<string, unknown>
 
   return (
     <html
@@ -101,7 +103,10 @@ export default async function RootLayout({
       className={`${geist.variable} ${geistMono.variable} ${spaceGrotesk.variable} ${notoVariable}`}
     >
       <body className="overflow-x-clip font-sans antialiased">
-        <NextIntlClientProvider locale={locale}>
+        <NextIntlClientProvider
+          locale={locale}
+          messages={pickMessages(allMessages, ['NavLinks'])}
+        >
           {/* Navbar */}
           <NavBar />
           {/* Main Content */}

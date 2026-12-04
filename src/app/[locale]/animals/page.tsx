@@ -2,6 +2,7 @@ import React from 'react'
 import { useTranslations } from 'next-intl'
 
 import { generatePageMetadata } from '../../../lib/pageMetadata'
+import ScopedIntlProvider from '../../../i18n/ScopedIntlProvider'
 import { Paragraph } from '../components/common'
 import PageContainer from '../components/layout/PageContainer'
 import AnimalsGallery from './AnimalsGallery'
@@ -19,7 +20,9 @@ const Animals: React.FunctionComponent = () => {
   return (
     <PageContainer title={t('header')}>
       <Paragraph className="max-w-2xl">{t('description')}</Paragraph>
-      <AnimalsGallery />
+      <ScopedIntlProvider namespaces={['AnimalsPage']}>
+        <AnimalsGallery />
+      </ScopedIntlProvider>
     </PageContainer>
   )
 }
