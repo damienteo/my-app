@@ -1,6 +1,12 @@
 import { ApiError } from '@google/genai'
 import { sanitizeNextPath } from '../../src/lib/supabase/redirect'
 import {
+  clearAudioClips,
+  deleteAudioClip,
+  getAudioClip,
+  saveAudioClip,
+} from '../../src/lib/transcribe/audioStore'
+import {
   buildGdocTitle,
   fallbackDescriptiveTitle,
   formatBracketDate,
@@ -413,5 +419,18 @@ describe('Google Doc title formatting and generation', () => {
         { japanese: '', romaji: '', english: 'Hello world.' },
       ])
     ).toBe('Hello world')
+  })
+})
+
+describe('audioStore fail-open behavior', () => {
+  it('handles missing indexedDB gracefully without throwing', async () => {
+    const saved = await saveAudioClip(
+      'clip-1',
+      new Blob([new Uint8Array(10)], { type: 'audio/wav' })
+    )
+    expect(saved).toBe(false)
+    expect(await getAudioClip('clip-1')).toBeNull()
+    await expect(deleteAudioClip('clip-1')).resolves.toBeUndefined()
+    await expect(clearAudioClips()).resolves.toBeUndefined()
   })
 })

@@ -604,7 +604,9 @@
       "scrollTop": "トップ",
       "retry": "再試行",
       "dismiss": "閉じる",
-      "deleteLine": "行を削除"
+      "deleteLine": "行を削除",
+      "playAudio": "再生",
+      "stopAudio": "停止"
     },
     "pendingLabel": "文字起こし・翻訳中...",
     "emptyTitle": "「開始」をタップして日本語で話してください",
@@ -634,7 +636,8 @@
     "errors": {
       "micPermission": "マイクへのアクセスが拒否されたか利用できません。",
       "transcribeFailed": "文字起こしに失敗しました。再試行をタップしてください。",
-      "gdocFailed": "Googleドキュメントへの保存に失敗しました。"
+      "gdocFailed": "Googleドキュメントへの保存に失敗しました。",
+      "audioUnavailable": "このブラウザに音声クリップが残っていません。"
     }
   }
 }
