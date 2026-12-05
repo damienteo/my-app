@@ -12,7 +12,7 @@ type ExternalLinkProps = {
   ariaLabel?: string
 }
 
-const textLinkClass = `text-accent-text underline-offset-2 hover:text-ink hover:underline ${focusRing}`
+const textLinkClass = `text-accent-text underline underline-offset-4 hover:text-ink ${focusRing}`
 
 const ExternalLink: React.FunctionComponent<ExternalLinkProps> = ({
   url,

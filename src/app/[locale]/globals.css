@@ -88,7 +88,6 @@ input.cpf-date {
 }
 
 input.cpf-date::-webkit-calendar-picker-indicator {
-  filter: invert(0.85);
   opacity: 0.85;
   cursor: pointer;
 }

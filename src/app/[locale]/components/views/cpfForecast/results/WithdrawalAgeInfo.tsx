@@ -1,5 +1,5 @@
 import React from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import { ExternalLink, InfoPopup, Paragraph } from '../../../common'
 import { FutureValues } from '../../../../../../../utils/cpf/types'
@@ -22,6 +22,8 @@ const WithdrawalAgeInfo: React.FunctionComponent<WithdrawalAgeInfoProps> = (
   props
 ) => {
   const t = useTranslations('CPFForecastPage.results.withdrawalAge')
+  const locale = useLocale()
+  const compactTime = locale === 'jp'
   const { futureValues } = props
   const { comparisonValues } = futureValues
   const bands = allocationBandsForYear(2026)
@@ -55,7 +57,8 @@ const WithdrawalAgeInfo: React.FunctionComponent<WithdrawalAgeInfoProps> = (
         {t('inTime', {
           time: getYearsAndMonths(
             futureValues.monthsTillWithdrawal,
-            (key: string) => t(`time.${key}`)
+            (key: string) => t(`time.${key}`),
+            compactTime
           ),
           age: withdrawalAge,
           ordinaryAmount: formatCurrency(
