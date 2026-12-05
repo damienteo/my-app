@@ -1032,7 +1032,7 @@ export default function TranscribeClient() {
           }}
         />
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             disabled={finalizedLines.length === 0 || savingGdoc}
@@ -1119,14 +1119,16 @@ export default function TranscribeClient() {
           </div>
         ) : null}
 
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="mt-4 flex flex-col gap-3">
           {tabAudioSupported ? (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted">{t('source.label')}:</span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="shrink-0 whitespace-nowrap text-xs text-muted">
+                {t('source.label')}:
+              </span>
               <div
                 role="group"
                 aria-label={t('source.label')}
-                className="inline-flex rounded-full bg-canvas p-0.5 ring-1 ring-raised"
+                className="inline-flex items-center gap-1 rounded-full bg-canvas p-1 ring-1 ring-raised"
               >
                 {(['mic', 'tab'] as const).map((mode) => {
                   const selected = audioSource === mode
@@ -1138,7 +1140,7 @@ export default function TranscribeClient() {
                       disabled={locked}
                       aria-pressed={selected}
                       onClick={() => setAudioSource(mode)}
-                      className={`rounded-full px-3 py-1 text-xs font-medium transition disabled:opacity-50 ${
+                      className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition disabled:opacity-50 ${
                         selected ? periodPillOn : periodPillOff
                       } ${focusRing}`}
                     >
@@ -1161,12 +1163,14 @@ export default function TranscribeClient() {
             </div>
           ) : null}
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted">{t('speaker.label')}:</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="shrink-0 whitespace-nowrap text-xs text-muted">
+              {t('speaker.label')}:
+            </span>
             <div
               role="group"
               aria-label={t('speaker.label')}
-              className="inline-flex flex-wrap rounded-full bg-canvas p-0.5 ring-1 ring-raised"
+              className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl bg-canvas p-1.5 ring-1 ring-raised sm:rounded-full"
             >
               {SPEAKER_PRESETS.map((preset) => {
                 const selected = activeSpeaker === preset
@@ -1180,7 +1184,7 @@ export default function TranscribeClient() {
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setActiveSpeaker(preset)}
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                    className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition ${
                       selected ? periodPillOn : periodPillOff
                     } ${focusRing}`}
                   >
