@@ -349,6 +349,19 @@
       "hideCalculationsTill55": "55歳までの計算を非表示！",
       "showCalculationsAfter55": "55歳以降の計算を表示！",
       "hideCalculationsAfter55": "55歳以降の計算を非表示！",
+      "chart": {
+        "title": "CPF残高の推移予測",
+        "subtitle": "現在から65歳までの各年末の口座残高",
+        "yearLabel": "{year}年末",
+        "age55": "55歳",
+        "age65": "65歳",
+        "accounts": {
+          "ordinaryAccount": "普通口座 (OA)",
+          "specialAccount": "特別口座 (SA)",
+          "mediSaveAccount": "メディセーブ口座 (MA)",
+          "retirementAccount": "退職口座 (RA)"
+        }
+      },
       "withdrawalAge": {
         "title": "計算方法",
         "inTime": "{time}後、{age}歳になって退職口座を作る直前の残高は、普通口座が{ordinaryAmount}、特別口座が{specialAmount}、メディセーブ口座が{mediSaveAmount}です。その後、特別口座は閉じます。",
@@ -416,10 +429,33 @@
         "retirementAccountText": "CPFは55歳の誕生日に退職口座を作り、特別口座を閉じます。貯蓄は特別口座から先に、次に普通口座から、退職口座が完全退職額に達するまで移ります。完全退職額を超える特別口座の残りは普通口座へ移ります。詳細は",
         "payouts": "この退職額から",
         "monthlyPayouts": "CPF LIFEの受給",
-        "fromAge65": "を65歳から受け取れます。開始は70歳まで遅らせられます。この予測は受給額を計算しません。",
+        "fromAge65": "を65歳から受け取れます。開始は70歳まで遅らせられます。",
         "frsAssumption": "* 完全退職額についても、",
         "historicalTrends": "歴史的傾向",
-        "frsNote": "。公表されている完全退職額は、2025年が$213,000、2026年が$220,400、2027年が$228,200です。それより後の世代は、基本退職額を年3.5%増やして100ドル単位に丸めた想定です。その額は未公表です。CPF LIFEの受給は65歳から始められ、70歳まで遅らせられます。このページは65歳時点の残高で止まり、受給額は計算しません。55歳からの引き出しは任意で、ここでも行いません。",
+        "frsNote": "。公表されている完全退職額は、2025年が$213,000、2026年が$220,400、2027年が$228,200です。それより後の世代は、基本退職額を年3.5%増やして100ドル単位に丸めた想定です。その額は未公表です。55歳からの引き出しは任意で、ここでも行いません。",
+        "life": {
+          "eyebrow": "概算目安",
+          "title": "CPF LIFE 月額受給見込み",
+          "planLabel": "CPF LIFE プラン",
+          "startAgeLabel": "開始年齢",
+          "plans": {
+            "standard": "スタンダード",
+            "escalating": "漸増型",
+            "basic": "ベーシック"
+          },
+          "planDescriptions": {
+            "standard": "終身で定額の高い受取額。遺産残余は少なめです。",
+            "escalating": "開始時は約20%低いものの、インフレ対策として毎年2%ずつ終身で増えます。",
+            "basic": "開始時の受取額を抑え、遺産を多く残すプランです（合計残高が$60,000を下回ると減額）。"
+          },
+          "rangePerMonth": "{low} – {high} / 月",
+          "nominalContext": "{year}年時点の名目金額（{age}歳開始・{plan}プラン）。",
+          "todayDollars": "≈ 現在の価値で {low} – {high} / 月（年率2.5%のインフレ想定）。",
+          "escalatingMilestones": "75歳時点: 約{low75} – {high75}/月 · 85歳時点: 約{low85} – {high85}/月",
+          "belowThreshold": "65歳時点の退職口座見込み残高（{amount}）が$60,000未満のため、CPF LIFEへの自動加入対象外となります（任意加入またはRetirement Sum Schemeでの受給を選択できます）。",
+          "disclaimer": "2026年のCPF LIFE基準額と将来の退職口座見込み残高に基づく概算レンジです。実際の受給額は性別・誕生月・将来の金利や平均寿命の改定により変動するため、正確な試算は",
+          "officialEstimator": "公式CPF LIFE試算ツール"
+        },
         "comparison": {
           "withoutHousing": "* 住宅ローンやOAからSAへの移転がない場合、",
           "inOrdinaryAccount": "が普通口座に、",

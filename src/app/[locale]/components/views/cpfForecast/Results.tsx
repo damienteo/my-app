@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { useTranslations } from 'next-intl'
 
 import { primaryPill, surfaceCard } from '../../common/classes'
+import BalanceGrowthChart from './results/BalanceGrowthChart'
 import HistoryTable from './results/HistoryTable'
 import WithdrawalAgeInfo from './results/WithdrawalAgeInfo'
 import PayoutAgeInfo from './results/PayoutAgeInfo'
@@ -49,6 +50,12 @@ const Results: React.FunctionComponent<ResultsProps> = (props) => {
 
   return (
     <div className="space-y-6">
+      <BalanceGrowthChart
+        history={history}
+        historyAfterWithdrawalAge={historyAfterWithdrawalAge}
+        cohortYear={futureValues.cohortYear}
+      />
+
       {/* OA and SA during Withdrawal Age (55)*/}
       <section className={`${surfaceCard} p-5 text-gray-300 sm:p-6`}>
         <WithdrawalAgeInfo futureValues={futureValues} />
