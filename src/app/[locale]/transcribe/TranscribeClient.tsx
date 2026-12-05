@@ -1074,7 +1074,7 @@ export default function TranscribeClient() {
               href={docUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className={`ml-auto text-xs font-medium text-accent underline underline-offset-4 ${focusRing}`}
+              className={`ml-auto text-xs font-medium text-accent-text underline underline-offset-4 ${focusRing}`}
             >
               {t('openDoc')} ↗
             </a>
@@ -1282,7 +1282,7 @@ export default function TranscribeClient() {
                                 line.speaker === 'Partner' ||
                                 line.speaker === 'Speaker B'
                                   ? 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30'
-                                  : 'bg-accent/15 text-accent ring-accent/30'
+                                  : 'bg-accent/15 text-accent-text ring-accent/30'
                               } ${focusRing}`}
                             >
                               {speakerDisplayLabel(line.speaker)}
@@ -1308,14 +1308,14 @@ export default function TranscribeClient() {
                             type="button"
                             aria-label={t('controls.deleteLine')}
                             onClick={() => handleDeleteLine(entry.id, idx)}
-                            className={`rounded-md px-2 py-1 text-xs text-muted hover:bg-raised hover:text-ink ${focusRing}`}
+                            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md px-2 py-1 text-xs text-muted hover:bg-raised hover:text-ink sm:min-h-0 sm:min-w-0 ${focusRing}`}
                           >
                             ×
                           </button>
                         </div>
                       </div>
                       {line.romaji ? (
-                        <p className="mt-1 text-sm text-accent">
+                        <p className="mt-1 text-sm text-accent-text">
                           {line.romaji}
                         </p>
                       ) : null}
@@ -1340,7 +1340,7 @@ export default function TranscribeClient() {
                       onClick={() => {
                         void handleTogglePlay(entry.id)
                       }}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
+                      className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition sm:min-h-0 sm:px-3 sm:py-1 ${
                         playingEntryId === entry.id
                           ? 'bg-accent text-white'
                           : 'bg-raised text-muted ring-1 ring-raised hover:text-ink'

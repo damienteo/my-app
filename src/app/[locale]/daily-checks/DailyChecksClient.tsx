@@ -60,7 +60,7 @@ const DailyChecksClient = () => {
             <button
               type="button"
               onClick={handleRefresh}
-              className={`inline-flex min-h-10 w-fit shrink-0 items-center gap-1.5 rounded-lg bg-surface px-3.5 py-2 text-xs font-medium text-ink ring-1 ring-raised transition hover:ring-accent sm:min-h-9 ${focusRing}`}
+              className={`inline-flex min-h-11 w-fit shrink-0 items-center gap-1.5 rounded-lg bg-surface px-3.5 py-2 text-xs font-medium text-ink ring-1 ring-raised transition hover:ring-accent sm:min-h-9 ${focusRing}`}
             >
               <svg
                 viewBox="0 0 24 24"

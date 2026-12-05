@@ -53,7 +53,7 @@ const BlogListClient: React.FC<BlogListClientProps> = ({
           </div>
           <Link
             href="/blog/editor"
-            className={`inline-flex min-h-10 w-fit shrink-0 items-center rounded-lg bg-surface px-3.5 py-2 text-xs font-medium text-ink ring-1 ring-raised transition hover:ring-accent sm:min-h-8 ${focusRing}`}
+            className={`inline-flex min-h-11 w-fit shrink-0 items-center rounded-lg bg-surface px-3.5 py-2 text-xs font-medium text-ink ring-1 ring-raised transition hover:ring-accent sm:min-h-8 ${focusRing}`}
           >
             {t('writePost')}
           </Link>

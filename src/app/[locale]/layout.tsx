@@ -110,9 +110,9 @@ export default async function RootLayout({
           {/* Navbar */}
           <NavBar />
           {/* Main Content */}
-          <div className="mx-auto min-h-screen max-w-screen-lg px-4 pt-14 pb-8">
+          <main className="mx-auto min-h-screen max-w-screen-lg px-4 pt-14 pb-8">
             {children}
-          </div>
+          </main>
         </NextIntlClientProvider>
 
         {gaId ? <GoogleAnalytics gaId={gaId} /> : null}

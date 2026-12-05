@@ -108,3 +108,35 @@ export function formatSignedPercent(value: number): string {
   const sign = value >= 0 ? '+' : ''
   return `${sign}${formatFixed(value)}%`
 }
+
+export function applyLatestPrice<
+  T extends {
+    current: { price: number; change: number; changePercent: number }
+    historical: ChartPoint[]
+    timestamp?: string
+  },
+>(data: T, latest?: { price: number; timestamp: number }): T {
+  if (!latest) return data
+  const dataTs = data.timestamp ? Date.parse(data.timestamp) : 0
+  if (Number.isFinite(dataTs) && dataTs >= latest.timestamp) {
+    return data
+  }
+
+  let change = data.current.change
+  let changePercent = data.current.changePercent
+  if (data.historical.length > 0) {
+    const firstPrice = data.historical[0].value
+    change = latest.price - firstPrice
+    changePercent = firstPrice > 0 ? (change / firstPrice) * 100 : 0
+  }
+
+  return {
+    ...data,
+    current: {
+      price: latest.price,
+      change,
+      changePercent,
+    },
+    timestamp: new Date(latest.timestamp).toISOString(),
+  }
+}

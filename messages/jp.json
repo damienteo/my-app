@@ -44,6 +44,7 @@
   },
   "NavLinks": {
     "menu": "メニュー",
+    "closeMenu": "メニューを閉じる",
     "title": "ダミアン・テオのサイト",
     "about": "アバウト",
     "portfolio": "ポートフォリオ",

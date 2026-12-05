@@ -44,6 +44,7 @@
   },
   "NavLinks": {
     "menu": "menu",
+    "closeMenu": "Close menu",
     "title": "Damien Teo's Site",
     "about": "about",
     "portfolio": "portfolio",

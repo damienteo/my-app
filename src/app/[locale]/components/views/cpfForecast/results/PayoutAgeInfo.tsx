@@ -1,5 +1,5 @@
 import React from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import { ExternalLink, InfoPopup, Paragraph } from '../../../common'
 
@@ -16,6 +16,8 @@ interface PayoutAgeInfoProps {
 
 const PayoutAgeInfo: React.FunctionComponent<PayoutAgeInfoProps> = (props) => {
   const t = useTranslations('CPFForecastPage.results.payoutAge')
+  const locale = useLocale()
+  const compactTime = locale === 'jp'
   const { futureValues } = props
   const { comparisonValues } = futureValues
 
@@ -34,7 +36,8 @@ const PayoutAgeInfo: React.FunctionComponent<PayoutAgeInfoProps> = (props) => {
         {t('inTime', {
           time: getYearsAndMonths(
             futureValues.monthsTillWithdrawal + 120,
-            (key: string) => t(`time.${key}`)
+            (key: string) => t(`time.${key}`),
+            compactTime
           ),
           age: payoutAge,
           ordinaryAmount: formatCurrency(futureValues.ordinaryAccount),

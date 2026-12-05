@@ -1,6 +1,7 @@
 import en from '../../messages/en.json'
 import jp from '../../messages/jp.json'
 import {
+  applyLatestPrice,
   chartDomain,
   formatFixed,
   formatMoney,
@@ -109,5 +110,28 @@ describe('shared daily-checks copy', () => {
     expect(
       priceSeries.filter((series) => series.withDollar).map((s) => s.id)
     ).toEqual(['bitcoin'])
+  })
+
+  it('updates stale cached period prices when a fresher price is known', () => {
+    const stale1M = {
+      current: { price: 52895, change: -24489.59, changePercent: -31.65 },
+      historical: [
+        { date: '2026-11-04', value: 77384.59 },
+        { date: '2026-12-04', value: 52895 },
+      ],
+      timestamp: '2026-12-05T00:00:00.000Z',
+    }
+
+    const updated = applyLatestPrice(stale1M, {
+      price: 45157,
+      timestamp: Date.parse('2026-12-05T01:00:00.000Z'),
+    })
+
+    expect(updated.current.price).toBe(45157)
+    expect(updated.current.change).toBeCloseTo(45157 - 77384.59, 2)
+    expect(updated.current.changePercent).toBeCloseTo(
+      ((45157 - 77384.59) / 77384.59) * 100,
+      2
+    )
   })
 })

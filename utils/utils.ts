@@ -1,6 +1,7 @@
 export const getYearsAndMonths = (
   value: number,
-  t?: (key: string) => string
+  t?: (key: string) => string,
+  compact = false
 ) => {
   const months = value % 12
   const years = (value - months) / 12
@@ -10,10 +11,11 @@ export const getYearsAndMonths = (
     const yearString = years === 1 ? t('year') : t('years')
     const monthString = months === 1 ? t('month') : t('months')
     const and = t('and')
+    const sep = compact ? '' : ' '
 
     if (years > 0)
-      return `${years} ${yearString} ${and} ${months} ${monthString}`
-    return `${months} ${monthString}`
+      return `${years}${sep}${yearString}${sep}${and}${sep}${months}${sep}${monthString}`
+    return `${months}${sep}${monthString}`
   }
 
   // Fallback to English if no translation function provided

@@ -201,7 +201,7 @@ const AnimalClip: React.FunctionComponent<AnimalClipProps> = ({
       />
       <span
         aria-hidden="true"
-        className="animal-caption pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-zinc-950/80 via-zinc-950/35 to-transparent px-2.5 pt-8 pb-2 font-mono text-xs text-zinc-100"
+        className="animal-caption pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-zinc-950/95 via-zinc-950/65 to-transparent px-2.5 pt-10 pb-2 font-mono text-xs text-zinc-100 [text-shadow:0_1px_2px_rgb(0_0_0/0.85)]"
       >
         <span className="block truncate">{label}</span>
       </span>

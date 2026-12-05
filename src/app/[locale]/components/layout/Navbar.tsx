@@ -72,6 +72,7 @@ const NavBar: React.FunctionComponent = () => {
       <Link
         key={url}
         href={`/${locale}/${url}`}
+        prefetch={url === 'transcribe' ? false : undefined}
         aria-current={active ? 'page' : undefined}
         onClick={() => setMenuOpen(false)}
         className={`flex min-h-11 items-center rounded-sm py-1 text-sm md:inline-flex md:min-h-0 ${focusRing} ${
@@ -100,7 +101,7 @@ const NavBar: React.FunctionComponent = () => {
         <button
           type="button"
           className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2 text-sm text-ink md:hidden ${focusRing}`}
-          aria-label={t('menu')}
+          aria-label={isMenuOpen ? t('closeMenu') : t('menu')}
           aria-expanded={isMenuOpen}
           onClick={() => setMenuOpen((open) => !open)}
         >
