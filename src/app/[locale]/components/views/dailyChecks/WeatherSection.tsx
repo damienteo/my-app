@@ -198,7 +198,7 @@ const WeatherSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
                 key={option}
                 type="button"
                 onClick={() => setMode(option)}
-                className={`min-h-10 rounded-md px-3 py-1 transition sm:min-h-8 ${focusRing} ${
+                className={`min-h-11 rounded-md px-3 py-1 transition sm:min-h-8 ${focusRing} ${
                   mode === option
                     ? 'bg-raised font-medium text-ink shadow-sm'
                     : 'text-muted hover:text-ink'
@@ -210,7 +210,7 @@ const WeatherSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+        <div className="flex gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-5 sm:overflow-visible sm:pb-0">
           {weather.forecast.map((entry) => {
             const slot = mode === 'day' ? entry.day : entry.night
             const hasRange = slot.tempMin !== null && slot.tempMax !== null
@@ -224,7 +224,7 @@ const WeatherSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
             return (
               <div
                 key={entry.date}
-                className="flex flex-col items-center gap-1.5 rounded-xl bg-raised/60 p-3 text-center ring-1 ring-raised last:col-span-2 sm:last:col-span-1"
+                className="flex min-w-[6.75rem] shrink-0 flex-col items-center gap-1.5 rounded-xl bg-raised/60 p-3 text-center ring-1 ring-raised sm:min-w-0"
               >
                 <span className="text-xs font-medium text-muted">
                   {new Date(entry.date).toLocaleDateString(dateLocale, {

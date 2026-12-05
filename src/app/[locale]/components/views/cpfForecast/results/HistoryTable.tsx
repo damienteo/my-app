@@ -124,12 +124,12 @@ const HistoryTable: React.FunctionComponent<HistoryTableProps> = (props) => {
 
   const renderGroupButtons = () => {
     return (
-      <div className="flex flex-wrap justify-center gap-2 my-4">
+      <div className="my-4 flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:justify-center sm:gap-2 sm:overflow-visible sm:pb-0">
         {groups.map((group, index) => (
           <button
             key={group}
             onClick={() => setPage(index)}
-            className={`px-4 py-2 text-white rounded-full transition-all font-medium ${
+            className={`min-h-11 shrink-0 rounded-full px-3.5 py-2 text-sm font-medium text-white transition-all sm:min-h-0 ${
               page === index
                 ? `${blueButton} shadow-lg`
                 : 'bg-gray-700 hover:bg-gray-600'
@@ -159,27 +159,27 @@ const HistoryTable: React.FunctionComponent<HistoryTableProps> = (props) => {
 
       {Boolean(salaryData[page]) && renderSalaryInfo(salaryData[page])}
 
-      <div className="overflow-x-auto">
-        <table className="min-w-full bg-gray-800 border border-gray-700">
+      <div className="-mx-2 overflow-x-auto px-2 sm:mx-0 sm:px-0">
+        <table className="min-w-full border border-gray-700 bg-gray-800 text-xs sm:text-sm">
           <thead>
             <tr>
-              <th className="px-6 py-3 border-b border-gray-700 text-gray-200">
+              <th className="whitespace-nowrap border-b border-gray-700 px-3 py-3 text-left text-gray-200 sm:px-4">
                 {t('date')}
               </th>
-              <th className="px-6 py-3 border-b border-gray-700 text-gray-200">
+              <th className="whitespace-nowrap border-b border-gray-700 px-3 py-3 text-left text-gray-200 sm:px-4">
                 {t('category')}
               </th>
-              <th className="px-6 py-3 border-b border-gray-700 text-gray-200 text-right">
+              <th className="whitespace-nowrap border-b border-gray-700 px-3 py-3 text-right text-gray-200 sm:px-4">
                 {t('ordinaryAccount')}
               </th>
-              <th className="px-6 py-3 border-b border-gray-700 text-gray-200 text-right">
+              <th className="whitespace-nowrap border-b border-gray-700 px-3 py-3 text-right text-gray-200 sm:px-4">
                 {t('specialAccount')}
               </th>
-              <th className="px-6 py-3 border-b border-gray-700 text-gray-200 text-right">
+              <th className="whitespace-nowrap border-b border-gray-700 px-3 py-3 text-right text-gray-200 sm:px-4">
                 {t('mediSaveAccount')}
               </th>
               {data[1]?.retirementAccount !== undefined && (
-                <th className="px-6 py-3 border-b border-gray-700 text-gray-200 text-right">
+                <th className="whitespace-nowrap border-b border-gray-700 px-3 py-3 text-right text-gray-200 sm:px-4">
                   {t('retirementAccount')}
                 </th>
               )}
@@ -188,23 +188,23 @@ const HistoryTable: React.FunctionComponent<HistoryTableProps> = (props) => {
           <tbody>
             {history[page]?.map((row, index) => (
               <tr key={index + row.date} className="hover:bg-gray-700">
-                <td className="px-6 py-4 border-b border-gray-700 text-gray-300">
+                <td className="whitespace-nowrap border-b border-gray-700 px-3 py-3 text-gray-300 sm:px-4">
                   {row.date}
                 </td>
-                <td className="px-6 py-4 border-b border-gray-700 text-gray-300">
+                <td className="whitespace-nowrap border-b border-gray-700 px-3 py-3 text-gray-300 sm:px-4">
                   {row.category}
                 </td>
-                <td className="px-6 py-4 border-b border-gray-700 text-gray-300 text-right">
+                <td className="whitespace-nowrap border-b border-gray-700 px-3 py-3 text-right font-mono tabular-nums text-gray-300 sm:px-4">
                   {formatCurrency(row.ordinaryAccount)}
                 </td>
-                <td className="px-6 py-4 border-b border-gray-700 text-gray-300 text-right">
+                <td className="whitespace-nowrap border-b border-gray-700 px-3 py-3 text-right font-mono tabular-nums text-gray-300 sm:px-4">
                   {formatCurrency(row.specialAccount)}
                 </td>
-                <td className="px-6 py-4 border-b border-gray-700 text-gray-300 text-right">
+                <td className="whitespace-nowrap border-b border-gray-700 px-3 py-3 text-right font-mono tabular-nums text-gray-300 sm:px-4">
                   {formatCurrency(row.mediSaveAccount ?? 0)}
                 </td>
                 {row.retirementAccount !== undefined && (
-                  <td className="px-6 py-4 border-b border-gray-700 text-gray-300 text-right">
+                  <td className="whitespace-nowrap border-b border-gray-700 px-3 py-3 text-right font-mono tabular-nums text-gray-300 sm:px-4">
                     {formatCurrency(row.retirementAccount)}
                   </td>
                 )}

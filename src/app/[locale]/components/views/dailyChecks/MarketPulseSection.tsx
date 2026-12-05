@@ -7,6 +7,7 @@ import { focusRing, surfaceCard } from '../../common/classes'
 import Sparkline from './Sparkline'
 import {
   PRICE_PERIODS,
+  applyLatestPrice,
   chartDomain,
   formatChartDate,
   formatMoney,
@@ -32,6 +33,7 @@ type SeriesData = {
   }
   historical: ChartPoint[]
   source?: string
+  timestamp?: string
 }
 
 type AssetState = {
@@ -55,17 +57,48 @@ const MarketPulseSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   const [assets, setAssets] = useState<AssetStateMap>(INITIAL_STATE)
   const generationRef = useRef(0)
   const periodCacheRef = useRef<Map<PricePeriod, AssetStateMap>>(new Map())
+  const latestPriceRef = useRef<
+    Partial<Record<PriceSeriesId, { price: number; timestamp: number }>>
+  >({})
   const lastRefreshKeyRef = useRef(refreshKey)
 
   useEffect(() => {
     if (lastRefreshKeyRef.current !== refreshKey) {
       lastRefreshKeyRef.current = refreshKey
       periodCacheRef.current.clear()
+      latestPriceRef.current = {}
     }
+
+    const syncMapWithLatest = (map: AssetStateMap): AssetStateMap => ({
+      sp500: map.sp500.data
+        ? {
+            ...map.sp500,
+            data: applyLatestPrice(
+              map.sp500.data,
+              latestPriceRef.current.sp500
+            ),
+          }
+        : map.sp500,
+      gold: map.gold.data
+        ? {
+            ...map.gold,
+            data: applyLatestPrice(map.gold.data, latestPriceRef.current.gold),
+          }
+        : map.gold,
+      bitcoin: map.bitcoin.data
+        ? {
+            ...map.bitcoin,
+            data: applyLatestPrice(
+              map.bitcoin.data,
+              latestPriceRef.current.bitcoin
+            ),
+          }
+        : map.bitcoin,
+    })
 
     const cached = periodCacheRef.current.get(period)
     if (cached) {
-      setAssets(cached)
+      setAssets(syncMapWithLatest(cached))
       return
     }
 
@@ -92,22 +125,33 @@ const MarketPulseSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
             !abortController.signal.aborted &&
             generation === generationRef.current
           ) {
+            const bodyTs = body.timestamp
+              ? Date.parse(body.timestamp)
+              : Date.now()
+            const existingLatest = latestPriceRef.current[series.id]
+            if (!existingLatest || bodyTs >= existingLatest.timestamp) {
+              latestPriceRef.current[series.id] = {
+                price: body.current.price,
+                timestamp: Number.isFinite(bodyTs) ? bodyTs : Date.now(),
+              }
+            }
+
             setAssets((prev) => {
-              const next: AssetStateMap = {
+              const synced = syncMapWithLatest({
                 ...prev,
                 [series.id]: { data: body, loading: false, error: null },
-              }
+              })
               if (
-                next.sp500.data &&
-                !next.sp500.loading &&
-                next.gold.data &&
-                !next.gold.loading &&
-                next.bitcoin.data &&
-                !next.bitcoin.loading
+                synced.sp500.data &&
+                !synced.sp500.loading &&
+                synced.gold.data &&
+                !synced.gold.loading &&
+                synced.bitcoin.data &&
+                !synced.bitcoin.loading
               ) {
-                periodCacheRef.current.set(period, next)
+                periodCacheRef.current.set(period, synced)
               }
-              return next
+              return synced
             })
           }
         } catch (err) {
@@ -164,7 +208,7 @@ const MarketPulseSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
                 type="button"
                 onClick={() => setPeriod(item)}
                 aria-pressed={active}
-                className={`min-h-10 rounded-md px-3 py-1.5 font-medium transition sm:min-h-8 ${focusRing} ${
+                className={`min-h-11 min-w-11 rounded-md px-3 py-1.5 font-medium transition sm:min-h-8 sm:min-w-0 ${focusRing} ${
                   active
                     ? 'bg-accent text-white shadow-sm'
                     : 'text-muted hover:text-ink'
