@@ -25,4 +25,20 @@ describe('RSS XML builder', () => {
     expect(xml).toContain('<category>nextjs</category>')
     expect(xml).toContain('/en/blog/hello-world</link>')
   })
+
+  it('omits pubDate instead of emitting Invalid Date on malformed timestamps', () => {
+    const xml = buildRssXml([
+      {
+        slug: 'bad-date',
+        title_en: 'Bad Date Post',
+        excerpt_en: null,
+        published_at: 'not-a-date',
+        created_at: 'not-a-date',
+        tags: null,
+      },
+    ])
+
+    expect(xml).not.toContain('Invalid Date')
+    expect(xml).not.toContain('<pubDate>')
+  })
 })

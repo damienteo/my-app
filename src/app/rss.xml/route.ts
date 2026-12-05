@@ -26,9 +26,10 @@ export function buildRssXml(posts: readonly RssPostRow[]): string {
   const itemsXml = posts
     .map((post) => {
       const link = `${SITE_URL}/en/blog/${encodeURIComponent(post.slug)}`
-      const pubDate = new Date(
-        post.published_at ?? post.created_at
-      ).toUTCString()
+      const parsedDate = new Date(post.published_at ?? post.created_at)
+      const pubDate = Number.isNaN(parsedDate.getTime())
+        ? null
+        : parsedDate.toUTCString()
       const categories = (post.tags ?? [])
         .map((tag) => `      <category>${escapeXml(tag)}</category>`)
         .join('\n')
@@ -38,7 +39,7 @@ export function buildRssXml(posts: readonly RssPostRow[]): string {
         `      <title>${escapeXml(post.title_en)}</title>`,
         `      <link>${escapeXml(link)}</link>`,
         `      <guid isPermaLink="true">${escapeXml(link)}</guid>`,
-        `      <pubDate>${escapeXml(pubDate)}</pubDate>`,
+        ...(pubDate ? [`      <pubDate>${escapeXml(pubDate)}</pubDate>`] : []),
         ...(post.excerpt_en
           ? [`      <description>${escapeXml(post.excerpt_en)}</description>`]
           : []),

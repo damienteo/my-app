@@ -476,7 +476,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
 
           {editorMode === 'preview' ? (
             <article className="rounded-xl border border-raised bg-canvas/50 p-5 sm:p-6">
-              {coverImageUrl.trim() ? (
+              {/^(https?:\/\/|\/)/.test(coverImageUrl.trim()) ? (
                 <div className="mb-5 overflow-hidden rounded-xl bg-canvas">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
