@@ -606,7 +606,48 @@
       "dismiss": "Dismiss",
       "deleteLine": "Delete line",
       "playAudio": "Play",
-      "stopAudio": "Stop"
+      "stopAudio": "Stop",
+      "uploadAudio": "Upload Audio",
+      "uploadingAudio": "Chunk {current}/{total}...",
+      "decodingAudio": "Decoding audio...",
+      "cancelUpload": "Cancel",
+      "extractVocab": "Extract Vocab",
+      "extractingVocab": "Extracting...",
+      "downloadAnki": "Download Anki .csv",
+      "includeVocabInGdoc": "Include in Google Doc",
+      "clearVocab": "Clear",
+      "saveSession": "Save Session",
+      "savingSession": "Saving...",
+      "history": "History",
+      "loadSession": "Load",
+      "deleteSession": "Delete",
+      "closeHistory": "Close"
+    },
+    "speaker": {
+      "label": "Speaker",
+      "none": "None",
+      "me": "Me",
+      "partner": "Partner",
+      "speakerA": "Speaker A",
+      "speakerB": "Speaker B",
+      "addTag": "+ Speaker"
+    },
+    "vocab": {
+      "title": "Vocab & Grammar",
+      "empty": "No vocabulary items were extracted.",
+      "extractedToast": "Extracted {count} vocab & grammar items."
+    },
+    "history": {
+      "title": "Saved Sessions",
+      "searchPlaceholder": "Search title or transcript...",
+      "loading": "Loading saved sessions...",
+      "empty": "No saved sessions yet.",
+      "linesCount": "{count} lines",
+      "savedToast": "Session saved to Supabase.",
+      "loadedToast": "Loaded saved session.",
+      "deletedToast": "Deleted saved session.",
+      "confirmLoad": "Replace the current unsaved lines with this saved session?",
+      "confirmDelete": "Delete this saved session permanently?"
     },
     "pendingLabel": "Transcribing & translating...",
     "emptyTitle": "Tap Start and speak Japanese",
@@ -637,7 +678,13 @@
       "micPermission": "Microphone access was denied or is unavailable.",
       "transcribeFailed": "Transcription failed. Tap Retry to try again.",
       "gdocFailed": "Failed to save to Google Doc.",
-      "audioUnavailable": "Audio clip is no longer available in this browser."
+      "audioUnavailable": "Audio clip is no longer available in this browser.",
+      "uploadFailed": "Failed to process audio file.",
+      "noSpeechInFile": "No speech segments were detected in this audio file.",
+      "vocabFailed": "Failed to extract vocabulary.",
+      "historyLoadFailed": "Failed to load saved sessions.",
+      "sessionSaveFailed": "Failed to save session.",
+      "sessionDeleteFailed": "Failed to delete session."
     }
   }
 }
