@@ -8,6 +8,61 @@ import type {
 
 const NO_STORE_HEADERS = { 'cache-control': 'no-store' }
 const MAX_SESSIONS_LIST = 50
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const VALID_LANGUAGES = new Set(['ja', 'zh', 'en', 'mixed'])
+
+function sanitizeLines(raw: unknown) {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item) && typeof item === 'object'
+    )
+    .map((item) => {
+      const japanese =
+        typeof item.japanese === 'string' ? item.japanese.trim() : ''
+      const romaji = typeof item.romaji === 'string' ? item.romaji.trim() : ''
+      const english =
+        typeof item.english === 'string' ? item.english.trim() : ''
+      const speaker =
+        typeof item.speaker === 'string' ? item.speaker.trim() : ''
+      const language =
+        typeof item.language === 'string' && VALID_LANGUAGES.has(item.language)
+          ? item.language
+          : undefined
+      return {
+        ...(language ? { language } : {}),
+        ...(speaker ? { speaker } : {}),
+        japanese,
+        romaji,
+        english,
+      }
+    })
+    .filter((line) => line.japanese || line.english)
+}
+
+function sanitizeVocabItems(raw: unknown): VocabItem[] | null {
+  if (!Array.isArray(raw)) return null
+  const items = raw
+    .filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item) && typeof item === 'object'
+    )
+    .map((item) => ({
+      term: typeof item.term === 'string' ? item.term.trim() : '',
+      reading: typeof item.reading === 'string' ? item.reading.trim() : '',
+      meaning: typeof item.meaning === 'string' ? item.meaning.trim() : '',
+      level: typeof item.level === 'string' ? item.level.trim() : '',
+      exampleSentence:
+        typeof item.exampleSentence === 'string'
+          ? item.exampleSentence.trim()
+          : '',
+      note: typeof item.note === 'string' ? item.note.trim() : '',
+    }))
+    .filter((item) => item.term && item.meaning)
+  return items.length > 0 ? items : null
+}
 
 interface SessionRow {
   id: string
@@ -63,6 +118,7 @@ export async function GET() {
     .select(
       'id, title, entries, doc_id, doc_url, vocab_items, created_at, updated_at'
     )
+    .eq('user_id', auth.user.id)
     .order('updated_at', { ascending: false })
     .limit(MAX_SESSIONS_LIST)
 
@@ -106,6 +162,12 @@ export async function POST(request: Request) {
       : 'Japanese Practice Session'
   const sessionId =
     typeof body.id === 'string' && body.id.trim() ? body.id.trim() : null
+  if (sessionId && !UUID_RE.test(sessionId)) {
+    return NextResponse.json(
+      { error: 'Invalid session ID format' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
+  }
   const docId =
     typeof body.docId === 'string' && body.docId.trim()
       ? body.docId.trim()
@@ -114,7 +176,7 @@ export async function POST(request: Request) {
     typeof body.docUrl === 'string' && body.docUrl.trim()
       ? body.docUrl.trim()
       : null
-  const vocabItems = Array.isArray(body.vocabItems) ? body.vocabItems : null
+  const vocabItems = sanitizeVocabItems(body.vocabItems)
   const createdAt =
     typeof body.createdAt === 'string' && body.createdAt.trim()
       ? body.createdAt.trim()
@@ -128,11 +190,14 @@ export async function POST(request: Request) {
         Boolean(entry) && typeof entry === 'object'
     )
     .map((entry) => ({
-      id: typeof entry.id === 'string' ? entry.id : '',
+      id: typeof entry.id === 'string' ? entry.id.trim() : '',
       timestamp: typeof entry.timestamp === 'string' ? entry.timestamp : now,
       durationSec:
-        typeof entry.durationSec === 'number' ? entry.durationSec : 0,
-      lines: Array.isArray(entry.lines) ? entry.lines : [],
+        typeof entry.durationSec === 'number' &&
+        Number.isFinite(entry.durationSec)
+          ? Math.max(0, entry.durationSec)
+          : 0,
+      lines: sanitizeLines(entry.lines),
       ...(typeof entry.usedFreeTier === 'boolean'
         ? { usedFreeTier: entry.usedFreeTier }
         : {}),

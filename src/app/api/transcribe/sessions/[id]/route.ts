@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { requireMfa } from '@/src/lib/supabase/requireMfa'
 
 const NO_STORE_HEADERS = { 'cache-control': 'no-store' }
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function unauthorizedResponse(reason: 'unconfigured' | 'unauthorized') {
   return NextResponse.json(
@@ -28,9 +30,10 @@ export async function DELETE(
   }
 
   const { id } = await context.params
-  if (!id || !id.trim()) {
+  const trimmedId = id?.trim() ?? ''
+  if (!trimmedId || !UUID_RE.test(trimmedId)) {
     return NextResponse.json(
-      { error: 'Session ID is required' },
+      { error: 'Valid session ID is required' },
       { status: 400, headers: NO_STORE_HEADERS }
     )
   }
@@ -38,7 +41,7 @@ export async function DELETE(
   const { error } = await auth.supabase
     .from('transcribe_sessions')
     .delete()
-    .eq('id', id.trim())
+    .eq('id', trimmedId)
     .eq('user_id', auth.user.id)
 
   if (error) {

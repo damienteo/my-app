@@ -45,14 +45,17 @@ export async function POST(request: Request) {
     docId?: unknown
   } | null
 
-  if (!body || !Array.isArray(body.lines) || body.lines.length === 0) {
+  const rawLines = Array.isArray(body?.lines) ? body.lines : []
+  const rawVocab = Array.isArray(body?.vocabItems) ? body.vocabItems : []
+
+  if (!body || (rawLines.length === 0 && rawVocab.length === 0)) {
     return NextResponse.json(
-      { error: 'At least one transcript line is required' },
+      { error: 'At least one transcript line or vocab item is required' },
       { status: 400, headers: NO_STORE_HEADERS }
     )
   }
 
-  const lines: ExportGdocLine[] = body.lines
+  const lines: ExportGdocLine[] = rawLines
     .filter(
       (item): item is Record<string, unknown> =>
         Boolean(item) && typeof item === 'object'
@@ -85,8 +88,8 @@ export async function POST(request: Request) {
     })
     .filter((line) => line.japanese || line.english)
 
-  if (Array.isArray(body.vocabItems) && body.vocabItems.length > 0) {
-    const validVocab = body.vocabItems.filter(
+  if (rawVocab.length > 0) {
+    const validVocab = rawVocab.filter(
       (item): item is VocabItem =>
         Boolean(item) &&
         typeof item === 'object' &&
@@ -94,14 +97,21 @@ export async function POST(request: Request) {
         typeof (item as VocabItem).meaning === 'string'
     )
     for (const item of validVocab) {
+      const term = item.term.trim()
+      const meaning = item.meaning.trim()
+      if (!term || !meaning) continue
+      const level = typeof item.level === 'string' ? item.level.trim() : ''
+      const reading =
+        typeof item.reading === 'string' ? item.reading.trim() : ''
+      const exampleSentence =
+        typeof item.exampleSentence === 'string'
+          ? item.exampleSentence.trim()
+          : ''
+      const note = typeof item.note === 'string' ? item.note.trim() : ''
       lines.push({
-        japanese: item.level
-          ? `[Vocab · ${item.level}] ${item.term}`
-          : `[Vocab] ${item.term}`,
-        romaji: item.reading || '',
-        english: [item.meaning, item.exampleSentence, item.note]
-          .filter(Boolean)
-          .join(' — '),
+        japanese: level ? `[Vocab · ${level}] ${term}` : `[Vocab] ${term}`,
+        romaji: reading,
+        english: [meaning, exampleSentence, note].filter(Boolean).join(' — '),
       })
     }
   }

@@ -37,6 +37,7 @@ export async function POST(request: Request) {
       revalidatePath(`/${locale}/blog/${slug}`)
     }
   }
+  revalidatePath('/rss.xml')
 
   return NextResponse.json({ revalidated: true, slugs })
 }

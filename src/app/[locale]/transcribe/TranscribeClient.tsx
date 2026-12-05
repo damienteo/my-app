@@ -99,6 +99,7 @@ export default function TranscribeClient() {
   const [savingGdoc, setSavingGdoc] = useState(false)
   const [vocabItems, setVocabItems] = useState<VocabItem[]>([])
   const [includeVocabInGdoc, setIncludeVocabInGdoc] = useState(true)
+  const [vocabExported, setVocabExported] = useState(false)
   const [extractingVocab, setExtractingVocab] = useState(false)
   const [activeSpeaker, setActiveSpeaker] = useState<SpeakerPreset>('')
   const [decodingUpload, setDecodingUpload] = useState(false)
@@ -225,6 +226,17 @@ export default function TranscribeClient() {
   const showToast = useCallback((message: string, tone: 'ok' | 'err') => {
     setToast({ message, tone })
   }, [])
+
+  useEffect(() => {
+    if (!historyOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setHistoryOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [historyOpen])
 
   useEffect(() => {
     if (!toast) return
@@ -661,6 +673,7 @@ export default function TranscribeClient() {
       }
 
       setVocabItems(data.items)
+      setVocabExported(false)
       if (data.items.length === 0) {
         showToast(t('vocab.empty'), 'err')
       } else {
@@ -830,6 +843,7 @@ export default function TranscribeClient() {
     setSavedSessionId(null)
     setEntries([])
     setVocabItems([])
+    setVocabExported(false)
     setSessionTitle(makeDefaultSessionTitle())
     setCreatedAt(new Date().toISOString())
     setDocId(null)
@@ -849,7 +863,9 @@ export default function TranscribeClient() {
       : finalizedLines
 
     const vocabToSend =
-      includeVocabInGdoc && vocabItems.length > 0 ? vocabItems : undefined
+      includeVocabInGdoc && vocabItems.length > 0 && !vocabExported
+        ? vocabItems
+        : undefined
 
     if (docId && linesToSend.length === 0 && !vocabToSend) {
       showToast(t('gdocNothingNew'), 'ok')
@@ -885,6 +901,9 @@ export default function TranscribeClient() {
         setSessionTitle(data.docTitle)
       }
       setLastExportedCount(finalizedLines.length)
+      if (vocabToSend) {
+        setVocabExported(true)
+      }
       showToast(data.appended ? t('appendedGdoc') : t('savedGdoc'), 'ok')
     } catch (err) {
       showToast(
@@ -1446,6 +1465,11 @@ export default function TranscribeClient() {
           role="dialog"
           aria-modal="true"
           aria-label={t('history.title')}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setHistoryOpen(false)
+            }
+          }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
         >
           <div

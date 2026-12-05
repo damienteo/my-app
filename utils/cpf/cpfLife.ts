@@ -115,11 +115,9 @@ export function estimateCpfLifePayout({
   const totalYearsToStart = Math.max(0, yearsToAge65) + deferredYears
   const belowAutoEnrolThreshold = safeRa < CPF_LIFE_MIN_AUTO_ENROL_RA
 
-  // Compound RA through any deferred years (65 -> startAge) at 4% base
-  const raAtStartAge = safeRa * Math.pow(1.04, deferredYears)
-  // Base curve is calibrated at age 65; deferral factor covers 65 -> startAge
+  // Base curve is calibrated at age 65; CPF's up-to-7%/yr deferral factor
+  // accounts for both extra compounding and shorter payout duration (65 -> startAge).
   const baseAt65 = interpolateBasePayoutAt65(safeRa)
-  void raAtStartAge
 
   const deferralFactor = 1 + deferredYears * DEFERRAL_RATE_PER_YEAR
   const midpoint = baseAt65 * PLAN_MULTIPLIER[plan] * deferralFactor

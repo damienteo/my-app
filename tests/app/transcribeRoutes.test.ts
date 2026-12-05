@@ -122,4 +122,40 @@ describe('Protected API routes auth enforcement', () => {
     )
     expect(res.status).toBe(400)
   })
+
+  it('rejects non-UUID session IDs on POST and DELETE /api/transcribe/sessions with 400', async () => {
+    mockRequireMfa.mockResolvedValue({
+      ok: true,
+      user: { id: 'user-1' } as never,
+      supabase: {} as never,
+    })
+
+    const postRes = await sessionsPost(
+      new Request('http://localhost/api/transcribe/sessions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          id: 'not-a-uuid',
+          title: 'Test',
+          entries: [
+            {
+              id: 'e1',
+              timestamp: '2026-12-05T00:00:00Z',
+              durationSec: 2,
+              lines: [{ japanese: 'はい', romaji: 'Hai', english: 'Yes' }],
+            },
+          ],
+        }),
+      })
+    )
+    expect(postRes.status).toBe(400)
+
+    const delRes = await sessionDelete(
+      new Request('http://localhost/api/transcribe/sessions/not-a-uuid', {
+        method: 'DELETE',
+      }),
+      { params: Promise.resolve({ id: 'not-a-uuid' }) }
+    )
+    expect(delRes.status).toBe(400)
+  })
 })
