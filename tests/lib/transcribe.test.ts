@@ -12,6 +12,11 @@ import {
   formatBracketDate,
 } from '../../src/lib/transcribe/docTitle'
 import { formatLinesForNotes } from '../../src/lib/transcribe/formatNotes'
+import { toAnkiCsv } from '../../src/lib/transcribe/ankiCsv'
+import {
+  extractVocabWithFallback,
+  parseVocabJson,
+} from '../../src/lib/transcribe/extractVocab'
 import {
   GdocExportError,
   exportToGoogleDoc,
@@ -432,5 +437,96 @@ describe('audioStore fail-open behavior', () => {
     expect(await getAudioClip('clip-1')).toBeNull()
     await expect(deleteAudioClip('clip-1')).resolves.toBeUndefined()
     await expect(clearAudioClips()).resolves.toBeUndefined()
+  })
+})
+
+describe('Vocabulary extraction, Anki CSV, and speaker notes formatting', () => {
+  it('formats speaker tags and vocab items in formatLinesForNotes', () => {
+    const text = formatLinesForNotes(
+      'Tutoring',
+      [
+        {
+          speaker: 'Partner',
+          japanese: '最近どうですか。',
+          romaji: 'Saikin dou desu ka.',
+          english: 'How have you been lately?',
+        },
+      ],
+      [
+        {
+          term: '最近',
+          reading: 'さいきん (saikin)',
+          meaning: 'recently, lately',
+          level: 'JLPT N4',
+          exampleSentence: '最近どうですか。',
+          note: 'Common conversation starter.',
+        },
+      ]
+    )
+
+    expect(text).toContain('[Partner] 最近どうですか。')
+    expect(text).toContain('Vocabulary & Grammar')
+    expect(text).toContain(
+      '• 最近 (さいきん (saikin)) [JLPT N4] — recently, lately'
+    )
+  })
+
+  it('escapes quotes, commas, and newlines in toAnkiCsv with UTF-8 BOM', () => {
+    const csv = toAnkiCsv([
+      {
+        term: '「なるほど」',
+        reading: 'naruhodo',
+        meaning: 'I see, "makes sense"',
+        level: 'JLPT N3',
+        exampleSentence: 'なるほど、分かりました。',
+        note: 'Polite acknowledgement, often used with peers.',
+      },
+    ])
+
+    expect(csv.startsWith('\uFEFFFront,Back\r\n')).toBe(true)
+    expect(csv).toContain('「なるほど」 (naruhodo)')
+    expect(csv).toContain('""makes sense""')
+  })
+
+  it('parses valid vocab JSON and falls back to free key on 429', async () => {
+    const generateFn = jest
+      .fn()
+      .mockRejectedValueOnce(
+        new ApiError({ message: 'Rate limit', status: 429 })
+      )
+      .mockResolvedValueOnce(
+        JSON.stringify({
+          items: [
+            {
+              term: 'せっかく',
+              reading: 'sekkaku',
+              meaning: 'with much trouble / specially',
+              level: 'JLPT N3',
+              exampleSentence: 'せっかく来たのに。',
+              note: 'Expresses appreciation or regret.',
+            },
+          ],
+        })
+      )
+
+    const result = await extractVocabWithFallback(
+      {
+        lines: [
+          {
+            japanese: 'せっかく来たのに。',
+            romaji: 'Sekkaku kita noni.',
+            english: 'Even though I came all this way.',
+          },
+        ],
+        paidApiKey: 'paid-key',
+        freeApiKey: 'free-key',
+      },
+      generateFn
+    )
+
+    expect(result.usedFreeTier).toBe(true)
+    expect(result.items).toHaveLength(1)
+    expect(result.items[0].term).toBe('せっかく')
+    expect(parseVocabJson('{"items":[{"term":"","meaning":"x"}]}')).toEqual([])
   })
 })

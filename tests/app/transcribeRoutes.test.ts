@@ -4,6 +4,12 @@ jest.mock('../../src/lib/supabase/requireMfa', () => ({
 
 import { requireMfa } from '../../src/lib/supabase/requireMfa'
 import { POST as transcribePost } from '../../src/app/api/transcribe/route'
+import { POST as vocabPost } from '../../src/app/api/transcribe/vocab/route'
+import {
+  GET as sessionsGet,
+  POST as sessionsPost,
+} from '../../src/app/api/transcribe/sessions/route'
+import { DELETE as sessionDelete } from '../../src/app/api/transcribe/sessions/[id]/route'
 import { POST as gdocPost } from '../../src/app/api/export/gdoc/route'
 
 const mockRequireMfa = requireMfa as jest.MockedFunction<typeof requireMfa>
@@ -65,5 +71,55 @@ describe('Protected API routes auth enforcement', () => {
 
     const res = await transcribePost(req)
     expect(res.status).toBe(413)
+  })
+
+  it('rejects unauthenticated or non-aal2 requests to vocab and session routes with 401', async () => {
+    const vocabRes = await vocabPost(
+      new Request('http://localhost/api/transcribe/vocab', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          lines: [{ japanese: 'はい', romaji: 'Hai', english: 'Yes' }],
+        }),
+      })
+    )
+    expect(vocabRes.status).toBe(401)
+
+    const listRes = await sessionsGet()
+    expect(listRes.status).toBe(401)
+
+    const createRes = await sessionsPost(
+      new Request('http://localhost/api/transcribe/sessions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: 'Test', entries: [] }),
+      })
+    )
+    expect(createRes.status).toBe(401)
+
+    const deleteRes = await sessionDelete(
+      new Request('http://localhost/api/transcribe/sessions/abc', {
+        method: 'DELETE',
+      }),
+      { params: Promise.resolve({ id: 'abc' }) }
+    )
+    expect(deleteRes.status).toBe(401)
+  })
+
+  it('rejects empty lines on POST /api/transcribe/vocab with 400 when authenticated', async () => {
+    mockRequireMfa.mockResolvedValue({
+      ok: true,
+      user: { id: 'user-1' } as never,
+      supabase: {} as never,
+    })
+
+    const res = await vocabPost(
+      new Request('http://localhost/api/transcribe/vocab', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ lines: [] }),
+      })
+    )
+    expect(res.status).toBe(400)
   })
 })

@@ -8,7 +8,7 @@ import {
   GdocExportError,
   exportToGoogleDoc,
 } from '@/src/lib/transcribe/gdocExport'
-import type { ExportGdocLine } from '@/src/lib/transcribe/types'
+import type { ExportGdocLine, VocabItem } from '@/src/lib/transcribe/types'
 
 const NO_STORE_HEADERS = { 'cache-control': 'no-store' }
 
@@ -41,6 +41,7 @@ export async function POST(request: Request) {
     sessionTitle?: unknown
     createdAt?: unknown
     lines?: unknown
+    vocabItems?: unknown
     docId?: unknown
   } | null
 
@@ -56,15 +57,54 @@ export async function POST(request: Request) {
       (item): item is Record<string, unknown> =>
         Boolean(item) && typeof item === 'object'
     )
-    .map((item) => ({
-      japanese: typeof item.japanese === 'string' ? item.japanese.trim() : '',
-      romaji: typeof item.romaji === 'string' ? item.romaji.trim() : '',
-      english: typeof item.english === 'string' ? item.english.trim() : '',
-      ...(typeof item.timestamp === 'string' && item.timestamp.trim()
-        ? { timestamp: item.timestamp.trim() }
-        : {}),
-    }))
+    .map((item) => {
+      const speaker =
+        typeof item.speaker === 'string' && item.speaker.trim()
+          ? item.speaker.trim()
+          : ''
+      const rawJapanese =
+        typeof item.japanese === 'string' ? item.japanese.trim() : ''
+      const rawRomaji =
+        typeof item.romaji === 'string' ? item.romaji.trim() : ''
+      const rawEnglish =
+        typeof item.english === 'string' ? item.english.trim() : ''
+
+      const prefix = speaker ? `[${speaker}] ` : ''
+      const japanese = rawJapanese ? `${prefix}${rawJapanese}` : ''
+      const english =
+        !rawJapanese && rawEnglish ? `${prefix}${rawEnglish}` : rawEnglish
+
+      return {
+        japanese,
+        romaji: rawRomaji,
+        english,
+        ...(typeof item.timestamp === 'string' && item.timestamp.trim()
+          ? { timestamp: item.timestamp.trim() }
+          : {}),
+      }
+    })
     .filter((line) => line.japanese || line.english)
+
+  if (Array.isArray(body.vocabItems) && body.vocabItems.length > 0) {
+    const validVocab = body.vocabItems.filter(
+      (item): item is VocabItem =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof (item as VocabItem).term === 'string' &&
+        typeof (item as VocabItem).meaning === 'string'
+    )
+    for (const item of validVocab) {
+      lines.push({
+        japanese: item.level
+          ? `[Vocab · ${item.level}] ${item.term}`
+          : `[Vocab] ${item.term}`,
+        romaji: item.reading || '',
+        english: [item.meaning, item.exampleSentence, item.note]
+          .filter(Boolean)
+          .join(' — '),
+      })
+    }
+  }
 
   if (lines.length === 0) {
     return NextResponse.json(

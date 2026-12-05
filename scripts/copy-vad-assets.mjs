@@ -25,6 +25,17 @@ const assets = [
       '@ricky0123',
       'vad-web',
       'dist',
+      'silero_vad_legacy.onnx'
+    ),
+    dest: join(targetDir, 'silero_vad_legacy.onnx'),
+  },
+  {
+    src: join(
+      rootDir,
+      'node_modules',
+      '@ricky0123',
+      'vad-web',
+      'dist',
       'vad.worklet.bundle.min.js'
     ),
     dest: join(targetDir, 'vad.worklet.bundle.min.js'),

@@ -607,7 +607,48 @@
       "dismiss": "閉じる",
       "deleteLine": "行を削除",
       "playAudio": "再生",
-      "stopAudio": "停止"
+      "stopAudio": "停止",
+      "uploadAudio": "音声アップロード",
+      "uploadingAudio": "チャンク {current}/{total}...",
+      "decodingAudio": "音声を解析中...",
+      "cancelUpload": "キャンセル",
+      "extractVocab": "語彙を抽出",
+      "extractingVocab": "抽出中...",
+      "downloadAnki": "Anki用CSV",
+      "includeVocabInGdoc": "Googleドキュメントに含める",
+      "clearVocab": "閉じる",
+      "saveSession": "履歴を保存",
+      "savingSession": "保存中...",
+      "history": "保存済み履歴",
+      "loadSession": "読み込む",
+      "deleteSession": "削除",
+      "closeHistory": "閉じる"
+    },
+    "speaker": {
+      "label": "話者",
+      "none": "なし",
+      "me": "自分",
+      "partner": "相手",
+      "speakerA": "話者A",
+      "speakerB": "話者B",
+      "addTag": "+ 話者"
+    },
+    "vocab": {
+      "title": "語彙・文法まとめ",
+      "empty": "語彙や文法項目が見つかりませんでした。",
+      "extractedToast": "{count}件の語彙・文法を抽出しました。"
+    },
+    "history": {
+      "title": "保存済みセッション",
+      "searchPlaceholder": "タイトルや会話内容で検索...",
+      "loading": "履歴を読み込み中...",
+      "empty": "保存されたセッションはまだありません。",
+      "linesCount": "{count}行",
+      "savedToast": "セッションをSupabaseに保存しました。",
+      "loadedToast": "保存済みセッションを読み込みました。",
+      "deletedToast": "セッションを削除しました。",
+      "confirmLoad": "現在の文字起こしをこの保存済みセッションで置き換えますか？",
+      "confirmDelete": "この保存済みセッションを完全に削除しますか？"
     },
     "pendingLabel": "文字起こし・翻訳中...",
     "emptyTitle": "「開始」をタップして日本語で話してください",
@@ -638,7 +679,13 @@
       "micPermission": "マイクへのアクセスが拒否されたか利用できません。",
       "transcribeFailed": "文字起こしに失敗しました。再試行をタップしてください。",
       "gdocFailed": "Googleドキュメントへの保存に失敗しました。",
-      "audioUnavailable": "このブラウザに音声クリップが残っていません。"
+      "audioUnavailable": "このブラウザに音声クリップが残っていません。",
+      "uploadFailed": "音声ファイルの処理に失敗しました。",
+      "noSpeechInFile": "この音声ファイルから発話が検出されませんでした。",
+      "vocabFailed": "語彙の抽出に失敗しました。",
+      "historyLoadFailed": "保存済みセッションの読み込みに失敗しました。",
+      "sessionSaveFailed": "セッションの保存に失敗しました。",
+      "sessionDeleteFailed": "セッションの削除に失敗しました。"
     }
   }
 }

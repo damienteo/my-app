@@ -2,17 +2,23 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
+import { toAnkiCsv } from '@/src/lib/transcribe/ankiCsv'
 import {
   clearAudioClips,
   deleteAudioClip,
   getAudioClip,
   saveAudioClip,
 } from '@/src/lib/transcribe/audioStore'
+import { chunkAudioFile } from '@/src/lib/transcribe/chunkAudioFile'
 import { formatLinesForNotes } from '@/src/lib/transcribe/formatNotes'
 import type {
   ExportGdocResponse,
+  ExtractVocabResponse,
+  PersistedTranscriptEntry,
   TranscribeResponse,
+  TranscribeSessionRecord,
   TranscriptLine,
+  VocabItem,
 } from '@/src/lib/transcribe/types'
 import {
   VAD_SAMPLE_RATE,
@@ -31,6 +37,8 @@ import InfoPopup from '../components/common/InfoPopup'
 import { type AudioInputSource, useJapaneseVad } from './useJapaneseVad'
 
 const STORAGE_KEY = 'transcribe_session_v1'
+const SPEAKER_PRESETS = ['', 'Me', 'Partner', 'Speaker A', 'Speaker B'] as const
+type SpeakerPreset = (typeof SPEAKER_PRESETS)[number]
 
 interface FeedEntry {
   id: string
@@ -43,22 +51,18 @@ interface FeedEntry {
   error?: string
   audioBlob?: Blob
   recentContext?: string[]
+  defaultSpeaker?: string
 }
 
 interface PersistedSession {
+  savedSessionId?: string | null
   sessionTitle: string
   createdAt: string
   docId: string | null
   docUrl: string | null
   lastExportedCount: number
-  entries: Array<{
-    id: string
-    timestamp: string
-    durationSec: number
-    lines: TranscriptLine[]
-    usedFreeTier?: boolean
-    hasAudio?: boolean
-  }>
+  vocabItems?: VocabItem[]
+  entries: PersistedTranscriptEntry[]
 }
 
 function makeDefaultSessionTitle() {
@@ -81,6 +85,7 @@ function createId() {
 export default function TranscribeClient() {
   const t = useTranslations('TranscribePage')
 
+  const [savedSessionId, setSavedSessionId] = useState<string | null>(null)
   const [sessionTitle, setSessionTitle] = useState<string>(
     makeDefaultSessionTitle
   )
@@ -92,6 +97,22 @@ export default function TranscribeClient() {
   const [docUrl, setDocUrl] = useState<string | null>(null)
   const [lastExportedCount, setLastExportedCount] = useState(0)
   const [savingGdoc, setSavingGdoc] = useState(false)
+  const [vocabItems, setVocabItems] = useState<VocabItem[]>([])
+  const [includeVocabInGdoc, setIncludeVocabInGdoc] = useState(true)
+  const [extractingVocab, setExtractingVocab] = useState(false)
+  const [activeSpeaker, setActiveSpeaker] = useState<SpeakerPreset>('')
+  const [decodingUpload, setDecodingUpload] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState<{
+    current: number
+    total: number
+  } | null>(null)
+  const [savingSession, setSavingSession] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [savedSessions, setSavedSessions] = useState<TranscribeSessionRecord[]>(
+    []
+  )
+  const [historySearch, setHistorySearch] = useState('')
   const [toast, setToast] = useState<{
     message: string
     tone: 'ok' | 'err'
@@ -103,6 +124,9 @@ export default function TranscribeClient() {
 
   const feedEndRef = useRef<HTMLDivElement | null>(null)
   const entriesRef = useRef<FeedEntry[]>(entries)
+  const activeSpeakerRef = useRef<SpeakerPreset>(activeSpeaker)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const uploadAbortRef = useRef<AbortController | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const activeObjectUrlRef = useRef<string | null>(null)
   const autoPausedVadRef = useRef(false)
@@ -110,6 +134,10 @@ export default function TranscribeClient() {
   useEffect(() => {
     entriesRef.current = entries
   }, [entries])
+
+  useEffect(() => {
+    activeSpeakerRef.current = activeSpeaker
+  }, [activeSpeaker])
 
   // Restore finalized session from localStorage after mount
   useEffect(() => {
@@ -119,11 +147,15 @@ export default function TranscribeClient() {
         if (raw) {
           const parsed = JSON.parse(raw) as PersistedSession
           if (Array.isArray(parsed.entries)) {
+            setSavedSessionId(parsed.savedSessionId ?? null)
             setSessionTitle(parsed.sessionTitle || makeDefaultSessionTitle())
             setCreatedAt(parsed.createdAt || new Date().toISOString())
             setDocId(parsed.docId ?? null)
             setDocUrl(parsed.docUrl ?? null)
             setLastExportedCount(parsed.lastExportedCount ?? 0)
+            setVocabItems(
+              Array.isArray(parsed.vocabItems) ? parsed.vocabItems : []
+            )
             setEntries(
               parsed.entries.map((item) => ({
                 id: item.id,
@@ -155,11 +187,13 @@ export default function TranscribeClient() {
   useEffect(() => {
     if (!hydrated) return
     const finalized: PersistedSession = {
+      savedSessionId,
       sessionTitle,
       createdAt,
       docId,
       docUrl,
       lastExportedCount,
+      ...(vocabItems.length > 0 ? { vocabItems } : {}),
       entries: entries
         .filter((e) => e.status === 'done' && e.lines.length > 0)
         .map((e) => ({
@@ -183,7 +217,9 @@ export default function TranscribeClient() {
     entries,
     hydrated,
     lastExportedCount,
+    savedSessionId,
     sessionTitle,
+    vocabItems,
   ])
 
   const showToast = useCallback((message: string, tone: 'ok' | 'err') => {
@@ -197,7 +233,13 @@ export default function TranscribeClient() {
   }, [toast])
 
   const uploadSegment = useCallback(
-    async (entryId: string, audioBlob: Blob, recentContext: string[]) => {
+    async (
+      entryId: string,
+      audioBlob: Blob,
+      recentContext: string[],
+      defaultSpeaker?: string,
+      signal?: AbortSignal
+    ): Promise<boolean> => {
       const formData = new FormData()
       formData.append('audio', audioBlob, 'speech.wav')
       if (recentContext.length > 0) {
@@ -208,6 +250,7 @@ export default function TranscribeClient() {
         const res = await fetch('/api/transcribe', {
           method: 'POST',
           body: formData,
+          signal,
         })
 
         if (!res.ok) {
@@ -220,8 +263,15 @@ export default function TranscribeClient() {
         const data = (await res.json()) as TranscribeResponse
         if (!data.lines || data.lines.length === 0) {
           setEntries((prev) => prev.filter((item) => item.id !== entryId))
-          return
+          return true
         }
+
+        const taggedLines = defaultSpeaker
+          ? data.lines.map((line) => ({
+              ...line,
+              speaker: line.speaker || defaultSpeaker,
+            }))
+          : data.lines
 
         const savedAudio = await saveAudioClip(entryId, audioBlob)
 
@@ -231,7 +281,7 @@ export default function TranscribeClient() {
               ? {
                   ...item,
                   status: 'done',
-                  lines: data.lines,
+                  lines: taggedLines,
                   usedFreeTier: data.usedFreeTier,
                   hasAudio: savedAudio,
                   error: undefined,
@@ -241,7 +291,12 @@ export default function TranscribeClient() {
               : item
           )
         )
+        return true
       } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          setEntries((prev) => prev.filter((item) => item.id !== entryId))
+          return false
+        }
         const message =
           err instanceof Error ? err.message : t('errors.transcribeFailed')
         setEntries((prev) =>
@@ -255,6 +310,7 @@ export default function TranscribeClient() {
               : item
           )
         )
+        return false
       }
     },
     [t]
@@ -271,6 +327,8 @@ export default function TranscribeClient() {
         .filter(Boolean)
         .slice(-3)
 
+      const speaker = activeSpeakerRef.current || undefined
+
       const newEntries: FeedEntry[] = chunks.map((chunk) => ({
         id: createId(),
         status: 'pending',
@@ -279,13 +337,19 @@ export default function TranscribeClient() {
         lines: [],
         audioBlob: encodeWavBlob(chunk, VAD_SAMPLE_RATE),
         recentContext,
+        defaultSpeaker: speaker,
       }))
 
       setEntries((prev) => [...prev, ...newEntries])
 
       for (const entry of newEntries) {
         if (entry.audioBlob) {
-          void uploadSegment(entry.id, entry.audioBlob, recentContext)
+          void uploadSegment(
+            entry.id,
+            entry.audioBlob,
+            recentContext,
+            entry.defaultSpeaker
+          )
         }
       }
     },
@@ -419,7 +483,12 @@ export default function TranscribeClient() {
           : item
       )
     )
-    void uploadSegment(entry.id, entry.audioBlob, entry.recentContext ?? [])
+    void uploadSegment(
+      entry.id,
+      entry.audioBlob,
+      entry.recentContext ?? [],
+      entry.defaultSpeaker
+    )
   }
 
   const handleDismiss = (id: string) => {
@@ -448,13 +517,319 @@ export default function TranscribeClient() {
     )
   }
 
-  const handleNewSession = () => {
-    if (entries.length > 0 && !window.confirm(t('controls.confirmClear'))) {
+  const handleCycleLineSpeaker = (entryId: string, lineIndex: number) => {
+    setEntries((prev) =>
+      prev.map((item) => {
+        if (item.id !== entryId) return item
+        return {
+          ...item,
+          lines: item.lines.map((line, idx) => {
+            if (idx !== lineIndex) return line
+            const current = line.speaker ?? ''
+            const currentIdx = SPEAKER_PRESETS.indexOf(current as SpeakerPreset)
+            const nextSpeaker =
+              SPEAKER_PRESETS[(currentIdx + 1) % SPEAKER_PRESETS.length]
+            return {
+              ...line,
+              ...(nextSpeaker
+                ? { speaker: nextSpeaker }
+                : { speaker: undefined }),
+            }
+          }),
+        }
+      })
+    )
+  }
+
+  const speakerDisplayLabel = useCallback(
+    (speaker?: string) => {
+      switch (speaker) {
+        case 'Me':
+          return t('speaker.me')
+        case 'Partner':
+          return t('speaker.partner')
+        case 'Speaker A':
+          return t('speaker.speakerA')
+        case 'Speaker B':
+          return t('speaker.speakerB')
+        default:
+          return speaker || t('speaker.addTag')
+      }
+    },
+    [t]
+  )
+
+  const handleCancelUpload = () => {
+    uploadAbortRef.current?.abort()
+    uploadAbortRef.current = null
+    setDecodingUpload(false)
+    setUploadProgress(null)
+  }
+
+  const handleAudioFileChange = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    const controller = new AbortController()
+    uploadAbortRef.current = controller
+    setDecodingUpload(true)
+    setUploadProgress(null)
+
+    try {
+      const segments = await chunkAudioFile(file, controller.signal)
+      setDecodingUpload(false)
+
+      if (controller.signal.aborted) return
+      if (segments.length === 0) {
+        showToast(t('errors.noSpeechInFile'), 'err')
+        return
+      }
+
+      const speaker = activeSpeakerRef.current || undefined
+      setUploadProgress({ current: 0, total: segments.length })
+
+      for (let i = 0; i < segments.length; i += 1) {
+        if (controller.signal.aborted) break
+        setUploadProgress({ current: i + 1, total: segments.length })
+
+        const recentContext = entriesRef.current
+          .filter((e) => e.status === 'done')
+          .flatMap((e) => e.lines.map((l) => l.japanese))
+          .filter(Boolean)
+          .slice(-3)
+
+        const segment = segments[i]
+        const entryId = createId()
+        const audioBlob = encodeWavBlob(segment.samples, VAD_SAMPLE_RATE)
+
+        const newEntry: FeedEntry = {
+          id: entryId,
+          status: 'pending',
+          durationSec: segment.durationSec,
+          timestamp: new Date().toISOString(),
+          lines: [],
+          audioBlob,
+          recentContext,
+          defaultSpeaker: speaker,
+        }
+
+        setEntries((prev) => [...prev, newEntry])
+        await uploadSegment(
+          entryId,
+          audioBlob,
+          recentContext,
+          speaker,
+          controller.signal
+        )
+      }
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        showToast(
+          err instanceof Error ? err.message : t('errors.uploadFailed'),
+          'err'
+        )
+      }
+    } finally {
+      setDecodingUpload(false)
+      setUploadProgress(null)
+      if (uploadAbortRef.current === controller) {
+        uploadAbortRef.current = null
+      }
+    }
+  }
+
+  const handleExtractVocab = async () => {
+    if (finalizedLines.length === 0 || extractingVocab) return
+    setExtractingVocab(true)
+    try {
+      const res = await fetch('/api/transcribe/vocab', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ lines: finalizedLines }),
+      })
+
+      const data = (await res.json().catch(() => null)) as
+        ExtractVocabResponse | { error?: string } | null
+
+      if (!res.ok || !data || !('items' in data)) {
+        throw new Error(
+          (data && 'error' in data && data.error) || t('errors.vocabFailed')
+        )
+      }
+
+      setVocabItems(data.items)
+      if (data.items.length === 0) {
+        showToast(t('vocab.empty'), 'err')
+      } else {
+        showToast(t('vocab.extractedToast', { count: data.items.length }), 'ok')
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : t('errors.vocabFailed'),
+        'err'
+      )
+    } finally {
+      setExtractingVocab(false)
+    }
+  }
+
+  const handleDownloadAnkiCsv = () => {
+    if (vocabItems.length === 0) return
+    const csv = toAnkiCsv(vocabItems)
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    const slug = (sessionTitle || 'vocab')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+    link.href = url
+    link.download = `${slug || 'transcribe'}-anki.csv`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  }
+
+  const handleSaveSession = async () => {
+    const finalizedEntries: PersistedTranscriptEntry[] = entries
+      .filter((e) => e.status === 'done' && e.lines.length > 0)
+      .map((e) => ({
+        id: e.id,
+        timestamp: e.timestamp,
+        durationSec: e.durationSec,
+        lines: e.lines,
+        usedFreeTier: e.usedFreeTier,
+      }))
+
+    if (finalizedEntries.length === 0 || savingSession) return
+    setSavingSession(true)
+    try {
+      const res = await fetch('/api/transcribe/sessions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          id: savedSessionId,
+          title: sessionTitle,
+          entries: finalizedEntries,
+          docId,
+          docUrl,
+          vocabItems: vocabItems.length > 0 ? vocabItems : null,
+          createdAt,
+        }),
+      })
+
+      const data = (await res.json().catch(() => null)) as {
+        session?: TranscribeSessionRecord
+        error?: string
+      } | null
+
+      if (!res.ok || !data?.session) {
+        throw new Error(data?.error || t('errors.sessionSaveFailed'))
+      }
+
+      setSavedSessionId(data.session.id)
+      showToast(t('history.savedToast'), 'ok')
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : t('errors.sessionSaveFailed'),
+        'err'
+      )
+    } finally {
+      setSavingSession(false)
+    }
+  }
+
+  const handleOpenHistory = async () => {
+    setHistoryOpen(true)
+    setHistoryLoading(true)
+    try {
+      const res = await fetch('/api/transcribe/sessions')
+      const data = (await res.json().catch(() => null)) as {
+        sessions?: TranscribeSessionRecord[]
+        error?: string
+      } | null
+
+      if (!res.ok || !data?.sessions) {
+        throw new Error(data?.error || t('errors.historyLoadFailed'))
+      }
+      setSavedSessions(data.sessions)
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : t('errors.historyLoadFailed'),
+        'err'
+      )
+    } finally {
+      setHistoryLoading(false)
+    }
+  }
+
+  const handleLoadSession = (session: TranscribeSessionRecord) => {
+    if (entries.length > 0 && !window.confirm(t('history.confirmLoad'))) {
       return
     }
     stopPlayback(true)
     void clearAudioClips()
+    setSavedSessionId(session.id)
+    setSessionTitle(session.title)
+    setCreatedAt(session.createdAt)
+    setDocId(session.docId)
+    setDocUrl(session.docUrl)
+    setLastExportedCount(0)
+    setVocabItems(session.vocabItems ?? [])
+    setEntries(
+      session.entries.map((item) => ({
+        id: item.id,
+        status: 'done',
+        durationSec: item.durationSec,
+        timestamp: item.timestamp,
+        lines: item.lines,
+        usedFreeTier: item.usedFreeTier,
+        hasAudio: false,
+      }))
+    )
+    setHistoryOpen(false)
+    showToast(t('history.loadedToast'), 'ok')
+  }
+
+  const handleDeleteSession = async (id: string) => {
+    if (!window.confirm(t('history.confirmDelete'))) return
+    try {
+      const res = await fetch(`/api/transcribe/sessions/${id}`, {
+        method: 'DELETE',
+      })
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as {
+          error?: string
+        } | null
+        throw new Error(data?.error || t('errors.sessionDeleteFailed'))
+      }
+      setSavedSessions((prev) => prev.filter((item) => item.id !== id))
+      if (savedSessionId === id) {
+        setSavedSessionId(null)
+      }
+      showToast(t('history.deletedToast'), 'ok')
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : t('errors.sessionDeleteFailed'),
+        'err'
+      )
+    }
+  }
+
+  const handleNewSession = () => {
+    if (entries.length > 0 && !window.confirm(t('controls.confirmClear'))) {
+      return
+    }
+    handleCancelUpload()
+    stopPlayback(true)
+    void clearAudioClips()
+    setSavedSessionId(null)
     setEntries([])
+    setVocabItems([])
     setSessionTitle(makeDefaultSessionTitle())
     setCreatedAt(new Date().toISOString())
     setDocId(null)
@@ -473,7 +848,10 @@ export default function TranscribeClient() {
       ? finalizedLines.slice(lastExportedCount)
       : finalizedLines
 
-    if (docId && linesToSend.length === 0) {
+    const vocabToSend =
+      includeVocabInGdoc && vocabItems.length > 0 ? vocabItems : undefined
+
+    if (docId && linesToSend.length === 0 && !vocabToSend) {
       showToast(t('gdocNothingNew'), 'ok')
       return
     }
@@ -487,6 +865,7 @@ export default function TranscribeClient() {
           sessionTitle,
           createdAt,
           lines: linesToSend,
+          vocabItems: vocabToSend,
           docId,
         }),
       })
@@ -519,7 +898,11 @@ export default function TranscribeClient() {
 
   const handleShareNotes = async () => {
     if (finalizedLines.length === 0) return
-    const text = formatLinesForNotes(sessionTitle, finalizedLines)
+    const text = formatLinesForNotes(
+      sessionTitle,
+      finalizedLines,
+      includeVocabInGdoc ? vocabItems : undefined
+    )
 
     if (typeof navigator !== 'undefined' && 'share' in navigator) {
       try {
@@ -543,11 +926,32 @@ export default function TranscribeClient() {
     }
   }
 
-  const statusLabel = anyPending
-    ? t('status.translating')
-    : t(`status.${status}`)
+  const filteredSavedSessions = useMemo(() => {
+    const q = historySearch.trim().toLowerCase()
+    if (!q) return savedSessions
+    return savedSessions.filter((session) => {
+      if (session.title.toLowerCase().includes(q)) return true
+      return session.entries.some((entry) =>
+        entry.lines.some(
+          (line) =>
+            line.japanese.toLowerCase().includes(q) ||
+            line.romaji.toLowerCase().includes(q) ||
+            line.english.toLowerCase().includes(q)
+        )
+      )
+    })
+  }, [historySearch, savedSessions])
+
+  const statusLabel = decodingUpload
+    ? t('controls.decodingAudio')
+    : uploadProgress
+      ? t('controls.uploadingAudio', uploadProgress)
+      : anyPending
+        ? t('status.translating')
+        : t(`status.${status}`)
 
   const isListeningOrSpeaking = status === 'listening' || status === 'speaking'
+  const isUploadingFile = decodingUpload || uploadProgress !== null
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))]">
@@ -570,6 +974,27 @@ export default function TranscribeClient() {
             ) : null}
             <button
               type="button"
+              onClick={() => {
+                void handleOpenHistory()
+              }}
+              className={`${chip} text-xs`}
+            >
+              {t('controls.history')}
+            </button>
+            <button
+              type="button"
+              disabled={finalizedLines.length === 0 || savingSession}
+              onClick={() => {
+                void handleSaveSession()
+              }}
+              className={`${chip} text-xs disabled:opacity-45`}
+            >
+              {savingSession
+                ? t('controls.savingSession')
+                : t('controls.saveSession')}
+            </button>
+            <button
+              type="button"
               onClick={handleNewSession}
               className={`${chip} text-xs`}
             >
@@ -577,6 +1002,16 @@ export default function TranscribeClient() {
             </button>
           </div>
         </div>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="audio/*,.m4a,.mp3,.wav,.ogg,.webm"
+          className="hidden"
+          onChange={(e) => {
+            void handleAudioFileChange(e)
+          }}
+        />
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <button
@@ -603,7 +1038,31 @@ export default function TranscribeClient() {
 
           <button
             type="button"
-            disabled={entries.length === 0}
+            disabled={finalizedLines.length === 0 || extractingVocab}
+            onClick={() => {
+              void handleExtractVocab()
+            }}
+            className={`rounded-full bg-raised px-4 py-2 text-xs font-medium text-ink ring-1 ring-raised transition hover:ring-accent disabled:opacity-45 sm:text-sm ${focusRing}`}
+          >
+            {extractingVocab
+              ? t('controls.extractingVocab')
+              : t('controls.extractVocab')}
+          </button>
+
+          <button
+            type="button"
+            disabled={
+              isListeningOrSpeaking || status === 'loading' || isUploadingFile
+            }
+            onClick={() => fileInputRef.current?.click()}
+            className={`rounded-full bg-raised px-4 py-2 text-xs font-medium text-ink ring-1 ring-raised transition hover:ring-accent disabled:opacity-45 sm:text-sm ${focusRing}`}
+          >
+            {t('controls.uploadAudio')}
+          </button>
+
+          <button
+            type="button"
+            disabled={entries.length === 0 && !isUploadingFile}
             onClick={handleNewSession}
             className={`rounded-full bg-raised px-4 py-2 text-xs font-medium text-down ring-1 ring-raised transition hover:ring-down disabled:opacity-45 sm:text-sm ${focusRing}`}
           >
@@ -622,46 +1081,97 @@ export default function TranscribeClient() {
           ) : null}
         </div>
 
-        {tabAudioSupported ? (
-          <div className="mt-3 flex items-center gap-2">
-            <span className="text-xs text-muted">{t('source.label')}:</span>
+        {isUploadingFile ? (
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-canvas px-3 py-2 text-xs ring-1 ring-raised">
+            <span className="text-ink">
+              {decodingUpload
+                ? t('controls.decodingAudio')
+                : uploadProgress
+                  ? t('controls.uploadingAudio', uploadProgress)
+                  : null}
+            </span>
+            <button
+              type="button"
+              onClick={handleCancelUpload}
+              className={`rounded-full bg-raised px-2.5 py-1 text-xs font-medium text-down hover:ring-1 hover:ring-down ${focusRing}`}
+            >
+              {t('controls.cancelUpload')}
+            </button>
+          </div>
+        ) : null}
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          {tabAudioSupported ? (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted">{t('source.label')}:</span>
+              <div
+                role="group"
+                aria-label={t('source.label')}
+                className="inline-flex rounded-full bg-canvas p-0.5 ring-1 ring-raised"
+              >
+                {(['mic', 'tab'] as const).map((mode) => {
+                  const selected = audioSource === mode
+                  const locked = status !== 'idle' && status !== 'error'
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      disabled={locked}
+                      aria-pressed={selected}
+                      onClick={() => setAudioSource(mode)}
+                      className={`rounded-full px-3 py-1 text-xs font-medium transition disabled:opacity-50 ${
+                        selected ? periodPillOn : periodPillOff
+                      } ${focusRing}`}
+                    >
+                      {t(`source.${mode}`)}
+                    </button>
+                  )
+                })}
+              </div>
+              <InfoPopup title={t('tabAudioGuide.title')}>
+                <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed">
+                  <li>{t('tabAudioGuide.step1')}</li>
+                  <li>{t('tabAudioGuide.step2')}</li>
+                  <li>{t('tabAudioGuide.step3')}</li>
+                  <li>{t('tabAudioGuide.step4')}</li>
+                  <li>{t('tabAudioGuide.step5')}</li>
+                  <li>{t('tabAudioGuide.step6')}</li>
+                  <li>{t('tabAudioGuide.step7')}</li>
+                </ol>
+              </InfoPopup>
+            </div>
+          ) : null}
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted">{t('speaker.label')}:</span>
             <div
               role="group"
-              aria-label={t('source.label')}
-              className="inline-flex rounded-full bg-canvas p-0.5 ring-1 ring-raised"
+              aria-label={t('speaker.label')}
+              className="inline-flex flex-wrap rounded-full bg-canvas p-0.5 ring-1 ring-raised"
             >
-              {(['mic', 'tab'] as const).map((mode) => {
-                const selected = audioSource === mode
-                const locked = status !== 'idle' && status !== 'error'
+              {SPEAKER_PRESETS.map((preset) => {
+                const selected = activeSpeaker === preset
+                const label =
+                  preset === ''
+                    ? t('speaker.none')
+                    : speakerDisplayLabel(preset)
                 return (
                   <button
-                    key={mode}
+                    key={preset || 'none'}
                     type="button"
-                    disabled={locked}
                     aria-pressed={selected}
-                    onClick={() => setAudioSource(mode)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium transition disabled:opacity-50 ${
+                    onClick={() => setActiveSpeaker(preset)}
+                    className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
                       selected ? periodPillOn : periodPillOff
                     } ${focusRing}`}
                   >
-                    {t(`source.${mode}`)}
+                    {label}
                   </button>
                 )
               })}
             </div>
-            <InfoPopup title={t('tabAudioGuide.title')}>
-              <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed">
-                <li>{t('tabAudioGuide.step1')}</li>
-                <li>{t('tabAudioGuide.step2')}</li>
-                <li>{t('tabAudioGuide.step3')}</li>
-                <li>{t('tabAudioGuide.step4')}</li>
-                <li>{t('tabAudioGuide.step5')}</li>
-                <li>{t('tabAudioGuide.step6')}</li>
-                <li>{t('tabAudioGuide.step7')}</li>
-              </ol>
-            </InfoPopup>
           </div>
-        ) : null}
+        </div>
 
         {!wakeLockSupported ? (
           <p className="mt-2.5 text-xs text-muted">
@@ -761,17 +1271,48 @@ export default function TranscribeClient() {
                       }
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <p className="text-lg leading-snug font-medium text-ink">
-                          {hasPrimaryScript ? line.japanese : line.english}
-                        </p>
-                        <button
-                          type="button"
-                          aria-label={t('controls.deleteLine')}
-                          onClick={() => handleDeleteLine(entry.id, idx)}
-                          className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md px-2 py-1 text-xs text-muted hover:bg-raised hover:text-ink sm:min-h-0 sm:min-w-0 ${focusRing}`}
-                        >
-                          ×
-                        </button>
+                        <div className="min-w-0 flex-1">
+                          {line.speaker ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCycleLineSpeaker(entry.id, idx)
+                              }
+                              className={`mb-1 inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 transition ${
+                                line.speaker === 'Partner' ||
+                                line.speaker === 'Speaker B'
+                                  ? 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30'
+                                  : 'bg-accent/15 text-accent-text ring-accent/30'
+                              } ${focusRing}`}
+                            >
+                              {speakerDisplayLabel(line.speaker)}
+                            </button>
+                          ) : null}
+                          <p className="text-lg leading-snug font-medium text-ink">
+                            {hasPrimaryScript ? line.japanese : line.english}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          {!line.speaker ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCycleLineSpeaker(entry.id, idx)
+                              }
+                              className={`rounded-md px-1.5 py-1 text-[11px] text-muted hover:bg-raised hover:text-ink ${focusRing}`}
+                            >
+                              {t('speaker.addTag')}
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            aria-label={t('controls.deleteLine')}
+                            onClick={() => handleDeleteLine(entry.id, idx)}
+                            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md px-2 py-1 text-xs text-muted hover:bg-raised hover:text-ink sm:min-h-0 sm:min-w-0 ${focusRing}`}
+                          >
+                            ×
+                          </button>
+                        </div>
                       </div>
                       {line.romaji ? (
                         <p className="mt-1 text-sm text-accent-text">
@@ -825,6 +1366,168 @@ export default function TranscribeClient() {
           className="scroll-mb-[calc(6.5rem+env(safe-area-inset-bottom))]"
         />
       </section>
+
+      {vocabItems.length > 0 ? (
+        <section
+          aria-label={t('vocab.title')}
+          className={`${surfaceCard} p-4 sm:p-5`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-ink sm:text-lg">
+              {t('vocab.title')} ({vocabItems.length})
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted">
+                <input
+                  type="checkbox"
+                  checked={includeVocabInGdoc}
+                  onChange={(e) => setIncludeVocabInGdoc(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded accent-accent"
+                />
+                <span>{t('controls.includeVocabInGdoc')}</span>
+              </label>
+              <button
+                type="button"
+                onClick={handleDownloadAnkiCsv}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium ${blueButton} ${focusRing}`}
+              >
+                {t('controls.downloadAnki')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setVocabItems([])}
+                className={`${chip} text-xs`}
+              >
+                {t('controls.clearVocab')}
+              </button>
+            </div>
+          </div>
+
+          <ul className="mt-3 space-y-2.5">
+            {vocabItems.map((item, index) => (
+              <li
+                key={`${item.term}-${index}`}
+                className="rounded-xl bg-canvas p-3 ring-1 ring-raised"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <span className="text-base font-semibold text-ink">
+                      {item.term}
+                    </span>
+                    {item.reading ? (
+                      <span className="text-xs text-accent">
+                        {item.reading}
+                      </span>
+                    ) : null}
+                  </div>
+                  {item.level ? (
+                    <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] font-medium text-muted">
+                      {item.level}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="mt-1 text-sm text-ink">{item.meaning}</p>
+                {item.exampleSentence ? (
+                  <p className="mt-1 text-xs text-muted">
+                    “{item.exampleSentence}”
+                  </p>
+                ) : null}
+                {item.note ? (
+                  <p className="mt-1 text-xs text-muted">{item.note}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {historyOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('history.title')}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+        >
+          <div
+            className={`${surfaceCard} flex max-h-[82vh] w-full max-w-lg flex-col p-4 sm:p-5`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-ink">
+                {t('history.title')}
+              </h2>
+              <button
+                type="button"
+                aria-label={t('controls.closeHistory')}
+                onClick={() => setHistoryOpen(false)}
+                className={`rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink ${focusRing}`}
+              >
+                ×
+              </button>
+            </div>
+
+            <input
+              type="search"
+              value={historySearch}
+              onChange={(e) => setHistorySearch(e.target.value)}
+              placeholder={t('history.searchPlaceholder')}
+              className={`mt-3 w-full rounded-xl bg-canvas px-3 py-2 text-sm text-ink ring-1 ring-raised placeholder:text-muted ${focusRing}`}
+            />
+
+            <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-1">
+              {historyLoading ? (
+                <p className="py-6 text-center text-sm text-muted">
+                  {t('history.loading')}
+                </p>
+              ) : filteredSavedSessions.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted">
+                  {t('history.empty')}
+                </p>
+              ) : (
+                filteredSavedSessions.map((session) => {
+                  const lineCount = session.entries.reduce(
+                    (sum, entry) => sum + entry.lines.length,
+                    0
+                  )
+                  return (
+                    <div
+                      key={session.id}
+                      className="flex items-center justify-between gap-3 rounded-xl bg-canvas p-3 ring-1 ring-raised"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-ink">
+                          {session.title}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted">
+                          {new Date(session.updatedAt).toLocaleString()} ·{' '}
+                          {t('history.linesCount', { count: lineCount })}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleLoadSession(session)}
+                          className={`rounded-full px-3 py-1 text-xs font-medium ${blueButton} ${focusRing}`}
+                        >
+                          {t('controls.loadSession')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void handleDeleteSession(session.id)
+                          }}
+                          className={`rounded-full bg-raised px-2.5 py-1 text-xs text-down ring-1 ring-raised hover:ring-down ${focusRing}`}
+                        >
+                          {t('controls.deleteSession')}
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* Sticky thumb-friendly iPhone control bar */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-raised bg-canvas/90 backdrop-blur-md">
