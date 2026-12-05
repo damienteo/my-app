@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { summarizeNext12hRain } from '@/utils/weather/rainAlert'
 
 export const revalidate = 600 // Revalidate every 10 minutes
 
@@ -169,6 +170,8 @@ export async function GET() {
         }
       })
 
+    const rainAlert = summarizeNext12hRain(forecast.list)
+
     return NextResponse.json(
       {
         current: {
@@ -181,6 +184,7 @@ export async function GET() {
           icon: current.weather[0].icon,
           visibility: current.visibility,
         },
+        rainAlert,
         forecast: dailyForecast,
       },
       {

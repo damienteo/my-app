@@ -522,7 +522,10 @@
       "forecastSubtitle": "Day & night temperature outlook",
       "day": "Day",
       "night": "Night",
-      "noData": "No data available"
+      "noData": "No data available",
+      "rainLikelyAt": "☂️ Rain likely around {time} ({percent}%)",
+      "rainLikely": "☂️ Rain likely next 12h ({percent}%)",
+      "noRainExpected": "No rain expected next 12h ({percent}%)"
     },
     "forex": {
       "title": "Forex Rates",
@@ -535,6 +538,13 @@
         "sgdToJpy": "SGD to JPY",
         "usdToJpy": "USD to JPY"
       },
+      "setTarget": "+ Set target",
+      "targetValue": "Target ≥ {value}",
+      "targetHit": "Target hit",
+      "targetPlaceholder": "Target rate",
+      "targetInputLabel": "Target rate for {pair}",
+      "saveTarget": "Save target",
+      "clearTarget": "Clear target",
       "dataAvailability": "Historical data available: {count} data points from {startDate} to {endDate}. Note: CurrencyAPI free tier may have limited historical data availability."
     },
     "sp500": {

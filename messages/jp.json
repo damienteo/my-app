@@ -522,7 +522,10 @@
       "forecastSubtitle": "昼夜の気温予報",
       "day": "昼",
       "night": "夜",
-      "noData": "データなし"
+      "noData": "データなし",
+      "rainLikelyAt": "☂️ {time}頃から雨の可能性（{percent}%）",
+      "rainLikely": "☂️ 今後12時間以内に雨の可能性（{percent}%）",
+      "noRainExpected": "今後12時間は雨の心配なし（{percent}%）"
     },
     "forex": {
       "title": "為替レート",
@@ -535,6 +538,13 @@
         "sgdToJpy": "SGD/JPY",
         "usdToJpy": "USD/JPY"
       },
+      "setTarget": "+ 目標レートを設定",
+      "targetValue": "目標 ≥ {value}",
+      "targetHit": "目標達成",
+      "targetPlaceholder": "目標値",
+      "targetInputLabel": "{pair}の目標レート",
+      "saveTarget": "目標を保存",
+      "clearTarget": "目標をクリア",
       "dataAvailability": "履歴データ利用可能：{count}データポイント、{startDate}から{endDate}まで。注：CurrencyAPI無料プランは履歴データの利用が制限されている場合があります。"
     },
     "sp500": {
