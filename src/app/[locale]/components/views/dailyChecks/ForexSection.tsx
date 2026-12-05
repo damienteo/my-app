@@ -28,6 +28,9 @@ const PAIRS: Array<{ key: PairKey; digits: number; stroke: string }> = [
 ]
 
 const FOREX_TIMEOUT_MS = 12_000
+const FX_TARGETS_STORAGE_KEY = 'daily-checks:fx-targets'
+
+type FxTargets = Partial<Record<PairKey, number>>
 
 function computeSeriesDelta(points: readonly ChartPoint[]): number | null {
   if (points.length < 2) return null
@@ -71,8 +74,66 @@ const ForexSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [localRetry, setLocalRetry] = useState(0)
+  const [targets, setTargets] = useState<FxTargets>({})
+  const [editingPair, setEditingPair] = useState<PairKey | null>(null)
+  const [targetInput, setTargetInput] = useState('')
   const periodCacheRef = useRef<Map<Period, ForexData>>(new Map())
   const lastTriggerRef = useRef({ refreshKey, localRetry })
+
+  useEffect(() => {
+    const frameId = requestAnimationFrame(() => {
+      try {
+        const raw = localStorage.getItem(FX_TARGETS_STORAGE_KEY)
+        if (raw) {
+          const parsed = JSON.parse(raw) as FxTargets
+          if (parsed && typeof parsed === 'object') {
+            setTargets(parsed)
+          }
+        }
+      } catch {
+        // Ignore corrupt localStorage data
+      }
+    })
+    return () => cancelAnimationFrame(frameId)
+  }, [])
+
+  const saveTargets = (next: FxTargets) => {
+    setTargets(next)
+    try {
+      localStorage.setItem(FX_TARGETS_STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  const handleOpenTargetEditor = (key: PairKey, digits: number) => {
+    const existing = targets[key]
+    setTargetInput(
+      typeof existing === 'number'
+        ? existing.toFixed(digits)
+        : (forex?.current[key].toFixed(digits) ?? '')
+    )
+    setEditingPair(key)
+  }
+
+  const handleSaveTarget = (key: PairKey) => {
+    const parsed = Number.parseFloat(targetInput)
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      const next = { ...targets }
+      delete next[key]
+      saveTargets(next)
+    } else {
+      saveTargets({ ...targets, [key]: parsed })
+    }
+    setEditingPair(null)
+  }
+
+  const handleClearTarget = (key: PairKey) => {
+    const next = { ...targets }
+    delete next[key]
+    saveTargets(next)
+    setEditingPair(null)
+  }
 
   useEffect(() => {
     if (
@@ -201,49 +262,137 @@ const ForexSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
           const history = forex.historical[key]
           const delta = computeSeriesDelta(history)
           const positive = (delta ?? 0) >= 0
+          const currentRate = forex.current[key]
+          const targetRate = targets[key]
+          const targetHit =
+            typeof targetRate === 'number' &&
+            targetRate > 0 &&
+            currentRate >= targetRate
+          const isEditingTarget = editingPair === key
 
           return (
-            <button
+            <div
               key={key}
-              type="button"
-              onClick={() => setSelectedPair(key)}
-              aria-pressed={isSelected}
-              className={`rounded-xl bg-raised/60 p-4 text-left ring-1 transition ${focusRing} ${
-                isSelected
-                  ? 'ring-2 ring-accent'
-                  : 'ring-raised hover:ring-gray-500/60'
+              className={`rounded-xl bg-raised/60 ring-1 transition ${
+                targetHit
+                  ? 'ring-2 ring-emerald-400/80'
+                  : isSelected
+                    ? 'ring-2 ring-accent'
+                    : 'ring-raised hover:ring-gray-500/60'
               }`}
             >
-              <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-                <span className="font-medium text-muted">
-                  {t(`rates.${key}`)}
-                </span>
-                {delta !== null ? (
-                  <span
-                    className={`font-mono font-semibold tabular-nums ${
-                      positive ? 'text-up' : 'text-down'
-                    }`}
-                  >
-                    {positive ? '+' : ''}
-                    {delta.toFixed(2)}%
+              <button
+                type="button"
+                onClick={() => setSelectedPair(key)}
+                aria-pressed={isSelected}
+                className={`w-full rounded-t-xl p-4 pb-3 text-left ${focusRing}`}
+              >
+                <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-muted">
+                    {t(`rates.${key}`)}
                   </span>
-                ) : null}
-              </div>
-              <div className="flex items-end justify-between gap-3">
-                <span className="font-mono text-2xl font-bold text-ink tabular-nums">
-                  {forex.current[key].toFixed(digits)}
-                </span>
-                <div className="w-20 shrink-0">
-                  <Sparkline
-                    data={history}
-                    stroke={positive ? 'var(--color-up)' : 'var(--color-down)'}
-                    width={80}
-                    height={26}
-                    className="h-7 w-full"
-                  />
+                  <div className="flex items-center gap-1.5">
+                    {targetHit ? (
+                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-up ring-1 ring-emerald-500/30">
+                        {t('targetHit')}
+                      </span>
+                    ) : null}
+                    {delta !== null ? (
+                      <span
+                        className={`font-mono font-semibold tabular-nums ${
+                          positive ? 'text-up' : 'text-down'
+                        }`}
+                      >
+                        {positive ? '+' : ''}
+                        {delta.toFixed(2)}%
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
+                <div className="flex items-end justify-between gap-3">
+                  <span className="font-mono text-2xl font-bold text-ink tabular-nums">
+                    {currentRate.toFixed(digits)}
+                  </span>
+                  <div className="w-20 shrink-0">
+                    <Sparkline
+                      data={history}
+                      stroke={
+                        positive ? 'var(--color-up)' : 'var(--color-down)'
+                      }
+                      width={80}
+                      height={26}
+                      className="h-7 w-full"
+                    />
+                  </div>
+                </div>
+              </button>
+
+              <div className="flex items-center justify-between gap-2 border-t border-raised/80 px-4 py-2 text-xs">
+                {isEditingTarget ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      handleSaveTarget(key)
+                    }}
+                    className="flex w-full items-center gap-1.5"
+                  >
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      value={targetInput}
+                      onChange={(e) => setTargetInput(e.target.value)}
+                      placeholder={t('targetPlaceholder')}
+                      aria-label={t('targetInputLabel', {
+                        pair: t(`rates.${key}`),
+                      })}
+                      className={`min-w-0 flex-1 rounded-md bg-canvas px-2 py-1 font-mono text-xs text-ink ring-1 ring-raised ${focusRing}`}
+                    />
+                    <button
+                      type="submit"
+                      aria-label={t('saveTarget')}
+                      className={`rounded-md bg-accent px-2 py-1 text-xs font-medium text-white ${focusRing}`}
+                    >
+                      ✓
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t('clearTarget')}
+                      onClick={() => handleClearTarget(key)}
+                      className={`rounded-md bg-raised px-2 py-1 text-xs text-muted hover:text-ink ${focusRing}`}
+                    >
+                      ×
+                    </button>
+                  </form>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenTargetEditor(key, digits)}
+                      className={`text-left font-mono text-[11px] transition hover:text-ink ${
+                        targetHit ? 'font-medium text-up' : 'text-muted'
+                      } ${focusRing}`}
+                    >
+                      {typeof targetRate === 'number'
+                        ? t('targetValue', {
+                            value: targetRate.toFixed(digits),
+                          })
+                        : t('setTarget')}
+                    </button>
+                    {typeof targetRate === 'number' ? (
+                      <button
+                        type="button"
+                        aria-label={t('clearTarget')}
+                        onClick={() => handleClearTarget(key)}
+                        className={`rounded px-1 text-[11px] text-muted hover:text-ink ${focusRing}`}
+                      >
+                        ×
+                      </button>
+                    ) : null}
+                  </>
+                )}
               </div>
-            </button>
+            </div>
           )
         })}
       </div>

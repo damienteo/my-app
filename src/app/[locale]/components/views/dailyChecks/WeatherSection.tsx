@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { focusRing, surfaceCard } from '../../common/classes'
+import type { RainAlertSummary } from '@/utils/weather/rainAlert'
 import WeatherIcon from './WeatherIcon'
 
 interface ForecastSide {
@@ -24,6 +25,7 @@ interface WeatherData {
     pressure: number
     visibility: number
   }
+  rainAlert?: RainAlertSummary
   forecast: Array<{
     date: string
     day: ForecastSide
@@ -163,6 +165,28 @@ const WeatherSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
             <p className="mt-1 text-sm font-medium text-gray-200 capitalize">
               {weather.current.description}
             </p>
+            {weather.rainAlert ? (
+              <p
+                className={`mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${
+                  weather.rainAlert.umbrellaRecommended
+                    ? 'bg-sky-500/15 text-sky-300 ring-sky-500/30'
+                    : 'bg-raised/70 text-muted ring-raised'
+                }`}
+              >
+                {weather.rainAlert.umbrellaRecommended
+                  ? weather.rainAlert.firstLikelyTime
+                    ? t('rainLikelyAt', {
+                        time: weather.rainAlert.firstLikelyTime,
+                        percent: weather.rainAlert.maxPopPercent,
+                      })
+                    : t('rainLikely', {
+                        percent: weather.rainAlert.maxPopPercent,
+                      })
+                  : t('noRainExpected', {
+                      percent: weather.rainAlert.maxPopPercent,
+                    })}
+              </p>
+            ) : null}
           </div>
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-raised ring-1 ring-gray-600/50">
             <WeatherIcon code={weather.current.icon} className="h-8 w-8" />
