@@ -19,6 +19,7 @@ type Messages = typeof en
 type PortfolioMessages = Messages['PortfolioPage']
 
 const expectedIds: PortfolioProjectId[] = [
+  'liveTranscriber',
   'mashikoPottery',
   'paymentsAgreement',
   'thunderdome',
@@ -27,18 +28,18 @@ const expectedIds: PortfolioProjectId[] = [
 ]
 
 describe('portfolioProjects', () => {
-  it('lists five projects, newest first', () => {
+  it('lists six projects, newest first', () => {
     expect(portfolioProjects.map((project) => project.id)).toEqual(expectedIds)
     const years = portfolioProjects.map((project) => project.year)
-    expect(years).toEqual([2025, 2023, 2022, 2019, 2018])
+    expect(years).toEqual([2026, 2025, 2023, 2022, 2019, 2018])
     expect(years).toEqual([...years].sort((a, b) => b - a))
   })
 
-  it('gives the first screenshot priority by putting Mashiko Pottery first', () => {
-    expect(portfolioProjects[0].id).toBe('mashikoPottery')
-    expect(portfolioProjects[0].image.src).toBe('/mashiko-pottery.png')
+  it('gives the first screenshot priority by putting Live Transcriber first', () => {
+    expect(portfolioProjects[0].id).toBe('liveTranscriber')
+    expect(portfolioProjects[0].image.src).toBe('/live-transcriber.jpg')
     expect(
-      fs.existsSync(path.join(__dirname, '../../public/mashiko-pottery.png'))
+      fs.existsSync(path.join(__dirname, '../../public/live-transcriber.jpg'))
     ).toBe(true)
   })
 
@@ -47,6 +48,7 @@ describe('portfolioProjects', () => {
       portfolioProjects.map((project) => [project.id, project.image])
     )
 
+    expect(byId.liveTranscriber).toMatchObject({ width: 1376, height: 768 })
     expect(byId.mashikoPottery).toMatchObject({ width: 1024, height: 640 })
     expect(byId.paymentsAgreement).toMatchObject({ width: 2850, height: 1536 })
     expect(byId.thunderdome).toMatchObject({ width: 2872, height: 1586 })

@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import { useRouter } from '@/src/i18n/navigation'
 import { createSupabaseBrowserClient } from '@/src/lib/supabase/client'
 import type { BlogPost, BlogStatus } from '@/src/lib/blog/types'
+import { sanitizeBlogHtml } from '@/src/lib/blog/sanitize'
 import { estimateReadingTime, slugify } from '@/src/lib/blog/utils'
 import {
   blueButton,
@@ -87,6 +88,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
   const [posts, setPosts] = useState<BlogPost[]>(initialPosts)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [activeLang, setActiveLang] = useState<'en' | 'jp'>('en')
+  const [editorMode, setEditorMode] = useState<'write' | 'preview'>('write')
 
   const [titleEn, setTitleEn] = useState('')
   const [slug, setSlug] = useState('')
@@ -424,21 +426,40 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
         {/* Editor Form */}
         <div className={`${surfaceCard} space-y-4 p-5 lg:col-span-8`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex rounded-lg bg-canvas p-1 text-xs ring-1 ring-raised">
-              {(['en', 'jp'] as const).map((lang) => (
-                <button
-                  key={lang}
-                  type="button"
-                  onClick={() => setActiveLang(lang)}
-                  className={`rounded-md px-3 py-1 font-medium transition ${focusRing} ${
-                    activeLang === lang
-                      ? 'bg-accent text-white'
-                      : 'text-muted hover:text-ink'
-                  }`}
-                >
-                  {lang === 'en' ? t('tabEn') : t('tabJp')}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg bg-canvas p-1 text-xs ring-1 ring-raised">
+                {(['en', 'jp'] as const).map((lang) => (
+                  <button
+                    key={lang}
+                    type="button"
+                    onClick={() => setActiveLang(lang)}
+                    className={`rounded-md px-3 py-1 font-medium transition ${focusRing} ${
+                      activeLang === lang
+                        ? 'bg-accent text-white'
+                        : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {lang === 'en' ? t('tabEn') : t('tabJp')}
+                  </button>
+                ))}
+              </div>
+
+              <div className="inline-flex rounded-lg bg-canvas p-1 text-xs ring-1 ring-raised">
+                {(['write', 'preview'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setEditorMode(mode)}
+                    className={`rounded-md px-3 py-1 font-medium transition ${focusRing} ${
+                      editorMode === mode
+                        ? 'bg-raised text-ink'
+                        : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {mode === 'write' ? t('writeTab') : t('previewTab')}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <button
@@ -453,7 +474,63 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
             </button>
           </div>
 
-          {activeLang === 'en' ? (
+          {editorMode === 'preview' ? (
+            <article className="rounded-xl border border-raised bg-canvas/50 p-5 sm:p-6">
+              {coverImageUrl.trim() ? (
+                <div className="mb-5 overflow-hidden rounded-xl bg-canvas">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={coverImageUrl.trim()}
+                    alt={activeLang === 'jp' ? titleJp || titleEn : titleEn}
+                    className="aspect-[16/9] w-full object-cover"
+                  />
+                </div>
+              ) : null}
+
+              <header className="border-b border-raised pb-4">
+                <p className="mb-2 text-xs text-muted">
+                  {estimateReadingTime(
+                    activeLang === 'jp' ? contentJp || contentEn : contentEn
+                  )}{' '}
+                  min read
+                </p>
+                <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+                  {(activeLang === 'jp' ? titleJp || titleEn : titleEn) ||
+                    t('previewEmptyTitle')}
+                </h2>
+                {(activeLang === 'jp' ? excerptJp || excerptEn : excerptEn) ? (
+                  <p className="mt-2 text-sm leading-relaxed text-muted">
+                    {activeLang === 'jp' ? excerptJp || excerptEn : excerptEn}
+                  </p>
+                ) : null}
+                {tagsText.trim() ? (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {tagsText
+                      .split(',')
+                      .map((tag) => tag.trim())
+                      .filter(Boolean)
+                      .map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-md bg-raised px-2 py-0.5 text-xs text-muted"
+                        >
+                          #{tag}
+                        </span>
+                      ))}
+                  </div>
+                ) : null}
+              </header>
+
+              <div
+                className="mt-5 text-base leading-relaxed text-ink [&_a]:text-accent-text [&_a]:underline [&_blockquote]:my-4 [&_blockquote]:border-l-2 [&_blockquote]:border-accent [&_blockquote]:pl-4 [&_blockquote]:text-muted [&_blockquote]:italic [&_code]:rounded [&_code]:bg-canvas [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-sm [&_h1]:mt-8 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mt-7 [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:mt-6 [&_h3]:text-xl [&_h3]:font-semibold [&_hr]:my-6 [&_hr]:border-raised [&_img]:my-6 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-xl [&_li]:my-1 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-4 [&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-canvas [&_pre]:p-4 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6"
+                dangerouslySetInnerHTML={{
+                  __html: sanitizeBlogHtml(
+                    activeLang === 'jp' ? contentJp || contentEn : contentEn
+                  ),
+                }}
+              />
+            </article>
+          ) : activeLang === 'en' ? (
             <div className="space-y-4">
               <div>
                 <label className="mb-1 block text-xs text-muted">

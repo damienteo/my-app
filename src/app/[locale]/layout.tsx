@@ -68,6 +68,11 @@ export async function generateMetadata({
     twitter: {
       card: 'summary_large_image',
     },
+    alternates: {
+      types: {
+        'application/rss+xml': '/rss.xml',
+      },
+    },
   }
 }
 
