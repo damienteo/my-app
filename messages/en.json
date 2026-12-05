@@ -349,6 +349,19 @@
       "hideCalculationsTill55": "Hide Calculations Till 55!",
       "showCalculationsAfter55": "Show Calculations After 55!",
       "hideCalculationsAfter55": "Hide Calculations After 55!",
+      "chart": {
+        "title": "Projected CPF Balance Growth",
+        "subtitle": "Year-end account balances from today through age 65",
+        "yearLabel": "End of {year}",
+        "age55": "Age 55",
+        "age65": "Age 65",
+        "accounts": {
+          "ordinaryAccount": "Ordinary (OA)",
+          "specialAccount": "Special (SA)",
+          "mediSaveAccount": "MediSave (MA)",
+          "retirementAccount": "Retirement (RA)"
+        }
+      },
       "withdrawalAge": {
         "title": "How calculations are made",
         "inTime": "In {time}, when you are {age} years old and your Retirement Account is about to be opened, you will have {ordinaryAmount} in your Ordinary Account, {specialAmount} in your Special Account and {mediSaveAmount} in your MediSave Account. The Special Account is then closed.",
@@ -416,10 +429,33 @@
         "retirementAccountText": "CPF opens a Retirement Account on your 55th birthday and closes the Special Account. Savings move from the Special Account first, then the Ordinary Account, until the Retirement Account reaches the Full Retirement Sum. Anything left in the Special Account goes to the Ordinary Account. See",
         "payouts": "That sum can provide",
         "monthlyPayouts": "CPF LIFE payouts",
-        "fromAge65": "from age 65. The start can be deferred up to age 70. This forecast does not estimate the payout.",
+        "fromAge65": "from age 65. The start can be deferred up to age 70.",
         "frsAssumption": "* We have also made an assumption for the Full Retirement Sum based on",
         "historicalTrends": "historical trends",
-        "frsNote": ". Published Full Retirement Sums are $213,000 (2025), $220,400 (2026) and $228,200 (2027). Later cohorts use a 3.5% yearly increase in the Basic Retirement Sum, rounded to the nearest $100. Those later sums are not published. Payouts shown by CPF start at 65 and can be deferred to 70; this page stops at the balances when you turn 65 and does not estimate the CPF LIFE payout. Withdrawal from 55 is optional and is not applied here.",
+        "frsNote": ". Published Full Retirement Sums are $213,000 (2025), $220,400 (2026) and $228,200 (2027). Later cohorts use a 3.5% yearly increase in the Basic Retirement Sum, rounded to the nearest $100. Those later sums are not published. Withdrawal from 55 is optional and is not applied here.",
+        "life": {
+          "eyebrow": "Ballpark Estimate",
+          "title": "Estimated CPF LIFE Monthly Payout",
+          "planLabel": "CPF LIFE plan",
+          "startAgeLabel": "Start age",
+          "plans": {
+            "standard": "Standard",
+            "escalating": "Escalating",
+            "basic": "Basic"
+          },
+          "planDescriptions": {
+            "standard": "Higher fixed monthly payout for life; lower bequest.",
+            "escalating": "Starts ~20% lower and grows 2% every year for life to keep pace with inflation.",
+            "basic": "Lower starting payout with a higher bequest; payouts dip once combined balances fall below $60,000."
+          },
+          "rangePerMonth": "{low} – {high} / month",
+          "nominalContext": "Estimated in {year} dollars (payout starting at age {age}, {plan} Plan).",
+          "todayDollars": "≈ {low} – {high} / month in today's dollars (assuming 2.5% annual inflation).",
+          "escalatingMilestones": "At age 75: ~{low75} – {high75}/mo · At age 85: ~{low85} – {high85}/mo",
+          "belowThreshold": "Your projected Retirement Account at 65 ({amount}) is below $60,000, so CPF LIFE is not automatically started — you may opt in or receive payouts under the Retirement Sum Scheme instead.",
+          "disclaimer": "Illustrative range calibrated to CPF Board's 2026 CPF LIFE reference payouts and your projected future Retirement Account. Actual payouts depend on gender, birth month, and future interest or mortality revisions; use the",
+          "officialEstimator": "official CPF LIFE Estimator"
+        },
         "comparison": {
           "withoutHousing": "* Without housing loans, or transferring from OA to SA, you would have",
           "inOrdinaryAccount": "in your Ordinary Account ,",
