@@ -140,6 +140,17 @@
     "archivedTestnet": "アーカイブ済みテストネット",
     "hackathonWinner": "ハッカソン優勝",
     "projects": {
+      "liveTranscriber": {
+        "title": "日本語・中国語ライブ文字起こし",
+        "imageAlt": "日本語・ローマ字・英語のカードが表示されたライブ文字起こし画面",
+        "problem": "日本語や中国語の会話レッスン中、知らない漢字や表現をリアルタイムにメモしながら会話を続けるのは困難でした。",
+        "approach": "端末内の Silero VAD WASM（マイク・ブラウザタブ音声・録音アップロード対応）、Supabase のクールダウン管理付き Gemini 構造化文字起こし、IndexedDB による音声再生、Anki 用 CSV 語彙抽出、Google Apps Script 連携を備えた MFA 保護 PWA を構築しました。",
+        "result": "通話や録音から話者タグ付きの日英・中英学習ノートを即座に生成し、ワンタップで Anki カード化や Google ドキュメント保存が可能になりました。",
+        "links": {
+          "live": "公開アプリ (MFA)",
+          "code": "コード"
+        }
+      },
       "mashikoPottery": {
         "title": "Mashiko Pottery",
         "imageAlt": "Mashiko Pottery のホーム画面",
@@ -602,6 +613,9 @@
       "published": "公開済み",
       "tabEn": "英語",
       "tabJp": "日本語",
+      "writeTab": "執筆",
+      "previewTab": "プレビュー",
+      "previewEmptyTitle": "無題の下書き",
       "titleLabel": "タイトル",
       "slugLabel": "URLスラッグ",
       "excerptLabel": "概要",
