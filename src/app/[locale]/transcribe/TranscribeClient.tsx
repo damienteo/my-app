@@ -833,8 +833,12 @@ export default function TranscribeClient() {
     }
   }
 
-  const handleNewSession = () => {
-    if (entries.length > 0 && !window.confirm(t('controls.confirmClear'))) {
+  const handleNewSession = (skipConfirm = false) => {
+    if (
+      !skipConfirm &&
+      entries.length > 0 &&
+      !window.confirm(t('controls.confirmClear'))
+    ) {
       return
     }
     handleCancelUpload()
@@ -1014,7 +1018,7 @@ export default function TranscribeClient() {
             </button>
             <button
               type="button"
-              onClick={handleNewSession}
+              onClick={() => handleNewSession(false)}
               className={`${chip} text-xs`}
             >
               {t('controls.newSession')}
@@ -1082,7 +1086,7 @@ export default function TranscribeClient() {
           <button
             type="button"
             disabled={entries.length === 0 && !isUploadingFile}
-            onClick={handleNewSession}
+            onClick={() => handleNewSession(true)}
             className={`rounded-full bg-raised px-4 py-2 text-xs font-medium text-down ring-1 ring-raised transition hover:ring-down disabled:opacity-45 sm:text-sm ${focusRing}`}
           >
             {t('controls.resetAll')}
