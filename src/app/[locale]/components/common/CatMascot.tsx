@@ -28,11 +28,10 @@ export default function CatMascot({
   const svgRef = useRef<SVGSVGElement | null>(null)
   const rafRef = useRef<number | null>(null)
   const targetOffsetRef = useRef<EyeOffset>({ x: 0, y: 0 })
-  const pawAngleRef = useRef(0)
   const [eyeOffset, setEyeOffset] = useState<EyeOffset>({ x: 0, y: 0 })
-  const [pawAngle, setPawAngle] = useState(0)
   const [blinking, setBlinking] = useState(false)
   const [wiggle, setWiggle] = useState(false)
+  const [hovered, setHovered] = useState(false)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -62,19 +61,12 @@ export default function CatMascot({
           x: (dx / dist) * MAX_PUPIL_OFFSET * strength,
           y: (dy / dist) * MAX_PUPIL_OFFSET * strength,
         }
-
-        // Base paw shape (U) points down (+90° in screen coords), so subtract 90°
-        const rawAngle = (Math.atan2(dy, dx) * 180) / Math.PI - 90
-        const delta =
-          ((((rawAngle - pawAngleRef.current) % 360) + 540) % 360) - 180
-        pawAngleRef.current += delta
       }
 
       if (rafRef.current === null) {
         rafRef.current = requestAnimationFrame(() => {
           rafRef.current = null
           setEyeOffset(targetOffsetRef.current)
-          setPawAngle(pawAngleRef.current)
         })
       }
     }
@@ -122,8 +114,7 @@ export default function CatMascot({
     setTimeout(() => setWiggle(false), 300)
   }
 
-  const pawOffsetX = eyeOffset.x * 1.4
-  const pawOffsetY = wiggle ? -4.5 : eyeOffset.y * 1.2
+  const showTongue = hovered || wiggle
 
   const sizeClasses =
     size === 'sm' ? 'h-9 w-[3.25rem]' : 'h-36 w-48 sm:h-44 sm:w-60'
@@ -132,6 +123,8 @@ export default function CatMascot({
     <button
       type="button"
       onClick={handlePet}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
       aria-label="Cartoon cat mascot"
       className={`group relative inline-flex shrink-0 cursor-pointer select-none items-center justify-center rounded-xl transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
         wiggle ? 'scale-105' : 'hover:scale-[1.03]'
@@ -285,6 +278,17 @@ export default function CatMascot({
           </>
         )}
 
+        {/* Cute Pink Blep Tongue (appears on hover or click) */}
+        {showTongue ? (
+          <path
+            d="M77.5 93.5 C77.5 103.5, 86.5 103.5, 86.5 93.5 Z"
+            fill="#f28ca8"
+            stroke="#1e1c1a"
+            strokeWidth="2.8"
+            strokeLinejoin="round"
+          />
+        ) : null}
+
         {/* Tiny Nose & :3 Mouth */}
         <path d="M79 86.5 Q82 85 85 86.5 L82 90 Z" fill="#1e1c1a" />
         <path
@@ -294,32 +298,6 @@ export default function CatMascot({
           strokeWidth="3.2"
           strokeLinecap="round"
           strokeLinejoin="round"
-        />
-
-        {/* Tiny Tucked Front Paws pointing smoothly 360° toward cursor */}
-        <path
-          d="M52 118 C52 126, 66 126, 66 118"
-          fill="#b5aa9c"
-          stroke="#1e1c1a"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          style={{
-            transform: `translate(${pawOffsetX.toFixed(2)}px, ${pawOffsetY.toFixed(2)}px) rotate(${(wiggle ? pawAngle - 15 : pawAngle).toFixed(1)}deg)`,
-            transformOrigin: '59px 122px',
-            transition: 'transform 65ms linear',
-          }}
-        />
-        <path
-          d="M96 118 C96 126, 110 126, 110 118"
-          fill="#b5aa9c"
-          stroke="#1e1c1a"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          style={{
-            transform: `translate(${pawOffsetX.toFixed(2)}px, ${pawOffsetY.toFixed(2)}px) rotate(${(wiggle ? pawAngle + 15 : pawAngle).toFixed(1)}deg)`,
-            transformOrigin: '103px 122px',
-            transition: 'transform 65ms linear',
-          }}
         />
       </svg>
     </button>
