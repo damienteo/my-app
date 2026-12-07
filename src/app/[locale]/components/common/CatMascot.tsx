@@ -31,7 +31,6 @@ export default function CatMascot({
   const [eyeOffset, setEyeOffset] = useState<EyeOffset>({ x: 0, y: 0 })
   const [blinking, setBlinking] = useState(false)
   const [wiggle, setWiggle] = useState(false)
-  const [kneadStep, setKneadStep] = useState<0 | 1 | 2>(0)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -83,21 +82,23 @@ export default function CatMascot({
     window.addEventListener('pointerdown', onPointerDown, { passive: true })
 
     let blinkTimeout: ReturnType<typeof setTimeout> | null = null
-    const blinkInterval = setInterval(() => {
-      setBlinking(true)
-      blinkTimeout = setTimeout(() => setBlinking(false), 150)
-    }, 4500)
-
-    // Gentle alternating "making biscuits" paw knead on the cushion
-    const kneadInterval = setInterval(() => {
-      setKneadStep((step) => (step === 1 ? 2 : 1))
-    }, 950)
+    let nextBlinkTimeout: ReturnType<typeof setTimeout> | null = null
+    const scheduleBlink = () => {
+      const delay = 2800 + Math.random() * 3200
+      nextBlinkTimeout = setTimeout(() => {
+        setBlinking(true)
+        blinkTimeout = setTimeout(() => {
+          setBlinking(false)
+          scheduleBlink()
+        }, 150)
+      }, delay)
+    }
+    scheduleBlink()
 
     return () => {
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerdown', onPointerDown)
-      clearInterval(blinkInterval)
-      clearInterval(kneadInterval)
+      if (nextBlinkTimeout) clearTimeout(nextBlinkTimeout)
       if (blinkTimeout) clearTimeout(blinkTimeout)
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current)
@@ -112,11 +113,9 @@ export default function CatMascot({
     setTimeout(() => setWiggle(false), 300)
   }
 
-  const pawShiftX = eyeOffset.x * 0.45
-  const leftPawY = wiggle ? -4.5 : kneadStep === 1 ? -3 : 0
-  const rightPawY = wiggle ? -4.5 : kneadStep === 2 ? -3 : 0
-  const leftPawRotate = wiggle ? -10 : kneadStep === 1 ? -6 : 0
-  const rightPawRotate = wiggle ? 10 : kneadStep === 2 ? 6 : 0
+  const pawOffsetX = eyeOffset.x * 1.4
+  const pawOffsetY = wiggle ? -4.5 : eyeOffset.y * 1.1
+  const pawRotate = eyeOffset.x * 3.5
 
   const sizeClasses =
     size === 'sm' ? 'h-9 w-[3.25rem]' : 'h-36 w-48 sm:h-44 sm:w-60'
@@ -289,7 +288,7 @@ export default function CatMascot({
           strokeLinejoin="round"
         />
 
-        {/* Tiny Tucked Front Paws kneading on cushion + following cursor */}
+        {/* Tiny Tucked Front Paws tracking pointer direction like the eyes */}
         <path
           d="M52 130 C52 138, 66 138, 66 130"
           fill="#b5aa9c"
@@ -297,9 +296,9 @@ export default function CatMascot({
           strokeWidth="3.5"
           strokeLinecap="round"
           style={{
-            transform: `translate(${pawShiftX.toFixed(2)}px, ${leftPawY}px) rotate(${leftPawRotate}deg)`,
+            transform: `translate(${pawOffsetX.toFixed(2)}px, ${pawOffsetY.toFixed(2)}px) rotate(${(wiggle ? -10 : pawRotate).toFixed(1)}deg)`,
             transformOrigin: '59px 132px',
-            transition: 'transform 260ms ease-in-out',
+            transition: 'transform 65ms linear',
           }}
         />
         <path
@@ -309,9 +308,9 @@ export default function CatMascot({
           strokeWidth="3.5"
           strokeLinecap="round"
           style={{
-            transform: `translate(${pawShiftX.toFixed(2)}px, ${rightPawY}px) rotate(${rightPawRotate}deg)`,
+            transform: `translate(${pawOffsetX.toFixed(2)}px, ${pawOffsetY.toFixed(2)}px) rotate(${(wiggle ? 10 : pawRotate).toFixed(1)}deg)`,
             transformOrigin: '103px 132px',
-            transition: 'transform 260ms ease-in-out',
+            transition: 'transform 65ms linear',
           }}
         />
       </svg>
