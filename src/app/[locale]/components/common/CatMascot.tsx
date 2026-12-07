@@ -294,26 +294,26 @@ export default function CatMascot({
 
         {/* Tiny Tucked Front Paws tracking pointer direction (invert upward when mouse is above) */}
         <path
-          d="M52 130 C52 138, 66 138, 66 130"
+          d="M52 118 C52 126, 66 126, 66 118"
           fill="#b5aa9c"
           stroke="#1e1c1a"
           strokeWidth="3.5"
           strokeLinecap="round"
           style={{
             transform: `translate(${pawOffsetX.toFixed(2)}px, ${pawOffsetY.toFixed(2)}px) rotate(${(wiggle ? -10 : pawRotate).toFixed(1)}deg) scaleY(${pawScaleY})`,
-            transformOrigin: '59px 134px',
+            transformOrigin: '59px 122px',
             transition: 'transform 110ms ease-out',
           }}
         />
         <path
-          d="M96 130 C96 138, 110 138, 110 130"
+          d="M96 118 C96 126, 110 126, 110 118"
           fill="#b5aa9c"
           stroke="#1e1c1a"
           strokeWidth="3.5"
           strokeLinecap="round"
           style={{
             transform: `translate(${pawOffsetX.toFixed(2)}px, ${pawOffsetY.toFixed(2)}px) rotate(${(wiggle ? 10 : pawRotate).toFixed(1)}deg) scaleY(${pawScaleY})`,
-            transformOrigin: '103px 134px',
+            transformOrigin: '103px 122px',
             transition: 'transform 110ms ease-out',
           }}
         />
