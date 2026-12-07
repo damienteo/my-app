@@ -58,7 +58,7 @@ html[lang='ja'] dd {
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: only dark;
   --foreground-rgb: 250, 250, 250;
   --background-rgb: 10, 10, 11;
 }

@@ -73,6 +73,9 @@ export async function generateMetadata({
         'application/rss+xml': '/rss.xml',
       },
     },
+    other: {
+      'darkreader-lock': '',
+    },
   }
 }
 
