@@ -26,9 +26,10 @@ export default function CatMascot({
   const rightClipId = `cat-right-eye-${uid}`
 
   const svgRef = useRef<SVGSVGElement | null>(null)
+  const leftPupilRef = useRef<SVGCircleElement | null>(null)
+  const rightPupilRef = useRef<SVGCircleElement | null>(null)
   const rafRef = useRef<number | null>(null)
   const targetOffsetRef = useRef<EyeOffset>({ x: 0, y: 0 })
-  const [eyeOffset, setEyeOffset] = useState<EyeOffset>({ x: 0, y: 0 })
   const [blinking, setBlinking] = useState(false)
   const [wiggle, setWiggle] = useState(false)
   const [hovered, setHovered] = useState(false)
@@ -66,7 +67,14 @@ export default function CatMascot({
       if (rafRef.current === null) {
         rafRef.current = requestAnimationFrame(() => {
           rafRef.current = null
-          setEyeOffset(targetOffsetRef.current)
+          const { x, y } = targetOffsetRef.current
+          const transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`
+          if (leftPupilRef.current) {
+            leftPupilRef.current.style.transform = transform
+          }
+          if (rightPupilRef.current) {
+            rightPupilRef.current.style.transform = transform
+          }
         })
       }
     }
@@ -221,7 +229,47 @@ export default function CatMascot({
           <line x1="118" y1="91" x2="129" y2="93" />
         </g>
 
-        {/* Eyes */}
+        {/* Eyes (keep open eyes mounted so pupil refs persist across blinks) */}
+        <g style={{ display: blinking ? 'none' : undefined }}>
+          <circle
+            cx="62"
+            cy="80"
+            r="10"
+            fill="#ffffff"
+            stroke="#1e1c1a"
+            strokeWidth="3.5"
+          />
+          <g clipPath={`url(#${leftClipId})`}>
+            <circle
+              ref={leftPupilRef}
+              cx="62"
+              cy="80"
+              r="6.5"
+              fill="#1e1c1a"
+              style={{ transition: 'transform 55ms linear' }}
+            />
+          </g>
+
+          <circle
+            cx="102"
+            cy="80"
+            r="10"
+            fill="#ffffff"
+            stroke="#1e1c1a"
+            strokeWidth="3.5"
+          />
+          <g clipPath={`url(#${rightClipId})`}>
+            <circle
+              ref={rightPupilRef}
+              cx="102"
+              cy="80"
+              r="6.5"
+              fill="#1e1c1a"
+              style={{ transition: 'transform 55ms linear' }}
+            />
+          </g>
+        </g>
+
         {blinking ? (
           <g
             stroke="#1e1c1a"
@@ -232,51 +280,7 @@ export default function CatMascot({
             <path d="M53 80 Q62 85 71 80" />
             <path d="M93 80 Q102 85 111 80" />
           </g>
-        ) : (
-          <>
-            <circle
-              cx="62"
-              cy="80"
-              r="10"
-              fill="#ffffff"
-              stroke="#1e1c1a"
-              strokeWidth="3.5"
-            />
-            <g clipPath={`url(#${leftClipId})`}>
-              <circle
-                cx="62"
-                cy="80"
-                r="6.5"
-                fill="#1e1c1a"
-                style={{
-                  transform: `translate(${eyeOffset.x.toFixed(2)}px, ${eyeOffset.y.toFixed(2)}px)`,
-                  transition: 'transform 55ms linear',
-                }}
-              />
-            </g>
-
-            <circle
-              cx="102"
-              cy="80"
-              r="10"
-              fill="#ffffff"
-              stroke="#1e1c1a"
-              strokeWidth="3.5"
-            />
-            <g clipPath={`url(#${rightClipId})`}>
-              <circle
-                cx="102"
-                cy="80"
-                r="6.5"
-                fill="#1e1c1a"
-                style={{
-                  transform: `translate(${eyeOffset.x.toFixed(2)}px, ${eyeOffset.y.toFixed(2)}px)`,
-                  transition: 'transform 55ms linear',
-                }}
-              />
-            </g>
-          </>
-        )}
+        ) : null}
 
         {/* Cute Pink Blep Tongue (appears on hover or click) */}
         {showTongue ? (
