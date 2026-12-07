@@ -124,6 +124,7 @@ export default function TranscribeClient() {
   const [playingEntryId, setPlayingEntryId] = useState<string | null>(null)
 
   const feedEndRef = useRef<HTMLDivElement | null>(null)
+  const isNearBottomRef = useRef(true)
   const entriesRef = useRef<FeedEntry[]>(entries)
   const activeSpeakerRef = useRef<SpeakerPreset>(activeSpeaker)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -381,9 +382,26 @@ export default function TranscribeClient() {
     onSpeechSegment: handleSpeechSegment,
   })
 
-  // Auto-scroll to the latest translation as new entries arrive
+  // Track whether the user is currently near the bottom of the page so
+  // incoming translations don't hijack scroll when reading earlier lines.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const NEAR_BOTTOM_PX = 160
+    const onScroll = () => {
+      const distanceFromBottom =
+        document.documentElement.scrollHeight -
+        (window.scrollY + window.innerHeight)
+      isNearBottomRef.current = distanceFromBottom <= NEAR_BOTTOM_PX
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  // Auto-scroll to the latest translation only when the user is already at the bottom
   useEffect(() => {
     if (typeof window === 'undefined' || entries.length === 0) return
+    if (!isNearBottomRef.current) return
     feedEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [entries])
 
