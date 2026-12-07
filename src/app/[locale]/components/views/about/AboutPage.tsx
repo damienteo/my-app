@@ -3,6 +3,7 @@ import { useTranslations } from 'next-intl'
 
 import { Link } from '@/src/i18n/navigation'
 import PageContainer from '../../layout/PageContainer'
+import CatMascot from '../../common/CatMascot'
 import { focusRing, surfaceCard } from '../../common/classes'
 
 const STACK = [
@@ -29,18 +30,23 @@ const AboutPage = () => {
       <section
         className={`${surfaceCard} relative overflow-hidden bg-[radial-gradient(ellipse_at_top_left,rgba(23,97,255,0.12),transparent_60%)] p-6 sm:p-8`}
       >
-        <h1 className="text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-          {t('name')}
-        </h1>
-        <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink md:text-lg">
-          {t('tagline')}
-        </p>
-        <div className="mt-5">
-          <SocialLink
-            href="https://github.com/damienteo"
-            label={t('github')}
-            icon={<GitHubIcon />}
-          />
+        <div className="flex flex-col-reverse items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <h1 className="text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
+              {t('name')}
+            </h1>
+            <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink md:text-lg">
+              {t('tagline')}
+            </p>
+            <div className="mt-5">
+              <SocialLink
+                href="https://github.com/damienteo"
+                label={t('github')}
+                icon={<GitHubIcon />}
+              />
+            </div>
+          </div>
+          <CatMascot size="lg" className="self-center sm:self-center" />
         </div>
       </section>
 
