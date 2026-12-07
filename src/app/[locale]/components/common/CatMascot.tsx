@@ -31,6 +31,7 @@ export default function CatMascot({
   const [eyeOffset, setEyeOffset] = useState<EyeOffset>({ x: 0, y: 0 })
   const [blinking, setBlinking] = useState(false)
   const [wiggle, setWiggle] = useState(false)
+  const [kneadStep, setKneadStep] = useState<0 | 1 | 2>(0)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -87,10 +88,16 @@ export default function CatMascot({
       blinkTimeout = setTimeout(() => setBlinking(false), 150)
     }, 4500)
 
+    // Gentle alternating "making biscuits" paw knead on the cushion
+    const kneadInterval = setInterval(() => {
+      setKneadStep((step) => (step === 1 ? 2 : 1))
+    }, 950)
+
     return () => {
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerdown', onPointerDown)
       clearInterval(blinkInterval)
+      clearInterval(kneadInterval)
       if (blinkTimeout) clearTimeout(blinkTimeout)
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current)
@@ -104,6 +111,12 @@ export default function CatMascot({
     setTimeout(() => setBlinking(false), 180)
     setTimeout(() => setWiggle(false), 300)
   }
+
+  const pawShiftX = eyeOffset.x * 0.45
+  const leftPawY = wiggle ? -4.5 : kneadStep === 1 ? -3 : 0
+  const rightPawY = wiggle ? -4.5 : kneadStep === 2 ? -3 : 0
+  const leftPawRotate = wiggle ? -10 : kneadStep === 1 ? -6 : 0
+  const rightPawRotate = wiggle ? 10 : kneadStep === 2 ? 6 : 0
 
   const sizeClasses =
     size === 'sm' ? 'h-9 w-[3.25rem]' : 'h-36 w-48 sm:h-44 sm:w-60'
@@ -276,13 +289,18 @@ export default function CatMascot({
           strokeLinejoin="round"
         />
 
-        {/* Tiny Tucked Front Paws resting on cushion */}
+        {/* Tiny Tucked Front Paws kneading on cushion + following cursor */}
         <path
           d="M52 130 C52 138, 66 138, 66 130"
           fill="#b5aa9c"
           stroke="#1e1c1a"
           strokeWidth="3.5"
           strokeLinecap="round"
+          style={{
+            transform: `translate(${pawShiftX.toFixed(2)}px, ${leftPawY}px) rotate(${leftPawRotate}deg)`,
+            transformOrigin: '59px 132px',
+            transition: 'transform 260ms ease-in-out',
+          }}
         />
         <path
           d="M96 130 C96 138, 110 138, 110 130"
@@ -290,6 +308,11 @@ export default function CatMascot({
           stroke="#1e1c1a"
           strokeWidth="3.5"
           strokeLinecap="round"
+          style={{
+            transform: `translate(${pawShiftX.toFixed(2)}px, ${rightPawY}px) rotate(${rightPawRotate}deg)`,
+            transformOrigin: '103px 132px',
+            transition: 'transform 260ms ease-in-out',
+          }}
         />
       </svg>
     </button>
