@@ -213,12 +213,12 @@ export default function CatMascot({
           strokeLinecap="round"
         />
 
-        {/* Minimal Whiskers */}
-        <g stroke="#9a9288" strokeWidth="3" strokeLinecap="round">
-          <line x1="35" y1="76" x2="12" y2="71" />
-          <line x1="33" y1="86" x2="10" y2="88" />
-          <line x1="122" y1="81" x2="140" y2="79" />
-          <line x1="122" y1="90" x2="140" y2="92" />
+        {/* Minimal Dark Whiskers tucked inside cheeks */}
+        <g stroke="#1e1c1a" strokeWidth="2.6" strokeLinecap="round">
+          <line x1="46" y1="84" x2="34" y2="82" />
+          <line x1="46" y1="91" x2="35" y2="93" />
+          <line x1="118" y1="84" x2="130" y2="82" />
+          <line x1="118" y1="91" x2="129" y2="93" />
         </g>
 
         {/* Eyes */}
