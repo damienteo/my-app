@@ -14,6 +14,10 @@ function isSameOriginApiRequest(request: NextRequest) {
 export default function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
+  if (pathname === '/icon' || pathname === '/apple-icon') {
+    return NextResponse.next()
+  }
+
   if (pathname.startsWith('/api/')) {
     if (!isSameOriginApiRequest(request)) {
       return NextResponse.json(
