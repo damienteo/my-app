@@ -7,6 +7,7 @@ import { useRouter, usePathname } from '@/src/i18n/navigation'
 import { useLocale } from 'next-intl'
 
 import { navLinks } from '@/src/config/navLinks'
+import CatMascot from '../common/CatMascot'
 import { focusRing } from '../common/classes'
 
 const LocaleToggle: React.FunctionComponent<{
@@ -89,8 +90,11 @@ const NavBar: React.FunctionComponent = () => {
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-raised bg-canvas/85 backdrop-blur-md">
       <nav className="mx-auto flex h-14 max-w-screen-lg items-center gap-3 px-4">
-        <div className="font-display min-w-0 flex-1 truncate text-base text-ink">
-          {t('title')}
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="font-display min-w-0 truncate text-base text-ink">
+            {t('title')}
+          </span>
+          <CatMascot size="sm" className="md:hidden lg:inline-flex" />
         </div>
 
         <div className="hidden items-center gap-5 md:flex">
