@@ -114,8 +114,12 @@ export default function CatMascot({
   }
 
   const pawOffsetX = eyeOffset.x * 1.4
-  const pawOffsetY = wiggle ? -4.5 : eyeOffset.y * 1.1
-  const pawRotate = eyeOffset.x * 3.5
+  const pawOffsetY = wiggle ? -4.5 : eyeOffset.y * 1.2
+  const pawsPointUp = !wiggle && eyeOffset.y < -0.5
+  const pawScaleY = pawsPointUp ? -1 : 1
+  // When pointing down (U), positive X tilts counter-clockwise (-deg) to point right;
+  // when inverted upward (∩), positive X tilts clockwise (+deg) to point right.
+  const pawRotate = pawsPointUp ? eyeOffset.x * 9 : -eyeOffset.x * 9
 
   const sizeClasses =
     size === 'sm' ? 'h-9 w-[3.25rem]' : 'h-36 w-48 sm:h-44 sm:w-60'
@@ -288,7 +292,7 @@ export default function CatMascot({
           strokeLinejoin="round"
         />
 
-        {/* Tiny Tucked Front Paws tracking pointer direction like the eyes */}
+        {/* Tiny Tucked Front Paws tracking pointer direction (invert upward when mouse is above) */}
         <path
           d="M52 130 C52 138, 66 138, 66 130"
           fill="#b5aa9c"
@@ -296,9 +300,9 @@ export default function CatMascot({
           strokeWidth="3.5"
           strokeLinecap="round"
           style={{
-            transform: `translate(${pawOffsetX.toFixed(2)}px, ${pawOffsetY.toFixed(2)}px) rotate(${(wiggle ? -10 : pawRotate).toFixed(1)}deg)`,
-            transformOrigin: '59px 132px',
-            transition: 'transform 65ms linear',
+            transform: `translate(${pawOffsetX.toFixed(2)}px, ${pawOffsetY.toFixed(2)}px) rotate(${(wiggle ? -10 : pawRotate).toFixed(1)}deg) scaleY(${pawScaleY})`,
+            transformOrigin: '59px 134px',
+            transition: 'transform 110ms ease-out',
           }}
         />
         <path
@@ -308,9 +312,9 @@ export default function CatMascot({
           strokeWidth="3.5"
           strokeLinecap="round"
           style={{
-            transform: `translate(${pawOffsetX.toFixed(2)}px, ${pawOffsetY.toFixed(2)}px) rotate(${(wiggle ? 10 : pawRotate).toFixed(1)}deg)`,
-            transformOrigin: '103px 132px',
-            transition: 'transform 65ms linear',
+            transform: `translate(${pawOffsetX.toFixed(2)}px, ${pawOffsetY.toFixed(2)}px) rotate(${(wiggle ? 10 : pawRotate).toFixed(1)}deg) scaleY(${pawScaleY})`,
+            transformOrigin: '103px 134px',
+            transition: 'transform 110ms ease-out',
           }}
         />
       </svg>
