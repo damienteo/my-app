@@ -1,12 +1,17 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useTranslations } from 'next-intl'
+import { useTranslations, useLocale } from 'next-intl'
 import { useRouter, usePathname } from '@/src/i18n/navigation'
-import { useLocale } from 'next-intl'
 
-import { navLinks } from '@/src/config/navLinks'
+import {
+  isNavGroup,
+  navEntries,
+  personalNavLinks,
+  primaryNavLinks,
+  type NavLinkItem,
+} from '@/src/config/navLinks'
 import CatMascot from '../common/CatMascot'
 import { focusRing } from '../common/classes'
 
@@ -48,12 +53,59 @@ const LocaleToggle: React.FunctionComponent<{
   )
 }
 
+const ChevronDownIcon: React.FunctionComponent<{ open: boolean }> = ({
+  open,
+}) => (
+  <svg
+    aria-hidden="true"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={1.75}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={`h-3.5 w-3.5 transition-transform duration-150 ${
+      open ? 'rotate-180' : ''
+    }`}
+  >
+    <path d="M4 6l4 4 4-4" />
+  </svg>
+)
+
 const NavBar: React.FunctionComponent = () => {
   const t = useTranslations('NavLinks')
   const router = useRouter()
   const pathname = usePathname()
   const locale = useLocale()
   const [isMenuOpen, setMenuOpen] = useState(false)
+  const [openGroup, setOpenGroup] = useState<string | null>(null)
+  const desktopNavRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!openGroup) return
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        desktopNavRef.current &&
+        !desktopNavRef.current.contains(event.target as Node)
+      ) {
+        setOpenGroup(null)
+      }
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenGroup(null)
+      }
+    }
+
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [openGroup])
 
   const toggleLocale = () => {
     const newLocale = locale === 'en' ? 'jp' : 'en'
@@ -64,10 +116,10 @@ const NavBar: React.FunctionComponent = () => {
     if (url === 'about') {
       return pathname === '/' || pathname === '/about'
     }
-    return pathname === `/${url}`
+    return pathname === `/${url}` || pathname.startsWith(`/${url}/`)
   }
 
-  const links = navLinks.map(({ url, text }) => {
+  const renderLink = ({ url, text }: NavLinkItem, className?: string) => {
     const active = isActive(url)
     return (
       <Link
@@ -75,17 +127,23 @@ const NavBar: React.FunctionComponent = () => {
         href={`/${locale}/${url}`}
         prefetch={url === 'transcribe' ? false : undefined}
         aria-current={active ? 'page' : undefined}
-        onClick={() => setMenuOpen(false)}
-        className={`flex min-h-11 items-center rounded-sm py-1 text-sm md:inline-flex md:min-h-0 ${focusRing} ${
-          active
-            ? 'text-accent underline decoration-2 underline-offset-4'
-            : 'text-muted hover:text-ink'
-        }`}
+        onClick={() => {
+          setMenuOpen(false)
+          setOpenGroup(null)
+        }}
+        className={
+          className ??
+          `flex min-h-11 items-center rounded-sm py-1 text-sm md:inline-flex md:min-h-0 ${focusRing} ${
+            active
+              ? 'text-accent underline decoration-2 underline-offset-4'
+              : 'text-muted hover:text-ink'
+          }`
+        }
       >
         {t(text)}
       </Link>
     )
-  })
+  }
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-raised bg-canvas/85 backdrop-blur-md">
@@ -94,11 +152,74 @@ const NavBar: React.FunctionComponent = () => {
           <span className="font-display min-w-0 truncate text-base text-ink">
             {t('title')}
           </span>
-          <CatMascot size="sm" className="md:hidden lg:inline-flex" />
+          <CatMascot size="sm" />
         </div>
 
-        <div className="hidden items-center gap-5 md:flex">
-          {links}
+        <div ref={desktopNavRef} className="hidden items-center gap-5 md:flex">
+          {navEntries.map((entry) => {
+            if (!isNavGroup(entry)) {
+              return renderLink(entry)
+            }
+
+            const groupActive = entry.items.some((item) => isActive(item.url))
+            const isOpen = openGroup === entry.group
+
+            return (
+              <div key={entry.group} className="relative">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-haspopup="menu"
+                  onClick={() =>
+                    setOpenGroup((current) =>
+                      current === entry.group ? null : entry.group
+                    )
+                  }
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded-sm py-1 text-sm ${focusRing} ${
+                    groupActive
+                      ? 'text-accent underline decoration-2 underline-offset-4'
+                      : isOpen
+                        ? 'text-ink'
+                        : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  <span>{t(entry.group)}</span>
+                  <ChevronDownIcon open={isOpen} />
+                </button>
+
+                {isOpen && (
+                  <div
+                    role="menu"
+                    aria-label={t(entry.group)}
+                    className="absolute left-0 top-full mt-2 min-w-44 rounded-lg border border-raised bg-surface py-1.5 shadow-xl"
+                  >
+                    {entry.items.map((item) => {
+                      const active = isActive(item.url)
+                      return (
+                        <Link
+                          key={item.url}
+                          role="menuitem"
+                          href={`/${locale}/${item.url}`}
+                          prefetch={
+                            item.url === 'transcribe' ? false : undefined
+                          }
+                          aria-current={active ? 'page' : undefined}
+                          onClick={() => setOpenGroup(null)}
+                          className={`block px-3.5 py-2 text-sm transition-colors ${focusRing} ${
+                            active
+                              ? 'bg-raised/40 font-medium text-accent'
+                              : 'text-muted hover:bg-raised/60 hover:text-ink'
+                          }`}
+                        >
+                          {t(item.text)}
+                        </Link>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )
+          })}
           <LocaleToggle locale={locale} toggleLocale={toggleLocale} />
         </div>
 
@@ -115,7 +236,19 @@ const NavBar: React.FunctionComponent = () => {
 
       {isMenuOpen && (
         <div className="border-t border-raised bg-canvas px-4 py-2 md:hidden">
-          <div className="flex flex-col gap-1">{links}</div>
+          <div className="flex flex-col gap-0.5">
+            {primaryNavLinks.map((item) => renderLink(item))}
+          </div>
+
+          <div className="mt-2 border-t border-raised pt-2.5">
+            <p className="pb-1 text-xs font-medium tracking-wider text-muted/80 uppercase">
+              {t('personal')}
+            </p>
+            <div className="ml-1 flex flex-col gap-0.5 border-l border-raised pl-3">
+              {personalNavLinks.map((item) => renderLink(item))}
+            </div>
+          </div>
+
           <div className="mt-2 border-t border-raised pt-2">
             <LocaleToggle locale={locale} toggleLocale={toggleLocale} />
           </div>
