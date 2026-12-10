@@ -12,6 +12,8 @@ import {
   primaryNavLinks,
   type NavLinkItem,
 } from '@/src/config/navLinks'
+import { createSupabaseBrowserClient } from '@/src/lib/supabase/client'
+import { getSupabaseConfig } from '@/src/lib/supabase/config'
 import CatMascot from '../common/CatMascot'
 import { focusRing } from '../common/classes'
 
@@ -79,7 +81,57 @@ const NavBar: React.FunctionComponent = () => {
   const locale = useLocale()
   const [isMenuOpen, setMenuOpen] = useState(false)
   const [openGroup, setOpenGroup] = useState<string | null>(null)
+  const [isSignedIn, setIsSignedIn] = useState(false)
+  const [isSigningOut, setIsSigningOut] = useState(false)
   const desktopNavRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!getSupabaseConfig()) return
+
+    let active = true
+    const supabase = createSupabaseBrowserClient()
+
+    void supabase.auth.getSession().then(({ data }) => {
+      if (active) {
+        setIsSignedIn(Boolean(data.session))
+      }
+    })
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (active) {
+        setIsSignedIn(Boolean(session))
+      }
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  const handleSignOut = async () => {
+    if (isSigningOut || !getSupabaseConfig()) return
+    setIsSigningOut(true)
+    setOpenGroup(null)
+    setMenuOpen(false)
+
+    try {
+      const supabase = createSupabaseBrowserClient()
+      await supabase.auth.signOut()
+      setIsSignedIn(false)
+
+      if (pathname.startsWith('/blog/editor')) {
+        router.push('/blog')
+      } else if (pathname.startsWith('/transcribe')) {
+        router.push('/about')
+      }
+      router.refresh()
+    } finally {
+      setIsSigningOut(false)
+    }
+  }
 
   useEffect(() => {
     if (!openGroup) return
@@ -215,6 +267,21 @@ const NavBar: React.FunctionComponent = () => {
                         </Link>
                       )
                     })}
+                    {entry.group === 'personal' && isSignedIn && (
+                      <div className="mt-1.5 border-t border-raised pt-1.5">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={isSigningOut}
+                          onClick={() => {
+                            void handleSignOut()
+                          }}
+                          className={`block w-full cursor-pointer px-3.5 py-2 text-left text-sm text-muted transition-colors hover:bg-raised/60 hover:text-down disabled:opacity-50 ${focusRing}`}
+                        >
+                          {t('signOut')}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -249,8 +316,20 @@ const NavBar: React.FunctionComponent = () => {
             </div>
           </div>
 
-          <div className="mt-2 border-t border-raised pt-2">
+          <div className="mt-2 flex items-center justify-between border-t border-raised pt-2">
             <LocaleToggle locale={locale} toggleLocale={toggleLocale} />
+            {isSignedIn && (
+              <button
+                type="button"
+                disabled={isSigningOut}
+                onClick={() => {
+                  void handleSignOut()
+                }}
+                className={`inline-flex min-h-11 cursor-pointer items-center rounded-sm px-2.5 text-sm text-muted hover:text-down disabled:opacity-50 ${focusRing}`}
+              >
+                {t('signOut')}
+              </button>
+            )}
           </div>
         </div>
       )}

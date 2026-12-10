@@ -51,6 +51,9 @@ describe('navLinks configuration', () => {
     const enNav = en.NavLinks as Record<string, string>
     const jpNav = jp.NavLinks as Record<string, string>
 
+    expect(enNav.signOut).toBeTruthy()
+    expect(jpNav.signOut).toBeTruthy()
+
     for (const entry of navEntries) {
       if (isNavGroup(entry)) {
         expect(enNav[entry.group]).toBeTruthy()
