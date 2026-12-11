@@ -94,6 +94,35 @@ describe('calculateJapanTax', () => {
     )
   })
 
+  it('supports FY2026 0.50% employment insurance and custom health insurance rates', () => {
+    const kyokai = calculateJapanTax({
+      annualGrossSalary: 7_020_000,
+      isAge40OrOlder: false,
+      hasSpouseDeduction: false,
+      dependentsCount: 0,
+      annualIdeco: 0,
+    })
+    const customUnion = calculateJapanTax({
+      annualGrossSalary: 7_020_000,
+      isAge40OrOlder: false,
+      hasSpouseDeduction: false,
+      dependentsCount: 0,
+      annualIdeco: 0,
+      healthRateEmployee: 0.0475,
+    })
+
+    expect(kyokai.socialInsurance.employment).toBe(
+      Math.round(7_020_000 * 0.005)
+    )
+    expect(customUnion.socialInsurance.health).toBe(
+      Math.round(7_020_000 * 0.0475)
+    )
+    expect(customUnion.socialInsurance.health).toBeLessThan(
+      kyokai.socialInsurance.health
+    )
+    expect(customUnion.annualTakeHome).toBeGreaterThan(kyokai.annualTakeHome)
+  })
+
   it('handles zero salary cleanly without negative taxes or NaN', () => {
     const result = calculateJapanTax({
       annualGrossSalary: 0,
