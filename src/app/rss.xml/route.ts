@@ -56,7 +56,7 @@ export function buildRssXml(posts: readonly RssPostRow[]): string {
     '    <title>Damien Teo — Blog</title>',
     `    <link>${SITE_URL}/en/blog</link>`,
     `    <atom:link href="${SITE_URL}/rss.xml" rel="self" type="application/rss+xml" />`,
-    '    <description>Notes on engineering, AI, and building things.</description>',
+    '    <description>Notes and stories from daily life.</description>',
     '    <language>en</language>',
     itemsXml,
     '  </channel>',

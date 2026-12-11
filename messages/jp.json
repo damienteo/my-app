@@ -17,7 +17,7 @@
     },
     "blog": {
       "title": "ブログ",
-      "description": "ソフトウェア開発、AI、東京での暮らしについての記事とメモ。"
+      "description": "日々の暮らしについてのメモと記録。"
     },
     "dailyChecks": {
       "title": "日次チェック",
@@ -567,7 +567,7 @@
   },
   "BlogPage": {
     "title": "ブログ",
-    "subtitle": "エンジニアリングやAI、ものづくりについてのメモ。",
+    "subtitle": "日々の暮らしについてのメモと記録。",
     "writePost": "記事を書く・管理",
     "allTags": "すべて",
     "empty": "公開された記事はまだありません。",

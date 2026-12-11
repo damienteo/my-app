@@ -17,7 +17,7 @@
     },
     "blog": {
       "title": "Blog",
-      "description": "Articles and notes on software engineering, AI, and life in Tokyo."
+      "description": "Notes and stories from daily life."
     },
     "dailyChecks": {
       "title": "Daily Checks",
@@ -567,7 +567,7 @@
   },
   "BlogPage": {
     "title": "Blog",
-    "subtitle": "Notes on engineering, AI, and building things.",
+    "subtitle": "Notes and stories from daily life.",
     "writePost": "Write / Manage",
     "allTags": "All",
     "empty": "No published posts yet.",
