@@ -772,7 +772,7 @@
       "headingLabel": "Tax & Social Insurance Rules (Tokyo)",
       "intro": "FY2025/2026 Tokyo Kyokai Kenpo rates, NTA income tax brackets, and statutory Furusato Nozei formula",
       "socialLabel": "Social Insurance (Employee Share)",
-      "socialBody": "Health Insurance 4.955% (capped at ¥1,390,000/mo), Nursing Care 0.795% for ages 40–64, Employees' Pension 9.15% (capped at ¥650,000/mo), and Employment Insurance 0.55%. All social insurance premiums are 100% tax-deductible.",
+      "socialBody": "Health Insurance 4.955% default (Tokyo Kyokai Kenpo, capped at ¥1,390,000/mo; customizable for private health unions), Nursing Care 0.795% for ages 40–64, Employees' Pension 9.15% (capped at ¥650,000/mo), and Employment Insurance 0.50% (FY2026). All social insurance premiums are 100% tax-deductible.",
       "furusatoLabel": "Furusato Nozei Cap Formula",
       "furusatoBody": "The special resident tax credit is capped at 20% of your Resident Tax Income Levy. The statutory maximum donation with ¥2,000 out-of-pocket cost is (Resident Tax Income Levy × 20%) / (90% − Marginal Income Tax Rate × 1.021) + ¥2,000.",
       "bracketsLabel": "National Income Tax Brackets (NTA)",
@@ -817,6 +817,10 @@
       "dependentsLabel": "Dependents age 16+ (扶養親族)",
       "idecoLabel": "Annual iDeCo Contribution (JPY)",
       "idecoHint": "Typical employee cap is ¥276,000/yr (¥23,000/mo). 100% deductible.",
+      "healthRateLabel": "Health Insurance Rate (Employee Share %)",
+      "healthPresetTokyo": "Tokyo Kyokai (4.955%)",
+      "healthPresetIts": "ITS Kenpo (4.25%)",
+      "healthRateHint": "Default is Tokyo Kyokai Kenpo (4.955%). Enter a custom % if your company uses a private health union (e.g. 4.75%).",
       "calculate": "Calculate"
     },
     "results": {

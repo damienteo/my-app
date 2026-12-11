@@ -9,6 +9,8 @@ export interface JapanTaxInput {
   dependentsCount: number
   /** Annual iDeCo contribution in JPY (100% deductible). */
   annualIdeco: number
+  /** Optional custom employee health insurance rate as a decimal (e.g. 0.0475 for 4.75%). Defaults to Tokyo Kyokai Kenpo (0.04955). */
+  healthRateEmployee?: number
 }
 
 export interface JapanTaxResult {
@@ -61,7 +63,7 @@ export const JAPAN_TAX_CONSTANTS = {
   healthRateEmployee: 0.04955, // 9.91% / 2 (Tokyo)
   nursingCareRateEmployee: 0.00795, // 1.59% / 2 (age 40-64)
   pensionRateEmployee: 0.0915, // 18.3% / 2
-  employmentRateEmployee: 0.0055, // 0.55% (general business)
+  employmentRateEmployee: 0.005, // 0.50% (FY2026 general business)
   healthAnnualRemunerationCap: 1_390_000 * 12, // ¥16,680,000
   pensionAnnualRemunerationCap: 650_000 * 12, // ¥7,800,000
   reconstructionSurtaxRate: 0.021,
@@ -180,7 +182,13 @@ export function calculateJapanTax(rawInput: JapanTaxInput): JapanTaxResult {
     JAPAN_TAX_CONSTANTS.pensionAnnualRemunerationCap
   )
 
-  const health = Math.round(healthBase * JAPAN_TAX_CONSTANTS.healthRateEmployee)
+  const effectiveHealthRate =
+    typeof rawInput.healthRateEmployee === 'number' &&
+    Number.isFinite(rawInput.healthRateEmployee)
+      ? Math.max(0, Math.min(0.15, rawInput.healthRateEmployee))
+      : JAPAN_TAX_CONSTANTS.healthRateEmployee
+
+  const health = Math.round(healthBase * effectiveHealthRate)
   const nursingCare = rawInput.isAge40OrOlder
     ? Math.round(healthBase * JAPAN_TAX_CONSTANTS.nursingCareRateEmployee)
     : 0

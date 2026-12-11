@@ -22,6 +22,12 @@ interface UserInputProps {
 }
 
 const STORAGE_KEY = 'japan-tax-inputs-v1'
+const DEFAULT_HEALTH_RATE_PCT = '4.955'
+
+const HEALTH_RATE_PRESETS = [
+  { key: 'healthPresetTokyo', value: '4.955' },
+  { key: 'healthPresetIts', value: '4.25' },
+] as const
 
 const fieldLabel = 'mb-1 block text-sm font-medium text-gray-300'
 const instructionClass = 'mb-4 text-left text-sm leading-relaxed text-gray-300'
@@ -60,6 +66,9 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
   const [hasSpouseDeduction, setHasSpouseDeduction] = useState<boolean>(false)
   const [dependentsCount, setDependentsCount] = useState<number>(0)
   const [idecoStr, setIdecoStr] = useState<string>('0')
+  const [healthRatePctStr, setHealthRatePctStr] = useState<string>(
+    DEFAULT_HEALTH_RATE_PCT
+  )
   const [error, setError] = useState<string | null>(null)
   const hasLoadedStorage = useRef(false)
 
@@ -76,6 +85,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
             hasSpouseDeduction?: boolean
             dependentsCount?: number
             idecoStr?: string
+            healthRatePctStr?: string
           }
           if (typeof parsed.salaryStr === 'string') {
             setSalaryStr(parsed.salaryStr)
@@ -96,6 +106,9 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
           }
           if (typeof parsed.idecoStr === 'string') {
             setIdecoStr(parsed.idecoStr)
+          }
+          if (typeof parsed.healthRatePctStr === 'string') {
+            setHealthRatePctStr(parsed.healthRatePctStr)
           }
         }
       } catch {
@@ -120,12 +133,20 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
           hasSpouseDeduction,
           dependentsCount,
           idecoStr,
+          healthRatePctStr,
         })
       )
     } catch {
       // Ignore storage quota errors
     }
-  }, [salaryStr, isAge40OrOlder, hasSpouseDeduction, dependentsCount, idecoStr])
+  }, [
+    salaryStr,
+    isAge40OrOlder,
+    hasSpouseDeduction,
+    dependentsCount,
+    idecoStr,
+    healthRatePctStr,
+  ])
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -135,6 +156,12 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
       return
     }
 
+    const parsedHealthPct = Number.parseFloat(healthRatePctStr)
+    const healthRateEmployee =
+      Number.isFinite(parsedHealthPct) && parsedHealthPct >= 0
+        ? parsedHealthPct / 100
+        : undefined
+
     setError(null)
     const input: JapanTaxInput = {
       annualGrossSalary,
@@ -142,6 +169,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
       hasSpouseDeduction,
       dependentsCount,
       annualIdeco: parseYenInput(idecoStr),
+      healthRateEmployee,
     }
 
     setResult(calculateJapanTax(input))
@@ -288,6 +316,50 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
               />
             </div>
             <p className="mt-1 text-xs text-muted">{t('idecoHint')}</p>
+          </div>
+
+          <div>
+            <label htmlFor="jp-health-rate" className={fieldLabel}>
+              {t('healthRateLabel')}
+            </label>
+            <div className="relative">
+              <input
+                id="jp-health-rate"
+                type="number"
+                inputMode="decimal"
+                step="0.005"
+                min="0"
+                max="15"
+                value={healthRatePctStr}
+                onChange={(e) => setHealthRatePctStr(e.target.value)}
+                placeholder={DEFAULT_HEALTH_RATE_PCT}
+                className={`${fieldClass} pr-8 font-mono tabular-nums`}
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-sm text-muted"
+              >
+                %
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {HEALTH_RATE_PRESETS.map((preset) => {
+                const active = healthRatePctStr === preset.value
+                return (
+                  <button
+                    key={preset.key}
+                    type="button"
+                    onClick={() => setHealthRatePctStr(preset.value)}
+                    className={`rounded-full px-3 py-1 font-mono text-xs font-medium transition ${
+                      active ? periodPillOn : periodPillOff
+                    } ${focusRing}`}
+                  >
+                    {t(preset.key)}
+                  </button>
+                )
+              })}
+            </div>
+            <p className="mt-1.5 text-xs text-muted">{t('healthRateHint')}</p>
           </div>
         </div>
       </Section>
