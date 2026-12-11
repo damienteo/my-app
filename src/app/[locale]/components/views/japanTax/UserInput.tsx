@@ -62,6 +62,8 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
   const t = useTranslations('JapanTaxPage.userInput')
 
   const [salaryStr, setSalaryStr] = useState<string>('8,000,000')
+  const [bonusStr, setBonusStr] = useState<string>('0')
+  const [isFirstYearInJapan, setIsFirstYearInJapan] = useState<boolean>(false)
   const [isAge40OrOlder, setIsAge40OrOlder] = useState<boolean>(false)
   const [hasSpouseDeduction, setHasSpouseDeduction] = useState<boolean>(false)
   const [dependentsCount, setDependentsCount] = useState<number>(0)
@@ -81,6 +83,8 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
         if (raw) {
           const parsed = JSON.parse(raw) as {
             salaryStr?: string
+            bonusStr?: string
+            isFirstYearInJapan?: boolean
             isAge40OrOlder?: boolean
             hasSpouseDeduction?: boolean
             dependentsCount?: number
@@ -89,6 +93,12 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
           }
           if (typeof parsed.salaryStr === 'string') {
             setSalaryStr(parsed.salaryStr)
+          }
+          if (typeof parsed.bonusStr === 'string') {
+            setBonusStr(parsed.bonusStr)
+          }
+          if (typeof parsed.isFirstYearInJapan === 'boolean') {
+            setIsFirstYearInJapan(parsed.isFirstYearInJapan)
           }
           if (typeof parsed.isAge40OrOlder === 'boolean') {
             setIsAge40OrOlder(parsed.isAge40OrOlder)
@@ -129,6 +139,8 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
         STORAGE_KEY,
         JSON.stringify({
           salaryStr,
+          bonusStr,
+          isFirstYearInJapan,
           isAge40OrOlder,
           hasSpouseDeduction,
           dependentsCount,
@@ -141,6 +153,8 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
     }
   }, [
     salaryStr,
+    bonusStr,
+    isFirstYearInJapan,
     isAge40OrOlder,
     hasSpouseDeduction,
     dependentsCount,
@@ -165,6 +179,8 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
     setError(null)
     const input: JapanTaxInput = {
       annualGrossSalary,
+      annualBonus: parseYenInput(bonusStr),
+      isFirstYearInJapan,
       isAge40OrOlder,
       hasSpouseDeduction,
       dependentsCount,
@@ -235,6 +251,32 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
             )
           })}
         </div>
+
+        <div className="mt-4">
+          <label htmlFor="jp-annual-bonus" className={fieldLabel}>
+            {t('annualBonusLabel')}
+          </label>
+          <div className="relative">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-muted"
+            >
+              ¥
+            </span>
+            <input
+              id="jp-annual-bonus"
+              type="text"
+              inputMode="numeric"
+              value={bonusStr}
+              onChange={(e) =>
+                setBonusStr(formatInputWithCommas(e.target.value))
+              }
+              placeholder="0"
+              className={yenInputClass}
+            />
+          </div>
+          <p className="mt-1 text-xs text-muted">{t('annualBonusHint')}</p>
+        </div>
       </Section>
 
       <div className="my-6 border-t border-raised" />
@@ -246,6 +288,15 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
         <p className={instructionClass}>{t('deductionsHelp')}</p>
 
         <div className="space-y-4">
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-gray-200 sm:min-h-0">
+            <input
+              type="checkbox"
+              checked={isFirstYearInJapan}
+              onChange={(e) => setIsFirstYearInJapan(e.target.checked)}
+              className="h-4 w-4 rounded border-gray-600 bg-gray-800 accent-accent"
+            />
+            <span>{t('firstYearLabel')}</span>
+          </label>
           <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-gray-200 sm:min-h-0">
             <input
               type="checkbox"

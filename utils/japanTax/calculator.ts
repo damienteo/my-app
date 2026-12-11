@@ -11,10 +11,17 @@ export interface JapanTaxInput {
   annualIdeco: number
   /** Optional custom employee health insurance rate as a decimal (e.g. 0.0475 for 4.75%). Defaults to Tokyo Kyokai Kenpo (0.04955). */
   healthRateEmployee?: number
+  /** Optional annual bonus in JPY (included within annualGrossSalary). Splits monthly base vs. bonus take-home. */
+  annualBonus?: number
+  /** First calendar year in Japan: ¥0 resident tax billed this year (projected resident tax still used for Furusato Nozei cap). */
+  isFirstYearInJapan?: boolean
 }
 
 export interface JapanTaxResult {
   annualGrossSalary: number
+  annualBaseSalary: number
+  annualBonus: number
+  isFirstYearInJapan: boolean
   employmentIncomeDeduction: number
   employmentIncome: number
   socialInsurance: {
@@ -44,9 +51,11 @@ export interface JapanTaxResult {
   residentTaxIncomeLevy: number
   residentTaxPerCapita: number
   residentTaxTotal: number
+  projectedNextYearResidentTax: number
   totalDeductions: number
   annualTakeHome: number
   monthlyTakeHome: number
+  annualBonusTakeHome: number
   effectiveDeductionRate: number
   furusatoNozei: {
     maxCap: number
@@ -66,6 +75,8 @@ export const JAPAN_TAX_CONSTANTS = {
   employmentRateEmployee: 0.005, // 0.50% (FY2026 general business)
   healthAnnualRemunerationCap: 1_390_000 * 12, // ¥16,680,000
   pensionAnnualRemunerationCap: 650_000 * 12, // ¥7,800,000
+  healthAnnualBonusCap: 5_730_000, // Statutory annual standard bonus cap
+  pensionAnnualBonusCap: 1_500_000 * 2, // ¥1.5M/bonus × 2 typical payouts/yr
   reconstructionSurtaxRate: 0.021,
   residentTaxIncomeRate: 0.1,
   residentTaxPerCapita: 5_000, // ¥4,000 local + ¥1,000 forest environment tax
@@ -165,6 +176,21 @@ export function calculateJapanTax(rawInput: JapanTaxInput): JapanTaxResult {
     )
   )
 
+  const annualBonus = Math.max(
+    0,
+    Math.min(
+      annualGrossSalary,
+      Math.round(
+        typeof rawInput.annualBonus === 'number' &&
+          Number.isFinite(rawInput.annualBonus)
+          ? rawInput.annualBonus
+          : 0
+      )
+    )
+  )
+  const annualBaseSalary = Math.max(0, annualGrossSalary - annualBonus)
+  const isFirstYearInJapan = Boolean(rawInput.isFirstYearInJapan)
+
   const employmentIncomeDeduction =
     calculateEmploymentIncomeDeduction(annualGrossSalary)
   const employmentIncome = Math.max(
@@ -172,33 +198,68 @@ export function calculateJapanTax(rawInput: JapanTaxInput): JapanTaxResult {
     annualGrossSalary - employmentIncomeDeduction
   )
 
-  // Social Insurance (Employee Share)
-  const healthBase = Math.min(
-    annualGrossSalary,
-    JAPAN_TAX_CONSTANTS.healthAnnualRemunerationCap
-  )
-  const pensionBase = Math.min(
-    annualGrossSalary,
-    JAPAN_TAX_CONSTANTS.pensionAnnualRemunerationCap
-  )
-
+  // Social Insurance (Employee Share) — Base Salary + Bonus with statutory caps
   const effectiveHealthRate =
     typeof rawInput.healthRateEmployee === 'number' &&
     Number.isFinite(rawInput.healthRateEmployee)
       ? Math.max(0, Math.min(0.15, rawInput.healthRateEmployee))
       : JAPAN_TAX_CONSTANTS.healthRateEmployee
 
-  const health = Math.round(healthBase * effectiveHealthRate)
-  const nursingCare = rawInput.isAge40OrOlder
-    ? Math.round(healthBase * JAPAN_TAX_CONSTANTS.nursingCareRateEmployee)
+  const baseHealthRemuneration = Math.min(
+    annualBaseSalary,
+    JAPAN_TAX_CONSTANTS.healthAnnualRemunerationCap
+  )
+  const bonusHealthRemuneration = Math.min(
+    annualBonus,
+    JAPAN_TAX_CONSTANTS.healthAnnualBonusCap
+  )
+  const basePensionRemuneration = Math.min(
+    annualBaseSalary,
+    JAPAN_TAX_CONSTANTS.pensionAnnualRemunerationCap
+  )
+  const bonusPensionRemuneration = Math.min(
+    annualBonus,
+    JAPAN_TAX_CONSTANTS.pensionAnnualBonusCap
+  )
+
+  const baseHealth = Math.round(baseHealthRemuneration * effectiveHealthRate)
+  const bonusHealth = Math.round(bonusHealthRemuneration * effectiveHealthRate)
+  const health = baseHealth + bonusHealth
+
+  const baseNursingCare = rawInput.isAge40OrOlder
+    ? Math.round(
+        baseHealthRemuneration * JAPAN_TAX_CONSTANTS.nursingCareRateEmployee
+      )
     : 0
-  const pension = Math.round(
-    pensionBase * JAPAN_TAX_CONSTANTS.pensionRateEmployee
+  const bonusNursingCare = rawInput.isAge40OrOlder
+    ? Math.round(
+        bonusHealthRemuneration * JAPAN_TAX_CONSTANTS.nursingCareRateEmployee
+      )
+    : 0
+  const nursingCare = baseNursingCare + bonusNursingCare
+
+  const basePension = Math.round(
+    basePensionRemuneration * JAPAN_TAX_CONSTANTS.pensionRateEmployee
   )
-  const employment = Math.round(
-    annualGrossSalary * JAPAN_TAX_CONSTANTS.employmentRateEmployee
+  const bonusPension = Math.round(
+    bonusPensionRemuneration * JAPAN_TAX_CONSTANTS.pensionRateEmployee
   )
-  const socialInsuranceTotal = health + nursingCare + pension + employment
+  const pension = basePension + bonusPension
+
+  const baseEmployment = Math.round(
+    annualBaseSalary * JAPAN_TAX_CONSTANTS.employmentRateEmployee
+  )
+  const bonusEmployment = Math.round(
+    annualBonus * JAPAN_TAX_CONSTANTS.employmentRateEmployee
+  )
+  const employment = baseEmployment + bonusEmployment
+
+  const baseSocialInsuranceTotal =
+    baseHealth + baseNursingCare + basePension + baseEmployment
+  const bonusSocialInsuranceTotal =
+    bonusHealth + bonusNursingCare + bonusPension + bonusEmployment
+  const socialInsuranceTotal =
+    baseSocialInsuranceTotal + bonusSocialInsuranceTotal
 
   // Personal & Optional Deductions
   const basic = getBasicDeductions(employmentIncome)
@@ -259,12 +320,28 @@ export function calculateJapanTax(rawInput: JapanTaxInput): JapanTaxResult {
       : 0
   const residentTaxPerCapita =
     taxableIncomeResident > 0 ? JAPAN_TAX_CONSTANTS.residentTaxPerCapita : 0
-  const residentTaxTotal = residentTaxIncomeLevy + residentTaxPerCapita
+  const projectedNextYearResidentTax =
+    residentTaxIncomeLevy + residentTaxPerCapita
+  const residentTaxTotal = isFirstYearInJapan ? 0 : projectedNextYearResidentTax
 
   const totalDeductions =
     socialInsuranceTotal + incomeTaxTotal + residentTaxTotal
   const annualTakeHome = Math.max(0, annualGrossSalary - totalDeductions)
-  const monthlyTakeHome = Math.round(annualTakeHome / 12)
+
+  // Split monthly base paycheck vs. annual bonus take-home when bonus > 0
+  let monthlyTakeHome = Math.round(annualTakeHome / 12)
+  let annualBonusTakeHome = 0
+  if (annualBonus > 0 && annualGrossSalary > 0) {
+    const bonusShare = annualBonus / annualGrossSalary
+    const bonusIncomeTaxShare = Math.round(incomeTaxTotal * bonusShare)
+    annualBonusTakeHome = Math.max(
+      0,
+      annualBonus - bonusSocialInsuranceTotal - bonusIncomeTaxShare
+    )
+    const annualBaseTakeHome = Math.max(0, annualTakeHome - annualBonusTakeHome)
+    monthlyTakeHome = Math.round(annualBaseTakeHome / 12)
+  }
+
   const effectiveDeductionRate =
     annualGrossSalary > 0 ? (totalDeductions / annualGrossSalary) * 100 : 0
 
@@ -295,6 +372,9 @@ export function calculateJapanTax(rawInput: JapanTaxInput): JapanTaxResult {
 
   return {
     annualGrossSalary,
+    annualBaseSalary,
+    annualBonus,
+    isFirstYearInJapan,
     employmentIncomeDeduction,
     employmentIncome,
     socialInsurance: {
@@ -324,9 +404,11 @@ export function calculateJapanTax(rawInput: JapanTaxInput): JapanTaxResult {
     residentTaxIncomeLevy,
     residentTaxPerCapita,
     residentTaxTotal,
+    projectedNextYearResidentTax,
     totalDeductions,
     annualTakeHome,
     monthlyTakeHome,
+    annualBonusTakeHome,
     effectiveDeductionRate,
     furusatoNozei: {
       maxCap: furusatoMaxCap,
