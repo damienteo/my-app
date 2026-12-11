@@ -123,6 +123,54 @@ describe('calculateJapanTax', () => {
     expect(customUnion.annualTakeHome).toBeGreaterThan(kyokai.annualTakeHome)
   })
 
+  it('zeroes resident tax this year when isFirstYearInJapan is true while keeping Furusato Nozei cap', () => {
+    const standard = calculateJapanTax({
+      annualGrossSalary: 7_020_000,
+      isAge40OrOlder: false,
+      hasSpouseDeduction: false,
+      dependentsCount: 0,
+      annualIdeco: 0,
+      healthRateEmployee: 0.0475,
+    })
+    const firstYear = calculateJapanTax({
+      annualGrossSalary: 7_020_000,
+      isAge40OrOlder: false,
+      hasSpouseDeduction: false,
+      dependentsCount: 0,
+      annualIdeco: 0,
+      healthRateEmployee: 0.0475,
+      isFirstYearInJapan: true,
+    })
+
+    expect(firstYear.residentTaxTotal).toBe(0)
+    expect(firstYear.projectedNextYearResidentTax).toBe(
+      standard.residentTaxTotal
+    )
+    expect(firstYear.annualTakeHome).toBe(
+      standard.annualTakeHome + standard.residentTaxTotal
+    )
+    expect(firstYear.furusatoNozei.maxCap).toBe(standard.furusatoNozei.maxCap)
+  })
+
+  it('splits monthly base paycheck and annual bonus take-home when annualBonus is set', () => {
+    const result = calculateJapanTax({
+      annualGrossSalary: 9_000_000,
+      annualBonus: 1_800_000,
+      isAge40OrOlder: false,
+      hasSpouseDeduction: false,
+      dependentsCount: 0,
+      annualIdeco: 0,
+    })
+
+    expect(result.annualBaseSalary).toBe(7_200_000)
+    expect(result.annualBonus).toBe(1_800_000)
+    expect(result.annualBonusTakeHome).toBeGreaterThan(1_000_000)
+    expect(result.annualBonusTakeHome).toBeLessThan(1_800_000)
+    expect(
+      result.monthlyTakeHome * 12 + result.annualBonusTakeHome
+    ).toBeCloseTo(result.annualTakeHome, -2)
+  })
+
   it('handles zero salary cleanly without negative taxes or NaN', () => {
     const result = calculateJapanTax({
       annualGrossSalary: 0,

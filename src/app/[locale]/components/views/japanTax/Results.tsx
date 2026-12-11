@@ -82,7 +82,11 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
           </div>
 
           <div className="rounded-xl bg-canvas/70 p-4 ring-1 ring-raised">
-            <p className={labelClass}>{t('monthlyTakeHome')}</p>
+            <p className={labelClass}>
+              {result.annualBonus > 0
+                ? t('monthlyBaseTakeHome')
+                : t('monthlyTakeHome')}
+            </p>
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-ink sm:text-3xl">
               {formatJpy(result.monthlyTakeHome)}
             </p>
@@ -93,6 +97,26 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
             </p>
           </div>
         </div>
+
+        {result.annualBonus > 0 && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-canvas/70 px-4 py-3 ring-1 ring-raised">
+            <span className={labelClass}>{t('annualBonusTakeHome')}</span>
+            <span className="font-mono text-sm font-semibold tabular-nums text-ink">
+              {formatJpy(result.annualBonusTakeHome)}{' '}
+              <span className="font-normal text-muted">
+                ({t('ofBonusGross', { gross: formatJpy(result.annualBonus) })})
+              </span>
+            </span>
+          </div>
+        )}
+
+        {result.isFirstYearInJapan && (
+          <p className="mt-3 rounded-lg bg-accent/10 px-3 py-2 text-xs text-accent-text ring-1 ring-accent/25">
+            {t('firstYearBanner', {
+              nextYear: formatJpy(result.projectedNextYearResidentTax),
+            })}
+          </p>
+        )}
 
         {/* Visual Horizontal Stacked Bar */}
         <div className="mt-5">
