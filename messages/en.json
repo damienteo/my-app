@@ -5,11 +5,11 @@
     "defaultTitle": "Damien Teo",
     "home": {
       "title": "Damien Teo",
-      "description": "Damien Teo is a peasant who enjoys working with intelligent machines. Previously, he was a police officer. Now, he works in the tech industry."
+      "description": "A personal corner of the web where I experiment, build small tools, and document parts of my life."
     },
     "about": {
       "title": "About",
-      "description": "Damien Teo is a peasant who enjoys working with intelligent machines. Previously, he was a police officer. Now, he works in the tech industry."
+      "description": "A personal corner of the web where I experiment, build small tools, and document parts of my life."
     },
     "portfolio": {
       "title": "Portfolio",
@@ -58,7 +58,7 @@
   },
   "AboutPage": {
     "name": "Damien Teo",
-    "tagline": "A peasant who enjoys working with intelligent machines. Previously a police officer, now in tech.",
+    "tagline": "A personal corner of the web where I experiment, build small tools, and document parts of my life.",
     "github": "GitHub",
     "exploreTitle": "On this site",
     "view": "View",
