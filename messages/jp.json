@@ -791,7 +791,19 @@
       },
       "notModelledLabel": "対象外の項目",
       "notModelledMortgage": "住宅ローン控除、医療費控除、生命保険料・地震保険料控除。",
-      "notModelledPrefecture": "東京都以外の健康保険料率および企業独自の組合健保料率。"
+      "notModelledPrefecture": "東京都以外の健康保険料率および企業独自の組合健保料率。",
+      "sources": {
+        "socialTitle": "社会保険料の公式出典",
+        "kyokaiKenpo": "協会けんぽ — 都道府県ごとの保険料額表",
+        "nenkin": "日本年金機構 — 厚生年金保険料額表",
+        "mhlwEmployment": "厚生労働省 — 雇用保険料率について",
+        "furusatoTitle": "ふるさと納税の公式出典",
+        "furusatoInfo": "控除の仕組みおよび上限額の計算式は以下を参照しています：",
+        "micPortal": "総務省 — ふるさと納税ポータルサイト（控除の仕組み）",
+        "ntaTitle": "国税庁の公式出典",
+        "ntaBrackets": "国税庁 タックスアンサー No.2260 — 所得税の税率",
+        "ntaEmploymentDeduction": "国税庁 タックスアンサー No.1410 — 給与所得控除"
+      }
     },
     "userInput": {
       "incomeSection": "年収",

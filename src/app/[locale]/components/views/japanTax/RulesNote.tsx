@@ -1,6 +1,7 @@
 import React from 'react'
 import { useTranslations } from 'next-intl'
 
+import { ExternalLink, InfoPopup } from '../../common'
 import { surfaceCard } from '../../common/classes'
 
 const labelClass = 'text-[11px] font-medium uppercase tracking-wider text-muted'
@@ -36,11 +37,47 @@ const RulesNote: React.FunctionComponent = () => {
       <div className="border-t border-raised px-4 pb-5 pt-4 sm:px-5">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div>
-            <h2 className={labelClass}>{t('socialLabel')}</h2>
+            <div className="flex items-center gap-1">
+              <h2 className={labelClass}>{t('socialLabel')}</h2>
+              <InfoPopup title={t('sources.socialTitle')}>
+                <ul className="m-0 list-disc space-y-2 pl-5 text-sm text-gray-300">
+                  <li>
+                    <ExternalLink
+                      url="https://www.kyoukaikenpo.or.jp/g7/cat330/sb3150/"
+                      label={t('sources.kyokaiKenpo')}
+                    />
+                  </li>
+                  <li>
+                    <ExternalLink
+                      url="https://www.nenkin.go.jp/service/kounen/hokenryo/ryogaku/ryogakuhyo/index.html"
+                      label={t('sources.nenkin')}
+                    />
+                  </li>
+                  <li>
+                    <ExternalLink
+                      url="https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000108634.html"
+                      label={t('sources.mhlwEmployment')}
+                    />
+                  </li>
+                </ul>
+              </InfoPopup>
+            </div>
             <p className="mt-1.5 text-sm leading-relaxed">{t('socialBody')}</p>
           </div>
           <div>
-            <h2 className={labelClass}>{t('furusatoLabel')}</h2>
+            <div className="flex items-center gap-1">
+              <h2 className={labelClass}>{t('furusatoLabel')}</h2>
+              <InfoPopup title={t('sources.furusatoTitle')}>
+                <p className="m-0 text-sm text-gray-300">
+                  {t('sources.furusatoInfo')}{' '}
+                  <ExternalLink
+                    url="https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/furusato/mechanism/deduction.html"
+                    label={t('sources.micPortal')}
+                  />
+                  .
+                </p>
+              </InfoPopup>
+            </div>
             <p className="mt-1.5 text-sm leading-relaxed">
               {t('furusatoBody')}
             </p>
@@ -48,7 +85,25 @@ const RulesNote: React.FunctionComponent = () => {
         </div>
 
         <div className="mt-5">
-          <h2 className={labelClass}>{t('bracketsLabel')}</h2>
+          <div className="flex items-center gap-1">
+            <h2 className={labelClass}>{t('bracketsLabel')}</h2>
+            <InfoPopup title={t('sources.ntaTitle')}>
+              <ul className="m-0 list-disc space-y-2 pl-5 text-sm text-gray-300">
+                <li>
+                  <ExternalLink
+                    url="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2260.htm"
+                    label={t('sources.ntaBrackets')}
+                  />
+                </li>
+                <li>
+                  <ExternalLink
+                    url="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1410.htm"
+                    label={t('sources.ntaEmploymentDeduction')}
+                  />
+                </li>
+              </ul>
+            </InfoPopup>
+          </div>
           <p className="mt-1.5 text-sm leading-relaxed">{t('bracketsLead')}</p>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[18rem] border-collapse text-left text-sm">
