@@ -630,7 +630,31 @@
     "subtitle": "On-device Silero VAD + Gemini transcription (Japanese, Mandarin & English).",
     "login": {
       "title": "Sign In",
-      "subtitle": "Sign in with your Supabase account to access Japanese Live Practice."
+      "subtitle": "Sign in with your Supabase account to access Japanese Live Practice.",
+      "preview": {
+        "badge": "Private tool · MFA protected",
+        "title": "Japanese & Mandarin Live Transcriber",
+        "description": "A personal language-practice tool that listens to live conversations, browser tabs, or uploaded audio recordings and turns them into readable bilingual study cards in real time.",
+        "imageAlt": "Preview of the Live Transcriber showing Japanese, romaji, and English study cards with audio replay and export controls",
+        "features": {
+          "capture": {
+            "title": "Live Mic, Tab & Audio Upload",
+            "body": "Uses on-device Silero VAD WASM to detect speech segments cleanly from your microphone, desktop call tab, or voice memos."
+          },
+          "cards": {
+            "title": "Script, Reading & Translation",
+            "body": "Transcribes Japanese and Mandarin with Gemini into structured cards showing original script, romaji/pinyin, and English."
+          },
+          "study": {
+            "title": "Replay & Anki Vocab Export",
+            "body": "Replay individual utterances locally via IndexedDB, extract JLPT vocabulary & grammar notes, and export Anki-ready CSVs."
+          },
+          "sync": {
+            "title": "Session History & Google Docs",
+            "body": "Save searchable practice sessions to Supabase or append formatted study notes directly to Google Docs."
+          }
+        }
+      }
     },
     "status": {
       "idle": "Ready",
