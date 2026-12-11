@@ -5,13 +5,14 @@ export const revalidate = 86400
 
 const LLMS_TXT = `# Damien Teo
 
-> Software engineer based in Tokyo, Japan. Building web applications, AI-assisted language tools, and financial calculators.
+> A personal corner of the web where I experiment, build small tools, and document parts of my life.
 
 ## Key Pages
 - [Home (EN)](${SITE_URL}/en): Introduction and overview.
 - [Home (JP)](${SITE_URL}/jp): 日本語トップページ。
 - [Portfolio](${SITE_URL}/en/portfolio): Selected software & Web3 engineering projects (Live Transcriber, Mashiko Pottery, Payments Agreement, Thunderdome, Budget Planner, Fireman).
 - [CPF Forecast](${SITE_URL}/en/cpf-forecast): Singapore CPF account compounding calculator (OA/SA/MA/RA through age 65, stacked balance chart, and CPF LIFE monthly payout estimator).
+- [Japan Tax & Furusato Nozei](${SITE_URL}/en/japan-tax): Japan take-home pay calculator (Tokyo Kyokai Kenpo or custom health union rate, NTA income tax brackets, resident tax, base vs. bonus split, first-year toggle, and statutory Furusato Nozei deduction cap).
 - [Daily Checks](${SITE_URL}/en/daily-checks): Personal Tokyo morning briefing (Shinjuku weather + 12h rain alert, SGD/USD/JPY forex targets, S&P 500, Gold, Bitcoin).
 - [Blog](${SITE_URL}/en/blog): Notes and stories from daily life.
 - [RSS Feed](${SITE_URL}/rss.xml): RSS 2.0 feed of published blog posts.

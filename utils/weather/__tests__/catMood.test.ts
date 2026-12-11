@@ -103,6 +103,29 @@ describe('formatCatWeatherTooltip', () => {
     ).toBe('Shinjuku · 11°C · clear sky')
   })
 
+  it('formats Japanese Shinjuku tooltip and fallback cleanly', () => {
+    expect(
+      formatCatWeatherTooltip(
+        {
+          mood: 'cold',
+          temp: 10.6,
+          description: 'broken clouds',
+        },
+        'jp'
+      )
+    ).toBe('新宿 · 11°C · 寒い')
+    expect(
+      formatCatWeatherTooltip(
+        {
+          mood: 'default',
+          temp: null,
+          description: null,
+        },
+        'jp'
+      )
+    ).toBe('猫のマスコット')
+  })
+
   it('falls back cleanly when weather data is unavailable', () => {
     expect(
       formatCatWeatherTooltip({

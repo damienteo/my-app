@@ -66,9 +66,32 @@ export function resolveCatWeatherMood(
   return 'default'
 }
 
-export function formatCatWeatherTooltip(state: CatWeatherState): string {
+const JP_MOOD_LABELS: Record<CatWeatherMood, string> = {
+  snow: '雪',
+  rain: '雨',
+  cold: '寒い',
+  sunny: '晴れ',
+  night: '晴れ（夜）',
+  default: 'くもり',
+}
+
+export function formatCatWeatherTooltip(
+  state: CatWeatherState,
+  locale = 'en'
+): string {
+  const isJp = locale === 'jp' || locale === 'ja'
+
   if (state.temp === null && !state.description) {
-    return 'Cartoon cat mascot'
+    return isJp ? '猫のマスコット' : 'Cartoon cat mascot'
+  }
+
+  if (isJp) {
+    const parts = ['新宿']
+    if (state.temp !== null) {
+      parts.push(`${Math.round(state.temp)}°C`)
+    }
+    parts.push(JP_MOOD_LABELS[state.mood])
+    return parts.join(' · ')
   }
 
   const parts = ['Shinjuku']

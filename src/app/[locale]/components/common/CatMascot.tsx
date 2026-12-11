@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocale } from 'next-intl'
 import {
   fetchSharedShinjukuWeather,
   formatCatWeatherTooltip,
@@ -474,6 +475,7 @@ export default function CatMascot({
   className?: string
   moodOverride?: CatWeatherMood
 }) {
+  const locale = useLocale()
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const rafRef = useRef<number | null>(null)
   const eyeOffsetRef = useRef<EyeOffset>({ x: 0, y: 0 })
@@ -653,7 +655,7 @@ export default function CatMascot({
   const sizeClasses =
     size === 'sm' ? 'h-9 w-[3.25rem]' : 'h-36 w-48 sm:h-44 sm:w-60'
 
-  const tooltip = formatCatWeatherTooltip(weatherState)
+  const tooltip = formatCatWeatherTooltip(weatherState, locale)
 
   return (
     <button
