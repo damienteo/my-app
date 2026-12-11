@@ -10,6 +10,7 @@ export const PAGE_PATHS = {
   blog: '/blog',
   dailyChecks: '/daily-checks',
   cpfForecast: '/cpf-forecast',
+  japanTax: '/japan-tax',
   animals: '/animals',
 } as const
 
@@ -23,6 +24,7 @@ const SITEMAP_PATHS = [
   PAGE_PATHS.blog,
   PAGE_PATHS.dailyChecks,
   PAGE_PATHS.cpfForecast,
+  PAGE_PATHS.japanTax,
   PAGE_PATHS.animals,
 ] as const
 

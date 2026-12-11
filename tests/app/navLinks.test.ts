@@ -9,12 +9,13 @@ import {
 } from '../../src/config/navLinks'
 
 describe('navLinks configuration', () => {
-  it('groups Blog, Daily Checks, Portfolio, and CPF Forecast in order under Personal', () => {
+  it('groups Blog, Daily Checks, Portfolio, CPF Forecast, and Japan Tax in order under Personal', () => {
     expect(personalNavLinks.map((item) => item.url)).toEqual([
       'blog',
       'daily-checks',
       'portfolio',
       'cpf-forecast',
+      'japan-tax',
     ])
 
     const personalEntry = navEntries.find(
@@ -25,7 +26,13 @@ describe('navLinks configuration', () => {
       personalEntry && isNavGroup(personalEntry)
         ? personalEntry.items.map((item) => item.url)
         : []
-    ).toEqual(['blog', 'daily-checks', 'portfolio', 'cpf-forecast'])
+    ).toEqual([
+      'blog',
+      'daily-checks',
+      'portfolio',
+      'cpf-forecast',
+      'japan-tax',
+    ])
   })
 
   it('orders desktop top-level entries cleanly without duplicates', () => {

@@ -1,0 +1,307 @@
+'use client'
+
+import React, { useEffect, useRef, useState } from 'react'
+import { useTranslations } from 'next-intl'
+import { Section } from '../../common'
+import {
+  blueButton,
+  focusRing,
+  periodPillOff,
+  periodPillOn,
+  surfaceCard,
+} from '../../common/classes'
+import {
+  calculateJapanTax,
+  type JapanTaxInput,
+  type JapanTaxResult,
+} from '@/utils/japanTax/calculator'
+
+interface UserInputProps {
+  setCalculating: (isCalculating: boolean) => void
+  setResult: (result: JapanTaxResult) => void
+}
+
+const STORAGE_KEY = 'japan-tax-inputs-v1'
+
+const fieldLabel = 'mb-1 block text-sm font-medium text-gray-300'
+const instructionClass = 'mb-4 text-left text-sm leading-relaxed text-gray-300'
+const fieldClass =
+  'block min-h-11 w-full rounded-md border border-gray-600 bg-gray-800 px-3 py-2 text-base text-gray-200 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:min-h-0 sm:text-sm'
+const yenInputClass = `${fieldClass} pl-8 font-mono tabular-nums`
+
+const SALARY_PRESETS = [
+  { label: '¥5M', value: 5_000_000 },
+  { label: '¥8M', value: 8_000_000 },
+  { label: '¥10M', value: 10_000_000 },
+  { label: '¥15M', value: 15_000_000 },
+] as const
+
+function parseYenInput(raw: string): number {
+  const cleaned = raw.replace(/[^0-9]/g, '')
+  if (!cleaned) return 0
+  const parsed = Number.parseInt(cleaned, 10)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+function formatInputWithCommas(raw: string): string {
+  const digits = raw.replace(/[^0-9]/g, '')
+  if (!digits) return ''
+  return Number.parseInt(digits, 10).toLocaleString('en-US')
+}
+
+const UserInput: React.FunctionComponent<UserInputProps> = ({
+  setCalculating,
+  setResult,
+}) => {
+  const t = useTranslations('JapanTaxPage.userInput')
+
+  const [salaryStr, setSalaryStr] = useState<string>('8,000,000')
+  const [isAge40OrOlder, setIsAge40OrOlder] = useState<boolean>(false)
+  const [hasSpouseDeduction, setHasSpouseDeduction] = useState<boolean>(false)
+  const [dependentsCount, setDependentsCount] = useState<number>(0)
+  const [idecoStr, setIdecoStr] = useState<string>('0')
+  const [error, setError] = useState<string | null>(null)
+  const hasLoadedStorage = useRef(false)
+
+  useEffect(() => {
+    let cancelled = false
+    void Promise.resolve().then(() => {
+      if (cancelled) return
+      try {
+        const raw = window.sessionStorage.getItem(STORAGE_KEY)
+        if (raw) {
+          const parsed = JSON.parse(raw) as {
+            salaryStr?: string
+            isAge40OrOlder?: boolean
+            hasSpouseDeduction?: boolean
+            dependentsCount?: number
+            idecoStr?: string
+          }
+          if (typeof parsed.salaryStr === 'string') {
+            setSalaryStr(parsed.salaryStr)
+          }
+          if (typeof parsed.isAge40OrOlder === 'boolean') {
+            setIsAge40OrOlder(parsed.isAge40OrOlder)
+          }
+          if (typeof parsed.hasSpouseDeduction === 'boolean') {
+            setHasSpouseDeduction(parsed.hasSpouseDeduction)
+          }
+          if (
+            typeof parsed.dependentsCount === 'number' &&
+            Number.isFinite(parsed.dependentsCount)
+          ) {
+            setDependentsCount(
+              Math.max(0, Math.min(6, Math.floor(parsed.dependentsCount)))
+            )
+          }
+          if (typeof parsed.idecoStr === 'string') {
+            setIdecoStr(parsed.idecoStr)
+          }
+        }
+      } catch {
+        // Ignore unavailable or malformed sessionStorage
+      } finally {
+        hasLoadedStorage.current = true
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!hasLoadedStorage.current) return
+    try {
+      window.sessionStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          salaryStr,
+          isAge40OrOlder,
+          hasSpouseDeduction,
+          dependentsCount,
+          idecoStr,
+        })
+      )
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [salaryStr, isAge40OrOlder, hasSpouseDeduction, dependentsCount, idecoStr])
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault()
+    const annualGrossSalary = parseYenInput(salaryStr)
+    if (annualGrossSalary <= 0) {
+      setError(t('salaryError'))
+      return
+    }
+
+    setError(null)
+    const input: JapanTaxInput = {
+      annualGrossSalary,
+      isAge40OrOlder,
+      hasSpouseDeduction,
+      dependentsCount,
+      annualIdeco: parseYenInput(idecoStr),
+    }
+
+    setResult(calculateJapanTax(input))
+    setCalculating(true)
+  }
+
+  const currentSalaryNum = parseYenInput(salaryStr)
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className={`text-left text-gray-300 ${surfaceCard} p-5 sm:p-6`}
+    >
+      <Section>
+        <h2 className="mb-1.5 text-base font-semibold text-ink">
+          {t('incomeSection')}
+        </h2>
+        <p className={instructionClass}>{t('incomeHelp')}</p>
+
+        <div className="mb-3">
+          <label htmlFor="jp-annual-salary" className={fieldLabel}>
+            {t('annualSalaryLabel')}
+          </label>
+          <div className="relative">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-muted"
+            >
+              ¥
+            </span>
+            <input
+              id="jp-annual-salary"
+              type="text"
+              inputMode="numeric"
+              value={salaryStr}
+              onChange={(e) =>
+                setSalaryStr(formatInputWithCommas(e.target.value))
+              }
+              placeholder="8,000,000"
+              className={yenInputClass}
+            />
+          </div>
+          {error ? <p className="mt-1.5 text-xs text-down">{error}</p> : null}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {SALARY_PRESETS.map((preset) => {
+            const active = currentSalaryNum === preset.value
+            return (
+              <button
+                key={preset.value}
+                type="button"
+                onClick={() => {
+                  setSalaryStr(preset.value.toLocaleString('en-US'))
+                  setError(null)
+                }}
+                className={`rounded-full px-3 py-1 font-mono text-xs font-medium transition ${
+                  active ? periodPillOn : periodPillOff
+                } ${focusRing}`}
+              >
+                {preset.label}
+              </button>
+            )
+          })}
+        </div>
+      </Section>
+
+      <div className="my-6 border-t border-raised" />
+
+      <Section>
+        <h2 className="mb-1.5 text-base font-semibold text-ink">
+          {t('deductionsSection')}
+        </h2>
+        <p className={instructionClass}>{t('deductionsHelp')}</p>
+
+        <div className="space-y-4">
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-gray-200 sm:min-h-0">
+            <input
+              type="checkbox"
+              checked={isAge40OrOlder}
+              onChange={(e) => setIsAge40OrOlder(e.target.checked)}
+              className="h-4 w-4 rounded border-gray-600 bg-gray-800 accent-accent"
+            />
+            <span>{t('age40Label')}</span>
+          </label>
+
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-gray-200 sm:min-h-0">
+            <input
+              type="checkbox"
+              checked={hasSpouseDeduction}
+              onChange={(e) => setHasSpouseDeduction(e.target.checked)}
+              className="h-4 w-4 rounded border-gray-600 bg-gray-800 accent-accent"
+            />
+            <span>{t('spouseLabel')}</span>
+          </label>
+
+          <div>
+            <label htmlFor="jp-dependents" className={fieldLabel}>
+              {t('dependentsLabel')}
+            </label>
+            <div className="relative">
+              <select
+                id="jp-dependents"
+                value={dependentsCount}
+                onChange={(e) => setDependentsCount(Number(e.target.value))}
+                className={`${fieldClass} appearance-none pr-9 font-mono tabular-nums`}
+              >
+                {[0, 1, 2, 3, 4, 5, 6].map((count) => (
+                  <option key={count} value={count}>
+                    {count}
+                  </option>
+                ))}
+              </select>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted"
+              >
+                ▾
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="jp-ideco" className={fieldLabel}>
+              {t('idecoLabel')}
+            </label>
+            <div className="relative">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-muted"
+              >
+                ¥
+              </span>
+              <input
+                id="jp-ideco"
+                type="text"
+                inputMode="numeric"
+                value={idecoStr}
+                onChange={(e) =>
+                  setIdecoStr(formatInputWithCommas(e.target.value))
+                }
+                placeholder="0"
+                className={yenInputClass}
+              />
+            </div>
+            <p className="mt-1 text-xs text-muted">{t('idecoHint')}</p>
+          </div>
+        </div>
+      </Section>
+
+      <div className="mt-6">
+        <button
+          type="submit"
+          className={`min-h-11 w-full rounded-full px-5 py-2.5 text-sm font-medium transition sm:min-h-0 ${blueButton} ${focusRing}`}
+        >
+          {t('calculate')}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+export default UserInput
