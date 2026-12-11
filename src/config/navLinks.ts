@@ -18,6 +18,7 @@ export const personalNavLinks: NavLinkItem[] = [
   { url: 'daily-checks', text: 'daily checks' },
   { url: 'portfolio', text: 'portfolio' },
   { url: 'cpf-forecast', text: 'cpf forecast' },
+  { url: 'japan-tax', text: 'japan tax' },
 ]
 
 export const primaryNavLinks: NavLinkItem[] = [

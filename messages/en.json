@@ -27,6 +27,10 @@
       "title": "CPF Forecast",
       "description": "CPF Forecast helps users to calculate CPF OA and SA years down the road, based on their projected contributions"
     },
+    "japanTax": {
+      "title": "Japan Tax & Furusato Nozei",
+      "description": "Estimate Japan take-home pay after social insurance, income tax, and resident tax, plus your annual Furusato Nozei deduction cap."
+    },
     "animals": {
       "title": "Animals",
       "description": "I saw them while I was travelling."
@@ -51,6 +55,7 @@
     "portfolio": "portfolio",
     "blog": "blog",
     "cpf forecast": "cpf forecast",
+    "japan tax": "japan tax",
     "daily checks": "daily checks",
     "animals": "animals",
     "transcribe": "transcribe",
@@ -751,6 +756,102 @@
       "historyLoadFailed": "Failed to load saved sessions.",
       "sessionSaveFailed": "Failed to save session.",
       "sessionDeleteFailed": "Failed to delete session."
+    }
+  },
+  "JapanTaxPage": {
+    "intro": {
+      "title": "Japan Tax & Furusato Nozei",
+      "disclaimer": {
+        "title": "Disclaimer",
+        "notTaxAdvice": "This calculator provides an educational estimate and is not official tax or financial advice.",
+        "assumptions": "Social insurance uses Tokyo Kyokai Kenpo (協会けんぽ) employee rates and statutory remuneration caps, with national income tax (including the 2.1% reconstruction surtax) and standard 10% resident tax + ¥5,000 flat levy.",
+        "furusatoNote": "Your actual Furusato Nozei limit can vary slightly depending on bonus timing, mortgage tax credits (住宅ローン控除), medical deductions, and municipal rounding. Leaving a 5% buffer (Safe Target) is generally recommended."
+      }
+    },
+    "rules": {
+      "headingLabel": "Tax & Social Insurance Rules (Tokyo)",
+      "intro": "FY2025/2026 Tokyo Kyokai Kenpo rates, NTA income tax brackets, and statutory Furusato Nozei formula",
+      "socialLabel": "Social Insurance (Employee Share)",
+      "socialBody": "Health Insurance 4.955% (capped at ¥1,390,000/mo), Nursing Care 0.795% for ages 40–64, Employees' Pension 9.15% (capped at ¥650,000/mo), and Employment Insurance 0.55%. All social insurance premiums are 100% tax-deductible.",
+      "furusatoLabel": "Furusato Nozei Cap Formula",
+      "furusatoBody": "The special resident tax credit is capped at 20% of your Resident Tax Income Levy. The statutory maximum donation with ¥2,000 out-of-pocket cost is (Resident Tax Income Levy × 20%) / (90% − Marginal Income Tax Rate × 1.021) + ¥2,000.",
+      "bracketsLabel": "National Income Tax Brackets (NTA)",
+      "bracketsLead": "Applied to taxable income (rounded down to ¥1,000), plus 2.1% Special Reconstruction Income Tax.",
+      "taxableIncome": "Taxable Income",
+      "taxRate": "Rate",
+      "deduction": "Deduction",
+      "brackets": {
+        "b1": "Up to ¥1,950,000",
+        "b2": "¥1,950,001 – ¥3,300,000",
+        "b3": "¥3,300,001 – ¥6,950,000",
+        "b4": "¥6,950,001 – ¥9,000,000",
+        "b5": "¥9,000,001 – ¥18,000,000",
+        "b6": "¥18,000,001 – ¥40,000,000",
+        "b7": "Over ¥40,000,000"
+      },
+      "notModelledLabel": "Not modelled",
+      "notModelledMortgage": "Housing loan tax credits (住宅ローン控除), medical expense deductions, and life/earthquake insurance deductions.",
+      "notModelledPrefecture": "Prefectural health insurance rates outside Tokyo or company-specific health unions (組合健保)."
+    },
+    "userInput": {
+      "incomeSection": "Annual Income",
+      "incomeHelp": "Enter your total annual gross salary in JPY (including bonuses).",
+      "annualSalaryLabel": "Annual Gross Salary (JPY)",
+      "salaryError": "Please enter a valid annual salary greater than ¥0.",
+      "deductionsSection": "Profile & Deductions",
+      "deductionsHelp": "Optional profile details that adjust social insurance, taxes, and your Furusato Nozei cap.",
+      "age40Label": "Age 40–64 (adds 0.795% Nursing Care Insurance)",
+      "spouseLabel": "Claim Spouse Deduction (配偶者控除)",
+      "dependentsLabel": "Dependents age 16+ (扶養親族)",
+      "idecoLabel": "Annual iDeCo Contribution (JPY)",
+      "idecoHint": "Typical employee cap is ¥276,000/yr (¥23,000/mo). 100% deductible.",
+      "calculate": "Calculate"
+    },
+    "results": {
+      "takeHomeTitle": "Estimated Take-Home Pay",
+      "marginalBracket": "{rate}% tax bracket",
+      "annualTakeHome": "Annual Take-Home",
+      "monthlyTakeHome": "Monthly Average",
+      "ofGross": "{pct}% of {gross} gross",
+      "effectiveDeduction": "{pct}% total tax & social insurance",
+      "barAriaLabel": "Breakdown of gross salary into take-home pay, social insurance, income tax, and resident tax",
+      "legend": {
+        "takeHome": "Take-Home",
+        "social": "Social Insurance",
+        "incomeTax": "Income Tax",
+        "residentTax": "Resident Tax"
+      },
+      "furusatoBadge": "Furusato Nozei · ふるさと納税",
+      "furusatoTitle": "Annual Donation Deduction Cap",
+      "furusatoSubtitle": "Maximum annual donation you can make while paying only ¥2,000 out of pocket (the rest offsets your income and resident taxes).",
+      "furusatoMaxCap": "Estimated Max Cap",
+      "furusatoCreditNote": "{credit} tax credit · {burden} out-of-pocket",
+      "furusatoSafeTarget": "Safe Target (95%)",
+      "furusatoSafeHint": "Recommended buffer to avoid overshooting your cap",
+      "breakdownTitle": "Deductions Breakdown",
+      "colItem": "Item",
+      "colAnnual": "Annual",
+      "colMonthly": "Monthly",
+      "rows": {
+        "health": "Health Insurance (健康保険)",
+        "nursingCare": "Nursing Care (介護保険)",
+        "pension": "Welfare Pension (厚生年金)",
+        "employment": "Employment Insurance (雇用保険)",
+        "incomeTax": "National Income Tax + Surtax (所得税)",
+        "residentTax": "Resident Tax (住民税)",
+        "totalDeductions": "Total Deductions"
+      },
+      "showTaxableCalc": "Show taxable income calculation",
+      "hideTaxableCalc": "Hide taxable income calculation",
+      "calc": {
+        "gross": "Annual Gross Salary",
+        "employmentDeduction": "Employment Income Deduction (給与所得控除)",
+        "employmentIncome": "Employment Income (給与所得)",
+        "socialDeduction": "Social Insurance Deduction (社会保険料控除)",
+        "personalNational": "Basic, Spouse, Dependents & iDeCo (National)",
+        "taxableNational": "Taxable Income (National Income Tax)",
+        "taxableResident": "Taxable Income (Resident Tax)"
+      }
     }
   }
 }

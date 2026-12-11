@@ -27,6 +27,10 @@
       "title": "CPF予測",
       "description": "CPF予測は、ユーザーが将来の拠出金に基づいてCPF OAとSAを計算するのに役立ちます"
     },
+    "japanTax": {
+      "title": "日本の手取り・ふるさと納税計算",
+      "description": "社会保険料・所得税・住民税を差し引いた手取り額と、ふるさと納税の控除上限額の目安を計算します。"
+    },
     "animals": {
       "title": "動物たち",
       "description": "旅行中に見かけました。"
@@ -51,6 +55,7 @@
     "portfolio": "ポートフォリオ",
     "blog": "ブログ",
     "cpf forecast": "CPF予測",
+    "japan tax": "日本税金計算",
     "daily checks": "日次チェック",
     "animals": "動物たち",
     "transcribe": "文字起こし",
@@ -751,6 +756,102 @@
       "historyLoadFailed": "保存済みセッションの読み込みに失敗しました。",
       "sessionSaveFailed": "セッションの保存に失敗しました。",
       "sessionDeleteFailed": "セッションの削除に失敗しました。"
+    }
+  },
+  "JapanTaxPage": {
+    "intro": {
+      "title": "日本の手取り・ふるさと納税計算",
+      "disclaimer": {
+        "title": "免責事項",
+        "notTaxAdvice": "この計算ツールは概算の目安を提供するものであり、税務アドバイスではありません。",
+        "assumptions": "社会保険料は東京都の協会けんぽ（従業員負担分）および標準報酬月額の上限を基準とし、所得税（復興特別所得税2.1%を含む）および住民税（所得割10%＋均等割・森林環境税5,000円）を計算しています。",
+        "furusatoNote": "実際のふるさと納税上限額は、賞与の支給時期や住宅ローン控除・医療費控除などにより変動します。余裕をもって95%程度の安全目安に抑えることをおすすめします。"
+      }
+    },
+    "rules": {
+      "headingLabel": "税率・社会保険料の前提（東京）",
+      "intro": "2025/2026年度 東京協会けんぽ料率・国税庁の所得税率・ふるさと納税上限額の計算式",
+      "socialLabel": "社会保険料（従業員負担）",
+      "socialBody": "健康保険 4.955%（上限 月額139万円）、介護保険 0.795%（40〜64歳）、厚生年金 9.15%（上限 月額65万円）、雇用保険 0.55%。社会保険料は全額が所得控除の対象となります。",
+      "furusatoLabel": "ふるさと納税の上限額計算式",
+      "furusatoBody": "住民税特例控除の上限は住民税所得割額の20%です。自己負担2,000円で収まる上限額の目安は「（住民税所得割額 × 20%）÷（90% − 所得税率 × 1.021）＋ 2,000円」で算出しています。",
+      "bracketsLabel": "所得税の速算表（国税庁）",
+      "bracketsLead": "課税所得金額（1,000円未満切捨て）に税率を適用し、復興特別所得税（2.1%）を加算します。",
+      "taxableIncome": "課税所得金額",
+      "taxRate": "税率",
+      "deduction": "控除額",
+      "brackets": {
+        "b1": "195万円以下",
+        "b2": "195万円超〜330万円以下",
+        "b3": "330万円超〜695万円以下",
+        "b4": "695万円超〜900万円以下",
+        "b5": "900万円超〜1,800万円以下",
+        "b6": "1,800万円超〜4,000万円以下",
+        "b7": "4,000万円超"
+      },
+      "notModelledLabel": "対象外の項目",
+      "notModelledMortgage": "住宅ローン控除、医療費控除、生命保険料・地震保険料控除。",
+      "notModelledPrefecture": "東京都以外の健康保険料率および企業独自の組合健保料率。"
+    },
+    "userInput": {
+      "incomeSection": "年収",
+      "incomeHelp": "賞与を含む年間総支給額（額面・円）を入力してください。",
+      "annualSalaryLabel": "年収（額面・円）",
+      "salaryError": "0円より大きい年収を入力してください。",
+      "deductionsSection": "条件・控除",
+      "deductionsHelp": "社会保険料・税金・ふるさと納税の上限額に影響する条件を設定できます。",
+      "age40Label": "40〜64歳（介護保険 0.795% を加算）",
+      "spouseLabel": "配偶者控除を適用する",
+      "dependentsLabel": "扶養親族の人数（16歳以上）",
+      "idecoLabel": "iDeCo 年間拠出額（円）",
+      "idecoHint": "会社員の一般的な上限は年276,000円（月23,000円）です。全額所得控除。",
+      "calculate": "計算する"
+    },
+    "results": {
+      "takeHomeTitle": "手取り額の目安",
+      "marginalBracket": "所得税率 {rate}%",
+      "annualTakeHome": "年間手取り額",
+      "monthlyTakeHome": "月平均手取り",
+      "ofGross": "額面 {gross} の {pct}%",
+      "effectiveDeduction": "税金・社会保険料の負担率 {pct}%",
+      "barAriaLabel": "年収に対する手取り・社会保険料・所得税・住民税の内訳",
+      "legend": {
+        "takeHome": "手取り",
+        "social": "社会保険料",
+        "incomeTax": "所得税",
+        "residentTax": "住民税"
+      },
+      "furusatoBadge": "ふるさと納税",
+      "furusatoTitle": "年間控除上限額の目安",
+      "furusatoSubtitle": "自己負担2,000円で寄付できる年間上限額の目安です（残額は所得税・住民税から控除されます）。",
+      "furusatoMaxCap": "控除上限額（最大目安）",
+      "furusatoCreditNote": "控除額 {credit}・自己負担 {burden}",
+      "furusatoSafeTarget": "安全目安（95%）",
+      "furusatoSafeHint": "上限超過を防ぐための余裕をもったおすすめ額",
+      "breakdownTitle": "控除・税金の内訳",
+      "colItem": "項目",
+      "colAnnual": "年額",
+      "colMonthly": "月額目安",
+      "rows": {
+        "health": "健康保険",
+        "nursingCare": "介護保険",
+        "pension": "厚生年金",
+        "employment": "雇用保険",
+        "incomeTax": "所得税・復興特別所得税",
+        "residentTax": "住民税",
+        "totalDeductions": "控除合計"
+      },
+      "showTaxableCalc": "課税所得の計算内訳を表示",
+      "hideTaxableCalc": "課税所得の計算内訳を隠す",
+      "calc": {
+        "gross": "年間総支給額（額面）",
+        "employmentDeduction": "給与所得控除",
+        "employmentIncome": "給与所得",
+        "socialDeduction": "社会保険料控除",
+        "personalNational": "基礎・配偶者・扶養・iDeCo控除（所得税）",
+        "taxableNational": "課税所得金額（所得税）",
+        "taxableResident": "課税所得金額（住民税）"
+      }
     }
   }
 }
