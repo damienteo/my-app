@@ -85,9 +85,6 @@ const AboutPage = () => {
         >
           {t('todosTitle')}
         </h2>
-        <p className="mt-3 max-w-3xl text-base leading-relaxed text-ink md:text-lg">
-          {t('todosIntro')}
-        </p>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-base leading-relaxed text-ink marker:text-accent-text md:text-lg">
           <li>{t('todos.jlptN1')}</li>
           <li>{t('todos.feExam')}</li>

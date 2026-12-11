@@ -17,7 +17,7 @@
     },
     "blog": {
       "title": "ブログ",
-      "description": "ソフトウェア開発、AI、東京での暮らしについての記事とメモ。"
+      "description": "日々の暮らしについてのメモと記録。"
     },
     "dailyChecks": {
       "title": "日次チェック",
@@ -64,7 +64,6 @@
     "stackBody": "このサイトは React.js、Next.js、Tailwind CSS（以前は Material UI）を組み合わせて作りました。基本的には Javascript（Typescript を含む）、HTML、CSS です。テストは Jest で行っています。",
     "previously": "以前",
     "todosTitle": "TODO",
-    "todosIntro": "現在やりたいこと：",
     "todos": {
       "jlptN1": "2026年12月のJLPT N1の結果を待つ",
       "feExam": "12月に基本情報技術者試験（FE）に合格する",
@@ -567,7 +566,7 @@
   },
   "BlogPage": {
     "title": "ブログ",
-    "subtitle": "エンジニアリングやAI、ものづくりについてのメモ。",
+    "subtitle": "日々の暮らしについてのメモと記録。",
     "writePost": "記事を書く・管理",
     "allTags": "すべて",
     "empty": "公開された記事はまだありません。",

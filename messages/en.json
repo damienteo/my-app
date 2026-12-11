@@ -17,7 +17,7 @@
     },
     "blog": {
       "title": "Blog",
-      "description": "Articles and notes on software engineering, AI, and life in Tokyo."
+      "description": "Notes and stories from daily life."
     },
     "dailyChecks": {
       "title": "Daily Checks",
@@ -64,7 +64,6 @@
     "stackBody": "This site was created with a mixture of React.js, Next.js, and Tailwind CSS (previously Material UI). Essentially, it's just Javascript (with Typescript), HTML, and CSS. Testing is done with Jest.",
     "previously": "previously",
     "todosTitle": "TODOs",
-    "todosIntro": "Currently, I want to:",
     "todos": {
       "jlptN1": "Await results of the December 2026 JLPT N1",
       "feExam": "Pass the Fundamental Information Technology Engineer Examination (FE) in December",
@@ -567,7 +566,7 @@
   },
   "BlogPage": {
     "title": "Blog",
-    "subtitle": "Notes on engineering, AI, and building things.",
+    "subtitle": "Notes and stories from daily life.",
     "writePost": "Write / Manage",
     "allTags": "All",
     "empty": "No published posts yet.",

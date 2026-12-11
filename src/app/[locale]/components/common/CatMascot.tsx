@@ -1,15 +1,21 @@
 'use client'
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  fetchSharedShinjukuWeather,
+  formatCatWeatherTooltip,
+  type CatWeatherMood,
+  type CatWeatherState,
+} from '@/utils/weather/catMood'
 
 interface EyeOffset {
   x: number
   y: number
 }
 
-const VIEWBOX_Y = 16
+const VIEWBOX_Y = 0
 const VIEWBOX_W = 236
-const VIEWBOX_H = 160
+const VIEWBOX_H = 172
 const MAX_PUPIL_OFFSET = 3.1
 
 const TAIL_PATH =
@@ -62,11 +68,262 @@ function getPaths(): CompiledPaths {
   return cachedPaths
 }
 
+function drawScarf(ctx: CanvasRenderingContext2D) {
+  // Subtle rosy winter cheeks
+  ctx.fillStyle = 'rgba(242, 140, 168, 0.42)'
+  ctx.beginPath()
+  ctx.ellipse(47, 94, 6.5, 4, 0, 0, Math.PI * 2)
+  ctx.ellipse(117, 94, 6.5, 4, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Dangling scarf tail on front-right chest
+  const tailPath = new Path2D()
+  tailPath.moveTo(104, 113)
+  tailPath.quadraticCurveTo(114, 126, 111, 141)
+  tailPath.lineTo(127, 139)
+  tailPath.quadraticCurveTo(129, 124, 120, 110)
+  tailPath.closePath()
+
+  ctx.fillStyle = '#d9485f'
+  ctx.fill(tailPath)
+
+  // Cream stripes clipped to scarf tail
+  ctx.save()
+  ctx.clip(tailPath)
+  ctx.strokeStyle = '#f6e8d5'
+  ctx.lineWidth = 3.2
+  ctx.beginPath()
+  ctx.moveTo(106, 124)
+  ctx.lineTo(130, 122)
+  ctx.moveTo(106, 133)
+  ctx.lineTo(130, 131)
+  ctx.stroke()
+  ctx.restore()
+
+  ctx.strokeStyle = '#1e1c1a'
+  ctx.lineWidth = 3
+  ctx.lineJoin = 'round'
+  ctx.stroke(tailPath)
+
+  // Snug knitted scarf collar around neck
+  const collarPath = new Path2D()
+  collarPath.moveTo(31, 102)
+  collarPath.quadraticCurveTo(82, 119, 133, 102)
+  collarPath.quadraticCurveTo(137, 110, 132, 117)
+  collarPath.quadraticCurveTo(82, 133, 33, 116)
+  collarPath.quadraticCurveTo(28, 109, 31, 102)
+  collarPath.closePath()
+
+  ctx.fillStyle = '#d9485f'
+  ctx.fill(collarPath)
+
+  ctx.save()
+  ctx.clip(collarPath)
+  ctx.strokeStyle = '#f6e8d5'
+  ctx.lineWidth = 3.5
+  ctx.beginPath()
+  ctx.moveTo(52, 103)
+  ctx.lineTo(48, 128)
+  ctx.moveTo(76, 108)
+  ctx.lineTo(75, 133)
+  ctx.moveTo(101, 107)
+  ctx.lineTo(104, 132)
+  ctx.stroke()
+  ctx.restore()
+
+  ctx.strokeStyle = '#1e1c1a'
+  ctx.lineWidth = 3.2
+  ctx.lineJoin = 'round'
+  ctx.stroke(collarPath)
+}
+
+function drawSnowflakes(ctx: CanvasRenderingContext2D) {
+  const drawFlake = (cx: number, cy: number, r: number) => {
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.strokeStyle = '#e0f2fe'
+    ctx.lineWidth = 2.2
+    ctx.lineCap = 'round'
+    for (let i = 0; i < 3; i++) {
+      const angle = (i * Math.PI) / 3
+      ctx.beginPath()
+      ctx.moveTo(-Math.cos(angle) * r, -Math.sin(angle) * r)
+      ctx.lineTo(Math.cos(angle) * r, Math.sin(angle) * r)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  drawFlake(162, 26, 6.5)
+  drawFlake(198, 48, 5.5)
+  drawFlake(20, 44, 5)
+}
+
+function drawUmbrellaAndRain(ctx: CanvasRenderingContext2D) {
+  // Cute tilted doodle umbrella over the cat's back
+  ctx.save()
+  ctx.translate(162, 44)
+  ctx.rotate(-0.18)
+
+  // Shaft & J-hook handle
+  ctx.strokeStyle = '#1e1c1a'
+  ctx.lineWidth = 3.6
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(0, -34)
+  ctx.lineTo(0, 26)
+  ctx.arc(-5, 26, 5, 0, Math.PI, false)
+  ctx.stroke()
+
+  // Canopy outer silhouette
+  ctx.beginPath()
+  ctx.moveTo(-44, 0)
+  ctx.quadraticCurveTo(-40, -30, 0, -30)
+  ctx.quadraticCurveTo(40, -30, 44, 0)
+  ctx.quadraticCurveTo(30, -7, 15, 0)
+  ctx.quadraticCurveTo(0, -7, -15, 0)
+  ctx.quadraticCurveTo(-30, -7, -44, 0)
+  ctx.closePath()
+  ctx.fillStyle = '#3b82f6'
+  ctx.fill()
+
+  // Lighter center panel highlight
+  ctx.beginPath()
+  ctx.moveTo(-15, 0)
+  ctx.quadraticCurveTo(-13, -27, 0, -30)
+  ctx.quadraticCurveTo(13, -27, 15, 0)
+  ctx.quadraticCurveTo(0, -7, -15, 0)
+  ctx.closePath()
+  ctx.fillStyle = '#60a5fa'
+  ctx.fill()
+
+  // Re-stroke canopy outline & ribs
+  ctx.beginPath()
+  ctx.moveTo(-44, 0)
+  ctx.quadraticCurveTo(-40, -30, 0, -30)
+  ctx.quadraticCurveTo(40, -30, 44, 0)
+  ctx.quadraticCurveTo(30, -7, 15, 0)
+  ctx.quadraticCurveTo(0, -7, -15, 0)
+  ctx.quadraticCurveTo(-30, -7, -44, 0)
+  ctx.closePath()
+  ctx.strokeStyle = '#1e1c1a'
+  ctx.lineWidth = 3.4
+  ctx.lineJoin = 'round'
+  ctx.stroke()
+
+  ctx.beginPath()
+  ctx.moveTo(0, -30)
+  ctx.quadraticCurveTo(-13, -18, -15, 0)
+  ctx.moveTo(0, -30)
+  ctx.quadraticCurveTo(13, -18, 15, 0)
+  ctx.lineWidth = 2.4
+  ctx.stroke()
+
+  ctx.restore()
+
+  // Floating sky-blue raindrops
+  const drawDrop = (x: number, y: number, s: number) => {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.beginPath()
+    ctx.moveTo(0, -s * 1.4)
+    ctx.quadraticCurveTo(s, 0, 0, s)
+    ctx.quadraticCurveTo(-s, 0, 0, -s * 1.4)
+    ctx.closePath()
+    ctx.fillStyle = '#7dd3fc'
+    ctx.fill()
+    ctx.strokeStyle = '#1e1c1a'
+    ctx.lineWidth = 2
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  drawDrop(20, 40, 4.5)
+  drawDrop(214, 24, 4.2)
+  drawDrop(220, 62, 4.5)
+}
+
+function drawSunglasses(ctx: CanvasRenderingContext2D) {
+  const drawLens = (x: number, y: number, w: number, h: number, r: number) => {
+    ctx.beginPath()
+    ctx.roundRect(x, y, w, h, r)
+    ctx.fillStyle = 'rgba(15, 20, 30, 0.72)'
+    ctx.fill()
+    ctx.strokeStyle = '#1e1c1a'
+    ctx.lineWidth = 3.4
+    ctx.stroke()
+
+    // Crisp white diagonal lens glint
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)'
+    ctx.lineWidth = 2.4
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(x + 6, y + 12)
+    ctx.lineTo(x + 12, y + 5)
+    ctx.stroke()
+  }
+
+  // Temple arms
+  ctx.strokeStyle = '#1e1c1a'
+  ctx.lineWidth = 3.2
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(47, 76)
+  ctx.lineTo(34, 74)
+  ctx.moveTo(117, 76)
+  ctx.lineTo(130, 74)
+  // Bridge
+  ctx.moveTo(76, 77)
+  ctx.quadraticCurveTo(82, 73, 88, 77)
+  ctx.stroke()
+
+  drawLens(47, 70, 29, 20, 6)
+  drawLens(88, 70, 29, 20, 6)
+}
+
+function drawNightSky(ctx: CanvasRenderingContext2D) {
+  // Golden crescent moon above cat's back
+  ctx.save()
+  ctx.translate(174, 30)
+  ctx.beginPath()
+  ctx.arc(0, 0, 12, 0.35 * Math.PI, 1.85 * Math.PI, false)
+  ctx.quadraticCurveTo(-2, -2, 5.4, 10.7)
+  ctx.closePath()
+  ctx.fillStyle = '#fde68a'
+  ctx.fill()
+  ctx.strokeStyle = '#1e1c1a'
+  ctx.lineWidth = 2.6
+  ctx.lineJoin = 'round'
+  ctx.stroke()
+  ctx.restore()
+
+  // Two tiny 4-point twinkling stars
+  const drawStar = (cx: number, cy: number, r: number) => {
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.beginPath()
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r)
+      const mid = a + Math.PI / 4
+      ctx.lineTo(Math.cos(mid) * (r * 0.32), Math.sin(mid) * (r * 0.32))
+    }
+    ctx.closePath()
+    ctx.fillStyle = '#fef08a'
+    ctx.fill()
+    ctx.restore()
+  }
+
+  drawStar(146, 22, 6)
+  drawStar(202, 46, 5)
+}
+
 function drawCatFrame(
   ctx: CanvasRenderingContext2D,
   eyeOffset: EyeOffset,
   blinking: boolean,
-  showTongue: boolean
+  showTongue: boolean,
+  mood: CatWeatherMood
 ) {
   const paths = getPaths()
 
@@ -186,6 +443,20 @@ function drawCatFrame(
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   ctx.stroke(paths.mouth)
+
+  // Weather-reactive accessories & mood props
+  if (mood === 'sunny') {
+    drawSunglasses(ctx)
+  } else if (mood === 'cold') {
+    drawScarf(ctx)
+  } else if (mood === 'snow') {
+    drawScarf(ctx)
+    drawSnowflakes(ctx)
+  } else if (mood === 'rain') {
+    drawUmbrellaAndRain(ctx)
+  } else if (mood === 'night') {
+    drawNightSky(ctx)
+  }
 }
 
 /**
@@ -197,9 +468,11 @@ function drawCatFrame(
 export default function CatMascot({
   size = 'lg',
   className = '',
+  moodOverride,
 }: {
   size?: 'sm' | 'lg'
   className?: string
+  moodOverride?: CatWeatherMood
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const rafRef = useRef<number | null>(null)
@@ -207,7 +480,13 @@ export default function CatMascot({
   const blinkingRef = useRef(false)
   const hoveredRef = useRef(false)
   const wiggleRef = useRef(false)
+  const moodRef = useRef<CatWeatherMood>(moodOverride ?? 'default')
   const [wiggle, setWiggle] = useState(false)
+  const [weatherState, setWeatherState] = useState<CatWeatherState>({
+    mood: moodOverride ?? 'default',
+    temp: null,
+    description: null,
+  })
 
   const renderCanvas = useCallback(() => {
     const canvas = canvasRef.current
@@ -229,7 +508,7 @@ export default function CatMascot({
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, targetW, targetH)
 
-    // Fit viewBox (0 16 236 160) preserving aspect ratio
+    // Fit viewBox (0 0 236 172) preserving aspect ratio
     const scale = Math.min(targetW / VIEWBOX_W, targetH / VIEWBOX_H)
     const offsetX = (targetW - VIEWBOX_W * scale) / 2
     const offsetY = (targetH - VIEWBOX_H * scale) / 2 - VIEWBOX_Y * scale
@@ -239,7 +518,8 @@ export default function CatMascot({
       ctx,
       eyeOffsetRef.current,
       blinkingRef.current,
-      hoveredRef.current || wiggleRef.current
+      hoveredRef.current || wiggleRef.current,
+      moodRef.current
     )
   }, [])
 
@@ -250,6 +530,26 @@ export default function CatMascot({
       renderCanvas()
     })
   }, [renderCanvas])
+
+  useEffect(() => {
+    if (moodOverride) {
+      moodRef.current = moodOverride
+      scheduleDraw()
+      return
+    }
+
+    let cancelled = false
+    void fetchSharedShinjukuWeather().then((next) => {
+      if (cancelled) return
+      moodRef.current = next.mood
+      setWeatherState(next)
+      scheduleDraw()
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [moodOverride, scheduleDraw])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -280,7 +580,7 @@ export default function CatMascot({
       if (rect.width === 0 || rect.height === 0) return
 
       const faceCenterX = rect.left + (82 / VIEWBOX_W) * rect.width
-      const faceCenterY = rect.top + (64 / VIEWBOX_H) * rect.height
+      const faceCenterY = rect.top + (80 / VIEWBOX_H) * rect.height
 
       const dx = clientX - faceCenterX
       const dy = clientY - faceCenterY
@@ -356,6 +656,8 @@ export default function CatMascot({
   const sizeClasses =
     size === 'sm' ? 'h-9 w-[3.25rem]' : 'h-36 w-48 sm:h-44 sm:w-60'
 
+  const tooltip = formatCatWeatherTooltip(weatherState)
+
   return (
     <button
       type="button"
@@ -368,7 +670,8 @@ export default function CatMascot({
         hoveredRef.current = false
         scheduleDraw()
       }}
-      aria-label="Cartoon cat mascot"
+      title={tooltip}
+      aria-label={tooltip}
       className={`group relative inline-flex shrink-0 cursor-pointer select-none items-center justify-center rounded-xl transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
         wiggle ? 'scale-105' : 'hover:scale-[1.03]'
       } ${className}`}
