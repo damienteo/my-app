@@ -64,7 +64,6 @@
     "stackBody": "This site was created with a mixture of React.js, Next.js, and Tailwind CSS (previously Material UI). Essentially, it's just Javascript (with Typescript), HTML, and CSS. Testing is done with Jest.",
     "previously": "previously",
     "todosTitle": "TODOs",
-    "todosIntro": "Currently, I want to:",
     "todos": {
       "jlptN1": "Await results of the December 2026 JLPT N1",
       "feExam": "Pass the Fundamental Information Technology Engineer Examination (FE) in December",
