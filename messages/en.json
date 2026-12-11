@@ -60,22 +60,6 @@
     "name": "Damien Teo",
     "tagline": "A personal corner of the web where I experiment, build small tools, and document parts of my life.",
     "github": "GitHub",
-    "exploreTitle": "On this site",
-    "view": "View",
-    "cards": {
-      "portfolio": {
-        "title": "Portfolio",
-        "description": "Hackathon work, Solidity side projects, a budget planner, and a small game."
-      },
-      "dailyChecks": {
-        "title": "Daily Checks",
-        "description": "Shinjuku weather, forex, gold, and the indexes I look at."
-      },
-      "cpf": {
-        "title": "CPF Forecast",
-        "description": "A calculator for CPF Ordinary and Special accounts, years down the road."
-      }
-    },
     "stackTitle": "How this site is built",
     "stackBody": "This site was created with a mixture of React.js, Next.js, and Tailwind CSS (previously Material UI). Essentially, it's just Javascript (with Typescript), HTML, and CSS. Testing is done with Jest.",
     "previously": "previously",

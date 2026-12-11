@@ -1,7 +1,6 @@
 import React from 'react'
 import { useTranslations } from 'next-intl'
 
-import { Link } from '@/src/i18n/navigation'
 import PageContainer from '../../layout/PageContainer'
 import CatMascot from '../../common/CatMascot'
 import { focusRing, surfaceCard } from '../../common/classes'
@@ -47,35 +46,6 @@ const AboutPage = () => {
             </div>
           </div>
           <CatMascot size="lg" className="self-center sm:self-center" />
-        </div>
-      </section>
-
-      <section aria-labelledby="about-explore">
-        <h2
-          id="about-explore"
-          className="text-xl font-semibold text-ink sm:text-2xl"
-        >
-          {t('exploreTitle')}
-        </h2>
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-          <PageCard
-            href="/portfolio"
-            title={t('cards.portfolio.title')}
-            description={t('cards.portfolio.description')}
-            view={t('view')}
-          />
-          <PageCard
-            href="/daily-checks"
-            title={t('cards.dailyChecks.title')}
-            description={t('cards.dailyChecks.description')}
-            view={t('view')}
-          />
-          <PageCard
-            href="/cpf-forecast"
-            title={t('cards.cpf.title')}
-            description={t('cards.cpf.description')}
-            view={t('view')}
-          />
         </div>
       </section>
 
@@ -131,92 +101,6 @@ const AboutPage = () => {
         </p>
       </section>
     </PageContainer>
-  )
-}
-
-function PageCardIcon({
-  href,
-}: {
-  href: '/portfolio' | '/daily-checks' | '/cpf-forecast'
-}) {
-  if (href === '/portfolio') {
-    return (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.75}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="h-4 w-4 text-accent-text"
-        aria-hidden="true"
-      >
-        <rect x="3" y="4" width="18" height="16" rx="2" />
-        <path d="M3 10h18" />
-      </svg>
-    )
-  }
-  if (href === '/daily-checks') {
-    return (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.75}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="h-4 w-4 text-accent-text"
-        aria-hidden="true"
-      >
-        <path d="M3 12h4l3-7 4 14 3-7h4" />
-      </svg>
-    )
-  }
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.75}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-4 w-4 text-accent-text"
-      aria-hidden="true"
-    >
-      <path d="M3 3v18h18" />
-      <path d="m7 15 4-4 4 3 5-6" />
-    </svg>
-  )
-}
-
-function PageCard({
-  href,
-  title,
-  description,
-  view,
-}: {
-  href: '/portfolio' | '/daily-checks' | '/cpf-forecast'
-  title: string
-  description: string
-  view: string
-}) {
-  return (
-    <Link
-      href={href}
-      className={`group flex h-full flex-col ${surfaceCard} p-5 transition hover:bg-raised hover:ring-accent ${focusRing}`}
-    >
-      <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-raised ring-1 ring-gray-600/40">
-        <PageCardIcon href={href} />
-      </div>
-      <h3 className="text-lg font-semibold text-ink">{title}</h3>
-      <p className="mt-2 flex-1 text-base leading-relaxed text-ink">
-        {description}
-      </p>
-      <span className="mt-4 text-sm font-medium text-accent-text group-hover:text-ink">
-        {view}
-        <span aria-hidden="true"> →</span>
-      </span>
-    </Link>
   )
 }
 
