@@ -76,29 +76,23 @@ const AboutPage = () => {
       </section>
 
       <section
-        aria-labelledby="about-learning"
+        aria-labelledby="about-todos"
         className={`${surfaceCard} p-6 sm:p-8`}
       >
         <h2
-          id="about-learning"
+          id="about-todos"
           className="text-xl font-semibold text-ink sm:text-2xl"
         >
-          {t('learningTitle')}
+          {t('todosTitle')}
         </h2>
         <p className="mt-3 max-w-3xl text-base leading-relaxed text-ink md:text-lg">
-          {t.rich('learningBody', {
-            solidity: (chunks) => (
-              <TextLink href="https://docs.soliditylang.org/">
-                {chunks}
-              </TextLink>
-            ),
-            repo: (chunks) => (
-              <TextLink href="https://github.com/damienteo/learning-smart-contracts">
-                {chunks}
-              </TextLink>
-            ),
-          })}
+          {t('todosIntro')}
         </p>
+        <ul className="mt-3 list-disc space-y-2 pl-5 text-base leading-relaxed text-ink marker:text-accent-text md:text-lg">
+          <li>{t('todos.jlptN1')}</li>
+          <li>{t('todos.feExam')}</li>
+          <li>{t('todos.mtFuji')}</li>
+        </ul>
       </section>
     </PageContainer>
   )
@@ -156,25 +150,6 @@ function Chip({
       <span aria-hidden="true" className="text-xs text-muted">
         ↗
       </span>
-    </a>
-  )
-}
-
-function TextLink({
-  href,
-  children,
-}: {
-  href: string
-  children: React.ReactNode
-}) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={`text-accent-text underline-offset-2 hover:underline ${focusRing}`}
-    >
-      {children}
     </a>
   )
 }

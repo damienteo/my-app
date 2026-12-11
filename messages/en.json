@@ -63,8 +63,13 @@
     "stackTitle": "How this site is built",
     "stackBody": "This site was created with a mixture of React.js, Next.js, and Tailwind CSS (previously Material UI). Essentially, it's just Javascript (with Typescript), HTML, and CSS. Testing is done with Jest.",
     "previously": "previously",
-    "learningTitle": "Learning",
-    "learningBody": "I was learning <solidity>Solidity</solidity> (documenting my progress in this <repo>GitHub repository</repo>), and now I am also learning Japanese. I took the JLPT N2 exam in July 2026, and will be taking the N1 exam in December 2026."
+    "todosTitle": "TODOs",
+    "todosIntro": "Currently, I want to:",
+    "todos": {
+      "jlptN1": "Await results of the December 2026 JLPT N1",
+      "feExam": "Pass the Fundamental Information Technology Engineer Examination (FE) in December",
+      "mtFuji": "Climb Mt. Fuji in 2027"
+    }
   },
   "AnimalsPage": {
     "header": "Animals",
