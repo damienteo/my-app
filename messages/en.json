@@ -791,7 +791,19 @@
       },
       "notModelledLabel": "Not modelled",
       "notModelledMortgage": "Housing loan tax credits (住宅ローン控除), medical expense deductions, and life/earthquake insurance deductions.",
-      "notModelledPrefecture": "Prefectural health insurance rates outside Tokyo or company-specific health unions (組合健保)."
+      "notModelledPrefecture": "Prefectural health insurance rates outside Tokyo or company-specific health unions (組合健保).",
+      "sources": {
+        "socialTitle": "Official Social Insurance Sources",
+        "kyokaiKenpo": "Kyokai Kenpo — Prefectural Health & Nursing Care Rates (協会けんぽ)",
+        "nenkin": "Japan Pension Service — Employees' Pension Table (日本年金機構)",
+        "mhlwEmployment": "MHLW — Employment Insurance Rates (厚生労働省)",
+        "furusatoTitle": "Official Furusato Nozei Source",
+        "furusatoInfo": "Deduction mechanism and cap formula are published by the",
+        "micPortal": "Ministry of Internal Affairs and Communications (総務省)",
+        "ntaTitle": "Official National Tax Agency Sources",
+        "ntaBrackets": "NTA Tax Answer No. 2260 — Income Tax Rates (国税庁)",
+        "ntaEmploymentDeduction": "NTA Tax Answer No. 1410 — Employment Income Deduction (国税庁)"
+      }
     },
     "userInput": {
       "incomeSection": "Annual Income",
