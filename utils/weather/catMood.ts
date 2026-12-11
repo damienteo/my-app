@@ -1,0 +1,137 @@
+export type CatWeatherMood =
+  'default' | 'rain' | 'snow' | 'cold' | 'sunny' | 'night'
+
+export interface CatWeatherInput {
+  icon?: string | null
+  description?: string | null
+  temp?: number | null
+}
+
+export interface CatWeatherState {
+  mood: CatWeatherMood
+  temp: number | null
+  description: string | null
+}
+
+const COLD_TEMP_THRESHOLD_C = 14
+const SUNNY_TEMP_THRESHOLD_C = 18
+const CACHE_TTL_MS = 10 * 60 * 1000 // 10 minutes (matches /api/weather revalidate)
+
+/**
+ * Maps current Shinjuku OpenWeather data to a visual mood for the CatMascot.
+ * Priority: snow -> rain -> cold -> sunny -> clear night -> default.
+ */
+export function resolveCatWeatherMood(
+  current: CatWeatherInput | null | undefined
+): CatWeatherMood {
+  if (!current) return 'default'
+
+  const icon = (current.icon ?? '').trim().toLowerCase()
+  const desc = (current.description ?? '').trim().toLowerCase()
+  const temp =
+    typeof current.temp === 'number' && Number.isFinite(current.temp)
+      ? current.temp
+      : null
+
+  if (
+    icon.startsWith('13') ||
+    desc.includes('snow') ||
+    desc.includes('sleet')
+  ) {
+    return 'snow'
+  }
+
+  if (
+    icon.startsWith('09') ||
+    icon.startsWith('10') ||
+    icon.startsWith('11') ||
+    desc.includes('rain') ||
+    desc.includes('drizzle') ||
+    desc.includes('thunderstorm')
+  ) {
+    return 'rain'
+  }
+
+  if (temp !== null && temp <= COLD_TEMP_THRESHOLD_C) {
+    return 'cold'
+  }
+
+  if (
+    (icon === '01d' || icon === '02d') &&
+    (temp === null || temp >= SUNNY_TEMP_THRESHOLD_C)
+  ) {
+    return 'sunny'
+  }
+
+  if (icon === '01n' || icon === '02n') {
+    return 'night'
+  }
+
+  return 'default'
+}
+
+export function formatCatWeatherTooltip(state: CatWeatherState): string {
+  if (state.temp === null && !state.description) {
+    return 'Cartoon cat mascot'
+  }
+
+  const parts = ['Shinjuku']
+  if (state.temp !== null) {
+    parts.push(`${Math.round(state.temp)}°C`)
+  }
+  if (state.description) {
+    parts.push(state.description)
+  }
+  return parts.join(' · ')
+}
+
+const DEFAULT_STATE: CatWeatherState = {
+  mood: 'default',
+  temp: null,
+  description: null,
+}
+
+let cachedState: { value: CatWeatherState; fetchedAt: number } | null = null
+let inFlightPromise: Promise<CatWeatherState> | null = null
+
+/**
+ * Fetches live Shinjuku weather once per 10 minutes and shares the result
+ * across all mounted CatMascot instances (e.g. Navbar + AboutPage).
+ */
+export function fetchSharedShinjukuWeather(): Promise<CatWeatherState> {
+  const now = Date.now()
+  if (cachedState && now - cachedState.fetchedAt < CACHE_TTL_MS) {
+    return Promise.resolve(cachedState.value)
+  }
+  if (inFlightPromise) {
+    return inFlightPromise
+  }
+
+  inFlightPromise = fetch('/api/weather')
+    .then(async (res) => {
+      if (!res.ok) return DEFAULT_STATE
+      const data = (await res.json()) as { current?: CatWeatherInput } | null
+      const current = data?.current
+      if (!current) return DEFAULT_STATE
+
+      const next: CatWeatherState = {
+        mood: resolveCatWeatherMood(current),
+        temp:
+          typeof current.temp === 'number' && Number.isFinite(current.temp)
+            ? current.temp
+            : null,
+        description:
+          typeof current.description === 'string' && current.description.trim()
+            ? current.description.trim()
+            : null,
+      }
+      cachedState = { value: next, fetchedAt: Date.now() }
+      return next
+    })
+    .catch(() => DEFAULT_STATE)
+    .finally(() => {
+      inFlightPromise = null
+    })
+
+  return inFlightPromise
+}
