@@ -23,57 +23,60 @@ describe('resolveCatWeatherMood', () => {
     ).toBe('rain')
   })
 
-  it('returns cold (scarf) when dry and 14°C or below', () => {
+  it('returns cold (scarf) when dry and 19°C or below', () => {
     expect(
-      resolveCatWeatherMood({ icon: '01d', description: 'clear sky', temp: 10 })
+      resolveCatWeatherMood({ icon: '01d', description: 'clear sky', temp: 12 })
     ).toBe('cold')
     expect(
       resolveCatWeatherMood({
         icon: '04n',
         description: 'broken clouds',
-        temp: 14,
+        temp: 19,
       })
     ).toBe('cold')
   })
 
-  it('returns sunny (sunglasses) on warm clear or partly cloudy days', () => {
+  it('returns sunny (sunglasses) on hot clear or partly cloudy days (29°C+)', () => {
     expect(
-      resolveCatWeatherMood({ icon: '01d', description: 'clear sky', temp: 24 })
+      resolveCatWeatherMood({ icon: '01d', description: 'clear sky', temp: 31 })
     ).toBe('sunny')
     expect(
       resolveCatWeatherMood({
         icon: '02d',
         description: 'few clouds',
-        temp: 18,
+        temp: 29,
       })
     ).toBe('sunny')
   })
 
-  it('returns default on cool clear days between 15°C and 17°C', () => {
+  it('returns default on comfortable days between 20°C and 28°C', () => {
     expect(
-      resolveCatWeatherMood({ icon: '01d', description: 'clear sky', temp: 16 })
+      resolveCatWeatherMood({ icon: '01d', description: 'clear sky', temp: 20 })
+    ).toBe('default')
+    expect(
+      resolveCatWeatherMood({ icon: '01d', description: 'clear sky', temp: 28 })
     ).toBe('default')
   })
 
-  it('returns night on mild clear nights', () => {
+  it('returns night on warm clear nights above 19°C', () => {
     expect(
-      resolveCatWeatherMood({ icon: '01n', description: 'clear sky', temp: 16 })
+      resolveCatWeatherMood({ icon: '01n', description: 'clear sky', temp: 22 })
     ).toBe('night')
     expect(
       resolveCatWeatherMood({
         icon: '02n',
         description: 'few clouds',
-        temp: 20,
+        temp: 25,
       })
     ).toBe('night')
   })
 
-  it('falls back to default for overcast mild weather or missing input', () => {
+  it('falls back to default for overcast comfortable weather or missing input', () => {
     expect(
       resolveCatWeatherMood({
         icon: '04d',
         description: 'overcast clouds',
-        temp: 19,
+        temp: 24,
       })
     ).toBe('default')
     expect(resolveCatWeatherMood(null)).toBe('default')

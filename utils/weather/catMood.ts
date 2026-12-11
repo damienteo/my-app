@@ -13,8 +13,8 @@ export interface CatWeatherState {
   description: string | null
 }
 
-const COLD_TEMP_THRESHOLD_C = 14
-const SUNNY_TEMP_THRESHOLD_C = 18
+const COLD_TEMP_THRESHOLD_C = 19
+const SUNNY_TEMP_THRESHOLD_C = 29
 const CACHE_TTL_MS = 10 * 60 * 1000 // 10 minutes (matches /api/weather revalidate)
 
 /**
