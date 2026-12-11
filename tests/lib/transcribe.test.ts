@@ -440,13 +440,12 @@ describe('audioStore fail-open behavior', () => {
   })
 })
 
-describe('Vocabulary extraction, Anki CSV, and speaker notes formatting', () => {
-  it('formats speaker tags and vocab items in formatLinesForNotes', () => {
+describe('Vocabulary extraction, Anki CSV, and vocab notes formatting', () => {
+  it('formats transcript lines and vocab items in formatLinesForNotes', () => {
     const text = formatLinesForNotes(
       'Tutoring',
       [
         {
-          speaker: 'Partner',
           japanese: '最近どうですか。',
           romaji: 'Saikin dou desu ka.',
           english: 'How have you been lately?',
@@ -464,7 +463,7 @@ describe('Vocabulary extraction, Anki CSV, and speaker notes formatting', () => 
       ]
     )
 
-    expect(text).toContain('[Partner] 最近どうですか。')
+    expect(text).toContain('最近どうですか。')
     expect(text).toContain('Vocabulary & Grammar')
     expect(text).toContain(
       '• 最近 (さいきん (saikin)) [JLPT N4] — recently, lately'

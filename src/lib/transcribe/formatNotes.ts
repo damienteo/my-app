@@ -18,10 +18,6 @@ export function formatLinesForNotes(
     const parts = [line.japanese, line.romaji, line.english].filter((part) =>
       Boolean(part.trim())
     )
-    const speaker = line.speaker?.trim()
-    if (speaker && parts.length > 0) {
-      parts[0] = `[${speaker}] ${parts[0]}`
-    }
     return parts.join('\n')
   })
 

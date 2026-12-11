@@ -25,15 +25,12 @@ function sanitizeLines(raw: unknown) {
       const romaji = typeof item.romaji === 'string' ? item.romaji.trim() : ''
       const english =
         typeof item.english === 'string' ? item.english.trim() : ''
-      const speaker =
-        typeof item.speaker === 'string' ? item.speaker.trim() : ''
       const language =
         typeof item.language === 'string' && VALID_LANGUAGES.has(item.language)
           ? item.language
           : undefined
       return {
         ...(language ? { language } : {}),
-        ...(speaker ? { speaker } : {}),
         japanese,
         romaji,
         english,

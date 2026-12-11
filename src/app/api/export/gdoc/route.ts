@@ -61,25 +61,15 @@ export async function POST(request: Request) {
         Boolean(item) && typeof item === 'object'
     )
     .map((item) => {
-      const speaker =
-        typeof item.speaker === 'string' && item.speaker.trim()
-          ? item.speaker.trim()
-          : ''
-      const rawJapanese =
+      const japanese =
         typeof item.japanese === 'string' ? item.japanese.trim() : ''
-      const rawRomaji =
-        typeof item.romaji === 'string' ? item.romaji.trim() : ''
-      const rawEnglish =
-        typeof item.english === 'string' ? item.english.trim() : ''
-
-      const prefix = speaker ? `[${speaker}] ` : ''
-      const japanese = rawJapanese ? `${prefix}${rawJapanese}` : ''
+      const romaji = typeof item.romaji === 'string' ? item.romaji.trim() : ''
       const english =
-        !rawJapanese && rawEnglish ? `${prefix}${rawEnglish}` : rawEnglish
+        typeof item.english === 'string' ? item.english.trim() : ''
 
       return {
         japanese,
-        romaji: rawRomaji,
+        romaji,
         english,
         ...(typeof item.timestamp === 'string' && item.timestamp.trim()
           ? { timestamp: item.timestamp.trim() }
