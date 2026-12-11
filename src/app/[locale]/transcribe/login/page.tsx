@@ -34,15 +34,15 @@ export default function TranscribeLoginPage() {
             </p>
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-raised bg-canvas">
+          <div className="rounded-xl border border-raised bg-canvas/80 p-4 sm:p-5">
             <Image
               src="/live-transcriber.jpg"
               alt={t('preview.imageAlt')}
-              width={1344}
-              height={756}
+              width={544}
+              height={1024}
               priority
-              sizes="(min-width: 1024px) 580px, 100vw"
-              className="h-auto w-full object-cover"
+              sizes="(min-width: 640px) 300px, 80vw"
+              className="mx-auto h-auto w-full max-w-[300px] rounded-xl ring-1 ring-raised"
             />
           </div>
 
