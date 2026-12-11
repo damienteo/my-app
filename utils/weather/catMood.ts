@@ -14,7 +14,6 @@ export interface CatWeatherState {
 }
 
 const COLD_TEMP_THRESHOLD_C = 19
-const SUNNY_TEMP_THRESHOLD_C = 29
 const CACHE_TTL_MS = 10 * 60 * 1000 // 10 minutes (matches /api/weather revalidate)
 
 /**
@@ -56,10 +55,7 @@ export function resolveCatWeatherMood(
     return 'cold'
   }
 
-  if (
-    (icon === '01d' || icon === '02d') &&
-    (temp === null || temp >= SUNNY_TEMP_THRESHOLD_C)
-  ) {
+  if (icon === '01d' || icon === '02d') {
     return 'sunny'
   }
 

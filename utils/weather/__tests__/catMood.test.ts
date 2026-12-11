@@ -36,25 +36,33 @@ describe('resolveCatWeatherMood', () => {
     ).toBe('cold')
   })
 
-  it('returns sunny (sunglasses) on hot clear or partly cloudy days (29°C+)', () => {
+  it('returns sunny (sunglasses) on clear or partly cloudy days above 19°C', () => {
     expect(
-      resolveCatWeatherMood({ icon: '01d', description: 'clear sky', temp: 31 })
+      resolveCatWeatherMood({ icon: '01d', description: 'clear sky', temp: 20 })
     ).toBe('sunny')
     expect(
       resolveCatWeatherMood({
         icon: '02d',
         description: 'few clouds',
-        temp: 29,
+        temp: 28,
       })
     ).toBe('sunny')
   })
 
-  it('returns default on comfortable days between 20°C and 28°C', () => {
+  it('returns default on cloudy or overcast days above 19°C', () => {
     expect(
-      resolveCatWeatherMood({ icon: '01d', description: 'clear sky', temp: 20 })
+      resolveCatWeatherMood({
+        icon: '03d',
+        description: 'scattered clouds',
+        temp: 22,
+      })
     ).toBe('default')
     expect(
-      resolveCatWeatherMood({ icon: '01d', description: 'clear sky', temp: 28 })
+      resolveCatWeatherMood({
+        icon: '04d',
+        description: 'overcast clouds',
+        temp: 28,
+      })
     ).toBe('default')
   })
 
