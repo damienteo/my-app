@@ -47,9 +47,6 @@ export async function POST(request: Request) {
       japanese: typeof item.japanese === 'string' ? item.japanese.trim() : '',
       romaji: typeof item.romaji === 'string' ? item.romaji.trim() : '',
       english: typeof item.english === 'string' ? item.english.trim() : '',
-      ...(typeof item.speaker === 'string' && item.speaker.trim()
-        ? { speaker: item.speaker.trim() }
-        : {}),
     }))
     .filter((line) => line.japanese || line.english)
 

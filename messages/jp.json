@@ -147,7 +147,7 @@
         "imageAlt": "日本語・ローマ字・英語のカードが表示されたライブ文字起こし画面",
         "problem": "日本語や中国語の会話レッスン中、知らない漢字や表現をリアルタイムにメモしながら会話を続けるのは困難でした。",
         "approach": "端末内の Silero VAD WASM（マイク・ブラウザタブ音声・録音アップロード対応）、Supabase のクールダウン管理付き Gemini 構造化文字起こし、IndexedDB による音声再生、Anki 用 CSV 語彙抽出、Google Apps Script 連携を備えた MFA 保護 PWA を構築しました。",
-        "result": "通話や録音から話者タグ付きの日英・中英学習ノートを即座に生成し、ワンタップで Anki カード化や Google ドキュメント保存が可能になりました。",
+        "result": "通話や録音から検索可能な日英・中英学習ノートを即座に生成し、ワンタップで Anki カード化や Google ドキュメント保存が可能になりました。",
         "links": {
           "live": "公開アプリ (MFA)",
           "code": "コード"
@@ -685,15 +685,6 @@
       "loadSession": "読み込む",
       "deleteSession": "削除",
       "closeHistory": "閉じる"
-    },
-    "speaker": {
-      "label": "話者",
-      "none": "なし",
-      "me": "自分",
-      "partner": "相手",
-      "speakerA": "話者A",
-      "speakerB": "話者B",
-      "addTag": "+ 話者"
     },
     "vocab": {
       "title": "語彙・文法まとめ",

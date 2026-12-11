@@ -147,7 +147,7 @@
         "imageAlt": "Live Transcriber interface showing Japanese, romaji, and English cards",
         "problem": "Live Japanese and Mandarin tutoring sessions move too fast to jot down unfamiliar kanji, readings, and idioms while staying present in the conversation.",
         "approach": "Built an MFA-protected PWA with on-device Silero VAD WASM (mic, desktop tab audio, and voice-memo upload), Gemini structured multimodal transcription with Paid-to-Free quota cooldown in Supabase, local IndexedDB audio replay, Anki CSV vocab extraction, and a Google Apps Script export webhook.",
-        "result": "Turns live calls and recordings into searchable, speaker-tagged bilingual study notes with one-tap Anki flashcards and Google Docs archiving.",
+        "result": "Turns live calls and recordings into searchable bilingual study notes with one-tap Anki flashcards and Google Docs archiving.",
         "links": {
           "live": "Live app (MFA)",
           "code": "Code"
@@ -685,15 +685,6 @@
       "loadSession": "Load",
       "deleteSession": "Delete",
       "closeHistory": "Close"
-    },
-    "speaker": {
-      "label": "Speaker",
-      "none": "None",
-      "me": "Me",
-      "partner": "Partner",
-      "speakerA": "Speaker A",
-      "speakerB": "Speaker B",
-      "addTag": "+ Speaker"
     },
     "vocab": {
       "title": "Vocab & Grammar",

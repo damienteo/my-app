@@ -37,8 +37,6 @@ import InfoPopup from '../components/common/InfoPopup'
 import { type AudioInputSource, useJapaneseVad } from './useJapaneseVad'
 
 const STORAGE_KEY = 'transcribe_session_v1'
-const SPEAKER_PRESETS = ['', 'Me', 'Partner', 'Speaker A', 'Speaker B'] as const
-type SpeakerPreset = (typeof SPEAKER_PRESETS)[number]
 
 interface FeedEntry {
   id: string
@@ -51,7 +49,6 @@ interface FeedEntry {
   error?: string
   audioBlob?: Blob
   recentContext?: string[]
-  defaultSpeaker?: string
 }
 
 interface PersistedSession {
@@ -101,7 +98,6 @@ export default function TranscribeClient() {
   const [includeVocabInGdoc, setIncludeVocabInGdoc] = useState(true)
   const [vocabExported, setVocabExported] = useState(false)
   const [extractingVocab, setExtractingVocab] = useState(false)
-  const [activeSpeaker, setActiveSpeaker] = useState<SpeakerPreset>('')
   const [decodingUpload, setDecodingUpload] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<{
     current: number
@@ -126,7 +122,6 @@ export default function TranscribeClient() {
   const feedEndRef = useRef<HTMLDivElement | null>(null)
   const isNearBottomRef = useRef(true)
   const entriesRef = useRef<FeedEntry[]>(entries)
-  const activeSpeakerRef = useRef<SpeakerPreset>(activeSpeaker)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const uploadAbortRef = useRef<AbortController | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -136,10 +131,6 @@ export default function TranscribeClient() {
   useEffect(() => {
     entriesRef.current = entries
   }, [entries])
-
-  useEffect(() => {
-    activeSpeakerRef.current = activeSpeaker
-  }, [activeSpeaker])
 
   // Restore finalized session from localStorage after mount
   useEffect(() => {
@@ -250,7 +241,6 @@ export default function TranscribeClient() {
       entryId: string,
       audioBlob: Blob,
       recentContext: string[],
-      defaultSpeaker?: string,
       signal?: AbortSignal
     ): Promise<boolean> => {
       const formData = new FormData()
@@ -279,13 +269,6 @@ export default function TranscribeClient() {
           return true
         }
 
-        const taggedLines = defaultSpeaker
-          ? data.lines.map((line) => ({
-              ...line,
-              speaker: line.speaker || defaultSpeaker,
-            }))
-          : data.lines
-
         const savedAudio = await saveAudioClip(entryId, audioBlob)
 
         setEntries((prev) =>
@@ -294,7 +277,7 @@ export default function TranscribeClient() {
               ? {
                   ...item,
                   status: 'done',
-                  lines: taggedLines,
+                  lines: data.lines,
                   usedFreeTier: data.usedFreeTier,
                   hasAudio: savedAudio,
                   error: undefined,
@@ -340,8 +323,6 @@ export default function TranscribeClient() {
         .filter(Boolean)
         .slice(-3)
 
-      const speaker = activeSpeakerRef.current || undefined
-
       const newEntries: FeedEntry[] = chunks.map((chunk) => ({
         id: createId(),
         status: 'pending',
@@ -350,19 +331,13 @@ export default function TranscribeClient() {
         lines: [],
         audioBlob: encodeWavBlob(chunk, VAD_SAMPLE_RATE),
         recentContext,
-        defaultSpeaker: speaker,
       }))
 
       setEntries((prev) => [...prev, ...newEntries])
 
       for (const entry of newEntries) {
         if (entry.audioBlob) {
-          void uploadSegment(
-            entry.id,
-            entry.audioBlob,
-            recentContext,
-            entry.defaultSpeaker
-          )
+          void uploadSegment(entry.id, entry.audioBlob, recentContext)
         }
       }
     },
@@ -513,12 +488,7 @@ export default function TranscribeClient() {
           : item
       )
     )
-    void uploadSegment(
-      entry.id,
-      entry.audioBlob,
-      entry.recentContext ?? [],
-      entry.defaultSpeaker
-    )
+    void uploadSegment(entry.id, entry.audioBlob, entry.recentContext ?? [])
   }
 
   const handleDismiss = (id: string) => {
@@ -546,48 +516,6 @@ export default function TranscribeClient() {
         .filter((item) => item.status !== 'done' || item.lines.length > 0)
     )
   }
-
-  const handleCycleLineSpeaker = (entryId: string, lineIndex: number) => {
-    setEntries((prev) =>
-      prev.map((item) => {
-        if (item.id !== entryId) return item
-        return {
-          ...item,
-          lines: item.lines.map((line, idx) => {
-            if (idx !== lineIndex) return line
-            const current = line.speaker ?? ''
-            const currentIdx = SPEAKER_PRESETS.indexOf(current as SpeakerPreset)
-            const nextSpeaker =
-              SPEAKER_PRESETS[(currentIdx + 1) % SPEAKER_PRESETS.length]
-            return {
-              ...line,
-              ...(nextSpeaker
-                ? { speaker: nextSpeaker }
-                : { speaker: undefined }),
-            }
-          }),
-        }
-      })
-    )
-  }
-
-  const speakerDisplayLabel = useCallback(
-    (speaker?: string) => {
-      switch (speaker) {
-        case 'Me':
-          return t('speaker.me')
-        case 'Partner':
-          return t('speaker.partner')
-        case 'Speaker A':
-          return t('speaker.speakerA')
-        case 'Speaker B':
-          return t('speaker.speakerB')
-        default:
-          return speaker || t('speaker.addTag')
-      }
-    },
-    [t]
-  )
 
   const handleCancelUpload = () => {
     uploadAbortRef.current?.abort()
@@ -618,7 +546,6 @@ export default function TranscribeClient() {
         return
       }
 
-      const speaker = activeSpeakerRef.current || undefined
       setUploadProgress({ current: 0, total: segments.length })
 
       for (let i = 0; i < segments.length; i += 1) {
@@ -643,7 +570,6 @@ export default function TranscribeClient() {
           lines: [],
           audioBlob,
           recentContext,
-          defaultSpeaker: speaker,
         }
 
         setEntries((prev) => [...prev, newEntry])
@@ -651,7 +577,6 @@ export default function TranscribeClient() {
           entryId,
           audioBlob,
           recentContext,
-          speaker,
           controller.signal
         )
       }
@@ -1141,82 +1066,48 @@ export default function TranscribeClient() {
           </div>
         ) : null}
 
-        <div className="mt-4 flex flex-col gap-3">
-          {tabAudioSupported ? (
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="shrink-0 whitespace-nowrap text-xs text-muted">
-                {t('source.label')}:
-              </span>
-              <div
-                role="group"
-                aria-label={t('source.label')}
-                className="inline-flex items-center gap-1 rounded-full bg-canvas p-1 ring-1 ring-raised"
-              >
-                {(['mic', 'tab'] as const).map((mode) => {
-                  const selected = audioSource === mode
-                  const locked = status !== 'idle' && status !== 'error'
-                  return (
-                    <button
-                      key={mode}
-                      type="button"
-                      disabled={locked}
-                      aria-pressed={selected}
-                      onClick={() => setAudioSource(mode)}
-                      className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition disabled:opacity-50 ${
-                        selected ? periodPillOn : periodPillOff
-                      } ${focusRing}`}
-                    >
-                      {t(`source.${mode}`)}
-                    </button>
-                  )
-                })}
-              </div>
-              <InfoPopup title={t('tabAudioGuide.title')}>
-                <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed">
-                  <li>{t('tabAudioGuide.step1')}</li>
-                  <li>{t('tabAudioGuide.step2')}</li>
-                  <li>{t('tabAudioGuide.step3')}</li>
-                  <li>{t('tabAudioGuide.step4')}</li>
-                  <li>{t('tabAudioGuide.step5')}</li>
-                  <li>{t('tabAudioGuide.step6')}</li>
-                  <li>{t('tabAudioGuide.step7')}</li>
-                </ol>
-              </InfoPopup>
-            </div>
-          ) : null}
-
-          <div className="flex flex-wrap items-center gap-2.5">
+        {tabAudioSupported ? (
+          <div className="mt-4 flex flex-wrap items-center gap-2.5">
             <span className="shrink-0 whitespace-nowrap text-xs text-muted">
-              {t('speaker.label')}:
+              {t('source.label')}:
             </span>
             <div
               role="group"
-              aria-label={t('speaker.label')}
-              className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl bg-canvas p-1.5 ring-1 ring-raised sm:rounded-full"
+              aria-label={t('source.label')}
+              className="inline-flex items-center gap-1 rounded-full bg-canvas p-1 ring-1 ring-raised"
             >
-              {SPEAKER_PRESETS.map((preset) => {
-                const selected = activeSpeaker === preset
-                const label =
-                  preset === ''
-                    ? t('speaker.none')
-                    : speakerDisplayLabel(preset)
+              {(['mic', 'tab'] as const).map((mode) => {
+                const selected = audioSource === mode
+                const locked = status !== 'idle' && status !== 'error'
                 return (
                   <button
-                    key={preset || 'none'}
+                    key={mode}
                     type="button"
+                    disabled={locked}
                     aria-pressed={selected}
-                    onClick={() => setActiveSpeaker(preset)}
-                    className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                    onClick={() => setAudioSource(mode)}
+                    className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition disabled:opacity-50 ${
                       selected ? periodPillOn : periodPillOff
                     } ${focusRing}`}
                   >
-                    {label}
+                    {t(`source.${mode}`)}
                   </button>
                 )
               })}
             </div>
+            <InfoPopup title={t('tabAudioGuide.title')}>
+              <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed">
+                <li>{t('tabAudioGuide.step1')}</li>
+                <li>{t('tabAudioGuide.step2')}</li>
+                <li>{t('tabAudioGuide.step3')}</li>
+                <li>{t('tabAudioGuide.step4')}</li>
+                <li>{t('tabAudioGuide.step5')}</li>
+                <li>{t('tabAudioGuide.step6')}</li>
+                <li>{t('tabAudioGuide.step7')}</li>
+              </ol>
+            </InfoPopup>
           </div>
-        </div>
+        ) : null}
 
         {!wakeLockSupported ? (
           <p className="mt-2.5 text-xs text-muted">
@@ -1316,48 +1207,17 @@ export default function TranscribeClient() {
                       }
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          {line.speaker ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleCycleLineSpeaker(entry.id, idx)
-                              }
-                              className={`mb-1 inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 transition ${
-                                line.speaker === 'Partner' ||
-                                line.speaker === 'Speaker B'
-                                  ? 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30'
-                                  : 'bg-accent/15 text-accent-text ring-accent/30'
-                              } ${focusRing}`}
-                            >
-                              {speakerDisplayLabel(line.speaker)}
-                            </button>
-                          ) : null}
-                          <p className="text-lg leading-snug font-medium text-ink">
-                            {hasPrimaryScript ? line.japanese : line.english}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1">
-                          {!line.speaker ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleCycleLineSpeaker(entry.id, idx)
-                              }
-                              className={`rounded-md px-1.5 py-1 text-[11px] text-muted hover:bg-raised hover:text-ink ${focusRing}`}
-                            >
-                              {t('speaker.addTag')}
-                            </button>
-                          ) : null}
-                          <button
-                            type="button"
-                            aria-label={t('controls.deleteLine')}
-                            onClick={() => handleDeleteLine(entry.id, idx)}
-                            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md px-2 py-1 text-xs text-muted hover:bg-raised hover:text-ink sm:min-h-0 sm:min-w-0 ${focusRing}`}
-                          >
-                            ×
-                          </button>
-                        </div>
+                        <p className="min-w-0 flex-1 text-lg leading-snug font-medium text-ink">
+                          {hasPrimaryScript ? line.japanese : line.english}
+                        </p>
+                        <button
+                          type="button"
+                          aria-label={t('controls.deleteLine')}
+                          onClick={() => handleDeleteLine(entry.id, idx)}
+                          className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md px-2 py-1 text-xs text-muted hover:bg-raised hover:text-ink sm:min-h-0 sm:min-w-0 ${focusRing}`}
+                        >
+                          ×
+                        </button>
                       </div>
                       {line.romaji ? (
                         <p className="mt-1 text-sm text-accent-text">
