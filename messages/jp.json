@@ -5,11 +5,11 @@
     "defaultTitle": "ダミアン・テオ",
     "home": {
       "title": "ダミアン・テオ",
-      "description": "ダミアン・テオは、知的な機械と働くのが好きな平民です。以前は警察官で、現在はテック業界で働いています。"
+      "description": "実験したり、小さなツールを作ったり、日々の出来事を記録している個人サイトです。"
     },
     "about": {
       "title": "アバウト",
-      "description": "ダミアン・テオは、知的な機械と働くのが好きな平民です。以前は警察官で、現在はテック業界で働いています。"
+      "description": "実験したり、小さなツールを作ったり、日々の出来事を記録している個人サイトです。"
     },
     "portfolio": {
       "title": "ポートフォリオ",
@@ -58,29 +58,18 @@
   },
   "AboutPage": {
     "name": "ダミアン・テオ",
-    "tagline": "知的な機械と働くのが好きな平民です。以前は警察官で、今はテック業界で働いています。",
+    "tagline": "実験したり、小さなツールを作ったり、日々の出来事を記録している個人サイトです。",
     "github": "GitHub",
-    "exploreTitle": "このサイトで",
-    "view": "見る",
-    "cards": {
-      "portfolio": {
-        "title": "ポートフォリオ",
-        "description": "ハッカソンの作品、Solidityのサイドプロジェクト、家計簿、そして小さなゲーム。"
-      },
-      "dailyChecks": {
-        "title": "日次チェック",
-        "description": "新宿の天気、為替、金、そしてよく見る指数。"
-      },
-      "cpf": {
-        "title": "CPF予測",
-        "description": "数年先のCPF普通口座と特別口座を計算します。"
-      }
-    },
     "stackTitle": "このサイトの作り方",
     "stackBody": "このサイトは React.js、Next.js、Tailwind CSS（以前は Material UI）を組み合わせて作りました。基本的には Javascript（Typescript を含む）、HTML、CSS です。テストは Jest で行っています。",
     "previously": "以前",
-    "learningTitle": "勉強していること",
-    "learningBody": "<solidity>Solidity</solidity>を勉強していて、進捗はこの<repo>GitHubリポジトリ</repo>に記録しています。今は日本語も勉強しています。2026年7月にJLPT N2を受験し、2026年12月にはN1を受験する予定です。"
+    "todosTitle": "TODO",
+    "todosIntro": "現在やりたいこと：",
+    "todos": {
+      "jlptN1": "2026年12月のJLPT N1の結果を待つ",
+      "feExam": "12月に基本情報技術者試験（FE）に合格する",
+      "mtFuji": "2027年に富士山に登る"
+    }
   },
   "AnimalsPage": {
     "header": "動物たち",
@@ -641,7 +630,31 @@
     "subtitle": "端末内Silero VAD + Geminiによる文字起こし（日本語・中国語・英語対応）。",
     "login": {
       "title": "サインイン",
-      "subtitle": "日本語ライブ練習を利用するにはSupabaseアカウントでサインインしてください。"
+      "subtitle": "日本語ライブ練習を利用するにはSupabaseアカウントでサインインしてください。",
+      "preview": {
+        "badge": "非公開ツール・MFA保護",
+        "title": "日本語・中国語ライブ文字起こし",
+        "description": "リアルタイムの会話、ブラウザタブの音声、録音ファイルを自動で区切り、日本語・中国語・読み方・英訳の学習カードに変換する個人用ツールです。",
+        "imageAlt": "日本語・ローマ字・英語の学習カードと音声再生・エクスポート機能を表示したライブ文字起こしのプレビュー",
+        "features": {
+          "capture": {
+            "title": "マイク・タブ音声・録音アップロード",
+            "body": "端末内の Silero VAD WASM により、マイク・通話タブ・録音ファイルから発話区間を自動で切り出します。"
+          },
+          "cards": {
+            "title": "原文・読み方・英訳カード",
+            "body": "Gemini を使って日本語・中国語の発話を原文、ローマ字・ピンイン、英訳の読みやすいカードに構造化します。"
+          },
+          "study": {
+            "title": "音声再生と Anki 語彙出力",
+            "body": "IndexedDB で各発話をその場で再生でき、JLPT 語彙・文法の抽出や Anki 用 CSV のエクスポートにも対応しています。"
+          },
+          "sync": {
+            "title": "履歴保存と Google ドキュメント連携",
+            "body": "検索可能なセッション履歴を Supabase に保存したり、学習ノートを Google ドキュメントへ直接追記できます。"
+          }
+        }
+      }
     },
     "status": {
       "idle": "待機中",

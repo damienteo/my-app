@@ -47,8 +47,8 @@ export const portfolioProjects: readonly PortfolioProject[] = [
     year: 2026,
     image: {
       src: '/live-transcriber.jpg',
-      width: 1376,
-      height: 768,
+      width: 544,
+      height: 1024,
       sizes: PORTFOLIO_IMAGE_SIZES,
     },
     links: [

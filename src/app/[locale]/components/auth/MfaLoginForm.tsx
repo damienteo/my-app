@@ -18,6 +18,7 @@ export interface MfaLoginFormProps {
   totpFriendlyName: string
   backLink?: { href: string; label: string }
   idPrefix?: string
+  embedded?: boolean
 }
 
 function MfaLoginFormInner({
@@ -27,6 +28,7 @@ function MfaLoginFormInner({
   totpFriendlyName,
   backLink,
   idPrefix = 'mfa-login',
+  embedded = false,
 }: MfaLoginFormProps) {
   const t = useTranslations('BlogPage.login')
   const router = useRouter()
@@ -146,8 +148,15 @@ function MfaLoginFormInner({
     }
   }
 
-  return (
-    <PageContainer width="prose">
+  const headingText =
+    step === 'password'
+      ? title
+      : step === 'enroll'
+        ? t('totpEnrollTitle')
+        : t('totpVerifyTitle')
+
+  const card = (
+    <>
       {backLink ? (
         <div className="mx-auto mb-4 w-full max-w-md">
           <Link
@@ -159,14 +168,14 @@ function MfaLoginFormInner({
         </div>
       ) : null}
 
-      <div className={`${surfaceCard} mx-auto w-full max-w-md p-5 sm:p-8`}>
-        <h1 className="text-2xl font-bold text-ink">
-          {step === 'password'
-            ? title
-            : step === 'enroll'
-              ? t('totpEnrollTitle')
-              : t('totpVerifyTitle')}
-        </h1>
+      <div
+        className={`${surfaceCard} ${embedded ? 'w-full' : 'mx-auto w-full max-w-md'} p-5 sm:p-8`}
+      >
+        {embedded ? (
+          <h2 className="text-xl font-bold text-ink">{headingText}</h2>
+        ) : (
+          <h1 className="text-2xl font-bold text-ink">{headingText}</h1>
+        )}
         <p className="mt-1.5 text-sm text-muted">
           {step === 'password'
             ? subtitle
@@ -296,8 +305,14 @@ function MfaLoginFormInner({
           </form>
         )}
       </div>
-    </PageContainer>
+    </>
   )
+
+  if (embedded) {
+    return card
+  }
+
+  return <PageContainer width="prose">{card}</PageContainer>
 }
 
 export default function MfaLoginForm(props: MfaLoginFormProps) {

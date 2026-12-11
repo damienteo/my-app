@@ -27,10 +27,10 @@ describe('Metadata messages', () => {
     }
   })
 
-  it('fixes the home description grammar without dropping peasant', () => {
-    expect(en.Metadata.home.description).toContain('he works')
-    expect(en.Metadata.home.description).not.toContain('he work ')
-    expect(en.Metadata.home.description).toContain('peasant')
+  it('keeps home, about metadata, and AboutPage tagline in sync', () => {
     expect(en.Metadata.about.description).toBe(en.Metadata.home.description)
+    expect(en.AboutPage.tagline).toBe(en.Metadata.home.description)
+    expect(jp.Metadata.about.description).toBe(jp.Metadata.home.description)
+    expect(jp.AboutPage.tagline).toBe(jp.Metadata.home.description)
   })
 })

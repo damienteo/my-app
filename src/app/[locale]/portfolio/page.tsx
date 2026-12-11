@@ -85,7 +85,11 @@ function PortfolioEntry({
                 height={project.image.height}
                 preload={priority}
                 sizes={project.image.sizes}
-                className="h-auto w-full rounded-lg object-cover"
+                className={
+                  project.image.height > project.image.width
+                    ? 'mx-auto h-auto w-full max-w-[260px] rounded-lg'
+                    : 'h-auto w-full rounded-lg object-cover'
+                }
               />
             </div>
             <div className="mt-4 hidden md:block">
