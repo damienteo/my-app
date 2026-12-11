@@ -38,8 +38,8 @@ export default function TranscribeLoginPage() {
             <Image
               src="/live-transcriber.jpg"
               alt={t('preview.imageAlt')}
-              width={1376}
-              height={768}
+              width={1344}
+              height={756}
               priority
               sizes="(min-width: 1024px) 580px, 100vw"
               className="h-auto w-full object-cover"
