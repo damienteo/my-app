@@ -81,8 +81,8 @@ const DailyChecksClient = () => {
         </header>
 
         <WeatherSection refreshKey={refreshKey} />
-        <MarketPulseSection refreshKey={refreshKey} />
         <ForexSection refreshKey={refreshKey} />
+        <MarketPulseSection refreshKey={refreshKey} />
       </div>
     </PageContainer>
   )
