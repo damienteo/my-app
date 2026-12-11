@@ -481,7 +481,6 @@ export default function CatMascot({
   const hoveredRef = useRef(false)
   const wiggleRef = useRef(false)
   const moodRef = useRef<CatWeatherMood>(moodOverride ?? 'default')
-  const [wiggle, setWiggle] = useState(false)
   const [weatherState, setWeatherState] = useState<CatWeatherState>({
     mood: moodOverride ?? 'default',
     temp: null,
@@ -640,7 +639,6 @@ export default function CatMascot({
   const handlePet = () => {
     blinkingRef.current = true
     wiggleRef.current = true
-    setWiggle(true)
     scheduleDraw()
     setTimeout(() => {
       blinkingRef.current = false
@@ -648,7 +646,6 @@ export default function CatMascot({
     }, 180)
     setTimeout(() => {
       wiggleRef.current = false
-      setWiggle(false)
       scheduleDraw()
     }, 300)
   }
@@ -672,9 +669,7 @@ export default function CatMascot({
       }}
       title={tooltip}
       aria-label={tooltip}
-      className={`group relative inline-flex shrink-0 cursor-pointer select-none items-center justify-center rounded-xl transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-        wiggle ? 'scale-105' : 'hover:scale-[1.03]'
-      } ${className}`}
+      className={`group relative inline-flex shrink-0 cursor-pointer select-none items-center justify-center rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${className}`}
     >
       <canvas ref={canvasRef} className={sizeClasses} aria-hidden="true" />
     </button>

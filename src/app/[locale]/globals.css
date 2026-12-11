@@ -152,8 +152,7 @@ dialog.animal-lightbox::backdrop {
 
 /* Touch screens keep the name visible, at a soft gradient rather than a
    solid bar. A fine pointer hides it until hover or keyboard focus so the
-   still stays clear. The same query does the hover lift: a phone has no
-   hover, and a stuck :hover after a tap would leave every tile raised. */
+   still stays clear. */
 .animal-caption {
   opacity: 0.95;
 }
@@ -170,17 +169,12 @@ dialog.animal-lightbox::backdrop {
   }
 
   .animal-tile {
-    transition:
-      transform 200ms ease,
-      box-shadow 200ms ease,
-      border-color 200ms ease;
+    transition: border-color 200ms ease;
   }
 
   .animal-tile:hover,
   .animal-tile:focus-within {
-    transform: translateY(-4px);
     border-color: #52525b;
-    box-shadow: 0 12px 28px rgb(0 0 0 / 0.4);
   }
 }
 
@@ -188,10 +182,5 @@ dialog.animal-lightbox::backdrop {
   .animal-caption,
   .animal-tile {
     transition: none;
-  }
-
-  .animal-tile:hover,
-  .animal-tile:focus-within {
-    transform: none;
   }
 }
