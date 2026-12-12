@@ -59,9 +59,9 @@ const WORLD_PRESET: CameraState = {
 
 // Japan overview preset on the unified World map (frames Kyushu..Hokkaido cleanly)
 const JAPAN_PRESET: CameraState = {
-  centerLon: 137.4,
-  centerLat: 36.2,
-  zoom: 9,
+  centerLon: 136.8,
+  centerLat: 36.4,
+  zoom: 6.5,
 }
 
 const OCEAN_DEEP = '#1458ad'
@@ -536,8 +536,6 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
           ctx.fillStyle = isVisited ? VISITED_AURA : OUTLINE_DARK
         } else if (isRegionBorder && isVisited) {
           ctx.fillStyle = VISITED_AURA_BRIGHT
-        } else if (isRegionBorder) {
-          ctx.fillStyle = 'rgba(17, 24, 39, 0.28)'
         } else if (isHovered) {
           ctx.fillStyle = palette.hover
         } else if (isVisited) {
@@ -549,6 +547,17 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
         }
 
         ctx.fillRect(x * PIXEL_SCALE, y * PIXEL_SCALE, PIXEL_SCALE, PIXEL_SCALE)
+
+        // Subtle regional border line overlaid on top of filled land when zoomed in
+        if (!isCoast && isRegionBorder && !isVisited && useJapanDetail) {
+          ctx.fillStyle = 'rgba(17, 24, 39, 0.22)'
+          ctx.fillRect(
+            x * PIXEL_SCALE,
+            y * PIXEL_SCALE,
+            PIXEL_SCALE,
+            PIXEL_SCALE
+          )
+        }
       }
     }
 
