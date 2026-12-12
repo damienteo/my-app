@@ -9,13 +9,11 @@ import {
 } from '../../src/config/navLinks'
 
 describe('navLinks configuration', () => {
-  it('groups Blog, Daily Checks, Portfolio, CPF Forecast, and Japan Tax in order under Personal', () => {
+  it('groups Blog, Daily Checks, and Portfolio in order under Personal', () => {
     expect(personalNavLinks.map((item) => item.url)).toEqual([
       'blog',
       'daily-checks',
       'portfolio',
-      'cpf-forecast',
-      'japan-tax',
     ])
 
     const personalEntry = navEntries.find(
@@ -26,23 +24,26 @@ describe('navLinks configuration', () => {
       personalEntry && isNavGroup(personalEntry)
         ? personalEntry.items.map((item) => item.url)
         : []
-    ).toEqual([
-      'blog',
-      'daily-checks',
-      'portfolio',
-      'cpf-forecast',
-      'japan-tax',
-    ])
+    ).toEqual(['blog', 'daily-checks', 'portfolio'])
   })
 
   it('orders desktop top-level entries cleanly without duplicates', () => {
     const topLevelKeys = navEntries.map((entry) =>
       isNavGroup(entry) ? entry.group : entry.url
     )
-    expect(topLevelKeys).toEqual(['about', 'personal', 'animals', 'transcribe'])
+    expect(topLevelKeys).toEqual([
+      'about',
+      'personal',
+      'cpf-forecast',
+      'japan-tax',
+      'animals',
+      'transcribe',
+    ])
 
     expect(primaryNavLinks.map((item) => item.url)).toEqual([
       'about',
+      'cpf-forecast',
+      'japan-tax',
       'animals',
       'transcribe',
     ])
