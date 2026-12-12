@@ -6,6 +6,7 @@ import {
   navLinks,
   personalNavLinks,
   primaryNavLinks,
+  toolsNavLinks,
 } from '../../src/config/navLinks'
 
 describe('navLinks configuration', () => {
@@ -27,6 +28,24 @@ describe('navLinks configuration', () => {
     ).toEqual(['blog', 'daily-checks', 'portfolio'])
   })
 
+  it('groups CPF Forecast, Japan Tax, and Transcribe in order under Tools', () => {
+    expect(toolsNavLinks.map((item) => item.url)).toEqual([
+      'cpf-forecast',
+      'japan-tax',
+      'transcribe',
+    ])
+
+    const toolsEntry = navEntries.find(
+      (entry) => isNavGroup(entry) && entry.group === 'tools'
+    )
+    expect(toolsEntry).toBeDefined()
+    expect(
+      toolsEntry && isNavGroup(toolsEntry)
+        ? toolsEntry.items.map((item) => item.url)
+        : []
+    ).toEqual(['cpf-forecast', 'japan-tax', 'transcribe'])
+  })
+
   it('orders desktop top-level entries cleanly without duplicates', () => {
     const topLevelKeys = navEntries.map((entry) =>
       isNavGroup(entry) ? entry.group : entry.url
@@ -34,26 +53,21 @@ describe('navLinks configuration', () => {
     expect(topLevelKeys).toEqual([
       'about',
       'personal',
-      'cpf-forecast',
-      'japan-tax',
+      'tools',
       'travel',
       'animals',
-      'transcribe',
     ])
 
     expect(primaryNavLinks.map((item) => item.url)).toEqual([
       'about',
-      'cpf-forecast',
-      'japan-tax',
       'travel',
       'animals',
-      'transcribe',
     ])
 
     const allUrls = navLinks.map((item) => item.url)
     expect(new Set(allUrls).size).toBe(allUrls.length)
     expect(allUrls).toHaveLength(
-      primaryNavLinks.length + personalNavLinks.length
+      primaryNavLinks.length + personalNavLinks.length + toolsNavLinks.length
     )
   })
 

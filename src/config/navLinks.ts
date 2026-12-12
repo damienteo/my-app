@@ -19,23 +19,28 @@ export const personalNavLinks: NavLinkItem[] = [
   { url: 'portfolio', text: 'portfolio' },
 ]
 
-export const primaryNavLinks: NavLinkItem[] = [
-  { url: 'about', text: 'about' },
+export const toolsNavLinks: NavLinkItem[] = [
   { url: 'cpf-forecast', text: 'cpf forecast' },
   { url: 'japan-tax', text: 'japan tax' },
+  { url: 'transcribe', text: 'transcribe' },
+]
+
+export const primaryNavLinks: NavLinkItem[] = [
+  { url: 'about', text: 'about' },
   { url: 'travel', text: 'travel' },
   { url: 'animals', text: 'animals' },
-  { url: 'transcribe', text: 'transcribe' },
 ]
 
 export const navEntries: NavEntry[] = [
   { url: 'about', text: 'about' },
   { group: 'personal', items: personalNavLinks },
-  { url: 'cpf-forecast', text: 'cpf forecast' },
-  { url: 'japan-tax', text: 'japan tax' },
+  { group: 'tools', items: toolsNavLinks },
   { url: 'travel', text: 'travel' },
   { url: 'animals', text: 'animals' },
-  { url: 'transcribe', text: 'transcribe' },
 ]
 
-export const navLinks: NavLinkItem[] = [...primaryNavLinks, ...personalNavLinks]
+export const navLinks: NavLinkItem[] = [
+  ...primaryNavLinks,
+  ...personalNavLinks,
+  ...toolsNavLinks,
+]

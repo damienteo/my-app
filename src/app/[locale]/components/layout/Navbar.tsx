@@ -10,6 +10,7 @@ import {
   navEntries,
   personalNavLinks,
   primaryNavLinks,
+  toolsNavLinks,
   type NavLinkItem,
 } from '@/src/config/navLinks'
 import { createSupabaseBrowserClient } from '@/src/lib/supabase/client'
@@ -313,6 +314,15 @@ const NavBar: React.FunctionComponent = () => {
             </p>
             <div className="ml-1 flex flex-col gap-0.5 border-l border-raised pl-3">
               {personalNavLinks.map((item) => renderLink(item))}
+            </div>
+          </div>
+
+          <div className="mt-2 border-t border-raised pt-2.5">
+            <p className="pb-1 text-xs font-medium tracking-wider text-muted/80 uppercase">
+              {t('tools')}
+            </p>
+            <div className="ml-1 flex flex-col gap-0.5 border-l border-raised pl-3">
+              {toolsNavLinks.map((item) => renderLink(item))}
             </div>
           </div>
 
