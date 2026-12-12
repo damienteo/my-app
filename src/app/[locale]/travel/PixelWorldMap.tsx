@@ -51,7 +51,7 @@ const GRID_H = 128
 const PIXEL_SCALE = 3
 
 const MIN_ZOOM = 1
-const MAX_ZOOM = 24
+const MAX_ZOOM = 80
 
 const WORLD_PRESET: CameraState = {
   centerLon: (DISPLAY_WORLD_BOUNDS.minLon + DISPLAY_WORLD_BOUNDS.maxLon) / 2,
@@ -366,8 +366,8 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   // Seamlessly switch to detailed Japanese regional coastlines once zoomed in past 3.5x
   const useJapanDetail = camera.zoom >= 3.5
 
-  // Show persistent proximity city labels once zoomed to regional level
-  const showCityLabels = camera.zoom >= 6
+  // Show non-overlapping proximity city labels once zoomed into regional detail
+  const showCityLabels = camera.zoom >= 14
 
   const grid = useMemo(
     () =>
@@ -793,12 +793,14 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     }
   }
 
-  // Project ALL pins onto the unified continuous map
+  // Project ALL pins onto the unified continuous map + greedy screen-space
+  // label decluttering (like Google Maps) so dense clusters like Greater Tokyo
+  // never stack unreadable overlapping badges.
   const projectedPins = useMemo(() => {
     const lonSpan = viewport.maxLon - viewport.minLon
     const latSpan = viewport.maxLat - viewport.minLat
 
-    return pins
+    const visible = pins
       .map((pin) => {
         const { lon, lat } = pinToGeo(pin)
         const left = ((lon - viewport.minLon) / lonSpan) * 100
@@ -808,7 +810,45 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       .filter(
         ({ left, top }) => left >= -2 && left <= 102 && top >= -2 && top <= 102
       )
-  }, [pins, viewport])
+
+    const placedLabelKeys = new Set<string>()
+    if (showCityLabels) {
+      const placedBoxes: Array<{
+        minX: number
+        maxX: number
+        minY: number
+        maxY: number
+      }> = []
+      const sorted = [...visible].sort(
+        (a, b) => b.pin.items.length - a.pin.items.length
+      )
+      for (const { pin, left, top } of sorted) {
+        const halfW = Math.max(5.5, pin.city.length * 0.65 + 2.5)
+        const box = {
+          minX: left - halfW,
+          maxX: left + halfW,
+          minY: top - 7.5,
+          maxY: top - 1.0,
+        }
+        const overlaps = placedBoxes.some(
+          (b) =>
+            box.minX < b.maxX &&
+            box.maxX > b.minX &&
+            box.minY < b.maxY &&
+            box.maxY > b.minY
+        )
+        if (!overlaps) {
+          placedBoxes.push(box)
+          placedLabelKeys.add(pin.key)
+        }
+      }
+    }
+
+    return visible.map((entry) => ({
+      ...entry,
+      showLabel: placedLabelKeys.has(entry.pin.key),
+    }))
+  }, [pins, viewport, showCityLabels])
 
   const approxScaleKm = useMemo(() => {
     const midLatRad =
@@ -816,7 +856,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     const totalKm =
       (viewport.maxLon - viewport.minLon) * 111.32 * Math.cos(midLatRad)
     const rawBarKm = totalKm * 0.14
-    const niceSteps = [20, 50, 100, 200, 500, 1000, 2000, 5000]
+    const niceSteps = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
     return (
       niceSteps.find((step) => step >= rawBarKm) ??
       niceSteps[niceSteps.length - 1]
@@ -914,14 +954,16 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
         </div>
 
         {/* Clickable pixel-art pin markers */}
-        {projectedPins.map(({ pin, left, top }) => {
+        {projectedPins.map(({ pin, left, top, showLabel }) => {
           const isSelected = selectedPinKey === pin.key
           const isHovered = hoveredPinKey === pin.key
 
           return (
             <div
               key={pin.key}
-              className="absolute z-20 -translate-x-1/2 -translate-y-1/2"
+              className={`absolute -translate-x-1/2 -translate-y-1/2 ${
+                isHovered || isSelected ? 'z-30' : 'z-20'
+              }`}
               style={{ left: `${left}%`, top: `${top}%` }}
             >
               <button
@@ -955,7 +997,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
                 />
               </button>
 
-              {(isHovered || isSelected || showCityLabels) && (
+              {(isHovered || isSelected || showLabel) && (
                 <div
                   role={isHovered || isSelected ? 'tooltip' : undefined}
                   className={`pointer-events-none absolute bottom-full left-1/2 z-30 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-medium shadow-lg backdrop-blur-sm ${
