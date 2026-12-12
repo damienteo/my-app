@@ -1,0 +1,1101 @@
+'use client'
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslations } from 'next-intl'
+
+import { focusRing } from '../components/common/classes'
+import {
+  DISPLAY_WORLD_BOUNDS,
+  rasterizeGeoViewport,
+  wrapDisplayLon,
+  type GeoViewport,
+  type TerrainBiome,
+} from '../../../lib/travel/pixelMapData'
+import {
+  drawPixelCactus,
+  drawPixelCloud,
+  drawPixelFuji,
+  drawPixelMountain,
+  drawPixelPine,
+  drawPixelPlane,
+  drawPixelShip,
+  drawPixelTree,
+  drawPixelWave,
+} from '../../../lib/travel/pixelSprites'
+import { JAPAN_BOUNDS, WORLD_BOUNDS } from '../../../lib/travel/projection'
+import type {
+  JapanRegion,
+  MapViewMode,
+  TravelPinDisplay,
+} from '../../../lib/travel/types'
+
+interface CameraState {
+  centerLon: number
+  centerLat: number
+  zoom: number
+}
+
+interface PixelWorldMapProps {
+  /** Incremented trigger to smoothly fly camera to 'world' or 'japan' preset. */
+  cameraPreset: { mode: MapViewMode; seq: number }
+  pins: TravelPinDisplay[]
+  visitedCountries: Set<string>
+  visitedJapanRegions: Set<JapanRegion>
+  selectedPinKey: string | null
+  onSelectPin: (pin: TravelPinDisplay) => void
+  onFocusModeChange?: (mode: MapViewMode) => void
+}
+
+const GRID_W = 240
+const GRID_H = 128
+const PIXEL_SCALE = 3
+
+const MIN_ZOOM = 1
+const MAX_ZOOM = 250
+
+const WORLD_PRESET: CameraState = {
+  centerLon: (DISPLAY_WORLD_BOUNDS.minLon + DISPLAY_WORLD_BOUNDS.maxLon) / 2,
+  centerLat: (DISPLAY_WORLD_BOUNDS.minLat + DISPLAY_WORLD_BOUNDS.maxLat) / 2,
+  zoom: 1,
+}
+
+// Asia default preset (matches 1.8x framing across India, SE Asia, Singapore, Taiwan, Korea & Japan)
+const ASIA_PRESET: CameraState = {
+  centerLon: 105,
+  centerLat: 23,
+  zoom: 1.8,
+}
+
+// Japan overview preset on the unified World map (frames Kyushu..Hokkaido cleanly)
+const JAPAN_PRESET: CameraState = {
+  centerLon: 136.8,
+  centerLat: 36.4,
+  zoom: 6.5,
+}
+
+const OCEAN_DEEP = '#1458ad'
+const OCEAN_MID = '#1a6cc7'
+const OCEAN_SHALLOW = '#38a3f1'
+const OCEAN_FOAM = '#93d5ff'
+const OUTLINE_DARK = '#111827'
+const CLIFF_TOP = '#7c4a32'
+const CLIFF_BOT = '#4a2b1d'
+const VISITED_AURA = '#1761FF'
+const VISITED_AURA_BRIGHT = '#60a5fa'
+
+const BIOME_COLORS: Record<
+  Exclude<TerrainBiome, 'ocean'>,
+  {
+    unvisited: string
+    unvisitedLight: string
+    visited: string
+    visitedLight: string
+    hover: string
+  }
+> = {
+  grass: {
+    unvisited: '#5a8f49',
+    unvisitedLight: '#6ba456',
+    visited: '#84cc16',
+    visitedLight: '#a3e635',
+    hover: '#bef264',
+  },
+  desert: {
+    unvisited: '#b88c5a',
+    unvisitedLight: '#c99c68',
+    visited: '#e5a960',
+    visitedLight: '#f3be7a',
+    hover: '#fcd399',
+  },
+  snow: {
+    unvisited: '#a8cbe0',
+    unvisitedLight: '#c4e0f0',
+    visited: '#e0f2fe',
+    visitedLight: '#f8fafc',
+    hover: '#ffffff',
+  },
+}
+
+const WORLD_VIEW_BASE: GeoViewport = DISPLAY_WORLD_BOUNDS
+
+function clamp(val: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, val))
+}
+
+function pinToGeo(pin: TravelPinDisplay): { lon: number; lat: number } {
+  if (
+    pin.countryCode === 'JP' &&
+    pin.japanPinX !== null &&
+    pin.japanPinY !== null
+  ) {
+    if (pin.region === 'okinawa') {
+      return { lon: 127.68, lat: 26.21 }
+    }
+    const lon =
+      JAPAN_BOUNDS.minLon +
+      (pin.japanPinX / 100) * (JAPAN_BOUNDS.maxLon - JAPAN_BOUNDS.minLon)
+    const lat =
+      JAPAN_BOUNDS.maxLat -
+      (pin.japanPinY / 100) * (JAPAN_BOUNDS.maxLat - JAPAN_BOUNDS.minLat)
+    return { lon, lat }
+  }
+
+  const lon = wrapDisplayLon(
+    WORLD_BOUNDS.minLon +
+      (pin.pinX / 100) * (WORLD_BOUNDS.maxLon - WORLD_BOUNDS.minLon)
+  )
+  const lat =
+    WORLD_BOUNDS.maxLat -
+    (pin.pinY / 100) * (WORLD_BOUNDS.maxLat - WORLD_BOUNDS.minLat)
+  return { lon, lat }
+}
+
+function clampCamera(cam: CameraState): CameraState {
+  const zoom = clamp(cam.zoom, MIN_ZOOM, MAX_ZOOM)
+  const baseLonSpan = WORLD_VIEW_BASE.maxLon - WORLD_VIEW_BASE.minLon
+  const baseLatSpan = WORLD_VIEW_BASE.maxLat - WORLD_VIEW_BASE.minLat
+  const halfLon = baseLonSpan / (2 * zoom)
+  const halfLat = baseLatSpan / (2 * zoom)
+
+  return {
+    centerLon: clamp(
+      cam.centerLon,
+      WORLD_VIEW_BASE.minLon + halfLon,
+      WORLD_VIEW_BASE.maxLon - halfLon
+    ),
+    centerLat: clamp(
+      cam.centerLat,
+      WORLD_VIEW_BASE.minLat + halfLat,
+      WORLD_VIEW_BASE.maxLat - halfLat
+    ),
+    zoom,
+  }
+}
+
+function computeViewport(cam: CameraState): GeoViewport {
+  const clamped = clampCamera(cam)
+  const baseLonSpan = WORLD_VIEW_BASE.maxLon - WORLD_VIEW_BASE.minLon
+  const baseLatSpan = WORLD_VIEW_BASE.maxLat - WORLD_VIEW_BASE.minLat
+  const halfLon = baseLonSpan / (2 * clamped.zoom)
+  const halfLat = baseLatSpan / (2 * clamped.zoom)
+
+  return {
+    minLon: clamped.centerLon - halfLon,
+    maxLon: clamped.centerLon + halfLon,
+    minLat: clamped.centerLat - halfLat,
+    maxLat: clamped.centerLat + halfLat,
+  }
+}
+
+function resolveFocusMode(cam: CameraState): MapViewMode {
+  if (
+    cam.zoom >= 4.5 &&
+    cam.centerLon >= 122 &&
+    cam.centerLon <= 152 &&
+    cam.centerLat >= 23 &&
+    cam.centerLat <= 48
+  ) {
+    return 'japan'
+  }
+  if (
+    cam.zoom >= 1.4 &&
+    cam.centerLon >= 60 &&
+    cam.centerLon <= 165 &&
+    cam.centerLat >= -15 &&
+    cam.centerLat <= 55
+  ) {
+    return 'asia'
+  }
+  return 'world'
+}
+
+function presetForMode(mode: MapViewMode): CameraState {
+  if (mode === 'japan') return JAPAN_PRESET
+  if (mode === 'asia') return ASIA_PRESET
+  return WORLD_PRESET
+}
+
+const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
+  cameraPreset,
+  pins,
+  visitedCountries,
+  visitedJapanRegions,
+  selectedPinKey,
+  onSelectPin,
+  onFocusModeChange,
+}) => {
+  const t = useTranslations('TravelPage')
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const [hoveredCellId, setHoveredCellId] = useState<string | null>(null)
+  const [hoveredPinKey, setHoveredPinKey] = useState<string | null>(null)
+
+  const initialCamera = presetForMode(cameraPreset.mode)
+  const [camera, setCamera] = useState<CameraState>(initialCamera)
+  const cameraRef = useRef<CameraState>(initialCamera)
+  const animFrameRef = useRef<number | null>(null)
+  const pendingCameraRef = useRef<CameraState | null>(null)
+  const flushFrameRef = useRef<number | null>(null)
+
+  const [isDragging, setIsDragging] = useState<boolean>(false)
+  const dragRef = useRef<{
+    startX: number
+    startY: number
+    originLon: number
+    originLat: number
+    moved: boolean
+  } | null>(null)
+  const pinchRef = useRef<{
+    initialDistance: number
+    initialZoom: number
+  } | null>(null)
+
+  const cancelAnimation = useCallback(() => {
+    if (animFrameRef.current !== null) {
+      window.cancelAnimationFrame(animFrameRef.current)
+      animFrameRef.current = null
+    }
+  }, [])
+
+  const applyCamera = useCallback(
+    (next: CameraState, options?: { interactive?: boolean }) => {
+      const clamped = clampCamera(next)
+      cameraRef.current = clamped
+      if (options?.interactive) {
+        pendingCameraRef.current = clamped
+        if (flushFrameRef.current === null) {
+          flushFrameRef.current = window.requestAnimationFrame(() => {
+            flushFrameRef.current = null
+            if (pendingCameraRef.current) {
+              setCamera(pendingCameraRef.current)
+              pendingCameraRef.current = null
+            }
+          })
+        }
+        return
+      }
+      setCamera(clamped)
+    },
+    []
+  )
+
+  /**
+   * Smoothly animates the camera (logarithmic zoom easing, like Google Maps flyTo).
+   */
+  const animateCameraTo = useCallback(
+    (target: CameraState, durationMs = 360) => {
+      cancelAnimation()
+      const start = cameraRef.current
+      const end = clampCamera(target)
+      const startLogZ = Math.log(start.zoom)
+      const endLogZ = Math.log(end.zoom)
+      const startTime = performance.now()
+
+      const tick = (now: number) => {
+        const progress = Math.min(1, (now - startTime) / durationMs)
+        // Ease-out cubic
+        const eased = 1 - Math.pow(1 - progress, 3)
+        const zoom = Math.exp(startLogZ + (endLogZ - startLogZ) * eased)
+        const centerLon =
+          start.centerLon + (end.centerLon - start.centerLon) * eased
+        const centerLat =
+          start.centerLat + (end.centerLat - start.centerLat) * eased
+
+        applyCamera({ centerLon, centerLat, zoom })
+
+        if (progress < 1) {
+          animFrameRef.current = window.requestAnimationFrame(tick)
+        } else {
+          animFrameRef.current = null
+        }
+      }
+
+      animFrameRef.current = window.requestAnimationFrame(tick)
+    },
+    [cancelAnimation, applyCamera]
+  )
+
+  useEffect(
+    () => () => {
+      cancelAnimation()
+      if (flushFrameRef.current !== null) {
+        window.cancelAnimationFrame(flushFrameRef.current)
+      }
+    },
+    [cancelAnimation]
+  )
+
+  // Fly smoothly when user clicks the World / Asia / Japan preset buttons
+  const lastSeqRef = useRef<number>(cameraPreset.seq)
+  useEffect(() => {
+    if (cameraPreset.seq === lastSeqRef.current) return
+    lastSeqRef.current = cameraPreset.seq
+    animateCameraTo(presetForMode(cameraPreset.mode), 440)
+  }, [cameraPreset, animateCameraTo])
+
+  // Keep parent World/Asia/Japan active pill synced as user zooms/pans continuously
+  useEffect(() => {
+    if (!onFocusModeChange) return
+    onFocusModeChange(resolveFocusMode(camera))
+  }, [camera, onFocusModeChange])
+
+  // Continuous cursor-centered mouse wheel & trackpad pinch zoom
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage) return
+
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault()
+      cancelAnimation()
+
+      const rect = stage.getBoundingClientRect()
+      if (rect.width === 0 || rect.height === 0) return
+
+      const current = cameraRef.current
+      const vp = computeViewport(current)
+
+      // Normalized cursor position (0..1) inside the map viewport
+      const u = clamp((event.clientX - rect.left) / rect.width, 0, 1)
+      const v = clamp((event.clientY - rect.top) / rect.height, 0, 1)
+
+      // Geographic point currently under the cursor
+      const cursorLon = vp.minLon + u * (vp.maxLon - vp.minLon)
+      const cursorLat = vp.maxLat - v * (vp.maxLat - vp.minLat)
+
+      // Smooth exponential zoom factor from wheel delta
+      const sensitivity = event.ctrlKey ? 0.012 : 0.0022
+      const factor = Math.exp(-event.deltaY * sensitivity)
+      const nextZoom = clamp(current.zoom * factor, MIN_ZOOM, MAX_ZOOM)
+
+      const baseLonSpan = WORLD_VIEW_BASE.maxLon - WORLD_VIEW_BASE.minLon
+      const baseLatSpan = WORLD_VIEW_BASE.maxLat - WORLD_VIEW_BASE.minLat
+      const nextLonSpan = baseLonSpan / nextZoom
+      const nextLatSpan = baseLatSpan / nextZoom
+
+      // Keep the geographic point under the cursor anchored in place
+      const nextMinLon = cursorLon - u * nextLonSpan
+      const nextMaxLat = cursorLat + v * nextLatSpan
+
+      applyCamera(
+        {
+          centerLon: nextMinLon + nextLonSpan / 2,
+          centerLat: nextMaxLat - nextLatSpan / 2,
+          zoom: nextZoom,
+        },
+        { interactive: true }
+      )
+    }
+
+    stage.addEventListener('wheel', handleWheel, { passive: false })
+    return () => stage.removeEventListener('wheel', handleWheel)
+  }, [cancelAnimation, applyCamera])
+
+  const viewport = useMemo(() => computeViewport(camera), [camera])
+
+  // Seamlessly switch to detailed Japanese regional coastlines once zoomed in past 3.5x
+  const useJapanDetail = camera.zoom >= 3.5
+
+  // Show non-overlapping proximity city labels once zoomed into regional detail
+  const showCityLabels = camera.zoom >= 14
+
+  const grid = useMemo(
+    () =>
+      rasterizeGeoViewport(viewport, GRID_W, GRID_H, {
+        useJapanDetail,
+      }),
+    [viewport, useJapanDetail]
+  )
+
+  const activeSet = useMemo<Set<string>>(() => {
+    const combined = new Set<string>(visitedCountries)
+    for (const region of visitedJapanRegions) {
+      combined.add(region)
+    }
+    return combined
+  }, [visitedCountries, visitedJapanRegions])
+
+  const zoomBy = useCallback(
+    (multiplier: number, focusGeo?: { lon: number; lat: number }) => {
+      const current = cameraRef.current
+      animateCameraTo(
+        {
+          centerLon: focusGeo ? focusGeo.lon : current.centerLon,
+          centerLat: focusGeo ? focusGeo.lat : current.centerLat,
+          zoom: clamp(current.zoom * multiplier, MIN_ZOOM, MAX_ZOOM),
+        },
+        260
+      )
+    },
+    [animateCameraTo]
+  )
+
+  // Paint the live LOD pixel-art viewport onto the canvas
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    const { width, height, cells, biomes } = grid
+    canvas.width = width * PIXEL_SCALE
+    canvas.height = height * PIXEL_SCALE
+    ctx.imageSmoothingEnabled = false
+
+    const cellAt = (x: number, y: number): string => {
+      if (x < 0 || x >= width || y < 0 || y >= height) return ''
+      return cells[y * width + x] ?? ''
+    }
+
+    // 1. Ocean fill + coastal halos
+    ctx.fillStyle = OCEAN_DEEP
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if (cellAt(x, y)) continue
+
+        const near1 =
+          Boolean(cellAt(x - 1, y)) ||
+          Boolean(cellAt(x + 1, y)) ||
+          Boolean(cellAt(x, y - 1)) ||
+          Boolean(cellAt(x, y + 1))
+
+        if (near1) {
+          const visitedNeighbor =
+            activeSet.has(cellAt(x - 1, y)) ||
+            activeSet.has(cellAt(x + 1, y)) ||
+            activeSet.has(cellAt(x, y - 1)) ||
+            activeSet.has(cellAt(x, y + 1))
+
+          ctx.fillStyle = visitedNeighbor ? VISITED_AURA_BRIGHT : OCEAN_FOAM
+          ctx.fillRect(
+            x * PIXEL_SCALE,
+            y * PIXEL_SCALE,
+            PIXEL_SCALE,
+            PIXEL_SCALE
+          )
+          continue
+        }
+
+        const near2 =
+          Boolean(cellAt(x - 2, y)) ||
+          Boolean(cellAt(x + 2, y)) ||
+          Boolean(cellAt(x, y - 2)) ||
+          Boolean(cellAt(x, y + 2)) ||
+          Boolean(cellAt(x - 1, y - 1)) ||
+          Boolean(cellAt(x + 1, y - 1)) ||
+          Boolean(cellAt(x - 1, y + 1)) ||
+          Boolean(cellAt(x + 1, y + 1))
+
+        if (near2) {
+          ctx.fillStyle = OCEAN_SHALLOW
+          ctx.fillRect(
+            x * PIXEL_SCALE,
+            y * PIXEL_SCALE,
+            PIXEL_SCALE,
+            PIXEL_SCALE
+          )
+          continue
+        }
+
+        const near3 =
+          Boolean(cellAt(x - 3, y)) ||
+          Boolean(cellAt(x + 3, y)) ||
+          Boolean(cellAt(x, y - 3)) ||
+          Boolean(cellAt(x, y + 3))
+
+        if (near3) {
+          ctx.fillStyle = OCEAN_MID
+          ctx.fillRect(
+            x * PIXEL_SCALE,
+            y * PIXEL_SCALE,
+            PIXEL_SCALE,
+            PIXEL_SCALE
+          )
+        }
+      }
+    }
+
+    // Subtle 16-bit ocean wave ripples
+    for (let y = 8; y < height - 8; y += 14) {
+      for (let x = 8 + ((y / 14) % 2) * 14; x < width - 10; x += 26) {
+        if (
+          !cellAt(x, y) &&
+          !cellAt(x + 4, y) &&
+          !cellAt(x, y - 2) &&
+          !cellAt(x, y + 3)
+        ) {
+          drawPixelWave(ctx, x, y, PIXEL_SCALE, '#2575d6')
+        }
+      }
+    }
+
+    // 2. 3D Isometric Cliff Extrusion below southern coastlines
+    const cliffDepth = 3
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const id = cellAt(x, y)
+        if (!id || cellAt(x, y + 1)) continue
+
+        const isVisited = activeSet.has(id)
+        for (let d = 1; d <= cliffDepth; d++) {
+          const cy = y + d
+          if (cy >= height || cellAt(x, cy)) break
+          if (d === cliffDepth) {
+            ctx.fillStyle = OUTLINE_DARK
+          } else if (d === 1) {
+            ctx.fillStyle = isVisited ? '#1e40af' : CLIFF_TOP
+          } else {
+            ctx.fillStyle = isVisited ? '#172554' : CLIFF_BOT
+          }
+          ctx.fillRect(
+            x * PIXEL_SCALE,
+            cy * PIXEL_SCALE,
+            PIXEL_SCALE,
+            PIXEL_SCALE
+          )
+        }
+      }
+    }
+
+    // 3. Landmass biome tiles + crisp 1px pixel outline
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const id = cellAt(x, y)
+        if (!id) continue
+
+        const isVisited = activeSet.has(id)
+        const isHovered = isVisited && hoveredCellId === id
+        const biome = biomes[y * width + x]
+        const palette =
+          biome && biome !== 'ocean' ? BIOME_COLORS[biome] : BIOME_COLORS.grass
+
+        const isCoast =
+          !cellAt(x - 1, y) ||
+          !cellAt(x + 1, y) ||
+          !cellAt(x, y - 1) ||
+          !cellAt(x, y + 1)
+
+        const isRegionBorder =
+          cellAt(x - 1, y) !== id ||
+          cellAt(x + 1, y) !== id ||
+          cellAt(x, y - 1) !== id ||
+          cellAt(x, y + 1) !== id
+
+        if (isCoast) {
+          ctx.fillStyle = isVisited ? VISITED_AURA : OUTLINE_DARK
+        } else if (isRegionBorder && isVisited) {
+          ctx.fillStyle = VISITED_AURA_BRIGHT
+        } else if (isHovered) {
+          ctx.fillStyle = palette.hover
+        } else if (isVisited) {
+          const dither = (x + y) % 5 === 0
+          ctx.fillStyle = dither ? palette.visitedLight : palette.visited
+        } else {
+          const dither = (x * 3 + y * 5) % 7 === 0
+          ctx.fillStyle = dither ? palette.unvisitedLight : palette.unvisited
+        }
+
+        ctx.fillRect(x * PIXEL_SCALE, y * PIXEL_SCALE, PIXEL_SCALE, PIXEL_SCALE)
+
+        // Subtle regional border line overlaid on top of filled land when zoomed in
+        if (!isCoast && isRegionBorder && !isVisited && useJapanDetail) {
+          ctx.fillStyle = 'rgba(17, 24, 39, 0.22)'
+          ctx.fillRect(
+            x * PIXEL_SCALE,
+            y * PIXEL_SCALE,
+            PIXEL_SCALE,
+            PIXEL_SCALE
+          )
+        }
+      }
+    }
+
+    // 4. Geo-anchored 16-bit RPG Overworld Sprites
+    const projectGeoToGrid = (lon: number, lat: number) => {
+      const displayLon = wrapDisplayLon(lon)
+      const gx =
+        ((displayLon - viewport.minLon) / (viewport.maxLon - viewport.minLon)) *
+        width
+      const gy =
+        ((viewport.maxLat - lat) / (viewport.maxLat - viewport.minLat)) * height
+      return { gx, gy }
+    }
+
+    const drawIfVisible = (
+      lon: number,
+      lat: number,
+      drawFn: (
+        c: CanvasRenderingContext2D,
+        x: number,
+        y: number,
+        s: number
+      ) => void
+    ) => {
+      const { gx, gy } = projectGeoToGrid(lon, lat)
+      if (gx < 6 || gx > width - 6 || gy < 6 || gy > height - 6) return
+      drawFn(ctx, gx, gy, PIXEL_SCALE)
+    }
+
+    if (useJapanDetail) {
+      drawIfVisible(138.73, 35.36, drawPixelFuji) // Mt. Fuji
+      drawIfVisible(142.8, 43.4, drawPixelPine) // Hokkaido
+      drawIfVisible(144.2, 43.8, drawPixelPine)
+      drawIfVisible(140.7, 39.2, drawPixelPine) // Tohoku
+      drawIfVisible(137.8, 36.4, drawPixelMountain) // Japanese Alps
+      drawIfVisible(133.2, 35.1, drawPixelTree) // Chugoku
+      drawIfVisible(133.5, 33.7, drawPixelTree) // Shikoku
+      drawIfVisible(131.0, 32.6, drawPixelTree) // Kyushu
+      drawIfVisible(142.0, 33.0, drawPixelShip) // Pacific ship
+      drawIfVisible(133.5, 31.2, drawPixelPlane) // Plane
+    } else {
+      drawIfVisible(-105, 55, drawPixelPine)
+      drawIfVisible(-88, 52, drawPixelPine)
+      drawIfVisible(-82, 38, drawPixelTree)
+      drawIfVisible(-110, 42, drawPixelMountain)
+      drawIfVisible(-104, 24, drawPixelCactus)
+      drawIfVisible(-60, -6, drawPixelTree)
+      drawIfVisible(-52, -14, drawPixelTree)
+      drawIfVisible(22, 54, drawPixelPine)
+      drawIfVisible(12, 49, drawPixelTree)
+      drawIfVisible(85, 56, drawPixelPine)
+      drawIfVisible(86, 32, drawPixelMountain)
+      drawIfVisible(100, 30, drawPixelMountain)
+      drawIfVisible(112, 27, drawPixelTree)
+      drawIfVisible(14, 22, drawPixelCactus)
+      drawIfVisible(46, 23, drawPixelCactus)
+      drawIfVisible(24, -4, drawPixelTree)
+      drawIfVisible(128, -24, drawPixelCactus)
+      drawIfVisible(144, -26, drawPixelTree)
+      drawIfVisible(74, -18, drawPixelShip)
+      drawIfVisible(64, -34, drawPixelPlane)
+    }
+
+    if (camera.zoom <= 1.2) {
+      drawPixelCloud(ctx, 12, 16, PIXEL_SCALE)
+      drawPixelCloud(ctx, 12, 112, PIXEL_SCALE)
+      drawPixelCloud(ctx, width - 14, 110, PIXEL_SCALE)
+    }
+  }, [grid, activeSet, hoveredCellId, viewport, useJapanDetail, camera.zoom])
+
+  const pointerToGeo = (
+    clientX: number,
+    clientY: number
+  ): { lon: number; lat: number } | null => {
+    const canvas = canvasRef.current
+    if (!canvas) return null
+    const rect = canvas.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) return null
+    const u = (clientX - rect.left) / rect.width
+    const v = (clientY - rect.top) / rect.height
+    return {
+      lon: viewport.minLon + u * (viewport.maxLon - viewport.minLon),
+      lat: viewport.maxLat - v * (viewport.maxLat - viewport.minLat),
+    }
+  }
+
+  const getCellIdFromPointer = (
+    event: React.MouseEvent<HTMLCanvasElement>
+  ): string | null => {
+    const canvas = canvasRef.current
+    if (!canvas) return null
+    const rect = canvas.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) return null
+    const x = Math.floor(
+      ((event.clientX - rect.left) / rect.width) * grid.width
+    )
+    const y = Math.floor(
+      ((event.clientY - rect.top) / rect.height) * grid.height
+    )
+    if (x < 0 || x >= grid.width || y < 0 || y >= grid.height) return null
+    const id = grid.cells[y * grid.width + x]
+    return id || null
+  }
+
+  const handleCanvasMove = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    if (isDragging) return
+    const id = getCellIdFromPointer(event)
+    setHoveredCellId(id && activeSet.has(id) ? id : null)
+  }
+
+  const handleCanvasClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    if (dragRef.current?.moved) return
+    const id = getCellIdFromPointer(event)
+    if (!id || !activeSet.has(id)) return
+
+    // Clicking Japan while zoomed out smoothly flies into Japan!
+    if (id === 'JP' && camera.zoom < 4) {
+      animateCameraTo(JAPAN_PRESET, 440)
+      return
+    }
+
+    const matchingPin = !useJapanDetail
+      ? pins.find((pin) => pin.countryCode === id)
+      : pins.find((pin) => pin.region === id || pin.countryCode === id)
+
+    if (matchingPin) {
+      onSelectPin(matchingPin)
+    }
+  }
+
+  const handleDoubleClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    const geo = pointerToGeo(event.clientX, event.clientY)
+    if (!geo) return
+    zoomBy(1.8, geo)
+  }
+
+  // Drag-to-pan when zoomed in
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (cameraRef.current.zoom <= 1.01) return
+    const target = event.target
+    if (target instanceof Element && target.closest('button')) return
+    cancelAnimation()
+    setIsDragging(true)
+    dragRef.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      originLon: cameraRef.current.centerLon,
+      originLat: cameraRef.current.centerLat,
+      moved: false,
+    }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    const stage = stageRef.current
+    if (!drag || !stage) return
+    const dxPx = event.clientX - drag.startX
+    const dyPx = event.clientY - drag.startY
+    if (Math.abs(dxPx) > 4 || Math.abs(dyPx) > 4) {
+      drag.moved = true
+    }
+    const rect = stage.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) return
+    const lonPerPx = (viewport.maxLon - viewport.minLon) / rect.width
+    const latPerPx = (viewport.maxLat - viewport.minLat) / rect.height
+
+    applyCamera(
+      {
+        centerLon: drag.originLon - dxPx * lonPerPx,
+        centerLat: drag.originLat + dyPx * latPerPx,
+        zoom: cameraRef.current.zoom,
+      },
+      { interactive: true }
+    )
+  }
+
+  const handlePointerUp = () => {
+    setIsDragging(false)
+    window.setTimeout(() => {
+      dragRef.current = null
+    }, 0)
+  }
+
+  // Continuous 2-finger pinch-to-zoom on mobile
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (event.touches.length === 2) {
+      cancelAnimation()
+      const [t1, t2] = [event.touches[0], event.touches[1]]
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
+      pinchRef.current = {
+        initialDistance: dist,
+        initialZoom: cameraRef.current.zoom,
+      }
+    }
+  }
+
+  const handleTouchMove = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (event.touches.length === 2 && pinchRef.current) {
+      const [t1, t2] = [event.touches[0], event.touches[1]]
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
+      if (pinchRef.current.initialDistance > 0) {
+        const ratio = dist / pinchRef.current.initialDistance
+        applyCamera(
+          {
+            ...cameraRef.current,
+            zoom: clamp(
+              pinchRef.current.initialZoom * ratio,
+              MIN_ZOOM,
+              MAX_ZOOM
+            ),
+          },
+          { interactive: true }
+        )
+      }
+    }
+  }
+
+  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (event.touches.length < 2) {
+      pinchRef.current = null
+    }
+  }
+
+  // Project ALL pins onto the unified continuous map + greedy screen-space
+  // label decluttering (like Google Maps) so dense clusters like Greater Tokyo
+  // never stack unreadable overlapping badges.
+  const projectedPins = useMemo(() => {
+    const lonSpan = viewport.maxLon - viewport.minLon
+    const latSpan = viewport.maxLat - viewport.minLat
+
+    const visible = pins
+      .map((pin) => {
+        const { lon, lat } = pinToGeo(pin)
+        const left = ((lon - viewport.minLon) / lonSpan) * 100
+        const top = ((viewport.maxLat - lat) / latSpan) * 100
+        return { pin, left, top }
+      })
+      .filter(
+        ({ left, top }) => left >= -2 && left <= 102 && top >= -2 && top <= 102
+      )
+
+    const placedLabelKeys = new Set<string>()
+    if (showCityLabels) {
+      const placedBoxes: Array<{
+        minX: number
+        maxX: number
+        minY: number
+        maxY: number
+      }> = []
+      const sorted = [...visible].sort(
+        (a, b) => b.pin.storyCount - a.pin.storyCount
+      )
+      for (const { pin, left, top } of sorted) {
+        const halfW = Math.max(5.5, pin.city.length * 0.65 + 2.5)
+        const box = {
+          minX: left - halfW,
+          maxX: left + halfW,
+          minY: top - 7.5,
+          maxY: top - 1.0,
+        }
+        const overlaps = placedBoxes.some(
+          (b) =>
+            box.minX < b.maxX &&
+            box.maxX > b.minX &&
+            box.minY < b.maxY &&
+            box.maxY > b.minY
+        )
+        if (!overlaps) {
+          placedBoxes.push(box)
+          placedLabelKeys.add(pin.key)
+        }
+      }
+    }
+
+    return visible.map((entry) => ({
+      ...entry,
+      showLabel: placedLabelKeys.has(entry.pin.key),
+    }))
+  }, [pins, viewport, showCityLabels])
+
+  const approxScaleKm = useMemo(() => {
+    const midLatRad =
+      (((viewport.minLat + viewport.maxLat) / 2) * Math.PI) / 180
+    const totalKm =
+      (viewport.maxLon - viewport.minLon) * 111.32 * Math.cos(midLatRad)
+    const rawBarKm = totalKm * 0.14
+    const niceSteps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
+    return (
+      niceSteps.find((step) => step >= rawBarKm) ??
+      niceSteps[niceSteps.length - 1]
+    )
+  }, [viewport])
+
+  const zoomLabel =
+    camera.zoom >= 10
+      ? `${Math.round(camera.zoom)}×`
+      : `${camera.zoom.toFixed(1)}×`
+
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-raised bg-[#1458ad] shadow-xl">
+      {/* Floating Continuous Zoom Controls */}
+      <div
+        role="group"
+        aria-label={t('zoomControlsLabel')}
+        className="absolute right-2 top-2 z-30 flex items-center gap-0.5 rounded-lg border border-white/20 bg-[#070b14]/85 p-0.5 font-mono text-xs text-white shadow-lg backdrop-blur-sm sm:right-2.5 sm:top-2.5 sm:gap-1 sm:rounded-xl sm:p-1"
+      >
+        <button
+          type="button"
+          onClick={() => zoomBy(1 / 1.5)}
+          disabled={camera.zoom <= MIN_ZOOM + 0.01}
+          aria-label={t('zoomOut')}
+          className={`flex h-6 w-6 items-center justify-center rounded-md transition hover:bg-white/15 disabled:opacity-35 sm:h-7 sm:w-7 sm:rounded-lg ${focusRing}`}
+        >
+          −
+        </button>
+        <button
+          type="button"
+          onClick={() => animateCameraTo(WORLD_PRESET, 400)}
+          aria-label={t('zoomReset')}
+          className={`min-w-[2.4rem] rounded-md px-1 py-0.5 text-[10px] transition hover:bg-white/15 sm:min-w-[2.8rem] sm:rounded-lg sm:px-1.5 sm:py-1 sm:text-[11px] ${focusRing}`}
+        >
+          {zoomLabel}
+        </button>
+        <button
+          type="button"
+          onClick={() => zoomBy(1.5)}
+          disabled={camera.zoom >= MAX_ZOOM - 0.01}
+          aria-label={t('zoomIn')}
+          className={`flex h-6 w-6 items-center justify-center rounded-md transition hover:bg-white/15 disabled:opacity-35 sm:h-7 sm:w-7 sm:rounded-lg ${focusRing}`}
+        >
+          +
+        </button>
+      </div>
+
+      {/* Unified Continuous Multi-Level Geographic Pixel Canvas Stage */}
+      <div
+        ref={stageRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className={`relative mx-auto aspect-[240/128] w-full overflow-hidden select-none ${
+          camera.zoom > 1.01 ? 'touch-none' : 'touch-pan-y'
+        } ${
+          isDragging
+            ? 'cursor-grabbing'
+            : camera.zoom > 1.01
+              ? 'cursor-grab'
+              : 'cursor-default'
+        }`}
+      >
+        <canvas
+          ref={canvasRef}
+          onMouseMove={handleCanvasMove}
+          onMouseLeave={() => setHoveredCellId(null)}
+          onClick={handleCanvasClick}
+          onDoubleClick={handleDoubleClick}
+          role="img"
+          aria-label={
+            resolveFocusMode(camera) === 'japan'
+              ? t('mapAriaJapan')
+              : resolveFocusMode(camera) === 'asia'
+                ? t('mapAriaAsia')
+                : t('mapAriaWorld')
+          }
+          className={`block h-full w-full ${
+            hoveredCellId && !isDragging ? 'cursor-pointer' : ''
+          }`}
+          style={{ imageRendering: 'pixelated' }}
+        />
+
+        {/* Dynamic Geographic Scale Bar */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-2 right-2 z-20 flex items-center gap-1.5 rounded bg-[#070b14]/75 px-2 py-0.5 font-mono text-[10px] text-blue-100 backdrop-blur-sm"
+        >
+          <span className="inline-block h-1.5 w-8 border-b-2 border-l-2 border-r-2 border-blue-200/80" />
+          <span>{approxScaleKm} km</span>
+        </div>
+
+        {/* Clickable pixel-art pin markers */}
+        {projectedPins.map(({ pin, left, top, showLabel }) => {
+          const isSelected = selectedPinKey === pin.key
+          const isHovered = hoveredPinKey === pin.key
+
+          return (
+            <div
+              key={pin.key}
+              className={`absolute -translate-x-1/2 -translate-y-1/2 ${
+                isHovered || isSelected ? 'z-30' : 'z-20'
+              }`}
+              style={{ left: `${left}%`, top: `${top}%` }}
+            >
+              <button
+                type="button"
+                onClick={() => onSelectPin(pin)}
+                onMouseEnter={() => setHoveredPinKey(pin.key)}
+                onMouseLeave={() => setHoveredPinKey(null)}
+                onFocus={() => setHoveredPinKey(pin.key)}
+                onBlur={() => setHoveredPinKey(null)}
+                aria-label={t('pinAria', {
+                  city: pin.city,
+                  count: pin.storyCount,
+                })}
+                className={`group relative flex h-8 w-8 items-center justify-center rounded-sm transition-transform hover:scale-110 ${focusRing}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`absolute h-4 w-4 rounded-sm ${
+                    isSelected
+                      ? 'animate-ping bg-amber-300/75'
+                      : 'animate-pulse bg-[#1761FF]/65'
+                  }`}
+                />
+                <span
+                  aria-hidden="true"
+                  className={`relative block h-3.5 w-3.5 rotate-45 border-2 shadow-[0_2px_6px_rgba(0,0,0,0.65)] ${
+                    isSelected
+                      ? 'border-[#111827] bg-amber-400'
+                      : 'border-white bg-[#1761FF] group-hover:bg-[#3b82f6]'
+                  }`}
+                />
+              </button>
+
+              {(isHovered || isSelected || showLabel) && (
+                <div
+                  role={isHovered || isSelected ? 'tooltip' : undefined}
+                  className={`pointer-events-none absolute bottom-full left-1/2 z-30 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-medium shadow-lg backdrop-blur-sm ${
+                    isHovered || isSelected
+                      ? 'border-blue-400/60 bg-[#0b1222]/95 text-white'
+                      : 'border-white/20 bg-[#070b14]/80 text-blue-50'
+                  }`}
+                >
+                  <span className="font-semibold">{pin.city}</span>
+                  <span className="ml-1 font-mono text-[10px] text-blue-300">
+                    {pin.storyCount}
+                  </span>
+                </div>
+              )}
+            </div>
+          )
+        })}
+
+        {projectedPins.length === 0 && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#070b14]/55 p-4 text-center">
+            <p className="rounded-lg border border-raised bg-surface/95 px-4 py-2 text-sm text-muted">
+              {t('emptyState')}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom RPG legend strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-raised bg-surface/95 px-3.5 py-2.5 text-xs text-muted sm:px-4">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="inline-block h-2.5 w-2.5 border border-[#1761FF] bg-[#84cc16]"
+            />
+            {t('legendVisited')}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="inline-block h-2.5 w-2.5 border border-[#111827] bg-[#5a8f49]"
+            />
+            {t('legendUnvisited')}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="inline-block h-2 w-2 rotate-45 border border-white bg-[#1761FF]"
+            />
+            {t('legendPin')}
+          </span>
+        </div>
+
+        <span className="font-mono text-[11px] text-blue-300/85">
+          {camera.zoom > 1.05 ? t('panHint') : t('worldHint')}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+export default PixelWorldMap

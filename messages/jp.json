@@ -35,6 +35,10 @@
       "title": "動物たち",
       "description": "旅行中に見かけました。"
     },
+    "travel": {
+      "title": "旅の記録",
+      "description": "訪れた場所の写真やショート動画をドット絵の世界地図・日本地図でたどるトラベルマップ。"
+    },
     "transcribe": {
       "title": "日本語ライブ練習",
       "description": "日本語の発話を文字起こし・ローマ字・英語にリアルタイム変換します。"
@@ -57,6 +61,7 @@
     "cpf forecast": "CPF予測",
     "japan tax": "日本税金計算",
     "daily checks": "日次チェック",
+    "travel": "旅の記録",
     "animals": "動物たち",
     "transcribe": "文字起こし",
     "signOut": "サインアウト"
@@ -875,6 +880,60 @@
         "taxableNational": "課税所得金額（所得税）",
         "taxableResident": "課税所得金額（住民税）"
       }
+    }
+  },
+  "TravelPage": {
+    "header": "旅の記録",
+    "description": "これまでに訪れた場所です。光るピンや国をクリックすると写真・動画を見られます。",
+    "mockBadge": "プレビュー・サンプルデータ",
+    "mapModeLabel": "マップ表示切替",
+    "viewWorld": "世界",
+    "viewAsia": "アジア",
+    "viewJapan": "日本",
+    "yearFilterLabel": "年で絞り込む",
+    "allYears": "すべての年",
+    "tagFilterLabel": "タグで絞り込む",
+    "allTags": "すべて",
+    "statsSummary": "{countries}か国・{cities}か所・写真・動画 {stories}件",
+    "mapAriaWorld": "訪れた国と旅のピンを表示するドット絵の世界地図",
+    "mapAriaAsia": "訪れた国と旅のピンを表示するドット絵のアジア地図",
+    "mapAriaJapan": "訪れた地域と旅のピンを表示するドット絵の日本地図",
+    "okinawaInset": "沖縄",
+    "pinAria": "{city}の旅を開く（{count}件）",
+    "emptyState": "条件に一致する写真・動画はありません。",
+    "legendVisited": "訪問済み",
+    "legendUnvisited": "未訪問",
+    "legendPin": "滞在先",
+    "worldHint": "スクロール・ピンチ・+/−で連続ズーム・日本クリックで移動",
+    "japanHint": "+/−やピンチ操作で近隣都市を拡大できます",
+    "panHint": "ドラッグで移動・倍率クリックでリセット",
+    "zoomControlsLabel": "マップズーム操作",
+    "zoomIn": "拡大",
+    "zoomOut": "縮小",
+    "zoomReset": "ズームをリセット",
+    "storyCount": "写真・動画 {count}件",
+    "loadingStories": "写真・動画を読み込み中",
+    "showMoreStories": "さらに表示（残り{count}件）",
+    "closeDrawer": "旅のドロワーを閉じる",
+    "relatedBlog": "関連するブログ記事を読む",
+    "relatedAnimals": "関連する動物クリップを見る",
+    "samplePreview": "サンプル表示",
+    "videoBadge": "動画",
+    "storyViewer": "トラベルストーリービューア",
+    "closeViewer": "ビューアを閉じる",
+    "previousStory": "前のストーリー",
+    "nextStory": "次のストーリー",
+    "playVideo": "動画を再生",
+    "muteVideo": "ミュート",
+    "unmuteVideo": "音声オン",
+    "tags": {
+      "mountain": "山",
+      "temple": "寺社",
+      "landmark": "名所",
+      "museum": "美術館・博物館",
+      "food": "グルメ",
+      "nature": "自然",
+      "cityscape": "街並み"
     }
   }
 }

@@ -8,6 +8,7 @@ const metadataPages = [
   'dailyChecks',
   'cpfForecast',
   'japanTax',
+  'travel',
   'animals',
   'notFound',
 ] as const
