@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl'
 
 import { Paragraph } from '../components/common'
 import { focusRing } from '../components/common/classes'
+import PinIcon from './PinIcon'
 import PageContainer from '../components/layout/PageContainer'
 import {
   filterCitySummaries,
@@ -278,10 +279,7 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
                     : 'border-raised bg-surface text-muted hover:border-accent hover:text-ink'
                 }`}
               >
-                <span
-                  aria-hidden="true"
-                  className="inline-block h-1.5 w-1.5 rotate-45 bg-[#1761FF]"
-                />
+                <PinIcon category={pin.category} size={13} />
                 <span>{pin.city}</span>
                 <span className="font-mono text-[11px] text-blue-300/80">
                   {pin.storyCount}

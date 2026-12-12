@@ -10,6 +10,9 @@ export const TRAVEL_TAGS = [
 
 export type TravelTag = (typeof TRAVEL_TAGS)[number]
 
+export type TravelPinCategory =
+  'mountain' | 'temple' | 'museum' | 'city' | 'nature'
+
 export type TravelMediaType = 'image' | 'video'
 
 export type MapViewMode = 'world' | 'asia' | 'japan'
@@ -108,6 +111,7 @@ export interface TravelPinDisplay {
   notes: string | null
   relatedPostSlug: string | null
   storyCount: number
+  category: TravelPinCategory
 }
 
 export interface TravelSummaryPayload {

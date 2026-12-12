@@ -11,6 +11,7 @@ import {
   getVisitedCountryCodes,
   getVisitedJapanRegions,
   groupMediaIntoPins,
+  resolvePinCategory,
   summarizeTravelCities,
 } from '../../src/lib/travel/filter'
 import {
@@ -245,6 +246,38 @@ describe('travel filtering, grouping, and pixel map generation', () => {
       year: 'all',
     })
     expect(filteredTemple.reduce((sum, p) => sum + p.storyCount, 0)).toBe(2)
+    expect(filteredTemple.every((p) => p.category === 'temple')).toBe(true)
+
+    expect(
+      resolvePinCategory(
+        {
+          mountain: 34,
+          temple: 0,
+          landmark: 0,
+          museum: 0,
+          food: 0,
+          nature: 43,
+          cityscape: 0,
+        },
+        43,
+        'all'
+      )
+    ).toBe('mountain')
+    expect(
+      resolvePinCategory(
+        {
+          mountain: 0,
+          temple: 0,
+          landmark: 0,
+          museum: 28,
+          food: 0,
+          nature: 0,
+          cityscape: 0,
+        },
+        28,
+        'all'
+      )
+    ).toBe('museum')
   })
 
   it('generates non-empty World and Japan pixel grids with expected dimensions', () => {

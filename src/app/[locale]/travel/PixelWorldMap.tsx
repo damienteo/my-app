@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
 import { focusRing } from '../components/common/classes'
+import PinIcon, { PIN_CATEGORY_GLOW } from './PinIcon'
 import {
   DISPLAY_WORLD_BOUNDS,
   rasterizeGeoViewport,
@@ -1023,16 +1024,14 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
                   className={`absolute h-4 w-4 rounded-sm ${
                     isSelected
                       ? 'animate-ping bg-amber-300/75'
-                      : 'animate-pulse bg-[#1761FF]/65'
+                      : `animate-pulse ${PIN_CATEGORY_GLOW[pin.category]}`
                   }`}
                 />
-                <span
-                  aria-hidden="true"
-                  className={`relative block h-3.5 w-3.5 rotate-45 border-2 shadow-[0_2px_6px_rgba(0,0,0,0.65)] ${
-                    isSelected
-                      ? 'border-[#111827] bg-amber-400'
-                      : 'border-white bg-[#1761FF] group-hover:bg-[#3b82f6]'
-                  }`}
+                <PinIcon
+                  category={pin.category}
+                  size={isSelected ? 22 : 18}
+                  selected={isSelected}
+                  className="relative drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)]"
                 />
               </button>
 
@@ -1082,11 +1081,24 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
             {t('legendUnvisited')}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="inline-block h-2 w-2 rotate-45 border border-white bg-[#1761FF]"
-            />
-            {t('legendPin')}
+            <PinIcon category="mountain" size={13} />
+            {t('tags.mountain')}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <PinIcon category="temple" size={13} />
+            {t('tags.temple')}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <PinIcon category="museum" size={13} />
+            {t('tags.museum')}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <PinIcon category="city" size={13} />
+            {t('legendCity')}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <PinIcon category="nature" size={13} />
+            {t('tags.nature')}
           </span>
         </div>
 

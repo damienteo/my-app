@@ -4,6 +4,7 @@ import type {
   TravelCityFilterBucket,
   TravelCitySummary,
   TravelMediaItem,
+  TravelPinCategory,
   TravelPinDisplay,
   TravelPinGroup,
   TravelTag,
@@ -60,10 +61,10 @@ export function groupMediaIntoPins(items: TravelMediaItem[]): TravelPinGroup[] {
   for (const [key, groupItems] of groups.entries()) {
     const sorted = [...groupItems].sort(
       (a, b) =>
-        new Date(b.capturedAt).getTime() - new Date(a.capturedAt).getTime()
+        new Date(a.capturedAt).getTime() - new Date(b.capturedAt).getTime()
     )
-    const latest = sorted[0]
-    const earliest = sorted[sorted.length - 1]
+    const earliest = sorted[0]
+    const latest = sorted[sorted.length - 1]
     const notes = sorted.find((i) => i.notes)?.notes ?? null
     const relatedPostSlug =
       sorted.find((i) => i.relatedPostSlug)?.relatedPostSlug ?? null
@@ -150,6 +151,39 @@ export function summarizeTravelCities(
   })
 }
 
+export function resolvePinCategory(
+  tagCounts: Record<TravelTag, number>,
+  totalCount: number,
+  activeTag: TravelTag | 'all'
+): TravelPinCategory {
+  if (activeTag === 'mountain') return 'mountain'
+  if (activeTag === 'temple') return 'temple'
+  if (activeTag === 'museum') return 'museum'
+  if (activeTag === 'cityscape' || activeTag === 'food') return 'city'
+  if (activeTag === 'nature') return 'nature'
+
+  const half = totalCount / 2
+  const specific: Array<[TravelPinCategory, number]> = [
+    ['mountain', tagCounts.mountain],
+    ['temple', tagCounts.temple],
+    ['museum', tagCounts.museum],
+  ]
+  specific.sort((a, b) => b[1] - a[1])
+  if (specific[0][1] >= half && specific[0][1] > 0) {
+    return specific[0][0]
+  }
+
+  const all: Array<[TravelPinCategory, number]> = [
+    ['mountain', tagCounts.mountain],
+    ['temple', tagCounts.temple],
+    ['museum', tagCounts.museum],
+    ['city', tagCounts.cityscape],
+    ['nature', tagCounts.nature],
+  ]
+  all.sort((a, b) => b[1] - a[1])
+  return all[0][1] > 0 ? all[0][0] : 'city'
+}
+
 export function filterCitySummaries(
   cities: TravelCitySummary[],
   options: { tag: TravelTag | 'all'; year: number | 'all' }
@@ -158,10 +192,22 @@ export function filterCitySummaries(
 
   for (const city of cities) {
     let storyCount = 0
+    const tagCounts: Record<TravelTag, number> = {
+      mountain: 0,
+      temple: 0,
+      landmark: 0,
+      museum: 0,
+      food: 0,
+      nature: 0,
+      cityscape: 0,
+    }
     for (const bucket of city.buckets) {
       if (options.year !== 'all' && bucket.year !== options.year) continue
       if (options.tag !== 'all' && !bucket.tags.includes(options.tag)) continue
       storyCount += bucket.count
+      for (const tag of bucket.tags) {
+        tagCounts[tag] += bucket.count
+      }
     }
 
     if (storyCount > 0) {
@@ -180,6 +226,7 @@ export function filterCitySummaries(
         notes: city.notes,
         relatedPostSlug: city.relatedPostSlug,
         storyCount,
+        category: resolvePinCategory(tagCounts, storyCount, options.tag),
       })
     }
   }
