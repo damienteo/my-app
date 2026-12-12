@@ -59,6 +59,13 @@ const WORLD_PRESET: CameraState = {
   zoom: 1,
 }
 
+// Asia default preset (matches 1.8x framing across India, SE Asia, Singapore, Taiwan, Korea & Japan)
+const ASIA_PRESET: CameraState = {
+  centerLon: 105,
+  centerLat: 23,
+  zoom: 1.8,
+}
+
 // Japan overview preset on the unified World map (frames Kyushu..Hokkaido cleanly)
 const JAPAN_PRESET: CameraState = {
   centerLon: 136.8,
@@ -180,14 +187,32 @@ function computeViewport(cam: CameraState): GeoViewport {
   }
 }
 
-function isFocusedOnJapan(cam: CameraState): boolean {
-  return (
+function resolveFocusMode(cam: CameraState): MapViewMode {
+  if (
     cam.zoom >= 4.5 &&
     cam.centerLon >= 122 &&
     cam.centerLon <= 152 &&
     cam.centerLat >= 23 &&
     cam.centerLat <= 48
-  )
+  ) {
+    return 'japan'
+  }
+  if (
+    cam.zoom >= 1.4 &&
+    cam.centerLon >= 60 &&
+    cam.centerLon <= 165 &&
+    cam.centerLat >= -15 &&
+    cam.centerLat <= 55
+  ) {
+    return 'asia'
+  }
+  return 'world'
+}
+
+function presetForMode(mode: MapViewMode): CameraState {
+  if (mode === 'japan') return JAPAN_PRESET
+  if (mode === 'asia') return ASIA_PRESET
+  return WORLD_PRESET
 }
 
 const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
@@ -205,8 +230,9 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   const [hoveredCellId, setHoveredCellId] = useState<string | null>(null)
   const [hoveredPinKey, setHoveredPinKey] = useState<string | null>(null)
 
-  const [camera, setCamera] = useState<CameraState>(WORLD_PRESET)
-  const cameraRef = useRef<CameraState>(WORLD_PRESET)
+  const initialCamera = presetForMode(cameraPreset.mode)
+  const [camera, setCamera] = useState<CameraState>(initialCamera)
+  const cameraRef = useRef<CameraState>(initialCamera)
   const animFrameRef = useRef<number | null>(null)
 
   const [isDragging, setIsDragging] = useState<boolean>(false)
@@ -273,21 +299,18 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
 
   useEffect(() => cancelAnimation, [cancelAnimation])
 
-  // Fly smoothly when user clicks the World / Japan preset buttons
+  // Fly smoothly when user clicks the World / Asia / Japan preset buttons
   const lastSeqRef = useRef<number>(cameraPreset.seq)
   useEffect(() => {
     if (cameraPreset.seq === lastSeqRef.current) return
     lastSeqRef.current = cameraPreset.seq
-    animateCameraTo(
-      cameraPreset.mode === 'japan' ? JAPAN_PRESET : WORLD_PRESET,
-      440
-    )
+    animateCameraTo(presetForMode(cameraPreset.mode), 440)
   }, [cameraPreset, animateCameraTo])
 
-  // Keep parent World/Japan active pill synced as user zooms/pans continuously
+  // Keep parent World/Asia/Japan active pill synced as user zooms/pans continuously
   useEffect(() => {
     if (!onFocusModeChange) return
-    onFocusModeChange(isFocusedOnJapan(camera) ? 'japan' : 'world')
+    onFocusModeChange(resolveFocusMode(camera))
   }, [camera, onFocusModeChange])
 
   // Continuous cursor-centered mouse wheel & trackpad pinch zoom
@@ -869,7 +892,11 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
           onDoubleClick={handleDoubleClick}
           role="img"
           aria-label={
-            isFocusedOnJapan(camera) ? t('mapAriaJapan') : t('mapAriaWorld')
+            resolveFocusMode(camera) === 'japan'
+              ? t('mapAriaJapan')
+              : resolveFocusMode(camera) === 'asia'
+                ? t('mapAriaAsia')
+                : t('mapAriaWorld')
           }
           className={`block h-full w-full ${
             hoveredCellId && !isDragging ? 'cursor-pointer' : ''

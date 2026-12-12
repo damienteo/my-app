@@ -34,11 +34,11 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
   isMock,
 }) => {
   const t = useTranslations('TravelPage')
-  const [activeFocus, setActiveFocus] = useState<MapViewMode>('world')
+  const [activeFocus, setActiveFocus] = useState<MapViewMode>('asia')
   const [cameraPreset, setCameraPreset] = useState<{
     mode: MapViewMode
     seq: number
-  }>({ mode: 'world', seq: 0 })
+  }>({ mode: 'asia', seq: 0 })
   const [selectedTag, setSelectedTag] = useState<TravelTag | 'all'>('all')
   const [selectedYear, setSelectedYear] = useState<number | 'all'>('all')
   const [selectedPinKey, setSelectedPinKey] = useState<string | null>(null)
@@ -101,7 +101,7 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
       {/* Top Filter Bar */}
       <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-raised bg-surface/80 p-3.5 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* World / Japan Camera Presets */}
+          {/* World / Asia / Japan Camera Presets */}
           <div
             role="group"
             aria-label={t('mapModeLabel')}
@@ -111,7 +111,7 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
               type="button"
               onClick={() => flyToMode('world')}
               aria-pressed={activeFocus === 'world'}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${focusRing} ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:px-3.5 ${focusRing} ${
                 activeFocus === 'world'
                   ? 'bg-[#1761FF] text-white shadow'
                   : 'text-muted hover:text-ink'
@@ -121,9 +121,21 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => flyToMode('asia')}
+              aria-pressed={activeFocus === 'asia'}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:px-3.5 ${focusRing} ${
+                activeFocus === 'asia'
+                  ? 'bg-[#1761FF] text-white shadow'
+                  : 'text-muted hover:text-ink'
+              }`}
+            >
+              {t('viewAsia')}
+            </button>
+            <button
+              type="button"
               onClick={() => flyToMode('japan')}
               aria-pressed={activeFocus === 'japan'}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${focusRing} ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:px-3.5 ${focusRing} ${
                 activeFocus === 'japan'
                   ? 'bg-[#1761FF] text-white shadow'
                   : 'text-muted hover:text-ink'

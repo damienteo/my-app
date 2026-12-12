@@ -12,7 +12,7 @@ export type TravelTag = (typeof TRAVEL_TAGS)[number]
 
 export type TravelMediaType = 'image' | 'video'
 
-export type MapViewMode = 'world' | 'japan'
+export type MapViewMode = 'world' | 'asia' | 'japan'
 
 export type JapanRegion =
   | 'hokkaido'
