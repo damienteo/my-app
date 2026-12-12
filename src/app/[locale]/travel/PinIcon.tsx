@@ -73,16 +73,18 @@ const PinIcon: React.FunctionComponent<PinIconProps> = ({
           aria-hidden="true"
           className={className}
         >
-          {/* Dark outline */}
-          <path d="M1 3h10v7H1V3z" fill={outline} />
-          {/* Deep lake water */}
-          <rect x="2" y="4" width="8" height="5" fill="#0284c7" />
-          {/* Bright cyan wave crests */}
-          <rect x="2" y="5" width="2" height="1" fill="#67e8f9" />
-          <rect x="5" y="5" width="2" height="1" fill="#67e8f9" />
-          <rect x="8" y="5" width="2" height="1" fill="#67e8f9" />
-          <rect x="3" y="7" width="2" height="1" fill="#bae6fd" />
-          <rect x="7" y="7" width="2" height="1" fill="#bae6fd" />
+          {/* Dark pixel teardrop outline */}
+          <path
+            d="M5 0h2v2h1v1h1v2h1v3H9v2H8v1H4v-1H3V8H2V5h1V3h1V2h1V0z"
+            fill={outline}
+          />
+          {/* Sky-blue water droplet body */}
+          <path d="M5 1h2v2h1v2h1v3H8v2H4V8H3V5h1V3h1V1z" fill="#38bdf8" />
+          {/* Deeper lake-blue right/bottom shading */}
+          <path d="M6 3h1v2h2v3H8v2H5V9h2V7h1V5H6V3z" fill="#0284c7" />
+          {/* Glossy highlight pixels */}
+          <rect x="4" y="5" width="1" height="2" fill="#e0f2fe" />
+          <rect x="5" y="7" width="1" height="1" fill="#bae6fd" />
         </svg>
       )
 

@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import { focusRing } from '../components/common/classes'
 import PinIcon, { PIN_CATEGORY_BORDER, PIN_CATEGORY_GLOW } from './PinIcon'
@@ -216,6 +216,37 @@ function presetForMode(mode: MapViewMode): CameraState {
   return WORLD_PRESET
 }
 
+const JAPAN_REGION_LABELS: Record<string, { en: string; jp: string }> = {
+  hokkaido: { en: 'Hokkaido, Japan', jp: '北海道・日本' },
+  tohoku: { en: 'Tohoku, Japan', jp: '東北・日本' },
+  kanto: { en: 'Kanto, Japan', jp: '関東・日本' },
+  chubu: { en: 'Chubu, Japan', jp: '中部・日本' },
+  kansai: { en: 'Kansai, Japan', jp: '関西・日本' },
+  chugoku: { en: 'Chugoku, Japan', jp: '中国地方・日本' },
+  shikoku: { en: 'Shikoku, Japan', jp: '四国・日本' },
+  kyushu: { en: 'Kyushu, Japan', jp: '九州・日本' },
+  okinawa: { en: 'Okinawa, Japan', jp: '沖縄・日本' },
+}
+
+function resolveRegionLabel(id: string, locale: string): string | null {
+  const jpRegion = JAPAN_REGION_LABELS[id]
+  if (jpRegion) {
+    return locale === 'jp' ? jpRegion.jp : jpRegion.en
+  }
+  if (/^[A-Z]{2}$/.test(id)) {
+    try {
+      const displayNames = new Intl.DisplayNames(
+        [locale === 'jp' ? 'ja' : 'en'],
+        { type: 'region' }
+      )
+      return displayNames.of(id) ?? id
+    } catch {
+      return id
+    }
+  }
+  return null
+}
+
 const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   cameraPreset,
   pins,
@@ -226,10 +257,19 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   onFocusModeChange,
 }) => {
   const t = useTranslations('TravelPage')
+  const locale = useLocale()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
+  const hoverTooltipRef = useRef<HTMLDivElement>(null)
+  const hoverCursorRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
   const [hoveredCellId, setHoveredCellId] = useState<string | null>(null)
   const [hoveredPinKey, setHoveredPinKey] = useState<string | null>(null)
+  const [stageSize, setStageSize] = useState<{ width: number; height: number }>(
+    {
+      width: 960,
+      height: 512,
+    }
+  )
 
   const initialCamera = presetForMode(cameraPreset.mode)
   const [camera, setCamera] = useState<CameraState>(initialCamera)
@@ -396,8 +436,30 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   // Seamlessly switch to detailed Japanese regional coastlines once zoomed in past 3.5x
   const useJapanDetail = camera.zoom >= 3.5
 
-  // Show non-overlapping proximity city labels once zoomed into regional detail
-  const showCityLabels = camera.zoom >= 14
+  // Track live stage pixel dimensions for responsive label collision decluttering
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage || typeof ResizeObserver === 'undefined') return
+    const updateSize = () => {
+      const rect = stage.getBoundingClientRect()
+      if (rect.width > 0 && rect.height > 0) {
+        setStageSize((prev) =>
+          Math.abs(prev.width - rect.width) < 1 &&
+          Math.abs(prev.height - rect.height) < 1
+            ? prev
+            : { width: rect.width, height: rect.height }
+        )
+      }
+    }
+    updateSize()
+    const observer = new ResizeObserver(updateSize)
+    observer.observe(stage)
+    return () => observer.disconnect()
+  }, [])
+
+  // Show non-overlapping city labels once zoomed in past 2.5x (Google Maps-style
+  // pixel-space collision decluttering adapts automatically to mobile & desktop)
+  const showCityLabels = camera.zoom >= 2.5
 
   const grid = useMemo(
     () =>
@@ -715,6 +777,18 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
 
   const handleCanvasMove = (event: React.MouseEvent<HTMLCanvasElement>) => {
     if (isDragging) return
+    const stage = stageRef.current
+    if (stage) {
+      const rect = stage.getBoundingClientRect()
+      const x = event.clientX - rect.left
+      const y = event.clientY - rect.top
+      const tx = x > rect.width - 150 ? Math.max(8, x - 130) : x + 14
+      const ty = y < 44 ? y + 18 : y - 34
+      hoverCursorRef.current = { x: tx, y: ty }
+      if (hoverTooltipRef.current) {
+        hoverTooltipRef.current.style.transform = `translate3d(${tx}px, ${ty}px, 0)`
+      }
+    }
     const id = getCellIdFromPointer(event)
     setHoveredCellId(id && activeSet.has(id) ? id : null)
   }
@@ -853,31 +927,79 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
 
     const placedLabelKeys = new Set<string>()
     if (showCityLabels) {
+      const { width: stageW, height: stageH } = stageSize
+      const isCompact = stageW < 560
+      const charPx = isCompact ? 6.1 : 6.7
+      const padPx = isCompact ? 26 : 32
+      const labelH = isCompact ? 20 : 23
+      const pinClearanceY = 18
+      const marginX = 6
+      const marginY = 4
+
+      // Keep labels clear of the floating top-right zoom control & bottom-right scale bar
       const placedBoxes: Array<{
         minX: number
         maxX: number
         minY: number
         maxY: number
-      }> = []
+      }> = [
+        { minX: stageW - 136, maxX: stageW, minY: 0, maxY: 48 },
+        { minX: stageW - 116, maxX: stageW, minY: stageH - 34, maxY: stageH },
+      ]
+
+      const pinBoxes = visible.map(({ pin, left, top }) => {
+        const px = (left / 100) * stageW
+        const py = (top / 100) * stageH
+        return {
+          key: pin.key,
+          minX: px - 14,
+          maxX: px + 14,
+          minY: py - 14,
+          maxY: py + 14,
+        }
+      })
+
       const sorted = [...visible].sort(
         (a, b) => b.pin.storyCount - a.pin.storyCount
       )
       for (const { pin, left, top } of sorted) {
-        const halfW = Math.max(5.5, pin.city.length * 0.65 + 2.5)
+        const px = (left / 100) * stageW
+        const py = (top / 100) * stageH
+        const textLen = pin.city.length + String(pin.storyCount).length
+        const halfW = (textLen * charPx + padPx) / 2
         const box = {
-          minX: left - halfW,
-          maxX: left + halfW,
-          minY: top - 7.5,
-          maxY: top - 1.0,
+          minX: px - halfW,
+          maxX: px + halfW,
+          minY: py - pinClearanceY - labelH,
+          maxY: py - pinClearanceY,
         }
-        const overlaps = placedBoxes.some(
+
+        // Skip labels that would clip off the map viewport edges
+        if (
+          box.minX < 4 ||
+          box.maxX > stageW - 4 ||
+          box.minY < 4 ||
+          box.maxY > stageH - 4
+        ) {
+          continue
+        }
+
+        const overlapsPlaced = placedBoxes.some(
           (b) =>
-            box.minX < b.maxX &&
-            box.maxX > b.minX &&
-            box.minY < b.maxY &&
-            box.maxY > b.minY
+            box.minX - marginX < b.maxX &&
+            box.maxX + marginX > b.minX &&
+            box.minY - marginY < b.maxY &&
+            box.maxY + marginY > b.minY
         )
-        if (!overlaps) {
+        const overlapsOtherPin = pinBoxes.some(
+          (p) =>
+            p.key !== pin.key &&
+            box.minX - 2 < p.maxX &&
+            box.maxX + 2 > p.minX &&
+            box.minY - 2 < p.maxY &&
+            box.maxY + 2 > p.minY
+        )
+        if (!overlapsPlaced && !overlapsOtherPin) {
           placedBoxes.push(box)
           placedLabelKeys.add(pin.key)
         }
@@ -888,7 +1010,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       ...entry,
       showLabel: placedLabelKeys.has(entry.pin.key),
     }))
-  }, [pins, viewport, showCityLabels])
+  }, [pins, viewport, showCityLabels, stageSize])
 
   const approxScaleKm = useMemo(() => {
     const midLatRad =
@@ -902,6 +1024,11 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       niceSteps[niceSteps.length - 1]
     )
   }, [viewport])
+
+  const hoveredRegionLabel = useMemo(() => {
+    if (!hoveredCellId || isDragging) return null
+    return resolveRegionLabel(hoveredCellId, locale)
+  }, [hoveredCellId, isDragging, locale])
 
   const zoomLabel =
     camera.zoom >= 10
@@ -984,6 +1111,27 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
           style={{ imageRendering: 'pixelated' }}
         />
 
+        {/* Cursor-Following Hovered Country / Region Tooltip */}
+        {hoveredRegionLabel && hoveredCellId && !hoveredPinKey && (
+          <div
+            ref={(el) => {
+              hoverTooltipRef.current = el
+              if (el) {
+                const { x, y } = hoverCursorRef.current
+                el.style.transform = `translate3d(${x}px, ${y}px, 0)`
+              }
+            }}
+            aria-live="polite"
+            className="pointer-events-none absolute left-0 top-0 z-40 flex items-center gap-1.5 whitespace-nowrap rounded-md border border-blue-400/50 bg-[#070b14]/90 px-2.5 py-1 text-xs font-medium text-white shadow-lg backdrop-blur-sm"
+          >
+            <span
+              aria-hidden="true"
+              className="inline-block h-2 w-2 border border-[#1761FF] bg-[#84cc16]"
+            />
+            <span>{hoveredRegionLabel}</span>
+          </div>
+        )}
+
         {/* Dynamic Geographic Scale Bar */}
         <div
           aria-hidden="true"
@@ -1060,7 +1208,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
                     city: pin.city,
                     count: pin.storyCount,
                   })}
-                  className={`absolute bottom-full left-1/2 z-30 mb-1 -translate-x-1/2 cursor-pointer whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-medium shadow-lg backdrop-blur-sm transition hover:border-blue-400/80 hover:bg-[#0b1222]/95 hover:text-white ${focusRing} ${
+                  className={`absolute bottom-full left-1/2 z-30 mb-1 -translate-x-1/2 cursor-pointer whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-medium shadow-lg backdrop-blur-sm transition hover:border-blue-400/80 hover:bg-[#0b1222]/95 hover:text-white sm:px-2 sm:text-[11px] ${focusRing} ${
                     isHovered || isSelected
                       ? 'border-blue-400/60 bg-[#0b1222]/95 text-white'
                       : 'border-white/20 bg-[#070b14]/80 text-blue-50'
