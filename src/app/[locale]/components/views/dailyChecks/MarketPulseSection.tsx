@@ -418,4 +418,4 @@ const MarketPulseSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   )
 }
 
-export default MarketPulseSection
+export default React.memo(MarketPulseSection)

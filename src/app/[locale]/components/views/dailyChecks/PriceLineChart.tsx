@@ -80,6 +80,7 @@ const PriceLineChart: React.FunctionComponent<PriceLineChartProps> = ({
           strokeWidth={2}
           fill={`url(#${gradientId})`}
           dot={false}
+          isAnimationActive={false}
           activeDot={{ r: 4, strokeWidth: 0, fill: stroke }}
         />
       </AreaChart>
@@ -87,4 +88,4 @@ const PriceLineChart: React.FunctionComponent<PriceLineChartProps> = ({
   )
 }
 
-export default PriceLineChart
+export default React.memo(PriceLineChart)

@@ -36,28 +36,50 @@ export function buildTravelVideoUrl(
 export function buildTravelVideoPosterUrl(
   publicId: string,
   cloudName: string,
-  width = 720
+  width = 720,
+  format: 'jpg' | 'auto' = 'jpg'
 ): string {
-  return `https://res.cloudinary.com/${encodeURIComponent(cloudName)}/video/upload/so_0,f_jpg,q_auto,w_${width}/${encodePublicId(publicId)}.jpg`
+  const fmt = format === 'auto' ? 'f_auto' : 'f_jpg'
+  return `https://res.cloudinary.com/${encodeURIComponent(cloudName)}/video/upload/so_0,${fmt},q_auto,w_${width}/${encodePublicId(publicId)}.jpg`
+}
+
+export interface TravelMediaUrlOptions {
+  imageWidth?: number
+  posterWidth?: number
+  posterAutoFormat?: boolean
 }
 
 export function resolveTravelMediaUrls(
   item: TravelMediaItem,
-  cloudName: string | null = getCloudinaryCloudName()
+  cloudName: string | null = getCloudinaryCloudName(),
+  options: TravelMediaUrlOptions = {}
 ): { mediaUrl: string | null; posterUrl: string | null } {
   if (!cloudName) {
     return { mediaUrl: null, posterUrl: null }
   }
 
+  const imageWidth = options.imageWidth ?? 1080
+  const posterWidth = options.posterWidth ?? 720
+  const posterFormat = options.posterAutoFormat ? 'auto' : 'jpg'
+
   if (item.mediaType === 'video') {
     return {
       mediaUrl: buildTravelVideoUrl(item.cloudinaryPublicId, cloudName),
-      posterUrl: buildTravelVideoPosterUrl(item.cloudinaryPublicId, cloudName),
+      posterUrl: buildTravelVideoPosterUrl(
+        item.cloudinaryPublicId,
+        cloudName,
+        posterWidth,
+        posterFormat
+      ),
     }
   }
 
   return {
-    mediaUrl: buildTravelImageUrl(item.cloudinaryPublicId, cloudName),
+    mediaUrl: buildTravelImageUrl(
+      item.cloudinaryPublicId,
+      cloudName,
+      imageWidth
+    ),
     posterUrl: null,
   }
 }

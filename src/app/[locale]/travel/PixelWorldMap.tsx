@@ -228,6 +228,8 @@ const JAPAN_REGION_LABELS: Record<string, { en: string; jp: string }> = {
   okinawa: { en: 'Okinawa, Japan', jp: '沖縄・日本' },
 }
 
+const displayNamesCache = new Map<string, Intl.DisplayNames>()
+
 function resolveRegionLabel(id: string, locale: string): string | null {
   const jpRegion = JAPAN_REGION_LABELS[id]
   if (jpRegion) {
@@ -235,10 +237,12 @@ function resolveRegionLabel(id: string, locale: string): string | null {
   }
   if (/^[A-Z]{2}$/.test(id)) {
     try {
-      const displayNames = new Intl.DisplayNames(
-        [locale === 'jp' ? 'ja' : 'en'],
-        { type: 'region' }
-      )
+      const lang = locale === 'jp' ? 'ja' : 'en'
+      let displayNames = displayNamesCache.get(lang)
+      if (!displayNames) {
+        displayNames = new Intl.DisplayNames([lang], { type: 'region' })
+        displayNamesCache.set(lang, displayNames)
+      }
       return displayNames.of(id) ?? id
     } catch {
       return id
@@ -500,8 +504,12 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     if (!ctx) return
 
     const { width, height, cells, biomes } = grid
-    canvas.width = width * PIXEL_SCALE
-    canvas.height = height * PIXEL_SCALE
+    const targetW = width * PIXEL_SCALE
+    const targetH = height * PIXEL_SCALE
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW
+      canvas.height = targetH
+    }
     ctx.imageSmoothingEnabled = false
 
     const cellAt = (x: number, y: number): string => {
@@ -778,19 +786,27 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   const handleCanvasMove = (event: React.MouseEvent<HTMLCanvasElement>) => {
     if (isDragging) return
     const stage = stageRef.current
-    if (stage) {
-      const rect = stage.getBoundingClientRect()
-      const x = event.clientX - rect.left
-      const y = event.clientY - rect.top
-      const tx = x > rect.width - 150 ? Math.max(8, x - 130) : x + 14
-      const ty = y < 44 ? y + 18 : y - 34
-      hoverCursorRef.current = { x: tx, y: ty }
-      if (hoverTooltipRef.current) {
-        hoverTooltipRef.current.style.transform = `translate3d(${tx}px, ${ty}px, 0)`
-      }
+    if (!stage) return
+    const rect = stage.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) return
+
+    const relX = event.clientX - rect.left
+    const relY = event.clientY - rect.top
+    const tx = relX > rect.width - 150 ? Math.max(8, relX - 130) : relX + 14
+    const ty = relY < 44 ? relY + 18 : relY - 34
+    hoverCursorRef.current = { x: tx, y: ty }
+    if (hoverTooltipRef.current) {
+      hoverTooltipRef.current.style.transform = `translate3d(${tx}px, ${ty}px, 0)`
     }
-    const id = getCellIdFromPointer(event)
-    setHoveredCellId(id && activeSet.has(id) ? id : null)
+
+    const gx = Math.floor((relX / rect.width) * grid.width)
+    const gy = Math.floor((relY / rect.height) * grid.height)
+    const id =
+      gx >= 0 && gx < grid.width && gy >= 0 && gy < grid.height
+        ? grid.cells[gy * grid.width + gx] || null
+        : null
+    const nextHover = id && activeSet.has(id) ? id : null
+    setHoveredCellId((prev) => (prev === nextHover ? prev : nextHover))
   }
 
   const handleCanvasClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
@@ -837,6 +853,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   }
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (pinchRef.current) return
     const drag = dragRef.current
     const stage = stageRef.current
     if (!drag || !stage) return
@@ -845,10 +862,11 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     if (Math.abs(dxPx) > 4 || Math.abs(dyPx) > 4) {
       drag.moved = true
     }
-    const rect = stage.getBoundingClientRect()
-    if (rect.width === 0 || rect.height === 0) return
-    const lonPerPx = (viewport.maxLon - viewport.minLon) / rect.width
-    const latPerPx = (viewport.maxLat - viewport.minLat) / rect.height
+    const rectW = stageSize.width
+    const rectH = stageSize.height
+    if (rectW === 0 || rectH === 0) return
+    const lonPerPx = (viewport.maxLon - viewport.minLon) / rectW
+    const latPerPx = (viewport.maxLat - viewport.minLat) / rectH
 
     applyCamera(
       {
@@ -907,6 +925,11 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     }
   }
 
+  const pinsWithGeo = useMemo(
+    () => pins.map((pin) => ({ pin, ...pinToGeo(pin) })),
+    [pins]
+  )
+
   // Project ALL pins onto the unified continuous map + greedy screen-space
   // label decluttering (like Google Maps) so dense clusters like Greater Tokyo
   // never stack unreadable overlapping badges.
@@ -914,9 +937,8 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     const lonSpan = viewport.maxLon - viewport.minLon
     const latSpan = viewport.maxLat - viewport.minLat
 
-    const visible = pins
-      .map((pin) => {
-        const { lon, lat } = pinToGeo(pin)
+    const visible = pinsWithGeo
+      .map(({ pin, lon, lat }) => {
         const left = ((lon - viewport.minLon) / lonSpan) * 100
         const top = ((viewport.maxLat - lat) / latSpan) * 100
         return { pin, left, top }
@@ -1172,7 +1194,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
                   className={`absolute h-6 w-6 rounded-md ${
                     isSelected
                       ? 'animate-ping bg-amber-300/75'
-                      : `animate-pulse ${PIN_CATEGORY_GLOW[pin.category]}`
+                      : PIN_CATEGORY_GLOW[pin.category]
                   }`}
                 />
                 <span
@@ -1284,4 +1306,4 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   )
 }
 
-export default PixelWorldMap
+export default React.memo(PixelWorldMap)

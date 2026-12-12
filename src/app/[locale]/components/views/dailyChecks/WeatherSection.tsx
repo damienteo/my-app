@@ -82,31 +82,45 @@ const WeatherSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   const [mode, setMode] = useState<ForecastMode>('day')
 
   useEffect(() => {
+    let activeController: AbortController | null = null
+
     const fetchWeather = async () => {
+      activeController?.abort()
+      const controller = new AbortController()
+      activeController = controller
       try {
         setLoading(true)
         setError(null)
-        const res = await fetch('/api/weather')
+        const res = await fetch('/api/weather', { signal: controller.signal })
         if (!res.ok) {
           throw new Error('Failed to fetch weather')
         }
         const data = (await res.json()) as WeatherData
-        setWeather(data)
+        if (!controller.signal.aborted) {
+          setWeather(data)
+        }
       } catch (err) {
+        if (controller.signal.aborted) return
         setError(err instanceof Error ? err.message : 'Unknown error')
       } finally {
-        setLoading(false)
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
       }
     }
 
     void fetchWeather()
     const interval = setInterval(
       () => {
+        if (typeof document !== 'undefined' && document.hidden) return
         void fetchWeather()
       },
       10 * 60 * 1000
     )
-    return () => clearInterval(interval)
+    return () => {
+      activeController?.abort()
+      clearInterval(interval)
+    }
   }, [refreshKey])
 
   if (loading && !weather) {
@@ -299,4 +313,4 @@ const WeatherSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   )
 }
 
-export default WeatherSection
+export default React.memo(WeatherSection)

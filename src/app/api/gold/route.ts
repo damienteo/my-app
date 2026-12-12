@@ -124,15 +124,20 @@ async function fetchGoldFromAPI(): Promise<{
 async function fetchGoldHistoricalFromAPI(
   period: '1week' | '1month' | '3months' | '6months' | '1year'
 ): Promise<HistoricalDataPoint[]> {
-  // Calculate date range and convert to Unix timestamps
+  // Snap to the start of the current UTC hour so Next.js Data Cache (`revalidate: 3600`)
+  // produces a stable upstream URL instead of busting cache every second.
   const endDate = new Date()
-  const startDate = new Date()
-  if (period === '1week') startDate.setDate(startDate.getDate() - 7)
-  else if (period === '1month') startDate.setMonth(startDate.getMonth() - 1)
-  else if (period === '3months') startDate.setMonth(startDate.getMonth() - 3)
-  else if (period === '6months') startDate.setMonth(startDate.getMonth() - 6)
+  endDate.setUTCMinutes(0, 0, 0)
+  const startDate = new Date(endDate)
+  if (period === '1week') startDate.setUTCDate(startDate.getUTCDate() - 7)
+  else if (period === '1month')
+    startDate.setUTCMonth(startDate.getUTCMonth() - 1)
+  else if (period === '3months')
+    startDate.setUTCMonth(startDate.getUTCMonth() - 3)
+  else if (period === '6months')
+    startDate.setUTCMonth(startDate.getUTCMonth() - 6)
   else if (period === '1year')
-    startDate.setFullYear(startDate.getFullYear() - 1)
+    startDate.setUTCFullYear(startDate.getUTCFullYear() - 1)
 
   const startTimestamp = Math.floor(startDate.getTime() / 1000)
   const endTimestamp = Math.floor(endDate.getTime() / 1000)
@@ -331,7 +336,8 @@ export async function GET(request: Request) {
       },
       {
         headers: {
-          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=300',
+          'Cache-Control':
+            'public, max-age=60, s-maxage=300, stale-while-revalidate=300',
         },
       }
     )

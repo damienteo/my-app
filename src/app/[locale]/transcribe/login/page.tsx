@@ -1,16 +1,14 @@
-'use client'
-
 import React from 'react'
 import Image from 'next/image'
-import { useTranslations } from 'next-intl'
+import { getTranslations } from 'next-intl/server'
 import PageContainer from '../../components/layout/PageContainer'
 import { surfaceCard } from '../../components/common/classes'
 import MfaLoginForm from '../../components/auth/MfaLoginForm'
 
 const FEATURE_KEYS = ['capture', 'cards', 'study', 'sync'] as const
 
-export default function TranscribeLoginPage() {
-  const t = useTranslations('TranscribePage.login')
+export default async function TranscribeLoginPage() {
+  const t = await getTranslations('TranscribePage.login')
 
   return (
     <PageContainer className="text-left">
@@ -40,7 +38,7 @@ export default function TranscribeLoginPage() {
               alt={t('preview.imageAlt')}
               width={544}
               height={1024}
-              priority
+              preload
               sizes="(min-width: 640px) 300px, 80vw"
               className="mx-auto h-auto w-full max-w-[300px] rounded-xl ring-1 ring-raised"
             />

@@ -169,31 +169,38 @@ async function fetchHistoricalFromCurrencyApi(
     usdToJpy: [],
   }
 
-  for (const date of sampled) {
-    try {
-      const url = `https://api.currencyapi.com/v3/historical?apikey=${apiKey}&base_currency=USD&date=${date}&currencies=SGD,JPY`
-      const response = await fetch(url, {
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        next: { revalidate: 3600 },
-      })
+  let rateLimited = false
+  const BATCH_SIZE = 5
+  for (let i = 0; i < sampled.length && !rateLimited; i += BATCH_SIZE) {
+    const batch = sampled.slice(i, i + BATCH_SIZE)
+    await Promise.all(
+      batch.map(async (date) => {
+        try {
+          const url = `https://api.currencyapi.com/v3/historical?apikey=${apiKey}&base_currency=USD&date=${date}&currencies=SGD,JPY`
+          const response = await fetch(url, {
+            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+            next: { revalidate: 3600 },
+          })
 
-      if (response.ok) {
-        const data = (await response.json()) as {
-          data?: { SGD?: { value?: number }; JPY?: { value?: number } }
+          if (response.ok) {
+            const data = (await response.json()) as {
+              data?: { SGD?: { value?: number }; JPY?: { value?: number } }
+            }
+            const usdToSgd = data.data?.SGD?.value ?? 0
+            const usdToJpy = data.data?.JPY?.value ?? 0
+            if (usdToSgd > 0 && usdToJpy > 0) {
+              historical.usdToSgd.push({ date, value: usdToSgd })
+              historical.usdToJpy.push({ date, value: usdToJpy })
+              historical.sgdToJpy.push({ date, value: usdToJpy / usdToSgd })
+            }
+          } else if (response.status === 429) {
+            rateLimited = true
+          }
+        } catch {
+          // Continue with partial results
         }
-        const usdToSgd = data.data?.SGD?.value ?? 0
-        const usdToJpy = data.data?.JPY?.value ?? 0
-        if (usdToSgd > 0 && usdToJpy > 0) {
-          historical.usdToSgd.push({ date, value: usdToSgd })
-          historical.usdToJpy.push({ date, value: usdToJpy })
-          historical.sgdToJpy.push({ date, value: usdToJpy / usdToSgd })
-        }
-      } else if (response.status === 429) {
-        break
-      }
-    } catch {
-      // Continue with partial results
-    }
+      })
+    )
   }
 
   historical.usdToSgd.sort((a, b) => a.date.localeCompare(b.date))
@@ -203,7 +210,8 @@ async function fetchHistoricalFromCurrencyApi(
 }
 
 const FOREX_CACHE_HEADERS = {
-  'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=7200',
+  'Cache-Control':
+    'public, max-age=300, s-maxage=3600, stale-while-revalidate=7200',
 }
 
 export async function GET(request: Request) {

@@ -13,10 +13,14 @@ import {
   toolsNavLinks,
   type NavLinkItem,
 } from '@/src/config/navLinks'
-import { createSupabaseBrowserClient } from '@/src/lib/supabase/client'
 import { getSupabaseConfig } from '@/src/lib/supabase/config'
 import CatMascot from '../common/CatMascot'
 import { focusRing } from '../common/classes'
+
+function hasSupabaseAuthCookie(): boolean {
+  if (typeof document === 'undefined') return false
+  return /(?:^|;\s*)sb-[^=]+=/.test(document.cookie)
+}
 
 const LocaleToggle: React.FunctionComponent<{
   locale: string
@@ -88,28 +92,36 @@ const NavBar: React.FunctionComponent = () => {
   const headerRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
-    if (!getSupabaseConfig()) return
+    if (!getSupabaseConfig() || !hasSupabaseAuthCookie()) return
 
     let active = true
-    const supabase = createSupabaseBrowserClient()
+    let unsubscribe: (() => void) | null = null
 
-    void supabase.auth.getSession().then(({ data }) => {
-      if (active) {
-        setIsSignedIn(Boolean(data.session))
-      }
-    })
+    void import('@/src/lib/supabase/client').then(
+      ({ createSupabaseBrowserClient }) => {
+        if (!active) return
+        const supabase = createSupabaseBrowserClient()
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active) {
-        setIsSignedIn(Boolean(session))
+        void supabase.auth.getSession().then(({ data }) => {
+          if (active) {
+            setIsSignedIn(Boolean(data.session))
+          }
+        })
+
+        const {
+          data: { subscription },
+        } = supabase.auth.onAuthStateChange((_event, session) => {
+          if (active) {
+            setIsSignedIn(Boolean(session))
+          }
+        })
+        unsubscribe = () => subscription.unsubscribe()
       }
-    })
+    )
 
     return () => {
       active = false
-      subscription.unsubscribe()
+      unsubscribe?.()
     }
   }, [])
 
@@ -120,6 +132,8 @@ const NavBar: React.FunctionComponent = () => {
     setMenuOpen(false)
 
     try {
+      const { createSupabaseBrowserClient } =
+        await import('@/src/lib/supabase/client')
       const supabase = createSupabaseBrowserClient()
       await supabase.auth.signOut()
       setIsSignedIn(false)

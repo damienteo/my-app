@@ -12,21 +12,37 @@ import { animalPoster, animalSrc } from './clips'
 import { clipControlLabel, fillClipName } from './clipLogic'
 import { PauseIcon, PlayIcon } from './icons'
 
-// The observer only tells us that visibility changed. Whether the tile
-// should play is decided from its box, so a dialog opening (which can
-// make the observer report a stale "in view") cannot start off-screen clips.
-const VIEW_MARGIN = 100
+// Module-level shared IntersectionObserver + concurrency cap so we don't spawn
+// 24 separate observers or decode 8-12 simultaneous MP4s on initial page load.
+const MAX_CONCURRENT_AUTOPLAY = 3
+type VisibilityHandler = (isIntersecting: boolean) => void
+const observerHandlers = new WeakMap<Element, VisibilityHandler>()
+let sharedObserver: IntersectionObserver | null = null
 
-function isNearViewport(el: HTMLElement): boolean {
-  const rect = el.getBoundingClientRect()
-  return (
-    rect.bottom > -VIEW_MARGIN && rect.top < window.innerHeight + VIEW_MARGIN
-  )
+function getSharedObserver(): IntersectionObserver | null {
+  if (typeof IntersectionObserver === 'undefined') return null
+  if (!sharedObserver) {
+    sharedObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          observerHandlers.get(entry.target)?.(entry.isIntersecting)
+        }
+      },
+      {
+        rootMargin: '80px 0px',
+        threshold: 0.01,
+      }
+    )
+  }
+  return sharedObserver
 }
+
+const activeAutoplayIds = new Set<string>()
 
 const playButtonClass = `absolute top-1/2 left-1/2 z-20 -translate-x-1/2 -translate-y-1/2 ${accentCircleButton} ${focusRing}`
 
 type AnimalClipProps = {
+  index: number
   name: string
   label: string
   width: number
@@ -34,11 +50,12 @@ type AnimalClipProps = {
   eager?: boolean
   suspended: boolean
   reduceMotion: boolean | null
-  onOpen: () => void
-  buttonRef: (node: HTMLButtonElement | null) => void
+  onOpen: (index: number) => void
+  onRegisterButton: (index: number, node: HTMLButtonElement | null) => void
 }
 
 const AnimalClip: React.FunctionComponent<AnimalClipProps> = ({
+  index,
   name,
   label,
   width,
@@ -47,11 +64,14 @@ const AnimalClip: React.FunctionComponent<AnimalClipProps> = ({
   suspended,
   reduceMotion,
   onOpen,
-  buttonRef,
+  onRegisterButton,
 }) => {
   const t = useTranslations('AnimalsPage')
   const videoRef = useRef<HTMLVideoElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
+  const visibleRef = useRef(false)
+  const hoveredRef = useRef(false)
+  const readyForAutoplayRef = useRef(false)
   const suspendedRef = useRef(suspended)
   const reduceMotionRef = useRef(reduceMotion)
   // Set when the visitor presses play under reduced motion. Scrolling away
@@ -66,40 +86,73 @@ const AnimalClip: React.FunctionComponent<AnimalClipProps> = ({
   const poster = animalPoster(name)
 
   useEffect(() => {
+    // Defer initial MP4 autoplay until after LCP / first paint so video bytes
+    // never compete with poster images during page load.
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      if (cancelled) return
+      readyForAutoplayRef.current = true
+      syncRef.current()
+    }, 800)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [])
+
+  useEffect(() => {
     syncRef.current = () => {
       const el = videoRef.current
       if (!el) return
       if (reduceMotionRef.current === null) return
 
       if (suspendedRef.current) {
+        activeAutoplayIds.delete(name)
         if (!el.paused) el.pause()
         return
       }
 
-      const box = boxRef.current
-      const visible = box ? isNearViewport(box) : false
+      const visible = visibleRef.current
       const autoplay = reduceMotionRef.current === false
-      const shouldPlay = visible && (autoplay || userWantsPlayRef.current)
+      const explicitIntent = userWantsPlayRef.current || hoveredRef.current
+      const wantsAutoplay = visible && autoplay && readyForAutoplayRef.current
 
-      if (!shouldPlay) {
+      let allowed = false
+      if (visible && explicitIntent) {
+        allowed = true
+      } else if (wantsAutoplay) {
+        if (
+          activeAutoplayIds.has(name) ||
+          activeAutoplayIds.size < MAX_CONCURRENT_AUTOPLAY
+        ) {
+          activeAutoplayIds.add(name)
+          allowed = true
+        }
+      }
+
+      if (!allowed) {
+        activeAutoplayIds.delete(name)
         if (!el.paused) el.pause()
+        // Release offscreen video buffers to keep memory/decoder usage low on mobile
+        if (!visible && attachedRef.current) {
+          attachedRef.current = false
+          el.removeAttribute('src')
+          el.load()
+        }
         return
       }
 
       if (!attachedRef.current) {
         attachedRef.current = true
-        // Same URL as the lazy <img>, so a tile already on screen reuses
-        // that JPEG instead of downloading it twice. `src` is the moment
-        // the browser is allowed to fetch the MP4.
         el.poster = poster
-        el.preload = 'auto'
+        el.preload = 'metadata'
         el.muted = true
         el.src = src
       }
 
       if (el.paused) void el.play().catch(() => {})
     }
-  }, [poster, src])
+  }, [name, poster, src])
 
   useEffect(() => {
     const el = videoRef.current
@@ -109,10 +162,11 @@ const AnimalClip: React.FunctionComponent<AnimalClipProps> = ({
     el.addEventListener('play', onPlay)
     el.addEventListener('pause', onPause)
     return () => {
+      activeAutoplayIds.delete(name)
       el.removeEventListener('play', onPlay)
       el.removeEventListener('pause', onPause)
     }
-  }, [])
+  }, [name])
 
   useEffect(() => {
     reduceMotionRef.current = reduceMotion
@@ -126,18 +180,20 @@ const AnimalClip: React.FunctionComponent<AnimalClipProps> = ({
 
   useEffect(() => {
     const box = boxRef.current
-    if (!box) return
+    const observer = getSharedObserver()
+    if (!box || !observer) return
 
-    const observer = new IntersectionObserver(() => syncRef.current(), {
-      // A short margin starts the clip just before it scrolls in, and
-      // pauses it once that zone has been left, so off-screen tiles do
-      // not keep decoding.
-      rootMargin: '100px 0px',
-      threshold: 0.01,
+    observerHandlers.set(box, (isIntersecting) => {
+      visibleRef.current = isIntersecting
+      syncRef.current()
     })
     observer.observe(box)
-    return () => observer.disconnect()
-  }, [])
+    return () => {
+      observer.unobserve(box)
+      observerHandlers.delete(box)
+      activeAutoplayIds.delete(name)
+    }
+  }, [name])
 
   const togglePlayback = () => {
     const el = videoRef.current
@@ -193,8 +249,16 @@ const AnimalClip: React.FunctionComponent<AnimalClipProps> = ({
       />
       <button
         type="button"
-        ref={buttonRef}
-        onClick={onOpen}
+        ref={(node) => onRegisterButton(index, node)}
+        onClick={() => onOpen(index)}
+        onPointerEnter={() => {
+          hoveredRef.current = true
+          syncRef.current()
+        }}
+        onPointerLeave={() => {
+          hoveredRef.current = false
+          syncRef.current()
+        }}
         aria-haspopup="dialog"
         aria-label={fillClipName(String(t.raw('openClip')), label)}
         className={`absolute inset-0 z-10 rounded-lg ${focusRingInset}`}
@@ -219,4 +283,4 @@ const AnimalClip: React.FunctionComponent<AnimalClipProps> = ({
   )
 }
 
-export default AnimalClip
+export default React.memo(AnimalClip)

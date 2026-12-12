@@ -16,15 +16,22 @@ interface StoryViewerProps {
 
 const navButton = `flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white backdrop-blur-sm transition hover:border-blue-400 hover:bg-black/80 ${focusRing}`
 
+const dateFormatterCache = new Map<string, Intl.DateTimeFormat>()
+
 function formatDate(iso: string, locale: string): string {
   const intlLocale = locale === 'jp' ? 'ja-JP' : 'en-US'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  return new Intl.DateTimeFormat(intlLocale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(d)
+  let fmt = dateFormatterCache.get(intlLocale)
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(intlLocale, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    })
+    dateFormatterCache.set(intlLocale, fmt)
+  }
+  return fmt.format(d)
 }
 
 const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
@@ -36,6 +43,7 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
   const t = useTranslations('TravelPage')
   const locale = useLocale()
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
   const swipeStart = useRef<{ x: number; y: number } | null>(null)
   const preloadedUrlsRef = useRef<Set<string>>(new Set())
   const [currentIndex, setCurrentIndex] = useState<number>(startIndex)
@@ -125,8 +133,27 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
     step(dx < 0 ? 1 : -1)
   }
 
+  // Release mobile Safari hardware video decoder buffers when stepping away or closing.
+  useEffect(() => {
+    const videoEl = videoRef.current
+    return () => {
+      if (videoEl) {
+        videoEl.pause()
+        videoEl.removeAttribute('src')
+        videoEl.load()
+      }
+    }
+  }, [playingItemId, currentIndex])
+
   const item = isOpen ? (items[currentIndex] ?? items[0]) : null
   const urls = item ? resolveTravelMediaUrls(item, cloudinaryCloudName) : null
+  const thumbUrls = item
+    ? resolveTravelMediaUrls(item, cloudinaryCloudName, {
+        imageWidth: 400,
+        posterWidth: 400,
+        posterAutoFormat: true,
+      })
+    : null
   const isPlayingVideo = Boolean(
     item &&
     item.mediaType === 'video' &&
@@ -237,9 +264,11 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
             {item.mediaType === 'video' && urls.mediaUrl ? (
               playingItemId === item.id ? (
                 <video
+                  ref={videoRef}
                   key={item.id}
                   src={urls.mediaUrl}
                   poster={urls.posterUrl ?? undefined}
+                  preload="auto"
                   autoPlay
                   loop
                   playsInline
@@ -294,29 +323,41 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
                 </div>
               )
             ) : urls.mediaUrl && activeImageKey ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                key={activeImageKey}
-                ref={(el) => {
-                  if (
-                    el &&
-                    el.complete &&
-                    el.naturalWidth > 0 &&
-                    loadedImageKey !== activeImageKey
-                  ) {
-                    setLoadedImageKey(activeImageKey)
-                  }
-                }}
-                src={urls.mediaUrl}
-                alt={item.landmark}
-                onLoad={() => setLoadedImageKey(activeImageKey)}
-                onError={() => setLoadedImageKey(activeImageKey)}
-                className={`h-full w-full object-cover transition-opacity duration-200 ${
-                  loadedImageKey === activeImageKey
-                    ? 'opacity-100'
-                    : 'opacity-0'
-                }`}
-              />
+              <div className="relative h-full w-full">
+                {thumbUrls?.mediaUrl && loadedImageKey !== activeImageKey && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={thumbUrls.mediaUrl}
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                )}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  key={activeImageKey}
+                  ref={(el) => {
+                    if (
+                      el &&
+                      el.complete &&
+                      el.naturalWidth > 0 &&
+                      loadedImageKey !== activeImageKey
+                    ) {
+                      setLoadedImageKey(activeImageKey)
+                    }
+                  }}
+                  src={urls.mediaUrl}
+                  alt={item.landmark}
+                  decoding="async"
+                  onLoad={() => setLoadedImageKey(activeImageKey)}
+                  onError={() => setLoadedImageKey(activeImageKey)}
+                  className={`relative h-full w-full object-cover transition-opacity duration-200 ${
+                    loadedImageKey === activeImageKey
+                      ? 'opacity-100'
+                      : 'opacity-0'
+                  }`}
+                />
+              </div>
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-[#070b14] p-6 text-center">
                 <p className="text-lg font-bold text-white">{item.landmark}</p>

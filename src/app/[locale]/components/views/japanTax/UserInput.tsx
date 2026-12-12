@@ -134,23 +134,26 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
 
   useEffect(() => {
     if (!hasLoadedStorage.current) return
-    try {
-      window.sessionStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          salaryStr,
-          bonusStr,
-          isFirstYearInJapan,
-          isAge40OrOlder,
-          hasSpouseDeduction,
-          dependentsCount,
-          idecoStr,
-          healthRatePctStr,
-        })
-      )
-    } catch {
-      // Ignore storage quota errors
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        window.sessionStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            salaryStr,
+            bonusStr,
+            isFirstYearInJapan,
+            isAge40OrOlder,
+            hasSpouseDeduction,
+            dependentsCount,
+            idecoStr,
+            healthRatePctStr,
+          })
+        )
+      } catch {
+        // Ignore storage quota errors
+      }
+    }, 250)
+    return () => window.clearTimeout(timer)
   }, [
     salaryStr,
     bonusStr,

@@ -154,4 +154,4 @@ const BalanceGrowthChart: React.FunctionComponent<BalanceGrowthChartProps> = ({
   )
 }
 
-export default BalanceGrowthChart
+export default React.memo(BalanceGrowthChart)

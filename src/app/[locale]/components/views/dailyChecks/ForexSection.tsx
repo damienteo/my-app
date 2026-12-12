@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useTranslations } from 'next-intl'
 import { focusRing, surfaceCard } from '../../common/classes'
@@ -205,6 +205,20 @@ const ForexSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
     }
   }, [period, refreshKey, localRetry, t])
 
+  const activeConfig = PAIRS.find((p) => p.key === selectedPair) ?? PAIRS[0]
+  const activeHistory = useMemo(
+    () => (forex ? forex.historical[activeConfig.key] : []),
+    [forex, activeConfig.key]
+  )
+  const activeDomain = useMemo(
+    () => chartDomain(activeHistory),
+    [activeHistory]
+  )
+  const formatActiveValue = useCallback(
+    (value: number) => value.toFixed(activeConfig.digits),
+    [activeConfig.digits]
+  )
+
   if (loading && !forex) {
     return <ForexSkeleton />
   }
@@ -228,9 +242,6 @@ const ForexSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   }
 
   if (!forex) return null
-
-  const activeConfig = PAIRS.find((p) => p.key === selectedPair) ?? PAIRS[0]
-  const activeHistory = forex.historical[activeConfig.key]
 
   return (
     <section className={`${surfaceCard} relative space-y-5 p-5`}>
@@ -416,8 +427,8 @@ const ForexSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
           <PriceLineChart
             data={activeHistory}
             formatDate={formatChartDate}
-            formatValue={(value) => value.toFixed(activeConfig.digits)}
-            domain={chartDomain(activeHistory)}
+            formatValue={formatActiveValue}
+            domain={activeDomain}
             stroke={activeConfig.stroke}
           />
         ) : (
@@ -443,4 +454,4 @@ const ForexSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   )
 }
 
-export default ForexSection
+export default React.memo(ForexSection)
