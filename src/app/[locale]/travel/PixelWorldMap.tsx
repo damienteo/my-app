@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import { focusRing } from '../components/common/classes'
 import PinIcon, { PIN_CATEGORY_BORDER, PIN_CATEGORY_GLOW } from './PinIcon'
@@ -216,6 +216,37 @@ function presetForMode(mode: MapViewMode): CameraState {
   return WORLD_PRESET
 }
 
+const JAPAN_REGION_LABELS: Record<string, { en: string; jp: string }> = {
+  hokkaido: { en: 'Hokkaido, Japan', jp: '北海道・日本' },
+  tohoku: { en: 'Tohoku, Japan', jp: '東北・日本' },
+  kanto: { en: 'Kanto, Japan', jp: '関東・日本' },
+  chubu: { en: 'Chubu, Japan', jp: '中部・日本' },
+  kansai: { en: 'Kansai, Japan', jp: '関西・日本' },
+  chugoku: { en: 'Chugoku, Japan', jp: '中国地方・日本' },
+  shikoku: { en: 'Shikoku, Japan', jp: '四国・日本' },
+  kyushu: { en: 'Kyushu, Japan', jp: '九州・日本' },
+  okinawa: { en: 'Okinawa, Japan', jp: '沖縄・日本' },
+}
+
+function resolveRegionLabel(id: string, locale: string): string | null {
+  const jpRegion = JAPAN_REGION_LABELS[id]
+  if (jpRegion) {
+    return locale === 'jp' ? jpRegion.jp : jpRegion.en
+  }
+  if (/^[A-Z]{2}$/.test(id)) {
+    try {
+      const displayNames = new Intl.DisplayNames(
+        [locale === 'jp' ? 'ja' : 'en'],
+        { type: 'region' }
+      )
+      return displayNames.of(id) ?? id
+    } catch {
+      return id
+    }
+  }
+  return null
+}
+
 const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   cameraPreset,
   pins,
@@ -226,6 +257,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   onFocusModeChange,
 }) => {
   const t = useTranslations('TravelPage')
+  const locale = useLocale()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const [hoveredCellId, setHoveredCellId] = useState<string | null>(null)
@@ -979,6 +1011,11 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     )
   }, [viewport])
 
+  const hoveredRegionLabel = useMemo(() => {
+    if (!hoveredCellId || isDragging) return null
+    return resolveRegionLabel(hoveredCellId, locale)
+  }, [hoveredCellId, isDragging, locale])
+
   const zoomLabel =
     camera.zoom >= 10
       ? `${Math.round(camera.zoom)}×`
@@ -1059,6 +1096,24 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
           }`}
           style={{ imageRendering: 'pixelated' }}
         />
+
+        {/* Hovered Country / Region HUD Pill */}
+        {hoveredRegionLabel && hoveredCellId && (
+          <div
+            aria-live="polite"
+            className="pointer-events-none absolute bottom-2 left-2 z-20 flex items-center gap-1.5 rounded-md border border-white/15 bg-[#070b14]/85 px-2.5 py-1 text-xs font-medium text-blue-50 shadow-lg backdrop-blur-sm"
+          >
+            <span
+              aria-hidden="true"
+              className={`inline-block h-2 w-2 border ${
+                activeSet.has(hoveredCellId)
+                  ? 'border-[#1761FF] bg-[#84cc16]'
+                  : 'border-[#111827] bg-[#5a8f49]'
+              }`}
+            />
+            <span>{hoveredRegionLabel}</span>
+          </div>
+        )}
 
         {/* Dynamic Geographic Scale Bar */}
         <div
