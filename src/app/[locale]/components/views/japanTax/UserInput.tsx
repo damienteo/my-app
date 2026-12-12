@@ -326,7 +326,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
                 id="jp-dependents"
                 value={dependentsCount}
                 onChange={(e) => setDependentsCount(Number(e.target.value))}
-                className={`${fieldClass} appearance-none pr-9 font-mono tabular-nums`}
+                className={`${fieldClass} appearance-none bg-none pr-9 font-mono tabular-nums`}
               >
                 {[0, 1, 2, 3, 4, 5, 6].map((count) => (
                   <option key={count} value={count}>

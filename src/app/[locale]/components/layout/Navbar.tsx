@@ -22,14 +22,14 @@ const LocaleToggle: React.FunctionComponent<{
   toggleLocale: () => void
 }> = ({ locale, toggleLocale }) => {
   return (
-    <div className="flex items-center gap-3 text-sm md:gap-2">
+    <div className="flex items-center gap-3 text-sm lg:gap-2">
       <button
         type="button"
         onClick={() => {
           if (locale !== 'en') toggleLocale()
         }}
         aria-pressed={locale === 'en'}
-        className={`inline-flex min-h-11 items-center rounded-sm px-2.5 md:min-h-0 md:px-0.5 ${focusRing} ${
+        className={`inline-flex min-h-11 items-center rounded-sm px-2.5 lg:min-h-0 lg:px-0.5 ${focusRing} ${
           locale === 'en'
             ? 'text-accent underline decoration-2 underline-offset-4'
             : 'text-muted hover:text-ink'
@@ -43,7 +43,7 @@ const LocaleToggle: React.FunctionComponent<{
           if (locale !== 'jp') toggleLocale()
         }}
         aria-pressed={locale === 'jp'}
-        className={`inline-flex min-h-11 items-center rounded-sm px-2.5 md:min-h-0 md:px-0.5 ${focusRing} ${
+        className={`inline-flex min-h-11 items-center rounded-sm px-2.5 lg:min-h-0 lg:px-0.5 ${focusRing} ${
           locale === 'jp'
             ? 'text-accent underline decoration-2 underline-offset-4'
             : 'text-muted hover:text-ink'
@@ -185,7 +185,7 @@ const NavBar: React.FunctionComponent = () => {
         }}
         className={
           className ??
-          `flex min-h-11 items-center rounded-sm py-1 text-sm md:inline-flex md:min-h-0 ${focusRing} ${
+          `flex min-h-11 items-center rounded-sm py-1 text-sm lg:inline-flex lg:min-h-0 ${focusRing} ${
             active
               ? 'text-accent underline decoration-2 underline-offset-4'
               : 'text-muted hover:text-ink'
@@ -207,7 +207,7 @@ const NavBar: React.FunctionComponent = () => {
           <CatMascot size="sm" />
         </div>
 
-        <div ref={desktopNavRef} className="hidden items-center gap-5 md:flex">
+        <div ref={desktopNavRef} className="hidden items-center gap-5 lg:flex">
           {navEntries.map((entry) => {
             if (!isNavGroup(entry)) {
               return renderLink(entry)
@@ -292,7 +292,7 @@ const NavBar: React.FunctionComponent = () => {
 
         <button
           type="button"
-          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2 text-sm text-ink md:hidden ${focusRing}`}
+          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2 text-sm text-ink lg:hidden ${focusRing}`}
           aria-label={isMenuOpen ? t('closeMenu') : t('menu')}
           aria-expanded={isMenuOpen}
           onClick={() => setMenuOpen((open) => !open)}
@@ -302,7 +302,7 @@ const NavBar: React.FunctionComponent = () => {
       </nav>
 
       {isMenuOpen && (
-        <div className="border-t border-raised bg-canvas px-4 py-2 md:hidden">
+        <div className="border-t border-raised bg-canvas px-4 py-2 lg:hidden">
           <div className="flex flex-col gap-0.5">
             {primaryNavLinks.map((item) => renderLink(item))}
           </div>
