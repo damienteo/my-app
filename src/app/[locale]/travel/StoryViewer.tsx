@@ -103,7 +103,6 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
 
   const item = isOpen ? (items[currentIndex] ?? items[0]) : null
   const urls = item ? resolveTravelMediaUrls(item, cloudinaryCloudName) : null
-  const [gradFrom, gradTo] = item?.mockGradient ?? ['#0f172a', '#1d4ed8']
 
   return (
     <dialog
@@ -196,12 +195,7 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div
-                      className="h-full w-full"
-                      style={{
-                        background: `linear-gradient(155deg, ${gradFrom}, ${gradTo})`,
-                      }}
-                    />
+                    <div className="h-full w-full bg-black" />
                   )}
                   <button
                     type="button"
@@ -222,20 +216,8 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
                 className="h-full w-full object-cover"
               />
             ) : (
-              <div
-                className="flex h-full w-full flex-col items-center justify-center p-6 text-center"
-                style={{
-                  background: `linear-gradient(155deg, ${gradFrom}, ${gradTo})`,
-                }}
-              >
-                <span
-                  aria-hidden="true"
-                  className="mb-3 inline-block h-4 w-4 rotate-45 border-2 border-white bg-[#1761FF] shadow-lg"
-                />
+              <div className="flex h-full w-full items-center justify-center bg-black p-6 text-center">
                 <p className="text-lg font-bold text-white">{item.landmark}</p>
-                <p className="mt-1 text-xs uppercase tracking-widest text-white/75">
-                  {item.city} · {t('samplePreview')}
-                </p>
               </div>
             )}
 

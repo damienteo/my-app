@@ -13,7 +13,6 @@ import {
   groupMediaIntoPins,
   summarizeTravelCities,
 } from '../../src/lib/travel/filter'
-import { MOCK_TRAVEL_MEDIA } from '../../src/lib/travel/mockData'
 import {
   getJapanPixelMap,
   getWorldPixelMap,
@@ -27,6 +26,82 @@ import {
   resolveCountryCode,
   resolveJapanRegion,
 } from '../../src/lib/travel/projection'
+import type { TravelMediaItem } from '../../src/lib/travel/types'
+
+const SAMPLE_ITEMS: TravelMediaItem[] = [
+  {
+    id: '1',
+    cloudinaryPublicId: 'travel/202604/tokyo/shinjuku_01',
+    mediaType: 'image',
+    capturedAt: '2026-04-05T06:00:00Z',
+    country: 'Japan',
+    countryCode: 'JP',
+    region: 'kanto',
+    city: 'Tokyo',
+    landmark: 'Shinjuku Gyoen',
+    tags: ['nature', 'cityscape'],
+    pinX: 88.4,
+    pinY: 31.6,
+    japanPinX: 63.2,
+    japanPinY: 64.5,
+    notes: null,
+    relatedPostSlug: null,
+  },
+  {
+    id: '2',
+    cloudinaryPublicId: 'travel/202510/kyoto/kiyomizu_01',
+    mediaType: 'image',
+    capturedAt: '2025-10-14T08:30:00Z',
+    country: 'Japan',
+    countryCode: 'JP',
+    region: 'kansai',
+    city: 'Kyoto',
+    landmark: 'Kiyomizu-dera',
+    tags: ['temple', 'landmark'],
+    pinX: 87.3,
+    pinY: 32.1,
+    japanPinX: 43.9,
+    japanPinY: 68.7,
+    notes: null,
+    relatedPostSlug: null,
+  },
+  {
+    id: '3',
+    cloudinaryPublicId: 'travel/202510/kyoto/nara_01',
+    mediaType: 'video',
+    capturedAt: '2025-10-15T05:00:00Z',
+    country: 'Japan',
+    countryCode: 'JP',
+    region: 'kansai',
+    city: 'Kyoto',
+    landmark: 'Fushimi Inari Taisha',
+    tags: ['temple', 'mountain'],
+    pinX: 87.3,
+    pinY: 32.1,
+    japanPinX: 43.9,
+    japanPinY: 68.7,
+    notes: null,
+    relatedPostSlug: null,
+  },
+  {
+    id: '4',
+    cloudinaryPublicId: 'travel/202407/taipei/jiufen_01',
+    mediaType: 'image',
+    capturedAt: '2024-07-12T10:00:00Z',
+    country: 'Taiwan',
+    countryCode: 'TW',
+    region: null,
+    city: 'Taipei',
+    landmark: 'Jiufen Old Street',
+    tags: ['food', 'landmark'],
+    pinX: 83.2,
+    pinY: 39.5,
+    japanPinX: null,
+    japanPinY: null,
+    notes: null,
+    relatedPostSlug: null,
+  },
+]
 
 describe('travel projection & manifest helpers', () => {
   it('derives Cloudinary public_id from relative_path under travel/ prefix', () => {
@@ -91,7 +166,7 @@ describe('travel projection & manifest helpers', () => {
 })
 
 describe('travel Cloudinary URL builders', () => {
-  it('builds optimized image, video, and poster URLs', () => {
+  it('builds optimized image, raw video, and poster URLs', () => {
     expect(
       buildTravelImageUrl('travel/202510/kyoto/kiyomizu', 'demo-cloud')
     ).toBe(
@@ -109,76 +184,67 @@ describe('travel Cloudinary URL builders', () => {
     )
   })
 
-  it('uses local mock overrides when present', () => {
-    const videoMock = MOCK_TRAVEL_MEDIA.find(
-      (item) => item.mediaType === 'video'
+  it('resolves video media and poster URLs when cloudName is supplied', () => {
+    const resolved = resolveTravelMediaUrls(SAMPLE_ITEMS[2], 'demo-cloud')
+    expect(resolved.mediaUrl).toBe(
+      'https://res.cloudinary.com/demo-cloud/video/upload/travel/202510/kyoto/nara_01.mp4'
     )
-    expect(videoMock).toBeDefined()
-    const resolved = resolveTravelMediaUrls(videoMock!)
-    expect(resolved.mediaUrl).toBe('/animals/nara-deer.mp4')
-    expect(resolved.posterUrl).toBe('/animals/nara-deer.jpg')
+    expect(resolved.posterUrl).toBe(
+      'https://res.cloudinary.com/demo-cloud/video/upload/so_0,f_jpg,q_auto,w_720/travel/202510/kyoto/nara_01.jpg'
+    )
   })
 })
 
 describe('travel filtering, grouping, and pixel map generation', () => {
   it('extracts sorted unique years and filters by tag & year', () => {
-    const years = extractAvailableYears(MOCK_TRAVEL_MEDIA)
+    const years = extractAvailableYears(SAMPLE_ITEMS)
     expect(years).toEqual([2026, 2025, 2024])
 
-    const templeItems = filterTravelMedia(MOCK_TRAVEL_MEDIA, {
+    const templeItems = filterTravelMedia(SAMPLE_ITEMS, {
       viewMode: 'world',
       tag: 'temple',
       year: 'all',
     })
-    expect(templeItems.length).toBeGreaterThan(0)
+    expect(templeItems).toHaveLength(2)
     expect(templeItems.every((i) => i.tags.includes('temple'))).toBe(true)
 
-    const items2025 = filterTravelMedia(MOCK_TRAVEL_MEDIA, {
+    const items2025 = filterTravelMedia(SAMPLE_ITEMS, {
       viewMode: 'world',
       tag: 'all',
       year: 2025,
     })
+    expect(items2025).toHaveLength(2)
     expect(items2025.every((i) => i.capturedAt.startsWith('2025'))).toBe(true)
   })
 
-  it('groups media into city-level pins and tracks visited countries & Japan regions', () => {
-    const pins = groupMediaIntoPins(MOCK_TRAVEL_MEDIA)
+  it('groups media into city-level pins and filters compact city summaries accurately', () => {
+    const pins = groupMediaIntoPins(SAMPLE_ITEMS)
     const kyotoPin = pins.find((p) => p.city === 'Kyoto')
     expect(kyotoPin).toBeDefined()
-    expect(kyotoPin!.items.length).toBeGreaterThanOrEqual(2)
+    expect(kyotoPin!.items).toHaveLength(2)
 
-    const visitedCountries = getVisitedCountryCodes(MOCK_TRAVEL_MEDIA)
+    const visitedCountries = getVisitedCountryCodes(SAMPLE_ITEMS)
     expect(visitedCountries.has('JP')).toBe(true)
     expect(visitedCountries.has('TW')).toBe(true)
-    expect(visitedCountries.has('SG')).toBe(true)
-    expect(visitedCountries.has('CH')).toBe(true)
 
-    const visitedRegions = getVisitedJapanRegions(MOCK_TRAVEL_MEDIA)
+    const visitedRegions = getVisitedJapanRegions(SAMPLE_ITEMS)
     expect(visitedRegions.has('kansai')).toBe(true)
     expect(visitedRegions.has('kanto')).toBe(true)
-    expect(visitedRegions.has('hokkaido')).toBe(true)
-    expect(visitedRegions.has('okinawa')).toBe(true)
 
-    const summaries = summarizeTravelCities(MOCK_TRAVEL_MEDIA)
+    const summaries = summarizeTravelCities(SAMPLE_ITEMS)
     const filteredAll = filterCitySummaries(summaries, {
       tag: 'all',
       year: 'all',
     })
     expect(filteredAll.reduce((sum, p) => sum + p.storyCount, 0)).toBe(
-      MOCK_TRAVEL_MEDIA.length
+      SAMPLE_ITEMS.length
     )
 
     const filteredTemple = filterCitySummaries(summaries, {
       tag: 'temple',
       year: 'all',
     })
-    expect(filteredTemple.reduce((sum, p) => sum + p.storyCount, 0)).toBe(
-      filterTravelMedia(MOCK_TRAVEL_MEDIA, {
-        viewMode: 'world',
-        tag: 'temple',
-        year: 'all',
-      }).length
-    )
+    expect(filteredTemple.reduce((sum, p) => sum + p.storyCount, 0)).toBe(2)
   })
 
   it('generates non-empty World and Japan pixel grids with expected dimensions', () => {

@@ -885,7 +885,6 @@
   "TravelPage": {
     "header": "旅の記録",
     "description": "これまでに訪れた場所です。光るピンや国をクリックすると写真・動画を見られます。",
-    "mockBadge": "プレビュー・サンプルデータ",
     "mapModeLabel": "マップ表示切替",
     "viewWorld": "世界",
     "viewAsia": "アジア",
@@ -917,7 +916,6 @@
     "closeDrawer": "旅のドロワーを閉じる",
     "relatedBlog": "関連するブログ記事を読む",
     "relatedAnimals": "関連する動物クリップを見る",
-    "samplePreview": "サンプル表示",
     "videoBadge": "動画",
     "storyViewer": "トラベルストーリービューア",
     "closeViewer": "ビューアを閉じる",

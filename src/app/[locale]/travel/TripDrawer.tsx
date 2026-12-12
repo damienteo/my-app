@@ -182,10 +182,6 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
                     item,
                     cloudinaryCloudName
                   )
-                  const [gradFrom, gradTo] = item.mockGradient ?? [
-                    '#0f172a',
-                    '#1d4ed8',
-                  ]
 
                   return (
                     <button
@@ -204,12 +200,7 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
                             className="h-full w-full object-cover"
                           />
                         ) : (
-                          <div
-                            className="h-full w-full"
-                            style={{
-                              background: `linear-gradient(155deg, ${gradFrom}, ${gradTo})`,
-                            }}
-                          />
+                          <div className="h-full w-full bg-canvas" />
                         )
                       ) : mediaUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -220,20 +211,7 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div
-                          className="relative flex h-full w-full flex-col items-center justify-center p-3 text-center"
-                          style={{
-                            background: `linear-gradient(155deg, ${gradFrom}, ${gradTo})`,
-                          }}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="mb-2 inline-block h-2.5 w-2.5 rotate-45 border border-white/70 bg-[#1761FF]"
-                          />
-                          <span className="font-mono text-[10px] uppercase tracking-widest text-white/75">
-                            {t('samplePreview')}
-                          </span>
-                        </div>
+                        <div className="h-full w-full bg-canvas" />
                       )}
 
                       {item.mediaType === 'video' && (

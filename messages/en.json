@@ -885,7 +885,6 @@
   "TravelPage": {
     "header": "Travel",
     "description": "Places I have visited. Click any glowing pin or country to view photos & videos.",
-    "mockBadge": "Preview · sample data",
     "mapModeLabel": "Map view mode",
     "viewWorld": "World",
     "viewAsia": "Asia",
@@ -917,7 +916,6 @@
     "closeDrawer": "Close trip drawer",
     "relatedBlog": "Read related blog post",
     "relatedAnimals": "See related animal clip",
-    "samplePreview": "Sample preview",
     "videoBadge": "Video",
     "storyViewer": "Travel story viewer",
     "closeViewer": "Close story viewer",

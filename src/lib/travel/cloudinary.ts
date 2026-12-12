@@ -45,13 +45,6 @@ export function resolveTravelMediaUrls(
   item: TravelMediaItem,
   cloudName: string | null = getCloudinaryCloudName()
 ): { mediaUrl: string | null; posterUrl: string | null } {
-  if (item.mockMediaUrl) {
-    return {
-      mediaUrl: item.mockMediaUrl,
-      posterUrl: item.mockPosterUrl ?? null,
-    }
-  }
-
   if (!cloudName) {
     return { mediaUrl: null, posterUrl: null }
   }

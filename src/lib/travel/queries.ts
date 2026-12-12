@@ -1,6 +1,5 @@
 import { createSupabasePublicClient } from '@/src/lib/supabase/server'
 import { extractAvailableYears, summarizeTravelCities } from './filter'
-import { MOCK_TRAVEL_MEDIA } from './mockData'
 import {
   TRAVEL_TAGS,
   type JapanRegion,
@@ -74,13 +73,13 @@ function mapRowToItem(row: TravelMediaRow): TravelMediaItem {
 }
 
 /**
- * Fetches travel media from Supabase; falls back gracefully to MOCK_TRAVEL_MEDIA
- * when Supabase is unconfigured, the table isn't created yet, or has 0 rows.
+ * Fetches all travel media rows from Supabase (paginated past PostgREST's
+ * 1,000-row cap). Returns an empty list if Supabase is unconfigured or empty.
  */
 export async function getTravelMedia(): Promise<TravelDataPayload> {
   const supabase = createSupabasePublicClient()
   if (!supabase) {
-    return { items: MOCK_TRAVEL_MEDIA, isMock: true }
+    return { items: [] }
   }
 
   try {
@@ -98,7 +97,7 @@ export async function getTravelMedia(): Promise<TravelDataPayload> {
 
       if (error) {
         if (allRows.length === 0) {
-          return { items: MOCK_TRAVEL_MEDIA, isMock: true }
+          return { items: [] }
         }
         break
       }
@@ -108,34 +107,28 @@ export async function getTravelMedia(): Promise<TravelDataPayload> {
       if (data.length < PAGE_SIZE) break
     }
 
-    if (allRows.length === 0) {
-      return { items: MOCK_TRAVEL_MEDIA, isMock: true }
-    }
-
     return {
       items: allRows.map(mapRowToItem),
-      isMock: false,
     }
   } catch {
-    return { items: MOCK_TRAVEL_MEDIA, isMock: true }
+    return { items: [] }
   }
 }
 
 /**
- * Fetches lightweight aggregated city summaries (~18 KB) for the initial
+ * Fetches lightweight aggregated city summaries (~42 KB RSC) for the initial
  * `/travel` page load instead of serializing 2,384+ full rows into RSC HTML.
  */
 export async function getTravelSummary(): Promise<TravelSummaryPayload> {
-  const { items, isMock } = await getTravelMedia()
+  const { items } = await getTravelMedia()
   return {
     cities: summarizeTravelCities(items),
     years: extractAvailableYears(items),
-    isMock,
   }
 }
 
 /**
- * Fetches all stories for a single city on-demand when a visitor clicks a pin.
+ * Fetches all photos & videos for a single city on-demand when a visitor clicks a pin.
  */
 export async function getTravelCityMedia(
   countryCode: string,
@@ -146,11 +139,7 @@ export async function getTravelCityMedia(
   const supabase = createSupabasePublicClient()
 
   if (!supabase) {
-    return MOCK_TRAVEL_MEDIA.filter(
-      (item) =>
-        item.countryCode === normalizedCode &&
-        item.city.toLowerCase() === normalizedCity.toLowerCase()
-    )
+    return []
   }
 
   try {
@@ -164,19 +153,11 @@ export async function getTravelCityMedia(
       .order('captured_at', { ascending: false })
 
     if (error || !data || data.length === 0) {
-      return MOCK_TRAVEL_MEDIA.filter(
-        (item) =>
-          item.countryCode === normalizedCode &&
-          item.city.toLowerCase() === normalizedCity.toLowerCase()
-      )
+      return []
     }
 
     return (data as TravelMediaRow[]).map(mapRowToItem)
   } catch {
-    return MOCK_TRAVEL_MEDIA.filter(
-      (item) =>
-        item.countryCode === normalizedCode &&
-        item.city.toLowerCase() === normalizedCity.toLowerCase()
-    )
+    return []
   }
 }
