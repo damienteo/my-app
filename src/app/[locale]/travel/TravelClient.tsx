@@ -44,6 +44,8 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
   const [selectedTag, setSelectedTag] = useState<TravelTag | 'all'>('all')
   const [selectedYear, setSelectedYear] = useState<number | 'all'>('all')
   const [selectedPinKey, setSelectedPinKey] = useState<string | null>(null)
+  const [stopQuery, setStopQuery] = useState<string>('')
+  const [showAllStops, setShowAllStops] = useState<boolean>(false)
   const [cityItemsByKey, setCityItemsByKey] = useState<
     Record<string, TravelMediaItem[]>
   >({})
@@ -67,6 +69,28 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
         year: selectedYear,
       }),
     [cities, selectedTag, selectedYear]
+  )
+
+  const normalizedStopQuery = stopQuery.trim().toLowerCase()
+  const matchingStopPins = useMemo(
+    () =>
+      normalizedStopQuery
+        ? pins.filter(
+            (pin) =>
+              pin.city.toLowerCase().includes(normalizedStopQuery) ||
+              pin.country.toLowerCase().includes(normalizedStopQuery)
+          )
+        : pins,
+    [pins, normalizedStopQuery]
+  )
+  const COLLAPSED_STOPS_LIMIT = 14
+  const visibleStopPins =
+    showAllStops || normalizedStopQuery
+      ? matchingStopPins
+      : matchingStopPins.slice(0, COLLAPSED_STOPS_LIMIT)
+  const hiddenStopsCount = Math.max(
+    0,
+    matchingStopPins.length - visibleStopPins.length
   )
 
   const totalStories = useMemo(
@@ -263,30 +287,64 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
         />
       </div>
 
-      {/* Quick Destination Pills below map for keyboard / mobile convenience */}
+      {/* Quick Destination Pills below map with search + collapsible list */}
       {pins.length > 0 && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {pins.map((pin) => {
-            const isSelected = pin.key === selectedPinKey
-            return (
+        <div className="mt-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <input
+              type="search"
+              value={stopQuery}
+              onChange={(event) => setStopQuery(event.target.value)}
+              placeholder={t('searchStopsPlaceholder')}
+              aria-label={t('searchStopsPlaceholder')}
+              className={`w-full rounded-lg border border-raised bg-surface px-3 py-1.5 text-xs text-ink placeholder:text-muted/70 sm:w-64 ${focusRing}`}
+            />
+            {!normalizedStopQuery &&
+              matchingStopPins.length > COLLAPSED_STOPS_LIMIT && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllStops((prev) => !prev)}
+                  className={`rounded-full border border-raised bg-surface px-3 py-1 text-xs font-medium text-muted transition hover:border-accent hover:text-ink ${focusRing}`}
+                >
+                  {showAllStops
+                    ? t('showFewerStops')
+                    : t('showAllStops', { count: matchingStopPins.length })}
+                </button>
+              )}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {visibleStopPins.map((pin) => {
+              const isSelected = pin.key === selectedPinKey
+              return (
+                <button
+                  key={pin.key}
+                  type="button"
+                  onClick={() => handleSelectPin(pin)}
+                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition ${focusRing} ${
+                    isSelected
+                      ? 'border-blue-400 bg-blue-500/20 text-white'
+                      : 'border-raised bg-surface text-muted hover:border-accent hover:text-ink'
+                  }`}
+                >
+                  <PinIcon category={pin.category} size={13} />
+                  <span>{pin.city}</span>
+                  <span className="font-mono text-[11px] text-blue-300/80">
+                    {pin.storyCount}
+                  </span>
+                </button>
+              )
+            })}
+            {!normalizedStopQuery && hiddenStopsCount > 0 && (
               <button
-                key={pin.key}
                 type="button"
-                onClick={() => handleSelectPin(pin)}
-                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition ${focusRing} ${
-                  isSelected
-                    ? 'border-blue-400 bg-blue-500/20 text-white'
-                    : 'border-raised bg-surface text-muted hover:border-accent hover:text-ink'
-                }`}
+                onClick={() => setShowAllStops(true)}
+                className={`inline-flex items-center rounded-full border border-dashed border-raised px-3 py-1 text-xs font-medium text-blue-300 transition hover:border-blue-400 hover:text-white ${focusRing}`}
               >
-                <PinIcon category={pin.category} size={13} />
-                <span>{pin.city}</span>
-                <span className="font-mono text-[11px] text-blue-300/80">
-                  {pin.storyCount}
-                </span>
+                +{hiddenStopsCount}
               </button>
-            )
-          })}
+            )}
+          </div>
         </div>
       )}
 

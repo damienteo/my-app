@@ -71,7 +71,7 @@ const BalanceGrowthChart: React.FunctionComponent<BalanceGrowthChartProps> = ({
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart
             data={data}
-            margin={{ top: 18, right: 12, left: 4, bottom: 4 }}
+            margin={{ top: 20, right: 32, left: 4, bottom: 4 }}
           >
             <CartesianGrid strokeDasharray="3 3" stroke="var(--color-raised)" />
             <XAxis

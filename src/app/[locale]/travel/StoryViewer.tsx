@@ -165,25 +165,36 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
           className="relative mx-auto flex h-[min(88dvh,780px)] aspect-[9/16] max-w-full flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#070b14] shadow-2xl"
           onClick={(event) => event.stopPropagation()}
         >
-          {/* Top segmented story progress bars */}
-          <div className="absolute inset-x-3 top-2.5 z-30 flex gap-1">
-            {items.map((story, idx) => (
-              <span
-                key={story.id}
-                className="h-1 flex-1 overflow-hidden rounded-full bg-white/25"
-              >
+          {/* Top story progress bar (segmented for <= 24 items, continuous for large trips) */}
+          {items.length <= 24 ? (
+            <div className="absolute inset-x-3 top-2.5 z-30 flex gap-1">
+              {items.map((story, idx) => (
                 <span
-                  className={`block h-full transition-all ${
-                    idx < currentIndex
-                      ? 'w-full bg-white/85'
-                      : idx === currentIndex
-                        ? 'w-full bg-[#1761FF]'
-                        : 'w-0'
-                  }`}
-                />
-              </span>
-            ))}
-          </div>
+                  key={story.id}
+                  className="h-1 flex-1 overflow-hidden rounded-full bg-white/25"
+                >
+                  <span
+                    className={`block h-full transition-all ${
+                      idx < currentIndex
+                        ? 'w-full bg-white/85'
+                        : idx === currentIndex
+                          ? 'w-full bg-[#1761FF]'
+                          : 'w-0'
+                    }`}
+                  />
+                </span>
+              ))}
+            </div>
+          ) : (
+            <div className="absolute inset-x-3 top-2.5 z-30 h-1 overflow-hidden rounded-full bg-white/25">
+              <span
+                className="block h-full rounded-full bg-[#1761FF] transition-[width] duration-200"
+                style={{
+                  width: `${Math.min(100, ((currentIndex + 1) / items.length) * 100)}%`,
+                }}
+              />
+            </div>
+          )}
 
           {/* Top overlay header */}
           <div className="absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 bg-gradient-to-b from-black/80 via-black/40 to-transparent px-3.5 pb-6 pt-6">

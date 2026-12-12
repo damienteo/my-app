@@ -1081,7 +1081,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className={`relative mx-auto aspect-[240/128] w-full overflow-hidden select-none ${
+        className={`relative mx-auto aspect-[4/3] w-full overflow-hidden select-none sm:aspect-[240/128] ${
           camera.zoom > 1.01 ? 'touch-none' : 'touch-pan-y'
         } ${
           isDragging

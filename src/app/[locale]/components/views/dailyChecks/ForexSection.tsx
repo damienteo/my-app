@@ -46,19 +46,25 @@ function ForexSkeleton() {
       className={`${surfaceCard} animate-pulse space-y-5 p-5 motion-reduce:animate-none`}
       aria-busy="true"
     >
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div className="space-y-1.5">
           <div className="h-5 w-32 rounded bg-raised" />
           <div className="h-3 w-48 rounded bg-raised" />
         </div>
-        <div className="h-7 w-28 rounded-lg bg-raised" />
+        <div className="h-11 w-44 rounded-lg bg-raised sm:h-8" />
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-20 rounded-xl bg-raised/60" />
+          <div key={i} className="h-28 rounded-xl bg-raised/60" />
         ))}
       </div>
-      <div className="h-[300px] rounded-xl bg-raised/50" />
+      <div className="space-y-3">
+        <div className="h-4 w-36 rounded bg-raised" />
+        <div className="h-[300px] rounded-xl bg-raised/50" />
+      </div>
+      <div className="border-t border-raised pt-3">
+        <div className="h-3 w-56 rounded bg-raised" />
+      </div>
     </section>
   )
 }

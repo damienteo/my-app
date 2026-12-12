@@ -1,12 +1,14 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/src/i18n/navigation'
 import { focusRing, surfaceCard } from '../components/common/classes'
 import type { BlogListItem } from '@/src/lib/blog/types'
 import { resolveLocalizedSummary } from '@/src/lib/blog/utils'
+import { createSupabaseBrowserClient } from '@/src/lib/supabase/client'
+import { getSupabaseConfig } from '@/src/lib/supabase/config'
 
 interface BlogListClientProps {
   posts: BlogListItem[]
@@ -25,6 +27,25 @@ const BlogListClient: React.FC<BlogListClientProps> = ({
   const locale = useLocale()
   const dateLocale = locale === 'jp' ? 'ja-JP' : 'en-US'
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
+  const [isSignedIn, setIsSignedIn] = useState(false)
+
+  useEffect(() => {
+    if (!getSupabaseConfig()) return
+    let active = true
+    const supabase = createSupabaseBrowserClient()
+    void supabase.auth.getSession().then(({ data }) => {
+      if (active) setIsSignedIn(Boolean(data.session))
+    })
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (active) setIsSignedIn(Boolean(session))
+    })
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
 
   const allTags = useMemo(() => {
     const set = new Set<string>()
@@ -51,12 +72,14 @@ const BlogListClient: React.FC<BlogListClientProps> = ({
             </h1>
             <p className="mt-1 text-sm text-muted">{subtitle}</p>
           </div>
-          <Link
-            href="/blog/editor"
-            className={`inline-flex min-h-11 w-fit shrink-0 items-center rounded-lg bg-surface px-3.5 py-2 text-xs font-medium text-ink ring-1 ring-raised transition hover:ring-accent sm:min-h-8 ${focusRing}`}
-          >
-            {t('writePost')}
-          </Link>
+          {isSignedIn && (
+            <Link
+              href="/blog/editor"
+              className={`inline-flex min-h-11 w-fit shrink-0 items-center rounded-lg bg-surface px-3.5 py-2 text-xs font-medium text-ink ring-1 ring-raised transition hover:ring-accent sm:min-h-8 ${focusRing}`}
+            >
+              {t('writePost')}
+            </Link>
+          )}
         </div>
       </header>
 

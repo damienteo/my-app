@@ -205,77 +205,78 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
         </h2>
         <p className={instructionClass}>{t('incomeHelp')}</p>
 
-        <div className="mb-3">
-          <label htmlFor="jp-annual-salary" className={fieldLabel}>
-            {t('annualSalaryLabel')}
-          </label>
-          <div className="relative">
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-muted"
-            >
-              ¥
-            </span>
-            <input
-              id="jp-annual-salary"
-              type="text"
-              inputMode="numeric"
-              value={salaryStr}
-              onChange={(e) =>
-                setSalaryStr(formatInputWithCommas(e.target.value))
-              }
-              placeholder="8,000,000"
-              className={yenInputClass}
-            />
-          </div>
-          {error ? <p className="mt-1.5 text-xs text-down">{error}</p> : null}
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {SALARY_PRESETS.map((preset) => {
-            const active = currentSalaryNum === preset.value
-            return (
-              <button
-                key={preset.value}
-                type="button"
-                onClick={() => {
-                  setSalaryStr(preset.value.toLocaleString('en-US'))
-                  setError(null)
-                }}
-                className={`rounded-full px-3 py-1 font-mono text-xs font-medium transition ${
-                  active ? periodPillOn : periodPillOff
-                } ${focusRing}`}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
+          <div>
+            <label htmlFor="jp-annual-salary" className={fieldLabel}>
+              {t('annualSalaryLabel')}
+            </label>
+            <div className="relative">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-muted"
               >
-                {preset.label}
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="mt-4">
-          <label htmlFor="jp-annual-bonus" className={fieldLabel}>
-            {t('annualBonusLabel')}
-          </label>
-          <div className="relative">
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-muted"
-            >
-              ¥
-            </span>
-            <input
-              id="jp-annual-bonus"
-              type="text"
-              inputMode="numeric"
-              value={bonusStr}
-              onChange={(e) =>
-                setBonusStr(formatInputWithCommas(e.target.value))
-              }
-              placeholder="0"
-              className={yenInputClass}
-            />
+                ¥
+              </span>
+              <input
+                id="jp-annual-salary"
+                type="text"
+                inputMode="numeric"
+                value={salaryStr}
+                onChange={(e) =>
+                  setSalaryStr(formatInputWithCommas(e.target.value))
+                }
+                placeholder="8,000,000"
+                className={yenInputClass}
+              />
+            </div>
+            {error ? <p className="mt-1.5 text-xs text-down">{error}</p> : null}
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {SALARY_PRESETS.map((preset) => {
+                const active = currentSalaryNum === preset.value
+                return (
+                  <button
+                    key={preset.value}
+                    type="button"
+                    onClick={() => {
+                      setSalaryStr(preset.value.toLocaleString('en-US'))
+                      setError(null)
+                    }}
+                    className={`rounded-full px-3 py-1 font-mono text-xs font-medium transition ${
+                      active ? periodPillOn : periodPillOff
+                    } ${focusRing}`}
+                  >
+                    {preset.label}
+                  </button>
+                )
+              })}
+            </div>
           </div>
-          <p className="mt-1 text-xs text-muted">{t('annualBonusHint')}</p>
+
+          <div>
+            <label htmlFor="jp-annual-bonus" className={fieldLabel}>
+              {t('annualBonusLabel')}
+            </label>
+            <div className="relative">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-muted"
+              >
+                ¥
+              </span>
+              <input
+                id="jp-annual-bonus"
+                type="text"
+                inputMode="numeric"
+                value={bonusStr}
+                onChange={(e) =>
+                  setBonusStr(formatInputWithCommas(e.target.value))
+                }
+                placeholder="0"
+                className={yenInputClass}
+              />
+            </div>
+            <p className="mt-1 text-xs text-muted">{t('annualBonusHint')}</p>
+          </div>
         </div>
       </Section>
 
@@ -321,26 +322,18 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
             <label htmlFor="jp-dependents" className={fieldLabel}>
               {t('dependentsLabel')}
             </label>
-            <div className="relative">
-              <select
-                id="jp-dependents"
-                value={dependentsCount}
-                onChange={(e) => setDependentsCount(Number(e.target.value))}
-                className={`${fieldClass} appearance-none pr-9 font-mono tabular-nums`}
-              >
-                {[0, 1, 2, 3, 4, 5, 6].map((count) => (
-                  <option key={count} value={count}>
-                    {count}
-                  </option>
-                ))}
-              </select>
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted"
-              >
-                ▾
-              </span>
-            </div>
+            <select
+              id="jp-dependents"
+              value={dependentsCount}
+              onChange={(e) => setDependentsCount(Number(e.target.value))}
+              className={`${fieldClass} font-mono tabular-nums`}
+            >
+              {[0, 1, 2, 3, 4, 5, 6].map((count) => (
+                <option key={count} value={count}>
+                  {count}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>
