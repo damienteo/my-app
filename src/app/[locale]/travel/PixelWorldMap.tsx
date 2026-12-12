@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
 import { focusRing } from '../components/common/classes'
-import PinIcon, { PIN_CATEGORY_GLOW } from './PinIcon'
+import PinIcon, { PIN_CATEGORY_BORDER, PIN_CATEGORY_GLOW } from './PinIcon'
 import {
   DISPLAY_WORLD_BOUNDS,
   rasterizeGeoViewport,
@@ -1021,24 +1021,46 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
               >
                 <span
                   aria-hidden="true"
-                  className={`absolute h-4 w-4 rounded-sm ${
+                  className={`absolute h-6 w-6 rounded-md ${
                     isSelected
                       ? 'animate-ping bg-amber-300/75'
                       : `animate-pulse ${PIN_CATEGORY_GLOW[pin.category]}`
                   }`}
                 />
-                <PinIcon
-                  category={pin.category}
-                  size={isSelected ? 22 : 18}
-                  selected={isSelected}
-                  className="relative drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)]"
-                />
+                <span
+                  aria-hidden="true"
+                  className={`relative flex h-6 w-6 items-center justify-center rounded-md border-[1.5px] bg-[#0b1222]/95 shadow-[0_3px_8px_rgba(0,0,0,0.85)] ${
+                    isSelected
+                      ? 'scale-110 border-amber-300 ring-2 ring-amber-300/50'
+                      : `${PIN_CATEGORY_BORDER[pin.category]} group-hover:border-white`
+                  }`}
+                >
+                  <PinIcon
+                    category={pin.category}
+                    size={15}
+                    selected={isSelected}
+                  />
+                  <span
+                    className={`absolute -bottom-[4px] left-1/2 h-1.5 w-1.5 -translate-x-1/2 rotate-45 border-b-[1.5px] border-r-[1.5px] bg-[#0b1222] ${
+                      isSelected
+                        ? 'border-amber-300'
+                        : PIN_CATEGORY_BORDER[pin.category]
+                    }`}
+                  />
+                </span>
               </button>
 
               {(isHovered || isSelected || showLabel) && (
-                <div
-                  role={isHovered || isSelected ? 'tooltip' : undefined}
-                  className={`pointer-events-none absolute bottom-full left-1/2 z-30 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-medium shadow-lg backdrop-blur-sm ${
+                <button
+                  type="button"
+                  onClick={() => onSelectPin(pin)}
+                  onMouseEnter={() => setHoveredPinKey(pin.key)}
+                  onMouseLeave={() => setHoveredPinKey(null)}
+                  aria-label={t('pinAria', {
+                    city: pin.city,
+                    count: pin.storyCount,
+                  })}
+                  className={`absolute bottom-full left-1/2 z-30 mb-1 -translate-x-1/2 cursor-pointer whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-medium shadow-lg backdrop-blur-sm transition hover:border-blue-400/80 hover:bg-[#0b1222]/95 hover:text-white ${focusRing} ${
                     isHovered || isSelected
                       ? 'border-blue-400/60 bg-[#0b1222]/95 text-white'
                       : 'border-white/20 bg-[#070b14]/80 text-blue-50'
@@ -1048,7 +1070,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
                   <span className="ml-1 font-mono text-[10px] text-blue-300">
                     {pin.storyCount}
                   </span>
-                </div>
+                </button>
               )}
             </div>
           )
@@ -1083,6 +1105,10 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
           <span className="inline-flex items-center gap-1.5">
             <PinIcon category="mountain" size={13} />
             {t('tags.mountain')}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <PinIcon category="lake" size={13} />
+            {t('tags.lake')}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <PinIcon category="temple" size={13} />

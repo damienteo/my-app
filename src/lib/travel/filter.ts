@@ -157,12 +157,16 @@ export function resolvePinCategory(
   activeTag: TravelTag | 'all'
 ): TravelPinCategory {
   if (activeTag === 'mountain') return 'mountain'
+  if (activeTag === 'lake') return 'lake'
   if (activeTag === 'temple') return 'temple'
   if (activeTag === 'museum') return 'museum'
   if (activeTag === 'cityscape' || activeTag === 'food') return 'city'
   if (activeTag === 'nature') return 'nature'
 
   const half = totalCount / 2
+  if (tagCounts.lake >= half && tagCounts.lake > 0) {
+    return 'lake'
+  }
   const specific: Array<[TravelPinCategory, number]> = [
     ['mountain', tagCounts.mountain],
     ['temple', tagCounts.temple],
@@ -174,6 +178,7 @@ export function resolvePinCategory(
   }
 
   const all: Array<[TravelPinCategory, number]> = [
+    ['lake', tagCounts.lake],
     ['mountain', tagCounts.mountain],
     ['temple', tagCounts.temple],
     ['museum', tagCounts.museum],
@@ -194,6 +199,7 @@ export function filterCitySummaries(
     let storyCount = 0
     const tagCounts: Record<TravelTag, number> = {
       mountain: 0,
+      lake: 0,
       temple: 0,
       landmark: 0,
       museum: 0,

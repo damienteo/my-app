@@ -252,6 +252,7 @@ describe('travel filtering, grouping, and pixel map generation', () => {
       resolvePinCategory(
         {
           mountain: 34,
+          lake: 0,
           temple: 0,
           landmark: 0,
           museum: 0,
@@ -266,7 +267,24 @@ describe('travel filtering, grouping, and pixel map generation', () => {
     expect(
       resolvePinCategory(
         {
+          mountain: 22,
+          lake: 17,
+          temple: 0,
+          landmark: 0,
+          museum: 0,
+          food: 0,
+          nature: 22,
+          cityscape: 0,
+        },
+        22,
+        'all'
+      )
+    ).toBe('lake')
+    expect(
+      resolvePinCategory(
+        {
           mountain: 0,
+          lake: 0,
           temple: 0,
           landmark: 0,
           museum: 28,

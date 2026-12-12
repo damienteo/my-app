@@ -1,5 +1,6 @@
 export const TRAVEL_TAGS = [
   'mountain',
+  'lake',
   'temple',
   'landmark',
   'museum',
@@ -11,7 +12,7 @@ export const TRAVEL_TAGS = [
 export type TravelTag = (typeof TRAVEL_TAGS)[number]
 
 export type TravelPinCategory =
-  'mountain' | 'temple' | 'museum' | 'city' | 'nature'
+  'mountain' | 'lake' | 'temple' | 'museum' | 'city' | 'nature'
 
 export type TravelMediaType = 'image' | 'video'
 

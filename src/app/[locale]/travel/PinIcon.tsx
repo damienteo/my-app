@@ -11,10 +11,20 @@ interface PinIconProps {
 
 export const PIN_CATEGORY_GLOW: Record<TravelPinCategory, string> = {
   mountain: 'bg-teal-400/60',
+  lake: 'bg-cyan-400/65',
   temple: 'bg-red-500/65',
   museum: 'bg-amber-400/65',
   city: 'bg-[#1761FF]/65',
   nature: 'bg-emerald-400/60',
+}
+
+export const PIN_CATEGORY_BORDER: Record<TravelPinCategory, string> = {
+  mountain: 'border-teal-300/90',
+  lake: 'border-cyan-300/95',
+  temple: 'border-red-400/90',
+  museum: 'border-amber-300/90',
+  city: 'border-blue-400/90',
+  nature: 'border-emerald-300/90',
 }
 
 /**
@@ -50,6 +60,29 @@ const PinIcon: React.FunctionComponent<PinIconProps> = ({
           <path d="M6 2h1v2h1v2h1v2h1v2H6V2z" fill="#115e59" />
           {/* Snow cap */}
           <path d="M5 2h2v1h1v2H7V4H5v1H4V3h1V2z" fill="#f8fafc" />
+        </svg>
+      )
+
+    case 'lake':
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 12 12"
+          shapeRendering="crispEdges"
+          aria-hidden="true"
+          className={className}
+        >
+          {/* Dark outline */}
+          <path d="M1 3h10v7H1V3z" fill={outline} />
+          {/* Deep lake water */}
+          <rect x="2" y="4" width="8" height="5" fill="#0284c7" />
+          {/* Bright cyan wave crests */}
+          <rect x="2" y="5" width="2" height="1" fill="#67e8f9" />
+          <rect x="5" y="5" width="2" height="1" fill="#67e8f9" />
+          <rect x="8" y="5" width="2" height="1" fill="#67e8f9" />
+          <rect x="3" y="7" width="2" height="1" fill="#bae6fd" />
+          <rect x="7" y="7" width="2" height="1" fill="#bae6fd" />
         </svg>
       )
 
