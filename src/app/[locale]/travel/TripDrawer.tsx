@@ -79,7 +79,7 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex justify-end bg-black/60 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-stretch sm:justify-end"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -88,8 +88,14 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="trip-drawer-title"
-        className="flex h-full w-full max-w-md flex-col border-l border-raised bg-surface text-ink shadow-2xl"
+        className="flex h-[85dvh] w-full flex-col rounded-t-2xl border-t border-raised bg-surface text-ink shadow-2xl sm:h-full sm:max-w-md sm:rounded-none sm:border-l sm:border-t-0"
       >
+        {/* Mobile sheet handle */}
+        <div
+          aria-hidden="true"
+          className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-raised sm:hidden"
+        />
+
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-raised px-5 py-4">
           <div className="min-w-0">

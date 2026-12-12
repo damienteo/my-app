@@ -5,11 +5,15 @@ import {
   projectLatLngToWorld,
 } from './projection'
 
+export type TerrainBiome = 'ocean' | 'grass' | 'desert' | 'snow'
+
 export interface PixelGridMap {
   width: number
   height: number
   /** Flat row-major array of length width * height. Empty string = ocean; otherwise country code or Japan region ID. */
   cells: string[]
+  /** Parallel biome classification per cell for 16-bit RPG terrain rendering. */
+  biomes: TerrainBiome[]
 }
 
 type LonLat = readonly [number, number]
@@ -634,14 +638,67 @@ function pointInRing(x: number, y: number, ring: readonly LonLat[]): boolean {
   return inside
 }
 
+interface BoundedPolygon extends GeoPolygon {
+  minLon: number
+  maxLon: number
+  minLat: number
+  maxLat: number
+}
+
+function withBounds(polygons: readonly GeoPolygon[]): BoundedPolygon[] {
+  return polygons.map((poly) => {
+    let minLon = Infinity
+    let maxLon = -Infinity
+    let minLat = Infinity
+    let maxLat = -Infinity
+    for (const [lon, lat] of poly.ring) {
+      if (lon < minLon) minLon = lon
+      if (lon > maxLon) maxLon = lon
+      if (lat < minLat) minLat = lat
+      if (lat > maxLat) maxLat = lat
+    }
+    return { ...poly, minLon, maxLon, minLat, maxLat }
+  })
+}
+
+const BOUNDED_WORLD = withBounds(WORLD_POLYGONS)
+const BOUNDED_JAPAN = withBounds(JAPAN_REGION_POLYGONS)
+
+function classifyWorldBiome(
+  id: string,
+  lat: number,
+  lon: number
+): TerrainBiome {
+  if (!id) return 'ocean'
+  if (id === 'GL' || id === 'IS' || lat >= 62 || lat <= -50) return 'snow'
+  // Sahara, Middle East, Central Asia, Australian Outback, Northern Mexico/SW US
+  if (
+    (lat >= 14 && lat <= 33 && lon >= -17 && lon <= 62) ||
+    (lat >= 34 && lat <= 45 && lon >= 55 && lon <= 105) ||
+    (id === 'AU' && lat >= -31 && lat <= -17 && lon >= 115 && lon <= 145) ||
+    (id === 'MX' && lat >= 22) ||
+    (id === 'US' && lat >= 31 && lat <= 38 && lon >= -117 && lon <= -102)
+  ) {
+    return 'desert'
+  }
+  return 'grass'
+}
+
+function classifyJapanBiome(id: string, lat: number): TerrainBiome {
+  if (!id) return 'ocean'
+  if (id === 'hokkaido' && lat >= 43.3) return 'snow'
+  return 'grass'
+}
+
 let cachedWorldMap: PixelGridMap | null = null
 let cachedJapanMap: PixelGridMap | null = null
 
 export function getWorldPixelMap(): PixelGridMap {
   if (cachedWorldMap) return cachedWorldMap
-  const width = 160
-  const height = 84
+  const width = 320
+  const height = 168
   const cells = new Array<string>(width * height).fill('')
+  const biomes = new Array<TerrainBiome>(width * height).fill('ocean')
 
   for (let py = 0; py < height; py++) {
     const lat =
@@ -651,20 +708,34 @@ export function getWorldPixelMap(): PixelGridMap {
       const lon =
         WORLD_BOUNDS.minLon +
         ((px + 0.5) / width) * (WORLD_BOUNDS.maxLon - WORLD_BOUNDS.minLon)
-      for (const poly of WORLD_POLYGONS) {
-        if (pointInRing(lon, lat, poly.ring)) {
-          cells[py * width + px] = poly.id
+      let hit = ''
+      for (const poly of BOUNDED_WORLD) {
+        if (
+          lon < poly.minLon ||
+          lon > poly.maxLon ||
+          lat < poly.minLat ||
+          lat > poly.maxLat
+        ) {
+          continue
         }
+        if (pointInRing(lon, lat, poly.ring)) {
+          hit = poly.id
+        }
+      }
+      if (hit) {
+        const idx = py * width + px
+        cells[idx] = hit
+        biomes[idx] = classifyWorldBiome(hit, lat, lon)
       }
     }
   }
 
-  // Ensure tiny high-priority islands (Singapore, Taiwan, Tokyo/Japan) always have crisp pixels
-  const pinSeeds: Array<[string, number, number]> = [
-    ['SG', 1.3521, 103.8198],
-    ['TW', 25.033, 121.5654],
+  // Ensure tiny high-priority islands (Singapore, Taiwan) always have crisp pixels
+  const pinSeeds: Array<[string, number, number, number]> = [
+    ['SG', 1.3521, 103.8198, 2],
+    ['TW', 24.0, 121.0, 2],
   ]
-  for (const [id, lat, lon] of pinSeeds) {
+  for (const [id, lat, lon, radius] of pinSeeds) {
     const { pinX, pinY } = projectLatLngToWorld(lat, lon)
     const cx = Math.min(
       width - 1,
@@ -674,18 +745,31 @@ export function getWorldPixelMap(): PixelGridMap {
       height - 1,
       Math.max(0, Math.round((pinY / 100) * height))
     )
-    cells[cy * width + cx] = id
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        if (dx * dx + dy * dy <= radius * radius) {
+          const nx = cx + dx
+          const ny = cy + dy
+          if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+            const idx = ny * width + nx
+            cells[idx] = id
+            biomes[idx] = 'grass'
+          }
+        }
+      }
+    }
   }
 
-  cachedWorldMap = { width, height, cells }
+  cachedWorldMap = { width, height, cells, biomes }
   return cachedWorldMap
 }
 
 export function getJapanPixelMap(): PixelGridMap {
   if (cachedJapanMap) return cachedJapanMap
-  const width = 120
-  const height = 120
+  const width = 220
+  const height = 220
   const cells = new Array<string>(width * height).fill('')
+  const biomes = new Array<TerrainBiome>(width * height).fill('ocean')
 
   for (let py = 0; py < height; py++) {
     const lat =
@@ -695,20 +779,34 @@ export function getJapanPixelMap(): PixelGridMap {
       const lon =
         JAPAN_BOUNDS.minLon +
         ((px + 0.5) / width) * (JAPAN_BOUNDS.maxLon - JAPAN_BOUNDS.minLon)
-      for (const poly of JAPAN_REGION_POLYGONS) {
-        if (pointInRing(lon, lat, poly.ring)) {
-          cells[py * width + px] = poly.id
+      let hit = ''
+      for (const poly of BOUNDED_JAPAN) {
+        if (
+          lon < poly.minLon ||
+          lon > poly.maxLon ||
+          lat < poly.minLat ||
+          lat > poly.maxLat
+        ) {
+          continue
         }
+        if (pointInRing(lon, lat, poly.ring)) {
+          hit = poly.id
+        }
+      }
+      if (hit) {
+        const idx = py * width + px
+        cells[idx] = hit
+        biomes[idx] = classifyJapanBiome(hit, lat)
       }
     }
   }
 
-  // Paint Okinawa archipelago cleanly inside the southwest inset box
+  // Paint Okinawa archipelago cleanly inside the top-left inset box
   const okinawaIslands: Array<[number, number, number]> = [
-    [26.21, 127.68, 2], // Okinawa Honto
-    [26.6, 128.0, 1],
-    [24.8, 125.28, 1], // Miyako
-    [24.34, 124.16, 1], // Ishigaki
+    [26.21, 127.68, 4], // Okinawa Honto
+    [26.6, 128.0, 2],
+    [24.8, 125.28, 2], // Miyako
+    [24.34, 124.16, 2], // Ishigaki
   ]
   for (const [lat, lon, radius] of okinawaIslands) {
     const { japanPinX, japanPinY } = projectLatLngToJapan(lat, lon)
@@ -720,13 +818,15 @@ export function getJapanPixelMap(): PixelGridMap {
           const nx = cx + dx
           const ny = cy + dy
           if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
-            cells[ny * width + nx] = 'okinawa'
+            const idx = ny * width + nx
+            cells[idx] = 'okinawa'
+            biomes[idx] = 'grass'
           }
         }
       }
     }
   }
 
-  cachedJapanMap = { width, height, cells }
+  cachedJapanMap = { width, height, cells, biomes }
   return cachedJapanMap
 }

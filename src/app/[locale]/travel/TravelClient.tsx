@@ -150,17 +150,17 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
           </div>
         </div>
 
-        {/* Tag Filter Pills */}
+        {/* Tag Filter Pills — single scrollable row on mobile, wrapped on sm+ */}
         <div
           role="group"
           aria-label={t('tagFilterLabel')}
-          className="flex flex-wrap items-center gap-1.5"
+          className="flex flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible"
         >
           <button
             type="button"
             onClick={() => setSelectedTag('all')}
             aria-pressed={selectedTag === 'all'}
-            className={`rounded-full px-3 py-1 text-xs font-medium transition ${focusRing} ${
+            className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition ${focusRing} ${
               selectedTag === 'all'
                 ? 'bg-[#1761FF] text-white'
                 : 'border border-raised bg-canvas text-muted hover:border-accent hover:text-ink'
@@ -174,7 +174,7 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
               type="button"
               onClick={() => setSelectedTag(tag)}
               aria-pressed={selectedTag === tag}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition ${focusRing} ${
+              className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition ${focusRing} ${
                 selectedTag === tag
                   ? 'bg-[#1761FF] text-white'
                   : 'border border-raised bg-canvas text-muted hover:border-accent hover:text-ink'
@@ -189,6 +189,7 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
       {/* Pixel-Art Map Stage */}
       <div className="mt-4">
         <PixelWorldMap
+          key={viewMode}
           viewMode={viewMode}
           pins={pins}
           visitedCountries={visitedCountries}
