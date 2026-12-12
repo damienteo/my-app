@@ -1,10 +1,12 @@
 import { createSupabasePublicClient } from '@/src/lib/supabase/server'
+import { extractAvailableYears, summarizeTravelCities } from './filter'
 import { MOCK_TRAVEL_MEDIA } from './mockData'
 import {
   TRAVEL_TAGS,
   type JapanRegion,
   type TravelDataPayload,
   type TravelMediaItem,
+  type TravelSummaryPayload,
   type TravelTag,
 } from './types'
 
@@ -116,5 +118,65 @@ export async function getTravelMedia(): Promise<TravelDataPayload> {
     }
   } catch {
     return { items: MOCK_TRAVEL_MEDIA, isMock: true }
+  }
+}
+
+/**
+ * Fetches lightweight aggregated city summaries (~18 KB) for the initial
+ * `/travel` page load instead of serializing 2,384+ full rows into RSC HTML.
+ */
+export async function getTravelSummary(): Promise<TravelSummaryPayload> {
+  const { items, isMock } = await getTravelMedia()
+  return {
+    cities: summarizeTravelCities(items),
+    years: extractAvailableYears(items),
+    isMock,
+  }
+}
+
+/**
+ * Fetches all stories for a single city on-demand when a visitor clicks a pin.
+ */
+export async function getTravelCityMedia(
+  countryCode: string,
+  city: string
+): Promise<TravelMediaItem[]> {
+  const normalizedCode = countryCode.trim().toUpperCase()
+  const normalizedCity = city.trim()
+  const supabase = createSupabasePublicClient()
+
+  if (!supabase) {
+    return MOCK_TRAVEL_MEDIA.filter(
+      (item) =>
+        item.countryCode === normalizedCode &&
+        item.city.toLowerCase() === normalizedCity.toLowerCase()
+    )
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('travel_media')
+      .select(
+        'id, cloudinary_public_id, media_type, captured_at, country, country_code, region, city, landmark, tags, pin_x, pin_y, japan_pin_x, japan_pin_y, notes, story_title, related_post_slug'
+      )
+      .eq('country_code', normalizedCode)
+      .eq('city', normalizedCity)
+      .order('captured_at', { ascending: false })
+
+    if (error || !data || data.length === 0) {
+      return MOCK_TRAVEL_MEDIA.filter(
+        (item) =>
+          item.countryCode === normalizedCode &&
+          item.city.toLowerCase() === normalizedCity.toLowerCase()
+      )
+    }
+
+    return (data as TravelMediaRow[]).map(mapRowToItem)
+  } catch {
+    return MOCK_TRAVEL_MEDIA.filter(
+      (item) =>
+        item.countryCode === normalizedCode &&
+        item.city.toLowerCase() === normalizedCity.toLowerCase()
+    )
   }
 }

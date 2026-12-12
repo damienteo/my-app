@@ -70,6 +70,57 @@ export interface TravelPinGroup {
   relatedPostSlug: string | null
 }
 
+export interface TravelCityFilterBucket {
+  year: number
+  tags: TravelTag[]
+  count: number
+}
+
+/**
+ * Lightweight per-city summary sent in the initial page payload (~18 KB total
+ * for 90+ cities instead of serializing 2,384+ full media rows upfront).
+ */
+export interface TravelCitySummary {
+  key: string
+  country: string
+  countryCode: string
+  region: JapanRegion | null
+  city: string
+  pinX: number
+  pinY: number
+  japanPinX: number | null
+  japanPinY: number | null
+  startDate: string
+  endDate: string
+  notes: string | null
+  relatedPostSlug: string | null
+  /** Exact per-(year, tagSet) counts for instant client-side filtering. */
+  buckets: TravelCityFilterBucket[]
+}
+
+export interface TravelPinDisplay {
+  key: string
+  country: string
+  countryCode: string
+  region: JapanRegion | null
+  city: string
+  pinX: number
+  pinY: number
+  japanPinX: number | null
+  japanPinY: number | null
+  startDate: string
+  endDate: string
+  notes: string | null
+  relatedPostSlug: string | null
+  storyCount: number
+}
+
+export interface TravelSummaryPayload {
+  cities: TravelCitySummary[]
+  years: number[]
+  isMock: boolean
+}
+
 export interface TravelDataPayload {
   items: TravelMediaItem[]
   isMock: boolean

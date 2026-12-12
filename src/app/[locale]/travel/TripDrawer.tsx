@@ -1,19 +1,26 @@
 'use client'
 
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 
-import Link from 'next/link'
 import { focusRing } from '../components/common/classes'
 import { resolveTravelMediaUrls } from '../../../lib/travel/cloudinary'
-import type { TravelMediaItem, TravelPinGroup } from '../../../lib/travel/types'
+import type {
+  TravelMediaItem,
+  TravelPinDisplay,
+} from '../../../lib/travel/types'
 
 interface TripDrawerProps {
-  pin: TravelPinGroup | null
+  pin: TravelPinDisplay | null
+  items: TravelMediaItem[]
+  isLoading: boolean
   cloudinaryCloudName: string | null
   onClose: () => void
   onOpenStory: (items: TravelMediaItem[], startIndex: number) => void
 }
+
+const PAGE_SIZE = 24
 
 function formatDateRange(
   startIso: string,
@@ -54,12 +61,15 @@ function formatShortDate(iso: string, locale: string): string {
 
 const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
   pin,
+  items,
+  isLoading,
   cloudinaryCloudName,
   onClose,
   onOpenStory,
 }) => {
   const t = useTranslations('TravelPage')
   const locale = useLocale()
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE)
 
   useEffect(() => {
     if (!pin) return
@@ -78,6 +88,8 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
       : `/${locale}/blog/${pin.relatedPostSlug}`
     : null
   const isAnimalsLink = Boolean(pin.relatedPostSlug?.startsWith('animals:'))
+  const visibleItems = items.slice(0, visibleCount)
+  const remaining = Math.max(0, items.length - visibleItems.length)
 
   return (
     <div
@@ -112,7 +124,7 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
             </h2>
             <p className="mt-0.5 text-xs text-muted">
               {formatDateRange(pin.startDate, pin.endDate, locale)} ·{' '}
-              {t('storyCount', { count: pin.items.length })}
+              {t('storyCount', { count: pin.storyCount })}
             </p>
           </div>
           <button
@@ -148,96 +160,124 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
           )}
 
           {/* 9:16 Vertical Story Grid */}
-          <div className="grid grid-cols-2 gap-3">
-            {pin.items.map((item, index) => {
-              const { mediaUrl, posterUrl } = resolveTravelMediaUrls(
-                item,
-                cloudinaryCloudName
-              )
-              const [gradFrom, gradTo] = item.mockGradient ?? [
-                '#0f172a',
-                '#1d4ed8',
-              ]
+          {isLoading ? (
+            <div
+              aria-label={t('loadingStories')}
+              className="grid grid-cols-2 gap-3"
+            >
+              {Array.from({ length: Math.min(6, pin.storyCount) }).map(
+                (_, idx) => (
+                  <div
+                    key={idx}
+                    className="aspect-[9/16] w-full animate-pulse rounded-xl border border-raised bg-canvas/80"
+                  />
+                )
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                {visibleItems.map((item, index) => {
+                  const { mediaUrl, posterUrl } = resolveTravelMediaUrls(
+                    item,
+                    cloudinaryCloudName
+                  )
+                  const [gradFrom, gradTo] = item.mockGradient ?? [
+                    '#0f172a',
+                    '#1d4ed8',
+                  ]
 
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onOpenStory(pin.items, index)}
-                  className={`group relative aspect-[9/16] w-full overflow-hidden rounded-xl border border-raised bg-canvas text-left transition hover:border-accent ${focusRing}`}
-                >
-                  {item.mediaType === 'video' ? (
-                    posterUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={posterUrl}
-                        alt={item.landmark}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div
-                        className="h-full w-full"
-                        style={{
-                          background: `linear-gradient(155deg, ${gradFrom}, ${gradTo})`,
-                        }}
-                      />
-                    )
-                  ) : mediaUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={mediaUrl}
-                      alt={item.landmark}
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div
-                      className="relative flex h-full w-full flex-col items-center justify-center p-3 text-center"
-                      style={{
-                        background: `linear-gradient(155deg, ${gradFrom}, ${gradTo})`,
-                      }}
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onOpenStory(items, index)}
+                      className={`group relative aspect-[9/16] w-full overflow-hidden rounded-xl border border-raised bg-canvas text-left transition hover:border-accent ${focusRing}`}
                     >
-                      <span
-                        aria-hidden="true"
-                        className="mb-2 inline-block h-2.5 w-2.5 rotate-45 border border-white/70 bg-[#1761FF]"
-                      />
-                      <span className="font-mono text-[10px] uppercase tracking-widest text-white/75">
-                        {t('samplePreview')}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Video indicator badge */}
-                  {item.mediaType === 'video' && (
-                    <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white backdrop-blur-sm">
-                      ▶ {t('videoBadge')}
-                    </span>
-                  )}
-
-                  {/* Bottom scrim with landmark + tags */}
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-2.5 pt-8">
-                    <p className="truncate text-xs font-semibold text-white">
-                      {item.landmark}
-                    </p>
-                    <p className="mt-0.5 text-[10px] text-gray-300">
-                      {formatShortDate(item.capturedAt, locale)}
-                    </p>
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {item.tags.slice(0, 2).map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] text-white/90"
+                      {item.mediaType === 'video' ? (
+                        posterUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={posterUrl}
+                            alt={item.landmark}
+                            loading="lazy"
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div
+                            className="h-full w-full"
+                            style={{
+                              background: `linear-gradient(155deg, ${gradFrom}, ${gradTo})`,
+                            }}
+                          />
+                        )
+                      ) : mediaUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={mediaUrl}
+                          alt={item.landmark}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div
+                          className="relative flex h-full w-full flex-col items-center justify-center p-3 text-center"
+                          style={{
+                            background: `linear-gradient(155deg, ${gradFrom}, ${gradTo})`,
+                          }}
                         >
-                          {t(`tags.${tag}`)}
+                          <span
+                            aria-hidden="true"
+                            className="mb-2 inline-block h-2.5 w-2.5 rotate-45 border border-white/70 bg-[#1761FF]"
+                          />
+                          <span className="font-mono text-[10px] uppercase tracking-widest text-white/75">
+                            {t('samplePreview')}
+                          </span>
+                        </div>
+                      )}
+
+                      {item.mediaType === 'video' && (
+                        <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white backdrop-blur-sm">
+                          ▶ {t('videoBadge')}
                         </span>
-                      ))}
-                    </div>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
+                      )}
+
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-2.5 pt-8">
+                        <p className="truncate text-xs font-semibold text-white">
+                          {item.landmark}
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-gray-300">
+                          {formatShortDate(item.capturedAt, locale)}
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {item.tags.slice(0, 2).map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] text-white/90"
+                            >
+                              {t(`tags.${tag}`)}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {remaining > 0 && (
+                <div className="mt-4 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                    className={`rounded-full border border-raised bg-canvas px-4 py-2 text-xs font-medium text-ink transition hover:border-accent ${focusRing}`}
+                  >
+                    {t('showMoreStories', { count: remaining })}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </aside>
     </div>

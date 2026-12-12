@@ -1,7 +1,10 @@
 import type {
   JapanRegion,
   MapViewMode,
+  TravelCityFilterBucket,
+  TravelCitySummary,
   TravelMediaItem,
+  TravelPinDisplay,
   TravelPinGroup,
   TravelTag,
 } from './types'
@@ -102,4 +105,84 @@ export function getVisitedJapanRegions(
     }
   }
   return set
+}
+
+/**
+ * Aggregates full media rows into lightweight city summaries (~18 KB for 90+
+ * cities) while keeping exact per-(year, tagSet) bucket counts for client filtering.
+ */
+export function summarizeTravelCities(
+  items: TravelMediaItem[]
+): TravelCitySummary[] {
+  const groups = groupMediaIntoPins(items)
+
+  return groups.map((group) => {
+    const bucketMap = new Map<string, TravelCityFilterBucket>()
+    for (const item of group.items) {
+      const year = new Date(item.capturedAt).getUTCFullYear()
+      if (!Number.isFinite(year)) continue
+      const sortedTags = [...item.tags].sort()
+      const bKey = `${year}|${sortedTags.join(',')}`
+      const existing = bucketMap.get(bKey)
+      if (existing) {
+        existing.count += 1
+      } else {
+        bucketMap.set(bKey, { year, tags: sortedTags, count: 1 })
+      }
+    }
+
+    return {
+      key: group.key,
+      country: group.country,
+      countryCode: group.countryCode,
+      region: group.region,
+      city: group.city,
+      pinX: group.pinX,
+      pinY: group.pinY,
+      japanPinX: group.japanPinX,
+      japanPinY: group.japanPinY,
+      startDate: group.startDate,
+      endDate: group.endDate,
+      notes: group.notes,
+      relatedPostSlug: group.relatedPostSlug,
+      buckets: Array.from(bucketMap.values()),
+    }
+  })
+}
+
+export function filterCitySummaries(
+  cities: TravelCitySummary[],
+  options: { tag: TravelTag | 'all'; year: number | 'all' }
+): TravelPinDisplay[] {
+  const result: TravelPinDisplay[] = []
+
+  for (const city of cities) {
+    let storyCount = 0
+    for (const bucket of city.buckets) {
+      if (options.year !== 'all' && bucket.year !== options.year) continue
+      if (options.tag !== 'all' && !bucket.tags.includes(options.tag)) continue
+      storyCount += bucket.count
+    }
+
+    if (storyCount > 0) {
+      result.push({
+        key: city.key,
+        country: city.country,
+        countryCode: city.countryCode,
+        region: city.region,
+        city: city.city,
+        pinX: city.pinX,
+        pinY: city.pinY,
+        japanPinX: city.japanPinX,
+        japanPinY: city.japanPinY,
+        startDate: city.startDate,
+        endDate: city.endDate,
+        notes: city.notes,
+        relatedPostSlug: city.relatedPostSlug,
+        storyCount,
+      })
+    }
+  }
+
+  return result
 }

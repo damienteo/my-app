@@ -1,23 +1,22 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
 import { Paragraph } from '../components/common'
 import { focusRing } from '../components/common/classes'
 import PageContainer from '../components/layout/PageContainer'
 import {
-  extractAvailableYears,
+  filterCitySummaries,
   filterTravelMedia,
-  getVisitedCountryCodes,
-  getVisitedJapanRegions,
-  groupMediaIntoPins,
 } from '../../../lib/travel/filter'
 import {
   TRAVEL_TAGS,
+  type JapanRegion,
   type MapViewMode,
+  type TravelCitySummary,
   type TravelMediaItem,
-  type TravelPinGroup,
+  type TravelPinDisplay,
   type TravelTag,
 } from '../../../lib/travel/types'
 import PixelWorldMap from './PixelWorldMap'
@@ -25,13 +24,15 @@ import StoryViewer from './StoryViewer'
 import TripDrawer from './TripDrawer'
 
 interface TravelClientProps {
-  items: TravelMediaItem[]
+  cities: TravelCitySummary[]
+  years: number[]
   isMock: boolean
   cloudinaryCloudName: string | null
 }
 
 const TravelClient: React.FunctionComponent<TravelClientProps> = ({
-  items,
+  cities,
+  years,
   isMock,
   cloudinaryCloudName,
 }) => {
@@ -44,6 +45,12 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
   const [selectedTag, setSelectedTag] = useState<TravelTag | 'all'>('all')
   const [selectedYear, setSelectedYear] = useState<number | 'all'>('all')
   const [selectedPinKey, setSelectedPinKey] = useState<string | null>(null)
+  const [cityItemsByKey, setCityItemsByKey] = useState<
+    Record<string, TravelMediaItem[]>
+  >({})
+  const [loadingCityKey, setLoadingCityKey] = useState<string | null>(null)
+  const inFlightRef = useRef<Set<string>>(new Set())
+
   const [viewerState, setViewerState] = useState<{
     items: TravelMediaItem[]
     index: number
@@ -54,36 +61,80 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
     setCameraPreset((prev) => ({ mode, seq: prev.seq + 1 }))
   }
 
-  const years = useMemo(() => extractAvailableYears(items), [items])
-
-  // Unified map: always keep all destinations on the globe so panning/zooming
-  // seamlessly transitions between World and Japan without hiding pins.
-  const filteredItems = useMemo(
+  const pins = useMemo(
     () =>
-      filterTravelMedia(items, {
-        viewMode: 'world',
+      filterCitySummaries(cities, {
         tag: selectedTag,
         year: selectedYear,
       }),
-    [items, selectedTag, selectedYear]
+    [cities, selectedTag, selectedYear]
   )
 
-  const pins = useMemo(() => groupMediaIntoPins(filteredItems), [filteredItems])
+  const totalStories = useMemo(
+    () => pins.reduce((sum, pin) => sum + pin.storyCount, 0),
+    [pins]
+  )
 
   const visitedCountries = useMemo(
-    () => getVisitedCountryCodes(filteredItems),
-    [filteredItems]
+    () => new Set(pins.map((pin) => pin.countryCode)),
+    [pins]
   )
 
-  const visitedJapanRegions = useMemo(
-    () => getVisitedJapanRegions(filteredItems),
-    [filteredItems]
-  )
+  const visitedJapanRegions = useMemo(() => {
+    const set = new Set<JapanRegion>()
+    for (const pin of pins) {
+      if (pin.countryCode === 'JP' && pin.region) {
+        set.add(pin.region)
+      }
+    }
+    return set
+  }, [pins])
 
-  const activePin: TravelPinGroup | null = useMemo(
+  const activePin: TravelPinDisplay | null = useMemo(
     () => pins.find((pin) => pin.key === selectedPinKey) ?? null,
     [pins, selectedPinKey]
   )
+
+  const handleSelectPin = useCallback(
+    (pin: TravelPinDisplay) => {
+      setSelectedPinKey(pin.key)
+      if (cityItemsByKey[pin.key] || inFlightRef.current.has(pin.key)) {
+        return
+      }
+      inFlightRef.current.add(pin.key)
+      setLoadingCityKey(pin.key)
+
+      const params = new URLSearchParams({
+        countryCode: pin.countryCode,
+        city: pin.city,
+      })
+
+      fetch(`/api/travel/city?${params.toString()}`)
+        .then((res) => (res.ok ? res.json() : { items: [] }))
+        .then((data: { items?: TravelMediaItem[] }) => {
+          const fetched = Array.isArray(data.items) ? data.items : []
+          setCityItemsByKey((prev) => ({ ...prev, [pin.key]: fetched }))
+        })
+        .catch(() => {
+          setCityItemsByKey((prev) => ({ ...prev, [pin.key]: [] }))
+        })
+        .finally(() => {
+          inFlightRef.current.delete(pin.key)
+          setLoadingCityKey((curr) => (curr === pin.key ? null : curr))
+        })
+    },
+    [cityItemsByKey]
+  )
+
+  const activePinItems = useMemo(() => {
+    if (!activePin) return []
+    const cached = cityItemsByKey[activePin.key] ?? []
+    return filterTravelMedia(cached, {
+      viewMode: 'world',
+      tag: selectedTag,
+      year: selectedYear,
+    })
+  }, [activePin, cityItemsByKey, selectedTag, selectedYear])
 
   return (
     <PageContainer title={t('header')}>
@@ -153,7 +204,7 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
               {t('statsSummary', {
                 countries: visitedCountries.size,
                 cities: pins.length,
-                stories: filteredItems.length,
+                stories: totalStories,
               })}
             </p>
             <select
@@ -219,7 +270,7 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
           visitedCountries={visitedCountries}
           visitedJapanRegions={visitedJapanRegions}
           selectedPinKey={selectedPinKey}
-          onSelectPin={(pin) => setSelectedPinKey(pin.key)}
+          onSelectPin={handleSelectPin}
           onFocusModeChange={setActiveFocus}
         />
       </div>
@@ -233,7 +284,7 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
               <button
                 key={pin.key}
                 type="button"
-                onClick={() => setSelectedPinKey(pin.key)}
+                onClick={() => handleSelectPin(pin)}
                 className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition ${focusRing} ${
                   isSelected
                     ? 'border-blue-400 bg-blue-500/20 text-white'
@@ -246,7 +297,7 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
                 />
                 <span>{pin.city}</span>
                 <span className="font-mono text-[11px] text-blue-300/80">
-                  {pin.items.length}
+                  {pin.storyCount}
                 </span>
               </button>
             )
@@ -254,9 +305,15 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
         </div>
       )}
 
-      {/* Slide-over Trip Drawer */}
+      {/* Slide-over Trip Drawer (lazy-loads city stories on click) */}
       <TripDrawer
+        key={activePin?.key ?? 'closed'}
         pin={activePin}
+        items={activePinItems}
+        isLoading={
+          Boolean(activePin) &&
+          (loadingCityKey === activePin?.key || !cityItemsByKey[activePin!.key])
+        }
         cloudinaryCloudName={cloudinaryCloudName}
         onClose={() => setSelectedPinKey(null)}
         onOpenStory={(storyItems, index) =>

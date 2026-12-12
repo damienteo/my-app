@@ -6,10 +6,12 @@ import {
 } from '../../src/lib/travel/cloudinary'
 import {
   extractAvailableYears,
+  filterCitySummaries,
   filterTravelMedia,
   getVisitedCountryCodes,
   getVisitedJapanRegions,
   groupMediaIntoPins,
+  summarizeTravelCities,
 } from '../../src/lib/travel/filter'
 import { MOCK_TRAVEL_MEDIA } from '../../src/lib/travel/mockData'
 import {
@@ -156,6 +158,27 @@ describe('travel filtering, grouping, and pixel map generation', () => {
     expect(visitedRegions.has('kanto')).toBe(true)
     expect(visitedRegions.has('hokkaido')).toBe(true)
     expect(visitedRegions.has('okinawa')).toBe(true)
+
+    const summaries = summarizeTravelCities(MOCK_TRAVEL_MEDIA)
+    const filteredAll = filterCitySummaries(summaries, {
+      tag: 'all',
+      year: 'all',
+    })
+    expect(filteredAll.reduce((sum, p) => sum + p.storyCount, 0)).toBe(
+      MOCK_TRAVEL_MEDIA.length
+    )
+
+    const filteredTemple = filterCitySummaries(summaries, {
+      tag: 'temple',
+      year: 'all',
+    })
+    expect(filteredTemple.reduce((sum, p) => sum + p.storyCount, 0)).toBe(
+      filterTravelMedia(MOCK_TRAVEL_MEDIA, {
+        viewMode: 'world',
+        tag: 'temple',
+        year: 'all',
+      }).length
+    )
   })
 
   it('generates non-empty World and Japan pixel grids with expected dimensions', () => {

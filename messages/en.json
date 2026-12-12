@@ -912,6 +912,8 @@
     "zoomOut": "Zoom out",
     "zoomReset": "Reset zoom",
     "storyCount": "{count, plural, one {# story} other {# stories}}",
+    "loadingStories": "Loading trip stories",
+    "showMoreStories": "Show more ({count} left)",
     "closeDrawer": "Close trip drawer",
     "relatedBlog": "Read related blog post",
     "relatedAnimals": "See related animal clip",

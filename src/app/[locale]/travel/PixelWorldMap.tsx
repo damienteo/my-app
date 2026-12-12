@@ -26,7 +26,7 @@ import { JAPAN_BOUNDS, WORLD_BOUNDS } from '../../../lib/travel/projection'
 import type {
   JapanRegion,
   MapViewMode,
-  TravelPinGroup,
+  TravelPinDisplay,
 } from '../../../lib/travel/types'
 
 interface CameraState {
@@ -38,16 +38,18 @@ interface CameraState {
 interface PixelWorldMapProps {
   /** Incremented trigger to smoothly fly camera to 'world' or 'japan' preset. */
   cameraPreset: { mode: MapViewMode; seq: number }
-  pins: TravelPinGroup[]
+  pins: TravelPinDisplay[]
   visitedCountries: Set<string>
   visitedJapanRegions: Set<JapanRegion>
   selectedPinKey: string | null
-  onSelectPin: (pin: TravelPinGroup) => void
+  onSelectPin: (pin: TravelPinDisplay) => void
   onFocusModeChange?: (mode: MapViewMode) => void
 }
 
 const GRID_W = 240
 const GRID_H = 128
+const INTERACTIVE_GRID_W = 160
+const INTERACTIVE_GRID_H = 85
 const PIXEL_SCALE = 3
 
 const MIN_ZOOM = 1
@@ -122,7 +124,7 @@ function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val))
 }
 
-function pinToGeo(pin: TravelPinGroup): { lon: number; lat: number } {
+function pinToGeo(pin: TravelPinDisplay): { lon: number; lat: number } {
   if (
     pin.countryCode === 'JP' &&
     pin.japanPinX !== null &&
@@ -234,6 +236,10 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   const [camera, setCamera] = useState<CameraState>(initialCamera)
   const cameraRef = useRef<CameraState>(initialCamera)
   const animFrameRef = useRef<number | null>(null)
+  const pendingCameraRef = useRef<CameraState | null>(null)
+  const flushFrameRef = useRef<number | null>(null)
+  const [isInteracting, setIsInteracting] = useState<boolean>(false)
+  const settleTimerRef = useRef<number | null>(null)
 
   const [isDragging, setIsDragging] = useState<boolean>(false)
   const dragRef = useRef<{
@@ -255,11 +261,39 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     }
   }, [])
 
-  const applyCamera = useCallback((next: CameraState) => {
-    const clamped = clampCamera(next)
-    cameraRef.current = clamped
-    setCamera(clamped)
+  const markInteracting = useCallback(() => {
+    setIsInteracting(true)
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current)
+    }
+    settleTimerRef.current = window.setTimeout(() => {
+      setIsInteracting(false)
+      settleTimerRef.current = null
+    }, 120)
   }, [])
+
+  const applyCamera = useCallback(
+    (next: CameraState, options?: { interactive?: boolean }) => {
+      const clamped = clampCamera(next)
+      cameraRef.current = clamped
+      if (options?.interactive) {
+        markInteracting()
+        pendingCameraRef.current = clamped
+        if (flushFrameRef.current === null) {
+          flushFrameRef.current = window.requestAnimationFrame(() => {
+            flushFrameRef.current = null
+            if (pendingCameraRef.current) {
+              setCamera(pendingCameraRef.current)
+              pendingCameraRef.current = null
+            }
+          })
+        }
+        return
+      }
+      setCamera(clamped)
+    },
+    [markInteracting]
+  )
 
   /**
    * Smoothly animates the camera (logarithmic zoom easing, like Google Maps flyTo).
@@ -297,7 +331,18 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     [cancelAnimation, applyCamera]
   )
 
-  useEffect(() => cancelAnimation, [cancelAnimation])
+  useEffect(
+    () => () => {
+      cancelAnimation()
+      if (flushFrameRef.current !== null) {
+        window.cancelAnimationFrame(flushFrameRef.current)
+      }
+      if (settleTimerRef.current !== null) {
+        window.clearTimeout(settleTimerRef.current)
+      }
+    },
+    [cancelAnimation]
+  )
 
   // Fly smoothly when user clicks the World / Asia / Japan preset buttons
   const lastSeqRef = useRef<number>(cameraPreset.seq)
@@ -350,11 +395,14 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       const nextMinLon = cursorLon - u * nextLonSpan
       const nextMaxLat = cursorLat + v * nextLatSpan
 
-      applyCamera({
-        centerLon: nextMinLon + nextLonSpan / 2,
-        centerLat: nextMaxLat - nextLatSpan / 2,
-        zoom: nextZoom,
-      })
+      applyCamera(
+        {
+          centerLon: nextMinLon + nextLonSpan / 2,
+          centerLat: nextMaxLat - nextLatSpan / 2,
+          zoom: nextZoom,
+        },
+        { interactive: true }
+      )
     }
 
     stage.addEventListener('wheel', handleWheel, { passive: false })
@@ -371,10 +419,15 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
 
   const grid = useMemo(
     () =>
-      rasterizeGeoViewport(viewport, GRID_W, GRID_H, {
-        useJapanDetail,
-      }),
-    [viewport, useJapanDetail]
+      rasterizeGeoViewport(
+        viewport,
+        isInteracting ? INTERACTIVE_GRID_W : GRID_W,
+        isInteracting ? INTERACTIVE_GRID_H : GRID_H,
+        {
+          useJapanDetail,
+        }
+      ),
+    [viewport, useJapanDetail, isInteracting]
   )
 
   const activeSet = useMemo<Set<string>>(() => {
@@ -746,11 +799,14 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     const lonPerPx = (viewport.maxLon - viewport.minLon) / rect.width
     const latPerPx = (viewport.maxLat - viewport.minLat) / rect.height
 
-    applyCamera({
-      centerLon: drag.originLon - dxPx * lonPerPx,
-      centerLat: drag.originLat + dyPx * latPerPx,
-      zoom: cameraRef.current.zoom,
-    })
+    applyCamera(
+      {
+        centerLon: drag.originLon - dxPx * lonPerPx,
+        centerLat: drag.originLat + dyPx * latPerPx,
+        zoom: cameraRef.current.zoom,
+      },
+      { interactive: true }
+    )
   }
 
   const handlePointerUp = () => {
@@ -779,10 +835,17 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
       if (pinchRef.current.initialDistance > 0) {
         const ratio = dist / pinchRef.current.initialDistance
-        applyCamera({
-          ...cameraRef.current,
-          zoom: clamp(pinchRef.current.initialZoom * ratio, MIN_ZOOM, MAX_ZOOM),
-        })
+        applyCamera(
+          {
+            ...cameraRef.current,
+            zoom: clamp(
+              pinchRef.current.initialZoom * ratio,
+              MIN_ZOOM,
+              MAX_ZOOM
+            ),
+          },
+          { interactive: true }
+        )
       }
     }
   }
@@ -820,7 +883,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
         maxY: number
       }> = []
       const sorted = [...visible].sort(
-        (a, b) => b.pin.items.length - a.pin.items.length
+        (a, b) => b.pin.storyCount - a.pin.storyCount
       )
       for (const { pin, left, top } of sorted) {
         const halfW = Math.max(5.5, pin.city.length * 0.65 + 2.5)
@@ -975,7 +1038,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
                 onBlur={() => setHoveredPinKey(null)}
                 aria-label={t('pinAria', {
                   city: pin.city,
-                  count: pin.items.length,
+                  count: pin.storyCount,
                 })}
                 className={`group relative flex h-8 w-8 items-center justify-center rounded-sm transition-transform hover:scale-110 ${focusRing}`}
               >
@@ -1008,7 +1071,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
                 >
                   <span className="font-semibold">{pin.city}</span>
                   <span className="ml-1 font-mono text-[10px] text-blue-300">
-                    {pin.items.length}
+                    {pin.storyCount}
                   </span>
                 </div>
               )}
