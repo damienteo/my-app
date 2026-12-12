@@ -17,7 +17,7 @@ export async function generateMetadata({
 }
 
 export default async function TravelPage() {
-  const { cities, years, isMock } = await getTravelSummary()
+  const { cities, years } = await getTravelSummary()
   const cloudinaryCloudName = getCloudinaryCloudName()
 
   return (
@@ -25,7 +25,6 @@ export default async function TravelPage() {
       <TravelClient
         cities={cities}
         years={years}
-        isMock={isMock}
         cloudinaryCloudName={cloudinaryCloudName}
       />
     </ScopedIntlProvider>

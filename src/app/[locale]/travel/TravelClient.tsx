@@ -26,14 +26,12 @@ import TripDrawer from './TripDrawer'
 interface TravelClientProps {
   cities: TravelCitySummary[]
   years: number[]
-  isMock: boolean
   cloudinaryCloudName: string | null
 }
 
 const TravelClient: React.FunctionComponent<TravelClientProps> = ({
   cities,
   years,
-  isMock,
   cloudinaryCloudName,
 }) => {
   const t = useTranslations('TravelPage')
@@ -138,18 +136,7 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
 
   return (
     <PageContainer title={t('header')}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Paragraph className="max-w-2xl">{t('description')}</Paragraph>
-        {isMock && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/35 bg-blue-500/10 px-3 py-1 font-mono text-xs text-blue-300">
-            <span
-              aria-hidden="true"
-              className="h-1.5 w-1.5 rounded-full bg-blue-400"
-            />
-            {t('mockBadge')}
-          </span>
-        )}
-      </div>
+      <Paragraph className="max-w-2xl">{t('description')}</Paragraph>
 
       {/* Top Filter Bar */}
       <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-raised bg-surface/80 p-3.5 sm:p-4">

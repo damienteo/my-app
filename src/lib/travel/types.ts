@@ -46,11 +46,6 @@ export interface TravelMediaItem {
   storyTitle?: string | null
   /** Optional blog post slug (e.g. "kyoto-autumn") or "animals:<clip-name>". */
   relatedPostSlug: string | null
-  /** Optional direct URL override used only by mock/local preview media. */
-  mockMediaUrl?: string
-  mockPosterUrl?: string
-  /** Optional decorative gradient theme for mock 9:16 photo cards. */
-  mockGradient?: [string, string]
 }
 
 export interface TravelPinGroup {
@@ -118,12 +113,10 @@ export interface TravelPinDisplay {
 export interface TravelSummaryPayload {
   cities: TravelCitySummary[]
   years: number[]
-  isMock: boolean
 }
 
 export interface TravelDataPayload {
   items: TravelMediaItem[]
-  isMock: boolean
 }
 
 export interface ManifestEntry {
