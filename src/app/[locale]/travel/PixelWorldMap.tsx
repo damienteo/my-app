@@ -48,8 +48,6 @@ interface PixelWorldMapProps {
 
 const GRID_W = 240
 const GRID_H = 128
-const INTERACTIVE_GRID_W = 160
-const INTERACTIVE_GRID_H = 85
 const PIXEL_SCALE = 3
 
 const MIN_ZOOM = 1
@@ -238,8 +236,6 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   const animFrameRef = useRef<number | null>(null)
   const pendingCameraRef = useRef<CameraState | null>(null)
   const flushFrameRef = useRef<number | null>(null)
-  const [isInteracting, setIsInteracting] = useState<boolean>(false)
-  const settleTimerRef = useRef<number | null>(null)
 
   const [isDragging, setIsDragging] = useState<boolean>(false)
   const dragRef = useRef<{
@@ -261,23 +257,11 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     }
   }, [])
 
-  const markInteracting = useCallback(() => {
-    setIsInteracting(true)
-    if (settleTimerRef.current !== null) {
-      window.clearTimeout(settleTimerRef.current)
-    }
-    settleTimerRef.current = window.setTimeout(() => {
-      setIsInteracting(false)
-      settleTimerRef.current = null
-    }, 120)
-  }, [])
-
   const applyCamera = useCallback(
     (next: CameraState, options?: { interactive?: boolean }) => {
       const clamped = clampCamera(next)
       cameraRef.current = clamped
       if (options?.interactive) {
-        markInteracting()
         pendingCameraRef.current = clamped
         if (flushFrameRef.current === null) {
           flushFrameRef.current = window.requestAnimationFrame(() => {
@@ -292,7 +276,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       }
       setCamera(clamped)
     },
-    [markInteracting]
+    []
   )
 
   /**
@@ -336,9 +320,6 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       cancelAnimation()
       if (flushFrameRef.current !== null) {
         window.cancelAnimationFrame(flushFrameRef.current)
-      }
-      if (settleTimerRef.current !== null) {
-        window.clearTimeout(settleTimerRef.current)
       }
     },
     [cancelAnimation]
@@ -419,15 +400,10 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
 
   const grid = useMemo(
     () =>
-      rasterizeGeoViewport(
-        viewport,
-        isInteracting ? INTERACTIVE_GRID_W : GRID_W,
-        isInteracting ? INTERACTIVE_GRID_H : GRID_H,
-        {
-          useJapanDetail,
-        }
-      ),
-    [viewport, useJapanDetail, isInteracting]
+      rasterizeGeoViewport(viewport, GRID_W, GRID_H, {
+        useJapanDetail,
+      }),
+    [viewport, useJapanDetail]
   )
 
   const activeSet = useMemo<Set<string>>(() => {
