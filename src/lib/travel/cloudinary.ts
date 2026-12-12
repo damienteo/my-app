@@ -28,7 +28,9 @@ export function buildTravelVideoUrl(
   publicId: string,
   cloudName: string
 ): string {
-  return `https://res.cloudinary.com/${encodeURIComponent(cloudName)}/video/upload/f_auto,q_auto/${encodePublicId(publicId)}.mp4`
+  // Serve Instagram's already-compressed H.264/AAC .mp4 directly without
+  // server-side video transformations to avoid Cloudinary video transcoding credits.
+  return `https://res.cloudinary.com/${encodeURIComponent(cloudName)}/video/upload/${encodePublicId(publicId)}.mp4`
 }
 
 export function buildTravelVideoPosterUrl(

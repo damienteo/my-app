@@ -97,7 +97,7 @@ describe('travel Cloudinary URL builders', () => {
     )
 
     expect(buildTravelVideoUrl('travel/202510/kyoto/clip', 'demo-cloud')).toBe(
-      'https://res.cloudinary.com/demo-cloud/video/upload/f_auto,q_auto/travel/202510/kyoto/clip.mp4'
+      'https://res.cloudinary.com/demo-cloud/video/upload/travel/202510/kyoto/clip.mp4'
     )
 
     expect(
