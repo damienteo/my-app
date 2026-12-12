@@ -321,26 +321,18 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
             <label htmlFor="jp-dependents" className={fieldLabel}>
               {t('dependentsLabel')}
             </label>
-            <div className="relative">
-              <select
-                id="jp-dependents"
-                value={dependentsCount}
-                onChange={(e) => setDependentsCount(Number(e.target.value))}
-                className={`${fieldClass} appearance-none bg-none pr-9 font-mono tabular-nums`}
-              >
-                {[0, 1, 2, 3, 4, 5, 6].map((count) => (
-                  <option key={count} value={count}>
-                    {count}
-                  </option>
-                ))}
-              </select>
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted"
-              >
-                ▾
-              </span>
-            </div>
+            <select
+              id="jp-dependents"
+              value={dependentsCount}
+              onChange={(e) => setDependentsCount(Number(e.target.value))}
+              className={`${fieldClass} font-mono tabular-nums`}
+            >
+              {[0, 1, 2, 3, 4, 5, 6].map((count) => (
+                <option key={count} value={count}>
+                  {count}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>
