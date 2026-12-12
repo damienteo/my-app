@@ -27,11 +27,13 @@ import TripDrawer from './TripDrawer'
 interface TravelClientProps {
   items: TravelMediaItem[]
   isMock: boolean
+  cloudinaryCloudName: string | null
 }
 
 const TravelClient: React.FunctionComponent<TravelClientProps> = ({
   items,
   isMock,
+  cloudinaryCloudName,
 }) => {
   const t = useTranslations('TravelPage')
   const [activeFocus, setActiveFocus] = useState<MapViewMode>('asia')
@@ -255,6 +257,7 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
       {/* Slide-over Trip Drawer */}
       <TripDrawer
         pin={activePin}
+        cloudinaryCloudName={cloudinaryCloudName}
         onClose={() => setSelectedPinKey(null)}
         onOpenStory={(storyItems, index) =>
           setViewerState({ items: storyItems, index })
@@ -267,6 +270,7 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
           key={`${viewerState.items[0]?.id ?? 'story'}-${viewerState.index}`}
           items={viewerState.items}
           startIndex={viewerState.index}
+          cloudinaryCloudName={cloudinaryCloudName}
           onClose={() => setViewerState(null)}
         />
       )}

@@ -82,19 +82,36 @@ export async function getTravelMedia(): Promise<TravelDataPayload> {
   }
 
   try {
-    const { data, error } = await supabase
-      .from('travel_media')
-      .select(
-        'id, cloudinary_public_id, media_type, captured_at, country, country_code, region, city, landmark, tags, pin_x, pin_y, japan_pin_x, japan_pin_y, notes, story_title, related_post_slug'
-      )
-      .order('captured_at', { ascending: false })
+    const PAGE_SIZE = 1000
+    const allRows: TravelMediaRow[] = []
 
-    if (error || !data || data.length === 0) {
+    for (let offset = 0; offset < 10000; offset += PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from('travel_media')
+        .select(
+          'id, cloudinary_public_id, media_type, captured_at, country, country_code, region, city, landmark, tags, pin_x, pin_y, japan_pin_x, japan_pin_y, notes, story_title, related_post_slug'
+        )
+        .order('captured_at', { ascending: false })
+        .range(offset, offset + PAGE_SIZE - 1)
+
+      if (error) {
+        if (allRows.length === 0) {
+          return { items: MOCK_TRAVEL_MEDIA, isMock: true }
+        }
+        break
+      }
+
+      if (!data || data.length === 0) break
+      allRows.push(...(data as TravelMediaRow[]))
+      if (data.length < PAGE_SIZE) break
+    }
+
+    if (allRows.length === 0) {
       return { items: MOCK_TRAVEL_MEDIA, isMock: true }
     }
 
     return {
-      items: (data as TravelMediaRow[]).map(mapRowToItem),
+      items: allRows.map(mapRowToItem),
       isMock: false,
     }
   } catch {

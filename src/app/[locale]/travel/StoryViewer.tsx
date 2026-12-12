@@ -10,6 +10,7 @@ import type { TravelMediaItem } from '../../../lib/travel/types'
 interface StoryViewerProps {
   items: TravelMediaItem[]
   startIndex: number
+  cloudinaryCloudName: string | null
   onClose: () => void
 }
 
@@ -29,6 +30,7 @@ function formatDate(iso: string, locale: string): string {
 const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
   items,
   startIndex,
+  cloudinaryCloudName,
   onClose,
 }) => {
   const t = useTranslations('TravelPage')
@@ -99,7 +101,7 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
   }
 
   const item = isOpen ? (items[currentIndex] ?? items[0]) : null
-  const urls = item ? resolveTravelMediaUrls(item) : null
+  const urls = item ? resolveTravelMediaUrls(item, cloudinaryCloudName) : null
   const [gradFrom, gradTo] = item?.mockGradient ?? ['#0f172a', '#1d4ed8']
 
   return (

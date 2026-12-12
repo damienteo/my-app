@@ -10,6 +10,7 @@ import type { TravelMediaItem, TravelPinGroup } from '../../../lib/travel/types'
 
 interface TripDrawerProps {
   pin: TravelPinGroup | null
+  cloudinaryCloudName: string | null
   onClose: () => void
   onOpenStory: (items: TravelMediaItem[], startIndex: number) => void
 }
@@ -53,6 +54,7 @@ function formatShortDate(iso: string, locale: string): string {
 
 const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
   pin,
+  cloudinaryCloudName,
   onClose,
   onOpenStory,
 }) => {
@@ -148,7 +150,10 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
           {/* 9:16 Vertical Story Grid */}
           <div className="grid grid-cols-2 gap-3">
             {pin.items.map((item, index) => {
-              const { mediaUrl, posterUrl } = resolveTravelMediaUrls(item)
+              const { mediaUrl, posterUrl } = resolveTravelMediaUrls(
+                item,
+                cloudinaryCloudName
+              )
               const [gradFrom, gradTo] = item.mockGradient ?? [
                 '#0f172a',
                 '#1d4ed8',
