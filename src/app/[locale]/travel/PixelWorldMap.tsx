@@ -901,6 +901,18 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
         { minX: stageW - 116, maxX: stageW, minY: stageH - 34, maxY: stageH },
       ]
 
+      const pinBoxes = visible.map(({ pin, left, top }) => {
+        const px = (left / 100) * stageW
+        const py = (top / 100) * stageH
+        return {
+          key: pin.key,
+          minX: px - 14,
+          maxX: px + 14,
+          minY: py - 14,
+          maxY: py + 14,
+        }
+      })
+
       const sorted = [...visible].sort(
         (a, b) => b.pin.storyCount - a.pin.storyCount
       )
@@ -926,14 +938,22 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
           continue
         }
 
-        const overlaps = placedBoxes.some(
+        const overlapsPlaced = placedBoxes.some(
           (b) =>
             box.minX - marginX < b.maxX &&
             box.maxX + marginX > b.minX &&
             box.minY - marginY < b.maxY &&
             box.maxY + marginY > b.minY
         )
-        if (!overlaps) {
+        const overlapsOtherPin = pinBoxes.some(
+          (p) =>
+            p.key !== pin.key &&
+            box.minX - 2 < p.maxX &&
+            box.maxX + 2 > p.minX &&
+            box.minY - 2 < p.maxY &&
+            box.maxY + 2 > p.minY
+        )
+        if (!overlapsPlaced && !overlapsOtherPin) {
           placedBoxes.push(box)
           placedLabelKeys.add(pin.key)
         }
