@@ -85,6 +85,7 @@ const NavBar: React.FunctionComponent = () => {
   const [isSignedIn, setIsSignedIn] = useState(false)
   const [isSigningOut, setIsSigningOut] = useState(false)
   const desktopNavRef = useRef<HTMLDivElement>(null)
+  const headerRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     if (!getSupabaseConfig()) return
@@ -160,6 +161,34 @@ const NavBar: React.FunctionComponent = () => {
     }
   }, [openGroup])
 
+  useEffect(() => {
+    if (!isMenuOpen) return
+
+    const handleOutside = (event: MouseEvent | TouchEvent) => {
+      if (
+        headerRef.current &&
+        !headerRef.current.contains(event.target as Node)
+      ) {
+        setMenuOpen(false)
+      }
+    }
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('touchstart', handleOutside)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('touchstart', handleOutside)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [isMenuOpen])
+
   const toggleLocale = () => {
     const newLocale = locale === 'en' ? 'jp' : 'en'
     router.replace(pathname, { locale: newLocale })
@@ -199,7 +228,10 @@ const NavBar: React.FunctionComponent = () => {
   }
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-raised bg-canvas/85 backdrop-blur-md">
+    <header
+      ref={headerRef}
+      className="fixed inset-x-0 top-0 z-50 border-b border-raised bg-canvas/85 backdrop-blur-md"
+    >
       <nav className="mx-auto flex h-14 max-w-screen-lg items-center gap-3 px-4">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <span className="font-display min-w-0 truncate text-base text-ink">

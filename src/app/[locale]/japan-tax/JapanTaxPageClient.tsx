@@ -6,14 +6,34 @@ import Intro from '../components/views/japanTax/Intro'
 import RulesNote from '../components/views/japanTax/RulesNote'
 import UserInput from '../components/views/japanTax/UserInput'
 import Results from '../components/views/japanTax/Results'
-import type { JapanTaxResult } from '@/utils/japanTax/calculator'
+import {
+  calculateJapanTax,
+  type JapanTaxResult,
+} from '@/utils/japanTax/calculator'
+
+const DEFAULT_JAPAN_TAX_RESULT = calculateJapanTax({
+  annualGrossSalary: 8_000_000,
+  annualBonus: 0,
+  isFirstYearInJapan: false,
+  isAge40OrOlder: false,
+  hasSpouseDeduction: false,
+  dependentsCount: 0,
+  annualIdeco: 0,
+})
 
 const JapanTaxPageClient = () => {
-  const [isCalculating, setCalculating] = useState<boolean>(false)
-  const [result, setResult] = useState<JapanTaxResult | null>(null)
+  const [isCalculating, setCalculating] = useState<boolean>(true)
+  const [result, setResult] = useState<JapanTaxResult | null>(
+    DEFAULT_JAPAN_TAX_RESULT
+  )
   const resultsRef = useRef<HTMLDivElement>(null)
+  const isInitialRenderRef = useRef<boolean>(true)
 
   useEffect(() => {
+    if (isInitialRenderRef.current) {
+      isInitialRenderRef.current = false
+      return
+    }
     if (!isCalculating || window.innerWidth >= 1024) return
     resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [isCalculating, result])
