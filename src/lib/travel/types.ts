@@ -1,5 +1,6 @@
 export const TRAVEL_TAGS = [
   'mountain',
+  'lake',
   'temple',
   'landmark',
   'museum',
@@ -9,6 +10,9 @@ export const TRAVEL_TAGS = [
 ] as const
 
 export type TravelTag = (typeof TRAVEL_TAGS)[number]
+
+export type TravelPinCategory =
+  'mountain' | 'lake' | 'temple' | 'museum' | 'city' | 'nature'
 
 export type TravelMediaType = 'image' | 'video'
 
@@ -108,6 +112,7 @@ export interface TravelPinDisplay {
   notes: string | null
   relatedPostSlug: string | null
   storyCount: number
+  category: TravelPinCategory
 }
 
 export interface TravelSummaryPayload {

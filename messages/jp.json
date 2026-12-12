@@ -903,6 +903,7 @@
     "legendVisited": "訪問済み",
     "legendUnvisited": "未訪問",
     "legendPin": "滞在先",
+    "legendCity": "都市",
     "worldHint": "スクロール・ピンチ・+/−で連続ズーム・日本クリックで移動",
     "japanHint": "+/−やピンチ操作で近隣都市を拡大できます",
     "panHint": "ドラッグで移動・倍率クリックでリセット",
@@ -926,6 +927,7 @@
     "unmuteVideo": "音声オン",
     "tags": {
       "mountain": "山",
+      "lake": "湖",
       "temple": "寺社",
       "landmark": "名所",
       "museum": "美術館・博物館",

@@ -150,7 +150,7 @@ export async function getTravelCityMedia(
       )
       .eq('country_code', normalizedCode)
       .eq('city', normalizedCity)
-      .order('captured_at', { ascending: false })
+      .order('captured_at', { ascending: true })
 
     if (error || !data || data.length === 0) {
       return []
