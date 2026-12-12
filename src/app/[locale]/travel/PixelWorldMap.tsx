@@ -230,6 +230,12 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   const stageRef = useRef<HTMLDivElement>(null)
   const [hoveredCellId, setHoveredCellId] = useState<string | null>(null)
   const [hoveredPinKey, setHoveredPinKey] = useState<string | null>(null)
+  const [stageSize, setStageSize] = useState<{ width: number; height: number }>(
+    {
+      width: 960,
+      height: 512,
+    }
+  )
 
   const initialCamera = presetForMode(cameraPreset.mode)
   const [camera, setCamera] = useState<CameraState>(initialCamera)
@@ -396,8 +402,30 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   // Seamlessly switch to detailed Japanese regional coastlines once zoomed in past 3.5x
   const useJapanDetail = camera.zoom >= 3.5
 
-  // Show non-overlapping proximity city labels once zoomed into regional detail
-  const showCityLabels = camera.zoom >= 14
+  // Track live stage pixel dimensions for responsive label collision decluttering
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage || typeof ResizeObserver === 'undefined') return
+    const updateSize = () => {
+      const rect = stage.getBoundingClientRect()
+      if (rect.width > 0 && rect.height > 0) {
+        setStageSize((prev) =>
+          Math.abs(prev.width - rect.width) < 1 &&
+          Math.abs(prev.height - rect.height) < 1
+            ? prev
+            : { width: rect.width, height: rect.height }
+        )
+      }
+    }
+    updateSize()
+    const observer = new ResizeObserver(updateSize)
+    observer.observe(stage)
+    return () => observer.disconnect()
+  }, [])
+
+  // Show non-overlapping city labels once zoomed in past 2.5x (Google Maps-style
+  // pixel-space collision decluttering adapts automatically to mobile & desktop)
+  const showCityLabels = camera.zoom >= 2.5
 
   const grid = useMemo(
     () =>
@@ -853,29 +881,57 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
 
     const placedLabelKeys = new Set<string>()
     if (showCityLabels) {
+      const { width: stageW, height: stageH } = stageSize
+      const isCompact = stageW < 560
+      const charPx = isCompact ? 6.1 : 6.7
+      const padPx = isCompact ? 26 : 32
+      const labelH = isCompact ? 20 : 23
+      const pinClearanceY = 18
+      const marginX = 6
+      const marginY = 4
+
+      // Keep labels clear of the floating top-right zoom control & bottom-right scale bar
       const placedBoxes: Array<{
         minX: number
         maxX: number
         minY: number
         maxY: number
-      }> = []
+      }> = [
+        { minX: stageW - 136, maxX: stageW, minY: 0, maxY: 48 },
+        { minX: stageW - 116, maxX: stageW, minY: stageH - 34, maxY: stageH },
+      ]
+
       const sorted = [...visible].sort(
         (a, b) => b.pin.storyCount - a.pin.storyCount
       )
       for (const { pin, left, top } of sorted) {
-        const halfW = Math.max(5.5, pin.city.length * 0.65 + 2.5)
+        const px = (left / 100) * stageW
+        const py = (top / 100) * stageH
+        const textLen = pin.city.length + String(pin.storyCount).length
+        const halfW = (textLen * charPx + padPx) / 2
         const box = {
-          minX: left - halfW,
-          maxX: left + halfW,
-          minY: top - 7.5,
-          maxY: top - 1.0,
+          minX: px - halfW,
+          maxX: px + halfW,
+          minY: py - pinClearanceY - labelH,
+          maxY: py - pinClearanceY,
         }
+
+        // Skip labels that would clip off the map viewport edges
+        if (
+          box.minX < 4 ||
+          box.maxX > stageW - 4 ||
+          box.minY < 4 ||
+          box.maxY > stageH - 4
+        ) {
+          continue
+        }
+
         const overlaps = placedBoxes.some(
           (b) =>
-            box.minX < b.maxX &&
-            box.maxX > b.minX &&
-            box.minY < b.maxY &&
-            box.maxY > b.minY
+            box.minX - marginX < b.maxX &&
+            box.maxX + marginX > b.minX &&
+            box.minY - marginY < b.maxY &&
+            box.maxY + marginY > b.minY
         )
         if (!overlaps) {
           placedBoxes.push(box)
@@ -888,7 +944,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       ...entry,
       showLabel: placedLabelKeys.has(entry.pin.key),
     }))
-  }, [pins, viewport, showCityLabels])
+  }, [pins, viewport, showCityLabels, stageSize])
 
   const approxScaleKm = useMemo(() => {
     const midLatRad =
@@ -1060,7 +1116,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
                     city: pin.city,
                     count: pin.storyCount,
                   })}
-                  className={`absolute bottom-full left-1/2 z-30 mb-1 -translate-x-1/2 cursor-pointer whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-medium shadow-lg backdrop-blur-sm transition hover:border-blue-400/80 hover:bg-[#0b1222]/95 hover:text-white ${focusRing} ${
+                  className={`absolute bottom-full left-1/2 z-30 mb-1 -translate-x-1/2 cursor-pointer whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-medium shadow-lg backdrop-blur-sm transition hover:border-blue-400/80 hover:bg-[#0b1222]/95 hover:text-white sm:px-2 sm:text-[11px] ${focusRing} ${
                     isHovered || isSelected
                       ? 'border-blue-400/60 bg-[#0b1222]/95 text-white'
                       : 'border-white/20 bg-[#070b14]/80 text-blue-50'
