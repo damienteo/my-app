@@ -260,6 +260,8 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   const locale = useLocale()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
+  const hoverTooltipRef = useRef<HTMLDivElement>(null)
+  const hoverCursorRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
   const [hoveredCellId, setHoveredCellId] = useState<string | null>(null)
   const [hoveredPinKey, setHoveredPinKey] = useState<string | null>(null)
   const [stageSize, setStageSize] = useState<{ width: number; height: number }>(
@@ -775,6 +777,18 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
 
   const handleCanvasMove = (event: React.MouseEvent<HTMLCanvasElement>) => {
     if (isDragging) return
+    const stage = stageRef.current
+    if (stage) {
+      const rect = stage.getBoundingClientRect()
+      const x = event.clientX - rect.left
+      const y = event.clientY - rect.top
+      const tx = x > rect.width - 150 ? Math.max(8, x - 130) : x + 14
+      const ty = y < 44 ? y + 18 : y - 34
+      hoverCursorRef.current = { x: tx, y: ty }
+      if (hoverTooltipRef.current) {
+        hoverTooltipRef.current.style.transform = `translate3d(${tx}px, ${ty}px, 0)`
+      }
+    }
     const id = getCellIdFromPointer(event)
     setHoveredCellId(id && activeSet.has(id) ? id : null)
   }
@@ -1097,19 +1111,22 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
           style={{ imageRendering: 'pixelated' }}
         />
 
-        {/* Hovered Country / Region HUD Pill */}
-        {hoveredRegionLabel && hoveredCellId && (
+        {/* Cursor-Following Hovered Country / Region Tooltip */}
+        {hoveredRegionLabel && hoveredCellId && !hoveredPinKey && (
           <div
+            ref={(el) => {
+              hoverTooltipRef.current = el
+              if (el) {
+                const { x, y } = hoverCursorRef.current
+                el.style.transform = `translate3d(${x}px, ${y}px, 0)`
+              }
+            }}
             aria-live="polite"
-            className="pointer-events-none absolute bottom-2 left-2 z-20 flex items-center gap-1.5 rounded-md border border-white/15 bg-[#070b14]/85 px-2.5 py-1 text-xs font-medium text-blue-50 shadow-lg backdrop-blur-sm"
+            className="pointer-events-none absolute left-0 top-0 z-40 flex items-center gap-1.5 whitespace-nowrap rounded-md border border-blue-400/50 bg-[#070b14]/90 px-2.5 py-1 text-xs font-medium text-white shadow-lg backdrop-blur-sm"
           >
             <span
               aria-hidden="true"
-              className={`inline-block h-2 w-2 border ${
-                activeSet.has(hoveredCellId)
-                  ? 'border-[#1761FF] bg-[#84cc16]'
-                  : 'border-[#111827] bg-[#5a8f49]'
-              }`}
+              className="inline-block h-2 w-2 border border-[#1761FF] bg-[#84cc16]"
             />
             <span>{hoveredRegionLabel}</span>
           </div>
