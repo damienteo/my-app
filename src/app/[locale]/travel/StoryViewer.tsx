@@ -40,6 +40,8 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
   const [currentIndex, setCurrentIndex] = useState<number>(startIndex)
   const [muted, setMuted] = useState<boolean>(true)
   const [playingItemId, setPlayingItemId] = useState<string | null>(null)
+  const [loadedImageKey, setLoadedImageKey] = useState<string | null>(null)
+  const [readyVideoId, setReadyVideoId] = useState<string | null>(null)
 
   const isOpen = items.length > 0
 
@@ -103,6 +105,23 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
 
   const item = isOpen ? (items[currentIndex] ?? items[0]) : null
   const urls = item ? resolveTravelMediaUrls(item, cloudinaryCloudName) : null
+  const isPlayingVideo = Boolean(
+    item &&
+    item.mediaType === 'video' &&
+    urls?.mediaUrl &&
+    playingItemId === item.id
+  )
+  const activeImageSrc =
+    item && urls
+      ? item.mediaType === 'video'
+        ? urls.posterUrl
+        : urls.mediaUrl
+      : null
+  const activeImageKey =
+    item && activeImageSrc ? `${item.id}:${activeImageSrc}` : null
+  const showSpinner = isPlayingVideo
+    ? readyVideoId !== item?.id
+    : Boolean(activeImageKey && loadedImageKey !== activeImageKey)
 
   return (
     <dialog
@@ -171,7 +190,17 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
           </div>
 
           {/* 9:16 Media Canvas */}
-          <div className="relative flex flex-1 items-center justify-center bg-black">
+          <div className="relative flex flex-1 items-center justify-center bg-[#070b14]">
+            {showSpinner && (
+              <div
+                role="status"
+                aria-label={t('loadingStories')}
+                className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+              >
+                <span className="h-9 w-9 animate-spin rounded-full border-2 border-white/20 border-t-[#1761FF]" />
+              </div>
+            )}
+
             {item.mediaType === 'video' && urls.mediaUrl ? (
               playingItemId === item.id ? (
                 <video
@@ -182,24 +211,48 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
                   loop
                   playsInline
                   muted={muted}
+                  onCanPlay={() => setReadyVideoId(item.id)}
+                  onPlaying={() => setReadyVideoId(item.id)}
+                  onWaiting={() => setReadyVideoId(null)}
+                  onError={() => setReadyVideoId(item.id)}
                   onClick={() => setPlayingItemId(null)}
                   className="h-full w-full cursor-pointer object-cover"
                 />
               ) : (
                 <div className="relative h-full w-full">
-                  {urls.posterUrl ? (
+                  {urls.posterUrl && activeImageKey ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
+                      key={activeImageKey}
+                      ref={(el) => {
+                        if (
+                          el &&
+                          el.complete &&
+                          el.naturalWidth > 0 &&
+                          loadedImageKey !== activeImageKey
+                        ) {
+                          setLoadedImageKey(activeImageKey)
+                        }
+                      }}
                       src={urls.posterUrl}
                       alt={item.landmark}
-                      className="h-full w-full object-cover"
+                      onLoad={() => setLoadedImageKey(activeImageKey)}
+                      onError={() => setLoadedImageKey(activeImageKey)}
+                      className={`h-full w-full object-cover transition-opacity duration-200 ${
+                        loadedImageKey === activeImageKey
+                          ? 'opacity-100'
+                          : 'opacity-0'
+                      }`}
                     />
                   ) : (
-                    <div className="h-full w-full bg-black" />
+                    <div className="h-full w-full bg-[#070b14]" />
                   )}
                   <button
                     type="button"
-                    onClick={() => setPlayingItemId(item.id)}
+                    onClick={() => {
+                      setReadyVideoId(null)
+                      setPlayingItemId(item.id)
+                    }}
                     aria-label={t('playVideo')}
                     className={`absolute left-1/2 top-1/2 z-20 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white/80 bg-[#1761FF]/90 pl-1 text-2xl text-white shadow-2xl backdrop-blur-sm transition hover:scale-105 hover:bg-[#1761FF] ${focusRing}`}
                   >
@@ -207,16 +260,32 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
                   </button>
                 </div>
               )
-            ) : urls.mediaUrl ? (
+            ) : urls.mediaUrl && activeImageKey ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                key={item.id}
+                key={activeImageKey}
+                ref={(el) => {
+                  if (
+                    el &&
+                    el.complete &&
+                    el.naturalWidth > 0 &&
+                    loadedImageKey !== activeImageKey
+                  ) {
+                    setLoadedImageKey(activeImageKey)
+                  }
+                }}
                 src={urls.mediaUrl}
                 alt={item.landmark}
-                className="h-full w-full object-cover"
+                onLoad={() => setLoadedImageKey(activeImageKey)}
+                onError={() => setLoadedImageKey(activeImageKey)}
+                className={`h-full w-full object-cover transition-opacity duration-200 ${
+                  loadedImageKey === activeImageKey
+                    ? 'opacity-100'
+                    : 'opacity-0'
+                }`}
               />
             ) : (
-              <div className="flex h-full w-full items-center justify-center bg-black p-6 text-center">
+              <div className="flex h-full w-full items-center justify-center bg-[#070b14] p-6 text-center">
                 <p className="text-lg font-bold text-white">{item.landmark}</p>
               </div>
             )}
