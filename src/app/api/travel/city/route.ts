@@ -22,7 +22,8 @@ export async function GET(request: NextRequest) {
     {
       status: 200,
       headers: {
-        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600',
+        'Cache-Control':
+          'public, max-age=300, s-maxage=300, stale-while-revalidate=3600',
       },
     }
   )

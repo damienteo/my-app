@@ -4,12 +4,7 @@ import { useTranslations } from 'next-intl'
 
 import { generatePageMetadata } from '../../../lib/pageMetadata'
 import { ExternalLink, Paragraph } from '../components/common'
-import {
-  blueButton,
-  chip,
-  focusRing,
-  surfaceCard,
-} from '../components/common/classes'
+import { chip, focusRing, surfaceCard } from '../components/common/classes'
 import PageContainer from '../components/layout/PageContainer'
 import {
   groupHasArchivedTestnet,
@@ -84,7 +79,11 @@ function PortfolioEntry({
                 width={project.image.width}
                 height={project.image.height}
                 preload={priority}
-                sizes={project.image.sizes}
+                sizes={
+                  project.image.height > project.image.width
+                    ? '260px'
+                    : project.image.sizes
+                }
                 className={
                   project.image.height > project.image.width
                     ? 'mx-auto h-auto w-full max-w-[260px] rounded-lg'

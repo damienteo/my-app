@@ -22,21 +22,32 @@ interface TripDrawerProps {
 
 const PAGE_SIZE = 24
 
+const dateFormatterCache = new Map<string, Intl.DateTimeFormat>()
+
+function getDateFormatter(locale: string): Intl.DateTimeFormat {
+  const intlLocale = locale === 'jp' ? 'ja-JP' : 'en-US'
+  let fmt = dateFormatterCache.get(intlLocale)
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(intlLocale, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    })
+    dateFormatterCache.set(intlLocale, fmt)
+  }
+  return fmt
+}
+
 function formatDateRange(
   startIso: string,
   endIso: string,
   locale: string
 ): string {
-  const intlLocale = locale === 'jp' ? 'ja-JP' : 'en-US'
   const start = new Date(startIso)
   const end = new Date(endIso)
   if (Number.isNaN(start.getTime())) return ''
 
-  const fmt = new Intl.DateTimeFormat(intlLocale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
+  const fmt = getDateFormatter(locale)
 
   if (
     Number.isNaN(end.getTime()) ||
@@ -49,14 +60,9 @@ function formatDateRange(
 }
 
 function formatShortDate(iso: string, locale: string): string {
-  const intlLocale = locale === 'jp' ? 'ja-JP' : 'en-US'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  return new Intl.DateTimeFormat(intlLocale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(d)
+  return getDateFormatter(locale).format(d)
 }
 
 const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
@@ -102,7 +108,7 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
 
     observer.observe(sentinel)
     return () => observer.disconnect()
-  }, [hasMore, visibleCount])
+  }, [hasMore])
 
   if (!pin) return null
 
@@ -207,7 +213,12 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
                 {visibleItems.map((item, index) => {
                   const { mediaUrl, posterUrl } = resolveTravelMediaUrls(
                     item,
-                    cloudinaryCloudName
+                    cloudinaryCloudName,
+                    {
+                      imageWidth: 400,
+                      posterWidth: 400,
+                      posterAutoFormat: true,
+                    }
                   )
 
                   return (
@@ -224,6 +235,7 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
                             src={posterUrl}
                             alt={item.landmark}
                             loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-cover"
                           />
                         ) : (
@@ -235,6 +247,7 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
                           src={mediaUrl}
                           alt={item.landmark}
                           loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover"
                         />
                       ) : (

@@ -269,8 +269,6 @@ export default function TranscribeClient() {
           return true
         }
 
-        const savedAudio = await saveAudioClip(entryId, audioBlob)
-
         setEntries((prev) =>
           prev.map((item) =>
             item.id === entryId
@@ -279,7 +277,7 @@ export default function TranscribeClient() {
                   status: 'done',
                   lines: data.lines,
                   usedFreeTier: data.usedFreeTier,
-                  hasAudio: savedAudio,
+                  hasAudio: false,
                   error: undefined,
                   audioBlob: undefined,
                   recentContext: undefined,
@@ -287,6 +285,16 @@ export default function TranscribeClient() {
               : item
           )
         )
+
+        // Persist audio clip to IndexedDB asynchronously so transcript lines render immediately.
+        void saveAudioClip(entryId, audioBlob).then((savedAudio) => {
+          if (!savedAudio) return
+          setEntries((prev) =>
+            prev.map((item) =>
+              item.id === entryId ? { ...item, hasAudio: true } : item
+            )
+          )
+        })
         return true
       } catch (err) {
         if (err instanceof Error && err.name === 'AbortError') {
@@ -344,18 +352,20 @@ export default function TranscribeClient() {
     [uploadSegment]
   )
 
-  const {
-    status,
-    speechLevel,
-    errorMessage,
-    wakeLockSupported,
-    start,
-    pause,
-    stop,
-  } = useJapaneseVad({
-    source: audioSource,
-    onSpeechSegment: handleSpeechSegment,
-  })
+  const speechDotRef = useRef<HTMLSpanElement | null>(null)
+  const handleSpeechLevel = useCallback((level: number) => {
+    const dot = speechDotRef.current
+    if (!dot) return
+    dot.style.transform =
+      level > 0 ? `scale(${1 + Math.min(0.6, level * 0.6)})` : ''
+  }, [])
+
+  const { status, errorMessage, wakeLockSupported, start, pause, stop } =
+    useJapaneseVad({
+      source: audioSource,
+      onSpeechSegment: handleSpeechSegment,
+      onSpeechLevel: handleSpeechLevel,
+    })
 
   // Track whether the user is currently near the bottom of the page so
   // incoming translations don't hijack scroll when reading earlier lines.
@@ -1444,6 +1454,7 @@ export default function TranscribeClient() {
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <div className="flex min-w-0 items-center gap-2.5">
             <span
+              ref={speechDotRef}
               aria-hidden="true"
               className={`h-3 w-3 shrink-0 rounded-full transition-transform ${
                 status === 'speaking'
@@ -1454,13 +1465,6 @@ export default function TranscribeClient() {
                       ? 'bg-down'
                       : 'bg-muted/50'
               }`}
-              style={
-                isListeningOrSpeaking
-                  ? {
-                      transform: `scale(${1 + Math.min(0.6, speechLevel * 0.6)})`,
-                    }
-                  : undefined
-              }
             />
             <span className="truncate text-xs font-medium text-ink sm:text-sm">
               {statusLabel}

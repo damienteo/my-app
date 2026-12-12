@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
 import { accentCircleButton, focusRing } from '../components/common/classes'
@@ -39,11 +39,18 @@ const AnimalsGallery: React.FunctionComponent = () => {
   const ignoreClickRef = useRef(false)
   const [openIndex, setOpenIndex] = useState<number | null>(null)
 
-  const openAt = (index: number) => {
+  const openAt = useCallback((index: number) => {
     scrollLockRef.current = { x: window.scrollX, y: window.scrollY }
     openIndexRef.current = index
     setOpenIndex(index)
-  }
+  }, [])
+
+  const registerButton = useCallback(
+    (index: number, node: HTMLButtonElement | null) => {
+      tileButtons.current[index] = node
+    },
+    []
+  )
 
   const step = (delta: number) => {
     setOpenIndex((current) => {
@@ -169,6 +176,7 @@ const AnimalsGallery: React.FunctionComponent = () => {
             className="mb-2.5 inline-block w-full break-inside-avoid sm:mb-3"
           >
             <AnimalClip
+              index={index}
               name={clip.name}
               label={t(`names.${clip.name}`)}
               width={clip.width}
@@ -176,10 +184,8 @@ const AnimalsGallery: React.FunctionComponent = () => {
               eager={index === 0}
               suspended={openIndex !== null}
               reduceMotion={reduceMotion}
-              onOpen={() => openAt(index)}
-              buttonRef={(node) => {
-                tileButtons.current[index] = node
-              }}
+              onOpen={openAt}
+              onRegisterButton={registerButton}
             />
           </li>
         ))}
@@ -290,6 +296,9 @@ const LightboxVideo: React.FunctionComponent<{
     return () => {
       el.removeEventListener('play', onPlay)
       el.removeEventListener('pause', onPause)
+      el.pause()
+      el.removeAttribute('src')
+      el.load()
     }
   }, [])
 

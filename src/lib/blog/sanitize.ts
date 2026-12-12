@@ -25,12 +25,16 @@ export function sanitizeBlogHtml(html: string): string {
     ],
     allowedAttributes: {
       a: ['href', 'target', 'rel'],
-      img: ['src', 'alt', 'title', 'width', 'height'],
+      img: ['src', 'alt', 'title', 'width', 'height', 'loading', 'decoding'],
     },
     allowedSchemes: ['http', 'https'],
     transformTags: {
       a: sanitizeHtml.simpleTransform('a', {
         rel: 'noopener noreferrer',
+      }),
+      img: sanitizeHtml.simpleTransform('img', {
+        loading: 'lazy',
+        decoding: 'async',
       }),
     },
   })

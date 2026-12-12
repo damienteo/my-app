@@ -477,7 +477,14 @@ export default function CatMascot({
 }) {
   const locale = useLocale()
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const rectRef = useRef<{
+    left: number
+    top: number
+    width: number
+    height: number
+  } | null>(null)
   const rafRef = useRef<number | null>(null)
+  const petTimersRef = useRef<ReturnType<typeof setTimeout>[]>([])
   const eyeOffsetRef = useRef<EyeOffset>({ x: 0, y: 0 })
   const blinkingRef = useRef(false)
   const hoveredRef = useRef(false)
@@ -489,13 +496,27 @@ export default function CatMascot({
     description: null,
   })
 
+  const measureCanvas = useCallback(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return null
+    const r = canvas.getBoundingClientRect()
+    const measured = {
+      left: r.left,
+      top: r.top,
+      width: r.width,
+      height: r.height,
+    }
+    rectRef.current = measured
+    return measured
+  }, [])
+
   const renderCanvas = useCallback(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const rect = canvas.getBoundingClientRect()
-    if (rect.width === 0 || rect.height === 0) return
+    const rect = rectRef.current ?? measureCanvas()
+    if (!rect || rect.width === 0 || rect.height === 0) return
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 3)
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
     const targetW = Math.round(rect.width * dpr)
     const targetH = Math.round(rect.height * dpr)
     if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -522,7 +543,7 @@ export default function CatMascot({
       hoveredRef.current || wiggleRef.current,
       moodRef.current
     )
-  }, [])
+  }, [measureCanvas])
 
   const scheduleDraw = useCallback(() => {
     if (rafRef.current !== null) return
@@ -540,30 +561,65 @@ export default function CatMascot({
     }
 
     let cancelled = false
-    void fetchSharedShinjukuWeather().then((next) => {
+    const runFetch = () => {
       if (cancelled) return
-      moodRef.current = next.mood
-      setWeatherState(next)
-      scheduleDraw()
-    })
+      void fetchSharedShinjukuWeather().then((next) => {
+        if (cancelled) return
+        moodRef.current = next.mood
+        setWeatherState(next)
+        scheduleDraw()
+      })
+    }
+
+    const w = window as Window & {
+      requestIdleCallback?: (
+        cb: () => void,
+        opts?: { timeout: number }
+      ) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    let idleId: number | null = null
+    let timerId: ReturnType<typeof setTimeout> | null = null
+
+    if (typeof w.requestIdleCallback === 'function') {
+      idleId = w.requestIdleCallback(runFetch, { timeout: 1500 })
+    } else {
+      timerId = setTimeout(runFetch, 400)
+    }
 
     return () => {
       cancelled = true
+      if (idleId !== null && typeof w.cancelIdleCallback === 'function') {
+        w.cancelIdleCallback(idleId)
+      }
+      if (timerId !== null) {
+        clearTimeout(timerId)
+      }
     }
   }, [moodOverride, scheduleDraw])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
+    measureCanvas()
     renderCanvas()
 
     const canvas = canvasRef.current
     const resizeObserver =
       canvas && typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => renderCanvas())
+        ? new ResizeObserver(() => {
+            measureCanvas()
+            renderCanvas()
+          })
         : null
     if (canvas && resizeObserver) {
       resizeObserver.observe(canvas)
     }
+
+    const invalidateRect = () => {
+      rectRef.current = null
+    }
+    window.addEventListener('scroll', invalidateRect, { passive: true })
+    window.addEventListener('resize', invalidateRect, { passive: true })
 
     const reducedMotion = window.matchMedia(
       '(prefers-reduced-motion: reduce)'
@@ -571,14 +627,14 @@ export default function CatMascot({
     if (reducedMotion) {
       return () => {
         resizeObserver?.disconnect()
+        window.removeEventListener('scroll', invalidateRect)
+        window.removeEventListener('resize', invalidateRect)
       }
     }
 
     const updateFromPointer = (clientX: number, clientY: number) => {
-      const el = canvasRef.current
-      if (!el) return
-      const rect = el.getBoundingClientRect()
-      if (rect.width === 0 || rect.height === 0) return
+      const rect = rectRef.current ?? measureCanvas()
+      if (!rect || rect.width === 0 || rect.height === 0) return
 
       const faceCenterX = rect.left + (82 / VIEWBOX_W) * rect.width
       const faceCenterY = rect.top + (80 / VIEWBOX_H) * rect.height
@@ -614,6 +670,10 @@ export default function CatMascot({
     const scheduleBlink = () => {
       const delay = 2800 + Math.random() * 3200
       nextBlinkTimeout = setTimeout(() => {
+        if (document.hidden) {
+          scheduleBlink()
+          return
+        }
         blinkingRef.current = true
         scheduleDraw()
         blinkTimeout = setTimeout(() => {
@@ -627,29 +687,34 @@ export default function CatMascot({
 
     return () => {
       resizeObserver?.disconnect()
+      window.removeEventListener('scroll', invalidateRect)
+      window.removeEventListener('resize', invalidateRect)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerdown', onPointerDown)
       if (nextBlinkTimeout) clearTimeout(nextBlinkTimeout)
       if (blinkTimeout) clearTimeout(blinkTimeout)
+      for (const id of petTimersRef.current) clearTimeout(id)
+      petTimersRef.current = []
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current)
         rafRef.current = null
       }
     }
-  }, [renderCanvas, scheduleDraw])
+  }, [measureCanvas, renderCanvas, scheduleDraw])
 
   const handlePet = () => {
     blinkingRef.current = true
     wiggleRef.current = true
     scheduleDraw()
-    setTimeout(() => {
+    const t1 = setTimeout(() => {
       blinkingRef.current = false
       scheduleDraw()
     }, 180)
-    setTimeout(() => {
+    const t2 = setTimeout(() => {
       wiggleRef.current = false
       scheduleDraw()
     }, 300)
+    petTimersRef.current.push(t1, t2)
   }
 
   const sizeClasses =

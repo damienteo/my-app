@@ -12,9 +12,8 @@ function formatUpdatedTime(date: Date): string {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
-const DailyChecksClient = () => {
+const UpdatedBadge = ({ refreshKey }: { refreshKey: number }) => {
   const t = useTranslations('DailyChecksPage')
-  const [refreshKey, setRefreshKey] = useState(0)
   const [lastUpdated, setLastUpdated] = useState<string | null>(null)
 
   useEffect(() => {
@@ -27,11 +26,25 @@ const DailyChecksClient = () => {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [refreshKey])
+
+  if (!lastUpdated) return null
+  return (
+    <>
+      <span>•</span>
+      <span className="font-mono normal-case">
+        {t('updatedAt', { time: lastUpdated })}
+      </span>
+    </>
+  )
+}
+
+const DailyChecksClient = () => {
+  const t = useTranslations('DailyChecksPage')
+  const [refreshKey, setRefreshKey] = useState(0)
 
   const handleRefresh = () => {
     setRefreshKey((k) => k + 1)
-    setLastUpdated(formatUpdatedTime(new Date()))
   }
 
   return (
@@ -43,14 +56,7 @@ const DailyChecksClient = () => {
               <div className="mb-1 flex items-center gap-2 text-xs font-medium tracking-wider text-muted uppercase">
                 <span className="inline-block h-2 w-2 rounded-full bg-up" />
                 <span>{t('briefing')}</span>
-                {lastUpdated ? (
-                  <>
-                    <span>•</span>
-                    <span className="font-mono normal-case">
-                      {t('updatedAt', { time: lastUpdated })}
-                    </span>
-                  </>
-                ) : null}
+                <UpdatedBadge refreshKey={refreshKey} />
               </div>
               <h1 className="text-3xl font-bold tracking-tight text-ink">
                 {t('title')}

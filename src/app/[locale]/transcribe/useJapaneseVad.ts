@@ -28,14 +28,15 @@ export const JAPANESE_VAD_CONFIG = {
 interface UseJapaneseVadOptions {
   source: AudioInputSource
   onSpeechSegment: (audio: Float32Array) => void
+  onSpeechLevel?: (level: number) => void
 }
 
 export function useJapaneseVad({
   source,
   onSpeechSegment,
+  onSpeechLevel,
 }: UseJapaneseVadOptions) {
   const [status, setStatus] = useState<VadStatus>('idle')
-  const [speechLevel, setSpeechLevel] = useState(0)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [wakeLockSupported, setWakeLockSupported] = useState(true)
 
@@ -46,10 +47,15 @@ export function useJapaneseVad({
   const statusRef = useRef<VadStatus>('idle')
   const sourceRef = useRef<AudioInputSource>(source)
   const onSpeechSegmentRef = useRef(onSpeechSegment)
+  const onSpeechLevelRef = useRef(onSpeechLevel)
 
   useEffect(() => {
     onSpeechSegmentRef.current = onSpeechSegment
   }, [onSpeechSegment])
+
+  useEffect(() => {
+    onSpeechLevelRef.current = onSpeechLevel
+  }, [onSpeechLevel])
 
   useEffect(() => {
     sourceRef.current = source
@@ -113,7 +119,7 @@ export function useJapaneseVad({
         // Ignore close errors
       }
     }
-    setSpeechLevel(0)
+    onSpeechLevelRef.current?.(0)
   }, [releaseWakeLock])
 
   const start = useCallback(async () => {
@@ -158,7 +164,7 @@ export function useJapaneseVad({
         const state = audioContext.state as string
         if (state === 'interrupted' || state === 'suspended') {
           updateStatus('interrupted')
-          setSpeechLevel(0)
+          onSpeechLevelRef.current?.(0)
           void releaseWakeLock()
         }
       }
@@ -221,7 +227,7 @@ export function useJapaneseVad({
           return stream
         },
         onFrameProcessed: (probabilities) => {
-          setSpeechLevel(probabilities.isSpeech)
+          onSpeechLevelRef.current?.(probabilities.isSpeech)
         },
         onSpeechStart: () => {
           if (
@@ -268,7 +274,7 @@ export function useJapaneseVad({
     } catch {
       // Ignore pause errors
     }
-    setSpeechLevel(0)
+    onSpeechLevelRef.current?.(0)
     updateStatus('paused')
     await releaseWakeLock()
   }, [releaseWakeLock, updateStatus])
@@ -306,7 +312,6 @@ export function useJapaneseVad({
 
   return {
     status,
-    speechLevel,
     errorMessage,
     wakeLockSupported,
     start,

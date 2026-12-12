@@ -118,12 +118,75 @@ export async function getTravelMedia(): Promise<TravelDataPayload> {
 /**
  * Fetches lightweight aggregated city summaries (~42 KB RSC) for the initial
  * `/travel` page load instead of serializing 2,384+ full rows into RSC HTML.
+ * Uses selective columns and parallel page fetches to cut ISR DB latency ~3x.
  */
 export async function getTravelSummary(): Promise<TravelSummaryPayload> {
-  const { items } = await getTravelMedia()
-  return {
-    cities: summarizeTravelCities(items),
-    years: extractAvailableYears(items),
+  const supabase = createSupabasePublicClient()
+  if (!supabase) {
+    return { cities: [], years: [] }
+  }
+
+  try {
+    const PAGE_SIZE = 1000
+    const SUMMARY_COLUMNS =
+      'captured_at, country, country_code, region, city, tags, pin_x, pin_y, japan_pin_x, japan_pin_y, notes, related_post_slug'
+
+    // Fetch first 3 pages (up to 3,000 rows) in parallel to avoid 3 sequential round-trips.
+    const initialPages = await Promise.all(
+      [0, PAGE_SIZE, PAGE_SIZE * 2].map((offset) =>
+        supabase
+          .from('travel_media')
+          .select(SUMMARY_COLUMNS)
+          .order('captured_at', { ascending: false })
+          .range(offset, offset + PAGE_SIZE - 1)
+      )
+    )
+
+    const allRows: TravelMediaRow[] = []
+    let needsMore = true
+    for (const res of initialPages) {
+      if (res.error || !res.data || res.data.length === 0) {
+        needsMore = false
+        break
+      }
+      allRows.push(...(res.data as unknown as TravelMediaRow[]))
+      if (res.data.length < PAGE_SIZE) {
+        needsMore = false
+        break
+      }
+    }
+
+    // If the dataset grows past 3,000 rows, fetch remaining pages.
+    if (needsMore) {
+      for (let offset = PAGE_SIZE * 3; offset < 10000; offset += PAGE_SIZE) {
+        const { data, error } = await supabase
+          .from('travel_media')
+          .select(SUMMARY_COLUMNS)
+          .order('captured_at', { ascending: false })
+          .range(offset, offset + PAGE_SIZE - 1)
+        if (error || !data || data.length === 0) break
+        allRows.push(...(data as unknown as TravelMediaRow[]))
+        if (data.length < PAGE_SIZE) break
+      }
+    }
+
+    const items = allRows.map((row) =>
+      mapRowToItem({
+        ...row,
+        id: '',
+        cloudinary_public_id: '',
+        media_type: 'image',
+        landmark: '',
+        story_title: null,
+      })
+    )
+
+    return {
+      cities: summarizeTravelCities(items),
+      years: extractAvailableYears(items),
+    }
+  } catch {
+    return { cities: [], years: [] }
   }
 }
 

@@ -1,6 +1,8 @@
 'use client'
 
-import React, { useCallback, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
+import { preconnect } from 'react-dom'
 import { useTranslations } from 'next-intl'
 
 import { Paragraph } from '../components/common'
@@ -21,8 +23,9 @@ import {
   type TravelTag,
 } from '../../../lib/travel/types'
 import PixelWorldMap from './PixelWorldMap'
-import StoryViewer from './StoryViewer'
-import TripDrawer from './TripDrawer'
+
+const TripDrawer = dynamic(() => import('./TripDrawer'), { ssr: false })
+const StoryViewer = dynamic(() => import('./StoryViewer'), { ssr: false })
 
 interface TravelClientProps {
   cities: TravelCitySummary[]
@@ -49,8 +52,15 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
   const [cityItemsByKey, setCityItemsByKey] = useState<
     Record<string, TravelMediaItem[]>
   >({})
+  const cityItemsRef = useRef<Record<string, TravelMediaItem[]>>({})
   const [loadingCityKey, setLoadingCityKey] = useState<string | null>(null)
   const inFlightRef = useRef<Set<string>>(new Set())
+
+  useEffect(() => {
+    if (cloudinaryCloudName) {
+      preconnect('https://res.cloudinary.com', { crossOrigin: '' })
+    }
+  }, [cloudinaryCloudName])
 
   const [viewerState, setViewerState] = useState<{
     items: TravelMediaItem[]
@@ -118,14 +128,15 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
     [pins, selectedPinKey]
   )
 
-  const handleSelectPin = useCallback(
-    (pin: TravelPinDisplay) => {
-      setSelectedPinKey(pin.key)
-      if (cityItemsByKey[pin.key] || inFlightRef.current.has(pin.key)) {
+  const fetchCityItems = useCallback(
+    (pin: TravelPinDisplay, showLoading: boolean) => {
+      if (cityItemsRef.current[pin.key] || inFlightRef.current.has(pin.key)) {
         return
       }
       inFlightRef.current.add(pin.key)
-      setLoadingCityKey(pin.key)
+      if (showLoading) {
+        setLoadingCityKey(pin.key)
+      }
 
       const params = new URLSearchParams({
         countryCode: pin.countryCode,
@@ -136,9 +147,11 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
         .then((res) => (res.ok ? res.json() : { items: [] }))
         .then((data: { items?: TravelMediaItem[] }) => {
           const fetched = Array.isArray(data.items) ? data.items : []
+          cityItemsRef.current[pin.key] = fetched
           setCityItemsByKey((prev) => ({ ...prev, [pin.key]: fetched }))
         })
         .catch(() => {
+          cityItemsRef.current[pin.key] = []
           setCityItemsByKey((prev) => ({ ...prev, [pin.key]: [] }))
         })
         .finally(() => {
@@ -146,7 +159,15 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
           setLoadingCityKey((curr) => (curr === pin.key ? null : curr))
         })
     },
-    [cityItemsByKey]
+    []
+  )
+
+  const handleSelectPin = useCallback(
+    (pin: TravelPinDisplay) => {
+      setSelectedPinKey(pin.key)
+      fetchCityItems(pin, true)
+    },
+    [fetchCityItems]
   )
 
   const activePinItems = useMemo(() => {
@@ -349,20 +370,21 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
       )}
 
       {/* Slide-over Trip Drawer (lazy-loads city stories on click) */}
-      <TripDrawer
-        key={activePin?.key ?? 'closed'}
-        pin={activePin}
-        items={activePinItems}
-        isLoading={
-          Boolean(activePin) &&
-          (loadingCityKey === activePin?.key || !cityItemsByKey[activePin!.key])
-        }
-        cloudinaryCloudName={cloudinaryCloudName}
-        onClose={() => setSelectedPinKey(null)}
-        onOpenStory={(storyItems, index) =>
-          setViewerState({ items: storyItems, index })
-        }
-      />
+      {activePin && (
+        <TripDrawer
+          key={activePin.key}
+          pin={activePin}
+          items={activePinItems}
+          isLoading={
+            loadingCityKey === activePin.key || !cityItemsByKey[activePin.key]
+          }
+          cloudinaryCloudName={cloudinaryCloudName}
+          onClose={() => setSelectedPinKey(null)}
+          onOpenStory={(storyItems, index) =>
+            setViewerState({ items: storyItems, index })
+          }
+        />
+      )}
 
       {/* Full-screen 9:16 Vertical Story Viewer */}
       {viewerState && (

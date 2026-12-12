@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
 import { blueButton } from '../../../common/classes'
@@ -55,7 +55,10 @@ const HistoryTable: React.FunctionComponent<HistoryTableProps> = (props) => {
   const { data = [], groupByYear = false, salaryData = [] } = props
   const [page, setPage] = useState(0)
 
-  const { history, groups = [] } = chunkArray(data, groupByYear)
+  const { history, groups = [] } = useMemo(
+    () => chunkArray(data, groupByYear),
+    [data, groupByYear]
+  )
 
   const seePrevHistory = () => {
     setPage(page - 1)

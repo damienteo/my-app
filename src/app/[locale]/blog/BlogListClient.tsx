@@ -7,8 +7,12 @@ import { Link } from '@/src/i18n/navigation'
 import { focusRing, surfaceCard } from '../components/common/classes'
 import type { BlogListItem } from '@/src/lib/blog/types'
 import { resolveLocalizedSummary } from '@/src/lib/blog/utils'
-import { createSupabaseBrowserClient } from '@/src/lib/supabase/client'
 import { getSupabaseConfig } from '@/src/lib/supabase/config'
+
+function hasSupabaseAuthCookie(): boolean {
+  if (typeof document === 'undefined') return false
+  return /(?:^|;\s*)sb-[^=]+=/.test(document.cookie)
+}
 
 interface BlogListClientProps {
   posts: BlogListItem[]
@@ -30,20 +34,29 @@ const BlogListClient: React.FC<BlogListClientProps> = ({
   const [isSignedIn, setIsSignedIn] = useState(false)
 
   useEffect(() => {
-    if (!getSupabaseConfig()) return
+    if (!getSupabaseConfig() || !hasSupabaseAuthCookie()) return
     let active = true
-    const supabase = createSupabaseBrowserClient()
-    void supabase.auth.getSession().then(({ data }) => {
-      if (active) setIsSignedIn(Boolean(data.session))
-    })
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active) setIsSignedIn(Boolean(session))
-    })
+    let unsubscribe: (() => void) | null = null
+
+    void import('@/src/lib/supabase/client').then(
+      ({ createSupabaseBrowserClient }) => {
+        if (!active) return
+        const supabase = createSupabaseBrowserClient()
+        void supabase.auth.getSession().then(({ data }) => {
+          if (active) setIsSignedIn(Boolean(data.session))
+        })
+        const {
+          data: { subscription },
+        } = supabase.auth.onAuthStateChange((_event, session) => {
+          if (active) setIsSignedIn(Boolean(session))
+        })
+        unsubscribe = () => subscription.unsubscribe()
+      }
+    )
+
     return () => {
       active = false
-      subscription.unsubscribe()
+      unsubscribe?.()
     }
   }, [])
 

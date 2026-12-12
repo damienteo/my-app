@@ -28,6 +28,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   placeholder = 'Write your post...',
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const lastEmittedHtmlRef = useRef<string>(value)
   const [uploading, setUploading] = useState(false)
 
   const editor = useEditor({
@@ -46,13 +47,16 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
       },
     },
     onUpdate: ({ editor: current }) => {
-      onChange(current.getHTML())
+      const html = current.getHTML()
+      lastEmittedHtmlRef.current = html
+      onChange(html)
     },
   })
 
   useEffect(() => {
-    if (!editor) return
+    if (!editor || value === lastEmittedHtmlRef.current) return
     if (editor.getHTML() !== value) {
+      lastEmittedHtmlRef.current = value
       editor.commands.setContent(value || '', { emitUpdate: false })
     }
   }, [editor, value])

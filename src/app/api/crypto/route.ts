@@ -133,14 +133,19 @@ async function fetchHistoricalFromCoinCap(
 ): Promise<HistoricalDataPoint[]> {
   try {
     const coinCapId = COINCAP_ID_MAP[cryptoId]
+    // Snap to start of UTC hour so Next.js Data Cache (`revalidate: 300`) hits cleanly.
     const endDate = new Date()
-    const startDate = new Date()
-    if (period === '1week') startDate.setDate(startDate.getDate() - 7)
-    else if (period === '1month') startDate.setMonth(startDate.getMonth() - 1)
-    else if (period === '3months') startDate.setMonth(startDate.getMonth() - 3)
-    else if (period === '6months') startDate.setMonth(startDate.getMonth() - 6)
+    endDate.setUTCMinutes(0, 0, 0)
+    const startDate = new Date(endDate)
+    if (period === '1week') startDate.setUTCDate(startDate.getUTCDate() - 7)
+    else if (period === '1month')
+      startDate.setUTCMonth(startDate.getUTCMonth() - 1)
+    else if (period === '3months')
+      startDate.setUTCMonth(startDate.getUTCMonth() - 3)
+    else if (period === '6months')
+      startDate.setUTCMonth(startDate.getUTCMonth() - 6)
     else if (period === '1year')
-      startDate.setFullYear(startDate.getFullYear() - 1)
+      startDate.setUTCFullYear(startDate.getUTCFullYear() - 1)
 
     const url = `${COINCAP_BASE}/assets/${coinCapId}/history?interval=d1&start=${startDate.getTime()}&end=${endDate.getTime()}`
     const res = await fetch(url, {
@@ -217,7 +222,8 @@ export async function GET(request: Request) {
       },
       {
         headers: {
-          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=300',
+          'Cache-Control':
+            'public, max-age=60, s-maxage=300, stale-while-revalidate=300',
         },
       }
     )
