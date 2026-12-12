@@ -10,6 +10,7 @@ import {
   navEntries,
   personalNavLinks,
   primaryNavLinks,
+  toolsNavLinks,
   type NavLinkItem,
 } from '@/src/config/navLinks'
 import { createSupabaseBrowserClient } from '@/src/lib/supabase/client'
@@ -22,14 +23,14 @@ const LocaleToggle: React.FunctionComponent<{
   toggleLocale: () => void
 }> = ({ locale, toggleLocale }) => {
   return (
-    <div className="flex items-center gap-3 text-sm md:gap-2">
+    <div className="flex items-center gap-3 text-sm lg:gap-2">
       <button
         type="button"
         onClick={() => {
           if (locale !== 'en') toggleLocale()
         }}
         aria-pressed={locale === 'en'}
-        className={`inline-flex min-h-11 items-center rounded-sm px-2.5 md:min-h-0 md:px-0.5 ${focusRing} ${
+        className={`inline-flex min-h-11 items-center rounded-sm px-2.5 lg:min-h-0 lg:px-0.5 ${focusRing} ${
           locale === 'en'
             ? 'text-accent underline decoration-2 underline-offset-4'
             : 'text-muted hover:text-ink'
@@ -43,7 +44,7 @@ const LocaleToggle: React.FunctionComponent<{
           if (locale !== 'jp') toggleLocale()
         }}
         aria-pressed={locale === 'jp'}
-        className={`inline-flex min-h-11 items-center rounded-sm px-2.5 md:min-h-0 md:px-0.5 ${focusRing} ${
+        className={`inline-flex min-h-11 items-center rounded-sm px-2.5 lg:min-h-0 lg:px-0.5 ${focusRing} ${
           locale === 'jp'
             ? 'text-accent underline decoration-2 underline-offset-4'
             : 'text-muted hover:text-ink'
@@ -84,6 +85,7 @@ const NavBar: React.FunctionComponent = () => {
   const [isSignedIn, setIsSignedIn] = useState(false)
   const [isSigningOut, setIsSigningOut] = useState(false)
   const desktopNavRef = useRef<HTMLDivElement>(null)
+  const headerRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     if (!getSupabaseConfig()) return
@@ -159,6 +161,34 @@ const NavBar: React.FunctionComponent = () => {
     }
   }, [openGroup])
 
+  useEffect(() => {
+    if (!isMenuOpen) return
+
+    const handleOutside = (event: MouseEvent | TouchEvent) => {
+      if (
+        headerRef.current &&
+        !headerRef.current.contains(event.target as Node)
+      ) {
+        setMenuOpen(false)
+      }
+    }
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('touchstart', handleOutside)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('touchstart', handleOutside)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [isMenuOpen])
+
   const toggleLocale = () => {
     const newLocale = locale === 'en' ? 'jp' : 'en'
     router.replace(pathname, { locale: newLocale })
@@ -185,7 +215,7 @@ const NavBar: React.FunctionComponent = () => {
         }}
         className={
           className ??
-          `flex min-h-11 items-center rounded-sm py-1 text-sm md:inline-flex md:min-h-0 ${focusRing} ${
+          `flex min-h-11 items-center rounded-sm py-1 text-sm lg:inline-flex lg:min-h-0 ${focusRing} ${
             active
               ? 'text-accent underline decoration-2 underline-offset-4'
               : 'text-muted hover:text-ink'
@@ -198,7 +228,10 @@ const NavBar: React.FunctionComponent = () => {
   }
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-raised bg-canvas/85 backdrop-blur-md">
+    <header
+      ref={headerRef}
+      className="fixed inset-x-0 top-0 z-50 border-b border-raised bg-canvas/85 backdrop-blur-md"
+    >
       <nav className="mx-auto flex h-14 max-w-screen-lg items-center gap-3 px-4">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <span className="font-display min-w-0 truncate text-base text-ink">
@@ -207,7 +240,7 @@ const NavBar: React.FunctionComponent = () => {
           <CatMascot size="sm" />
         </div>
 
-        <div ref={desktopNavRef} className="hidden items-center gap-5 md:flex">
+        <div ref={desktopNavRef} className="hidden items-center gap-5 lg:flex">
           {navEntries.map((entry) => {
             if (!isNavGroup(entry)) {
               return renderLink(entry)
@@ -292,7 +325,7 @@ const NavBar: React.FunctionComponent = () => {
 
         <button
           type="button"
-          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2 text-sm text-ink md:hidden ${focusRing}`}
+          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2 text-sm text-ink lg:hidden ${focusRing}`}
           aria-label={isMenuOpen ? t('closeMenu') : t('menu')}
           aria-expanded={isMenuOpen}
           onClick={() => setMenuOpen((open) => !open)}
@@ -302,7 +335,7 @@ const NavBar: React.FunctionComponent = () => {
       </nav>
 
       {isMenuOpen && (
-        <div className="border-t border-raised bg-canvas px-4 py-2 md:hidden">
+        <div className="border-t border-raised bg-canvas px-4 py-2 lg:hidden">
           <div className="flex flex-col gap-0.5">
             {primaryNavLinks.map((item) => renderLink(item))}
           </div>
@@ -313,6 +346,15 @@ const NavBar: React.FunctionComponent = () => {
             </p>
             <div className="ml-1 flex flex-col gap-0.5 border-l border-raised pl-3">
               {personalNavLinks.map((item) => renderLink(item))}
+            </div>
+          </div>
+
+          <div className="mt-2 border-t border-raised pt-2.5">
+            <p className="pb-1 text-xs font-medium tracking-wider text-muted/80 uppercase">
+              {t('tools')}
+            </p>
+            <div className="ml-1 flex flex-col gap-0.5 border-l border-raised pl-3">
+              {toolsNavLinks.map((item) => renderLink(item))}
             </div>
           </div>
 
