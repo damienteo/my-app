@@ -37,6 +37,7 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
   const locale = useLocale()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const swipeStart = useRef<{ x: number; y: number } | null>(null)
+  const preloadedUrlsRef = useRef<Set<string>>(new Set())
   const [currentIndex, setCurrentIndex] = useState<number>(startIndex)
   const [muted, setMuted] = useState<boolean>(true)
   const [playingItemId, setPlayingItemId] = useState<string | null>(null)
@@ -68,6 +69,27 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
       body.style.overflow = prevBody
     }
   }, [isOpen])
+
+  // Preload the next 3 and previous 1 images / video posters (never .mp4 files)
+  // so stepping past the first 24 drawer cards feels instant without wasting data.
+  useEffect(() => {
+    if (!isOpen || items.length <= 1) return
+    const offsets = [1, 2, 3, -1]
+    for (const offset of offsets) {
+      const idx = (currentIndex + offset + items.length) % items.length
+      const neighbor = items[idx]
+      if (!neighbor) continue
+      const neighborUrls = resolveTravelMediaUrls(neighbor, cloudinaryCloudName)
+      const preloadSrc =
+        neighbor.mediaType === 'video'
+          ? neighborUrls.posterUrl
+          : neighborUrls.mediaUrl
+      if (!preloadSrc || preloadedUrlsRef.current.has(preloadSrc)) continue
+      preloadedUrlsRef.current.add(preloadSrc)
+      const img = new window.Image()
+      img.src = preloadSrc
+    }
+  }, [isOpen, currentIndex, items, cloudinaryCloudName])
 
   const step = (delta: number) => {
     if (items.length <= 1) return
