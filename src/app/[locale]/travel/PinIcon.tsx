@@ -79,10 +79,7 @@ const PinIcon: React.FunctionComponent<PinIconProps> = ({
             fill={outline}
           />
           {/* Sky-blue water droplet body */}
-          <path
-            d="M5 1h2v2h1v2h1v3H8v2H4V8H3V5h1V3h1V1z"
-            fill="#38bdf8"
-          />
+          <path d="M5 1h2v2h1v2h1v3H8v2H4V8H3V5h1V3h1V1z" fill="#38bdf8" />
           {/* Deeper lake-blue right/bottom shading */}
           <path d="M6 3h1v2h2v3H8v2H5V9h2V7h1V5H6V3z" fill="#0284c7" />
           {/* Glossy highlight pixels */}
