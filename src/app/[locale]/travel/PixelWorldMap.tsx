@@ -5,8 +5,8 @@ import { useTranslations } from 'next-intl'
 
 import { focusRing } from '../components/common/classes'
 import {
-  getJapanPixelMap,
-  getWorldPixelMap,
+  rasterizeGeoViewport,
+  type GeoViewport,
   type TerrainBiome,
 } from '../../../lib/travel/pixelMapData'
 import {
@@ -20,6 +20,7 @@ import {
   drawPixelTree,
   drawPixelWave,
 } from '../../../lib/travel/pixelSprites'
+import { JAPAN_BOUNDS, WORLD_BOUNDS } from '../../../lib/travel/projection'
 import type {
   JapanRegion,
   MapViewMode,
@@ -36,11 +37,16 @@ interface PixelWorldMapProps {
   onSelectJapanView: () => void
 }
 
+const GRID_W = 240
+const GRID_H = 128
 const PIXEL_SCALE = 3
-const MIN_ZOOM = 1
-const MAX_ZOOM = 4
 
-// Classic 16-bit SNES/GBA overworld palette
+// Discrete Google Maps-style zoom steps:
+// World: 1x (globe) -> 2x (continent) -> 4x (East Asia/Europe) -> 8x (Japan) -> 14x (Honshu regional)
+// Japan: 1x (all Japan) -> 1.8x (Honshu + Shikoku + Kyushu) -> 2.8x (Chugoku..Kanto regional) -> 4x (Kanto/Kansai proximity)
+const WORLD_ZOOM_STEPS = [1, 2, 4, 8, 14] as const
+const JAPAN_ZOOM_STEPS = [1, 1.8, 2.8, 4] as const
+
 const OCEAN_DEEP = '#1458ad'
 const OCEAN_MID = '#1a6cc7'
 const OCEAN_SHALLOW = '#38a3f1'
@@ -84,8 +90,86 @@ const BIOME_COLORS: Record<
   },
 }
 
+// Japan wide regional base bounds (matching 240x128 aspect ratio nicely)
+const JAPAN_VIEW_BASE: GeoViewport = {
+  minLon: 122.0,
+  maxLon: 151.0,
+  minLat: 24.5,
+  maxLat: 46.5,
+}
+
+const WORLD_VIEW_BASE: GeoViewport = {
+  minLon: WORLD_BOUNDS.minLon,
+  maxLon: WORLD_BOUNDS.maxLon,
+  minLat: WORLD_BOUNDS.minLat,
+  maxLat: WORLD_BOUNDS.maxLat,
+}
+
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val))
+}
+
+/**
+ * Reconstructs city-level (lon, lat) from normalized map percentages so pins
+ * project accurately across all multi-level LOD zoom viewports without ever
+ * exposing raw EXIF GPS.
+ */
+function pinToGeo(pin: TravelPinGroup): { lon: number; lat: number } {
+  if (
+    pin.countryCode === 'JP' &&
+    pin.japanPinX !== null &&
+    pin.japanPinY !== null
+  ) {
+    // Okinawa uses the top-left inset in normalized japanPinX/Y; map to Naha area
+    if (pin.region === 'okinawa') {
+      return { lon: 127.68, lat: 26.21 }
+    }
+    const lon =
+      JAPAN_BOUNDS.minLon +
+      (pin.japanPinX / 100) * (JAPAN_BOUNDS.maxLon - JAPAN_BOUNDS.minLon)
+    const lat =
+      JAPAN_BOUNDS.maxLat -
+      (pin.japanPinY / 100) * (JAPAN_BOUNDS.maxLat - JAPAN_BOUNDS.minLat)
+    return { lon, lat }
+  }
+
+  const lon =
+    WORLD_BOUNDS.minLon +
+    (pin.pinX / 100) * (WORLD_BOUNDS.maxLon - WORLD_BOUNDS.minLon)
+  const lat =
+    WORLD_BOUNDS.maxLat -
+    (pin.pinY / 100) * (WORLD_BOUNDS.maxLat - WORLD_BOUNDS.minLat)
+  return { lon, lat }
+}
+
+function computeViewport(
+  base: GeoViewport,
+  centerLon: number,
+  centerLat: number,
+  zoom: number
+): GeoViewport {
+  const baseLonSpan = base.maxLon - base.minLon
+  const baseLatSpan = base.maxLat - base.minLat
+  const halfLon = baseLonSpan / (2 * zoom)
+  const halfLat = baseLatSpan / (2 * zoom)
+
+  const clampedLon = clamp(
+    centerLon,
+    base.minLon + halfLon,
+    base.maxLon - halfLon
+  )
+  const clampedLat = clamp(
+    centerLat,
+    base.minLat + halfLat,
+    base.maxLat - halfLat
+  )
+
+  return {
+    minLon: clampedLon - halfLon,
+    maxLon: clampedLon + halfLon,
+    minLat: clampedLat - halfLat,
+    maxLat: clampedLat + halfLat,
+  }
 }
 
 const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
@@ -103,15 +187,25 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   const [hoveredCellId, setHoveredCellId] = useState<string | null>(null)
   const [hoveredPinKey, setHoveredPinKey] = useState<string | null>(null)
 
-  // Interactive zoom & pan state (normalized pan in % of container)
-  const [zoom, setZoom] = useState<number>(1)
-  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
+  const baseBounds = viewMode === 'world' ? WORLD_VIEW_BASE : JAPAN_VIEW_BASE
+  const zoomSteps = viewMode === 'world' ? WORLD_ZOOM_STEPS : JAPAN_ZOOM_STEPS
+
+  const [camera, setCamera] = useState<{
+    centerLon: number
+    centerLat: number
+    zoom: number
+  }>(() => ({
+    centerLon: (baseBounds.minLon + baseBounds.maxLon) / 2,
+    centerLat: (baseBounds.minLat + baseBounds.maxLat) / 2,
+    zoom: 1,
+  }))
+
   const [isDragging, setIsDragging] = useState<boolean>(false)
   const dragRef = useRef<{
     startX: number
     startY: number
-    originX: number
-    originY: number
+    originLon: number
+    originLat: number
     moved: boolean
   } | null>(null)
   const pinchRef = useRef<{
@@ -119,44 +213,75 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     initialZoom: number
   } | null>(null)
 
+  const viewport = useMemo(
+    () =>
+      computeViewport(
+        baseBounds,
+        camera.centerLon,
+        camera.centerLat,
+        camera.zoom
+      ),
+    [baseBounds, camera]
+  )
+
+  // Switch seamlessly to detailed Japanese regional polygons whenever zoomed in on Japan
+  const useJapanDetail = viewMode === 'japan' || camera.zoom >= 4
+
+  // Show persistent proximity city labels once zoomed to regional level
+  const showCityLabels =
+    (viewMode === 'japan' && camera.zoom >= 1.8) ||
+    (viewMode === 'world' && camera.zoom >= 8)
+
   const grid = useMemo(
-    () => (viewMode === 'world' ? getWorldPixelMap() : getJapanPixelMap()),
-    [viewMode]
+    () =>
+      rasterizeGeoViewport(viewport, GRID_W, GRID_H, {
+        useJapanDetail,
+      }),
+    [viewport, useJapanDetail]
   )
 
   const activeSet = useMemo<Set<string>>(() => {
-    if (viewMode === 'world') return visitedCountries
-    return new Set<string>(visitedJapanRegions)
-  }, [viewMode, visitedCountries, visitedJapanRegions])
+    const combined = new Set<string>(visitedCountries)
+    for (const region of visitedJapanRegions) {
+      combined.add(region)
+    }
+    return combined
+  }, [visitedCountries, visitedJapanRegions])
 
-  const clampPan = useCallback(
-    (nextX: number, nextY: number, targetZoom: number) => {
-      if (targetZoom <= 1) return { x: 0, y: 0 }
-      const maxOffset = ((targetZoom - 1) / (2 * targetZoom)) * 100
-      return {
-        x: clamp(nextX, -maxOffset, maxOffset),
-        y: clamp(nextY, -maxOffset, maxOffset),
-      }
+  const maxZoom = zoomSteps[zoomSteps.length - 1]
+
+  const stepZoom = useCallback(
+    (direction: 1 | -1, focusGeo?: { lon: number; lat: number }) => {
+      setCamera((prev) => {
+        let nextZoom = prev.zoom
+        if (direction > 0) {
+          const higher = zoomSteps.find((z) => z > prev.zoom + 0.05)
+          nextZoom = higher ?? maxZoom
+        } else {
+          const lower = [...zoomSteps]
+            .reverse()
+            .find((z) => z < prev.zoom - 0.05)
+          nextZoom = lower ?? 1
+        }
+        return {
+          centerLon: focusGeo ? focusGeo.lon : prev.centerLon,
+          centerLat: focusGeo ? focusGeo.lat : prev.centerLat,
+          zoom: nextZoom,
+        }
+      })
     },
-    []
+    [zoomSteps, maxZoom]
   )
 
-  const updateZoom = useCallback(
-    (nextZoomRaw: number) => {
-      const nextZoom =
-        Math.round(clamp(nextZoomRaw, MIN_ZOOM, MAX_ZOOM) * 4) / 4
-      setZoom(nextZoom)
-      setPan((prev) => clampPan(prev.x, prev.y, nextZoom))
-    },
-    [clampPan]
-  )
+  const resetCamera = useCallback(() => {
+    setCamera({
+      centerLon: (baseBounds.minLon + baseBounds.maxLon) / 2,
+      centerLat: (baseBounds.minLat + baseBounds.maxLat) / 2,
+      zoom: 1,
+    })
+  }, [baseBounds])
 
-  const resetView = useCallback(() => {
-    setZoom(1)
-    setPan({ x: 0, y: 0 })
-  }, [])
-
-  // Paint the 16-bit SNES/GBA overworld onto the canvas
+  // Paint the live LOD pixel-art viewport onto the canvas
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -173,7 +298,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       return cells[y * width + x] ?? ''
     }
 
-    // 1. Ocean fill with shallow coastal water halos & wave texture
+    // 1. Ocean fill + coastal halos
     ctx.fillStyle = OCEAN_DEEP
     ctx.fillRect(0, 0, canvas.width, canvas.height)
 
@@ -188,7 +313,6 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
           Boolean(cellAt(x, y + 1))
 
         if (near1) {
-          // Check if adjacent to a visited landmass for subtle #1761FF glow
           const visitedNeighbor =
             activeSet.has(cellAt(x - 1, y)) ||
             activeSet.has(cellAt(x + 1, y)) ||
@@ -246,7 +370,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
 
     // Subtle 16-bit ocean wave ripples
     for (let y = 8; y < height - 8; y += 14) {
-      for (let x = 8 + ((y / 14) % 2) * 14; x < width - 10; x += 28) {
+      for (let x = 8 + ((y / 14) % 2) * 14; x < width - 10; x += 26) {
         if (
           !cellAt(x, y) &&
           !cellAt(x + 4, y) &&
@@ -259,7 +383,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     }
 
     // 2. 3D Isometric Cliff Extrusion below southern coastlines
-    const cliffDepth = viewMode === 'world' ? 3 : 4
+    const cliffDepth = 3
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const id = cellAt(x, y)
@@ -314,6 +438,8 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
           ctx.fillStyle = isVisited ? VISITED_AURA : OUTLINE_DARK
         } else if (isRegionBorder && isVisited) {
           ctx.fillStyle = VISITED_AURA_BRIGHT
+        } else if (isRegionBorder) {
+          ctx.fillStyle = 'rgba(17, 24, 39, 0.28)'
         } else if (isHovered) {
           ctx.fillStyle = palette.hover
         } else if (isVisited) {
@@ -328,72 +454,89 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       }
     }
 
-    // 4. Decorative 16-bit RPG Overworld Sprites (trees, mountains, Fuji, clouds, ship, plane)
-    if (viewMode === 'world') {
-      // North America
-      drawPixelPine(ctx, 56, 36, PIXEL_SCALE)
-      drawPixelPine(ctx, 68, 34, PIXEL_SCALE)
-      drawPixelTree(ctx, 74, 48, PIXEL_SCALE)
-      drawPixelMountain(ctx, 52, 50, PIXEL_SCALE)
-      drawPixelCactus(ctx, 58, 66, PIXEL_SCALE)
-      // South America
-      drawPixelTree(ctx, 96, 108, PIXEL_SCALE)
-      drawPixelTree(ctx, 104, 114, PIXEL_SCALE)
-      drawPixelTree(ctx, 100, 124, PIXEL_SCALE)
-      // Europe & Asia
-      drawPixelPine(ctx, 174, 34, PIXEL_SCALE)
-      drawPixelTree(ctx, 168, 46, PIXEL_SCALE)
-      drawPixelPine(ctx, 214, 34, PIXEL_SCALE)
-      drawPixelPine(ctx, 242, 32, PIXEL_SCALE)
-      drawPixelMountain(ctx, 224, 54, PIXEL_SCALE)
-      drawPixelMountain(ctx, 236, 58, PIXEL_SCALE)
-      drawPixelTree(ctx, 250, 66, PIXEL_SCALE)
-      // Africa & Middle East
-      drawPixelCactus(ctx, 162, 74, PIXEL_SCALE)
-      drawPixelCactus(ctx, 198, 72, PIXEL_SCALE)
-      drawPixelTree(ctx, 178, 106, PIXEL_SCALE)
-      drawPixelTree(ctx, 184, 116, PIXEL_SCALE)
-      // Australia
-      drawPixelCactus(ctx, 266, 126, PIXEL_SCALE)
-      drawPixelTree(ctx, 278, 128, PIXEL_SCALE)
-      // Charming ocean travelers
-      drawPixelShip(ctx, 224, 114, PIXEL_SCALE)
-      drawPixelPlane(ctx, 212, 134, PIXEL_SCALE)
-      // Framing pixel clouds
-      drawPixelCloud(ctx, 14, 18, PIXEL_SCALE)
-      drawPixelCloud(ctx, 12, 78, PIXEL_SCALE)
-      drawPixelCloud(ctx, 18, 146, PIXEL_SCALE)
-      drawPixelCloud(ctx, 304, 20, PIXEL_SCALE)
-      drawPixelCloud(ctx, 306, 92, PIXEL_SCALE)
-      drawPixelCloud(ctx, 298, 150, PIXEL_SCALE)
-    } else {
-      // Japan overworld sprites
-      drawPixelPine(ctx, 146, 36, PIXEL_SCALE)
-      drawPixelPine(ctx, 158, 42, PIXEL_SCALE)
-      drawPixelPine(ctx, 130, 82, PIXEL_SCALE)
-      drawPixelFuji(ctx, 118, 130, PIXEL_SCALE)
-      drawPixelTree(ctx, 98, 148, PIXEL_SCALE)
-      drawPixelTree(ctx, 64, 176, PIXEL_SCALE)
-      drawPixelShip(ctx, 174, 166, PIXEL_SCALE)
-      drawPixelPlane(ctx, 166, 192, PIXEL_SCALE)
-      drawPixelCloud(ctx, 196, 20, PIXEL_SCALE)
-      drawPixelCloud(ctx, 198, 118, PIXEL_SCALE)
-      drawPixelCloud(ctx, 24, 198, PIXEL_SCALE)
-
-      // Okinawa northwest inset frame
-      const boxW = Math.round(width * 0.28) * PIXEL_SCALE
-      const boxH = Math.round(height * 0.28) * PIXEL_SCALE
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)'
-      ctx.lineWidth = 2
-      ctx.setLineDash([6, 4])
-      ctx.beginPath()
-      ctx.moveTo(boxW, 0)
-      ctx.lineTo(boxW, boxH)
-      ctx.lineTo(0, boxH)
-      ctx.stroke()
-      ctx.setLineDash([])
+    // 4. Geo-anchored 16-bit RPG Overworld Sprites (stay anchored to real geography as you zoom/pan!)
+    const projectGeoToGrid = (lon: number, lat: number) => {
+      const gx =
+        ((lon - viewport.minLon) / (viewport.maxLon - viewport.minLon)) * width
+      const gy =
+        ((viewport.maxLat - lat) / (viewport.maxLat - viewport.minLat)) * height
+      return { gx, gy }
     }
-  }, [grid, activeSet, hoveredCellId, viewMode])
+
+    const drawIfVisible = (
+      lon: number,
+      lat: number,
+      drawFn: (
+        c: CanvasRenderingContext2D,
+        x: number,
+        y: number,
+        s: number
+      ) => void
+    ) => {
+      const { gx, gy } = projectGeoToGrid(lon, lat)
+      if (gx < 6 || gx > width - 6 || gy < 6 || gy > height - 6) return
+      drawFn(ctx, gx, gy, PIXEL_SCALE)
+    }
+
+    if (useJapanDetail) {
+      // Iconic Japanese landmarks & flora
+      drawIfVisible(138.73, 35.36, drawPixelFuji) // Mt. Fuji
+      drawIfVisible(142.8, 43.4, drawPixelPine) // Hokkaido
+      drawIfVisible(144.2, 43.8, drawPixelPine)
+      drawIfVisible(140.7, 39.2, drawPixelPine) // Tohoku
+      drawIfVisible(137.8, 36.4, drawPixelMountain) // Japanese Alps (Nagano)
+      drawIfVisible(133.2, 35.1, drawPixelTree) // Chugoku
+      drawIfVisible(133.5, 33.7, drawPixelTree) // Shikoku
+      drawIfVisible(131.0, 32.6, drawPixelTree) // Kyushu
+      drawIfVisible(142.0, 33.0, drawPixelShip) // Pacific ship
+      drawIfVisible(133.5, 31.2, drawPixelPlane) // Plane south of Shikoku
+    } else {
+      // World overworld sprites
+      drawIfVisible(-105, 55, drawPixelPine)
+      drawIfVisible(-88, 52, drawPixelPine)
+      drawIfVisible(-82, 38, drawPixelTree)
+      drawIfVisible(-110, 42, drawPixelMountain)
+      drawIfVisible(-104, 24, drawPixelCactus)
+      drawIfVisible(-60, -6, drawPixelTree)
+      drawIfVisible(-52, -14, drawPixelTree)
+      drawIfVisible(22, 54, drawPixelPine)
+      drawIfVisible(12, 49, drawPixelTree)
+      drawIfVisible(85, 56, drawPixelPine)
+      drawIfVisible(86, 32, drawPixelMountain)
+      drawIfVisible(100, 30, drawPixelMountain)
+      drawIfVisible(112, 27, drawPixelTree)
+      drawIfVisible(14, 22, drawPixelCactus)
+      drawIfVisible(46, 23, drawPixelCactus)
+      drawIfVisible(24, -4, drawPixelTree)
+      drawIfVisible(128, -24, drawPixelCactus)
+      drawIfVisible(144, -26, drawPixelTree)
+      drawIfVisible(74, -18, drawPixelShip)
+      drawIfVisible(64, -34, drawPixelPlane)
+    }
+
+    // Subtle framing clouds at zoom 1x
+    if (camera.zoom === 1) {
+      drawPixelCloud(ctx, 12, 16, PIXEL_SCALE)
+      drawPixelCloud(ctx, 12, 112, PIXEL_SCALE)
+      drawPixelCloud(ctx, width - 14, 110, PIXEL_SCALE)
+    }
+  }, [grid, activeSet, hoveredCellId, viewport, useJapanDetail, camera.zoom])
+
+  const pointerToGeo = (
+    clientX: number,
+    clientY: number
+  ): { lon: number; lat: number } | null => {
+    const canvas = canvasRef.current
+    if (!canvas) return null
+    const rect = canvas.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) return null
+    const u = (clientX - rect.left) / rect.width
+    const v = (clientY - rect.top) / rect.height
+    return {
+      lon: viewport.minLon + u * (viewport.maxLon - viewport.minLon),
+      lat: viewport.maxLat - v * (viewport.maxLat - viewport.minLat),
+    }
+  }
 
   const getCellIdFromPointer = (
     event: React.MouseEvent<HTMLCanvasElement>
@@ -424,33 +567,38 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     const id = getCellIdFromPointer(event)
     if (!id || !activeSet.has(id)) return
 
-    if (viewMode === 'world' && id === 'JP') {
-      resetView()
+    if (viewMode === 'world' && id === 'JP' && camera.zoom < 4) {
       onSelectJapanView()
       return
     }
 
     const matchingPin =
-      viewMode === 'world'
+      viewMode === 'world' && !useJapanDetail
         ? pins.find((pin) => pin.countryCode === id)
-        : pins.find((pin) => pin.region === id)
+        : pins.find((pin) => pin.region === id || pin.countryCode === id)
 
     if (matchingPin) {
       onSelectPin(matchingPin)
     }
   }
 
-  // Pointer drag-to-pan (desktop & single-finger mobile when zoomed)
+  const handleDoubleClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    const geo = pointerToGeo(event.clientX, event.clientY)
+    if (!geo) return
+    stepZoom(1, geo)
+  }
+
+  // Drag-to-pan across the geographic map when zoomed in
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (zoom <= 1) return
+    if (camera.zoom <= 1) return
     const target = event.target
     if (target instanceof Element && target.closest('button')) return
     setIsDragging(true)
     dragRef.current = {
       startX: event.clientX,
       startY: event.clientY,
-      originX: pan.x,
-      originY: pan.y,
+      originLon: camera.centerLon,
+      originLat: camera.centerLat,
       moved: false,
     }
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -467,9 +615,14 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     }
     const rect = stage.getBoundingClientRect()
     if (rect.width === 0 || rect.height === 0) return
-    const dxPct = (dxPx / rect.width / zoom) * 100
-    const dyPct = (dyPx / rect.height / zoom) * 100
-    setPan(clampPan(drag.originX + dxPct, drag.originY + dyPct, zoom))
+    const lonPerPx = (viewport.maxLon - viewport.minLon) / rect.width
+    const latPerPx = (viewport.maxLat - viewport.minLat) / rect.height
+
+    setCamera((prev) => ({
+      ...prev,
+      centerLon: drag.originLon - dxPx * lonPerPx,
+      centerLat: drag.originLat + dyPx * latPerPx,
+    }))
   }
 
   const handlePointerUp = () => {
@@ -484,7 +637,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     if (event.touches.length === 2) {
       const [t1, t2] = [event.touches[0], event.touches[1]]
       const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
-      pinchRef.current = { initialDistance: dist, initialZoom: zoom }
+      pinchRef.current = { initialDistance: dist, initialZoom: camera.zoom }
     }
   }
 
@@ -494,7 +647,8 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
       if (pinchRef.current.initialDistance > 0) {
         const ratio = dist / pinchRef.current.initialDistance
-        updateZoom(pinchRef.current.initialZoom * ratio)
+        const nextZoom = clamp(pinchRef.current.initialZoom * ratio, 1, maxZoom)
+        setCamera((prev) => ({ ...prev, zoom: nextZoom }))
       }
     }
   }
@@ -505,28 +659,50 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     }
   }
 
-  const visiblePins = useMemo(() => {
-    if (viewMode === 'world') return pins
-    return pins.filter(
-      (pin) =>
-        pin.countryCode === 'JP' &&
-        pin.japanPinX !== null &&
-        pin.japanPinY !== null
+  // Project pins into live viewport coordinates (hiding any pins panned off-screen)
+  const projectedPins = useMemo(() => {
+    const lonSpan = viewport.maxLon - viewport.minLon
+    const latSpan = viewport.maxLat - viewport.minLat
+
+    return pins
+      .filter((pin) => viewMode === 'world' || pin.countryCode === 'JP')
+      .map((pin) => {
+        const { lon, lat } = pinToGeo(pin)
+        const left = ((lon - viewport.minLon) / lonSpan) * 100
+        const top = ((viewport.maxLat - lat) / latSpan) * 100
+        return { pin, left, top }
+      })
+      .filter(
+        ({ left, top }) => left >= -2 && left <= 102 && top >= -2 && top <= 102
+      )
+  }, [pins, viewMode, viewport])
+
+  // Approximate horizontal scale bar in km (like Google Maps bottom-right scale)
+  const approxScaleKm = useMemo(() => {
+    const midLatRad =
+      (((viewport.minLat + viewport.maxLat) / 2) * Math.PI) / 180
+    const totalKm =
+      (viewport.maxLon - viewport.minLon) * 111.32 * Math.cos(midLatRad)
+    const rawBarKm = totalKm * 0.14
+    const niceSteps = [20, 50, 100, 200, 500, 1000, 2000, 5000]
+    return (
+      niceSteps.find((step) => step >= rawBarKm) ??
+      niceSteps[niceSteps.length - 1]
     )
-  }, [pins, viewMode])
+  }, [viewport])
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-raised bg-[#1458ad] shadow-xl">
-      {/* Floating Zoom Controls (for dense regions like Kanto & Kansai) */}
+      {/* Floating Multi-Level LOD Zoom Controls */}
       <div
         role="group"
         aria-label={t('zoomControlsLabel')}
-        className="absolute right-2 top-2 z-30 flex items-center gap-0.5 rounded-lg border border-white/20 bg-[#070b14]/80 p-0.5 font-mono text-xs text-white shadow-lg backdrop-blur-sm sm:right-2.5 sm:top-2.5 sm:gap-1 sm:rounded-xl sm:p-1"
+        className="absolute right-2 top-2 z-30 flex items-center gap-0.5 rounded-lg border border-white/20 bg-[#070b14]/85 p-0.5 font-mono text-xs text-white shadow-lg backdrop-blur-sm sm:right-2.5 sm:top-2.5 sm:gap-1 sm:rounded-xl sm:p-1"
       >
         <button
           type="button"
-          onClick={() => updateZoom(zoom - 0.5)}
-          disabled={zoom <= MIN_ZOOM}
+          onClick={() => stepZoom(-1)}
+          disabled={camera.zoom <= 1}
           aria-label={t('zoomOut')}
           className={`flex h-6 w-6 items-center justify-center rounded-md transition hover:bg-white/15 disabled:opacity-35 sm:h-7 sm:w-7 sm:rounded-lg ${focusRing}`}
         >
@@ -534,16 +710,16 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
         </button>
         <button
           type="button"
-          onClick={resetView}
+          onClick={resetCamera}
           aria-label={t('zoomReset')}
-          className={`min-w-[2rem] rounded-md px-1 py-0.5 text-[10px] transition hover:bg-white/15 sm:min-w-[2.5rem] sm:rounded-lg sm:px-1.5 sm:py-1 sm:text-[11px] ${focusRing}`}
+          className={`min-w-[2.2rem] rounded-md px-1 py-0.5 text-[10px] transition hover:bg-white/15 sm:min-w-[2.6rem] sm:rounded-lg sm:px-1.5 sm:py-1 sm:text-[11px] ${focusRing}`}
         >
-          {zoom.toFixed(zoom % 1 === 0 ? 0 : 1)}×
+          {camera.zoom.toFixed(camera.zoom % 1 === 0 ? 0 : 1)}×
         </button>
         <button
           type="button"
-          onClick={() => updateZoom(zoom + 0.5)}
-          disabled={zoom >= MAX_ZOOM}
+          onClick={() => stepZoom(1)}
+          disabled={camera.zoom >= maxZoom}
           aria-label={t('zoomIn')}
           className={`flex h-6 w-6 items-center justify-center rounded-md transition hover:bg-white/15 disabled:opacity-35 sm:h-7 sm:w-7 sm:rounded-lg ${focusRing}`}
         >
@@ -551,7 +727,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
         </button>
       </div>
 
-      {/* Interactive Zoom/Pan Stage */}
+      {/* Live Multi-Level Geographic Pixel Canvas Stage */}
       <div
         ref={stageRef}
         onPointerDown={handlePointerDown}
@@ -561,124 +737,110 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className={`relative mx-auto w-full overflow-hidden select-none ${
-          zoom > 1 ? 'touch-none' : 'touch-pan-y'
+        className={`relative mx-auto aspect-[240/128] w-full overflow-hidden select-none ${
+          camera.zoom > 1 ? 'touch-none' : 'touch-pan-y'
         } ${
           isDragging
             ? 'cursor-grabbing'
-            : zoom > 1
+            : camera.zoom > 1
               ? 'cursor-grab'
               : 'cursor-default'
-        } ${
-          viewMode === 'world'
-            ? 'aspect-[320/168]'
-            : 'aspect-square max-w-[500px]'
         }`}
       >
+        <canvas
+          ref={canvasRef}
+          onMouseMove={handleCanvasMove}
+          onMouseLeave={() => setHoveredCellId(null)}
+          onClick={handleCanvasClick}
+          onDoubleClick={handleDoubleClick}
+          role="img"
+          aria-label={
+            viewMode === 'world' ? t('mapAriaWorld') : t('mapAriaJapan')
+          }
+          className={`block h-full w-full ${
+            hoveredCellId && !isDragging ? 'cursor-pointer' : ''
+          }`}
+          style={{ imageRendering: 'pixelated' }}
+        />
+
+        {/* Dynamic Geographic Scale Bar (Google Maps style) */}
         <div
-          className="relative h-full w-full transition-transform duration-150 ease-out will-change-transform"
-          style={{
-            transform: `scale(${zoom}) translate(${pan.x}%, ${pan.y}%)`,
-            transformOrigin: 'center center',
-          }}
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-2 right-2 z-20 flex items-center gap-1.5 rounded bg-[#070b14]/75 px-2 py-0.5 font-mono text-[10px] text-blue-100 backdrop-blur-sm"
         >
-          <canvas
-            ref={canvasRef}
-            onMouseMove={handleCanvasMove}
-            onMouseLeave={() => setHoveredCellId(null)}
-            onClick={handleCanvasClick}
-            role="img"
-            aria-label={
-              viewMode === 'world' ? t('mapAriaWorld') : t('mapAriaJapan')
-            }
-            className={`block h-full w-full ${
-              hoveredCellId && !isDragging ? 'cursor-pointer' : ''
-            }`}
-            style={{ imageRendering: 'pixelated' }}
-          />
-
-          {viewMode === 'japan' && (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute left-2 top-2 z-20 rounded bg-[#070b14]/80 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-blue-200"
-            >
-              {t('okinawaInset')}
-            </span>
-          )}
-
-          {/* Clickable pixel-art pin markers (inverse-scaled so nearby pins spread apart cleanly on zoom) */}
-          {visiblePins.map((pin) => {
-            const left = viewMode === 'world' ? pin.pinX : (pin.japanPinX ?? 50)
-            const top = viewMode === 'world' ? pin.pinY : (pin.japanPinY ?? 50)
-            const isSelected = selectedPinKey === pin.key
-            const isHovered = hoveredPinKey === pin.key
-
-            return (
-              <div
-                key={pin.key}
-                className="absolute z-20"
-                style={{
-                  left: `${left}%`,
-                  top: `${top}%`,
-                  transform: `translate(-50%, -50%) scale(${1 / zoom})`,
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => onSelectPin(pin)}
-                  onMouseEnter={() => setHoveredPinKey(pin.key)}
-                  onMouseLeave={() => setHoveredPinKey(null)}
-                  onFocus={() => setHoveredPinKey(pin.key)}
-                  onBlur={() => setHoveredPinKey(null)}
-                  aria-label={t('pinAria', {
-                    city: pin.city,
-                    count: pin.items.length,
-                  })}
-                  className={`group relative flex h-8 w-8 items-center justify-center rounded-sm transition-transform hover:scale-110 ${focusRing}`}
-                >
-                  {/* Pixel beacon pulse */}
-                  <span
-                    aria-hidden="true"
-                    className={`absolute h-4 w-4 rounded-sm ${
-                      isSelected
-                        ? 'animate-ping bg-amber-300/75'
-                        : 'animate-pulse bg-[#1761FF]/65'
-                    }`}
-                  />
-                  {/* Crisp 16-bit diamond pin */}
-                  <span
-                    aria-hidden="true"
-                    className={`relative block h-3.5 w-3.5 rotate-45 border-2 shadow-[0_2px_6px_rgba(0,0,0,0.65)] ${
-                      isSelected
-                        ? 'border-[#111827] bg-amber-400'
-                        : 'border-white bg-[#1761FF] group-hover:bg-[#3b82f6]'
-                    }`}
-                  />
-                </button>
-
-                {(isHovered || isSelected) && (
-                  <div
-                    role="tooltip"
-                    className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md border border-blue-400/50 bg-[#0b1222]/95 px-2.5 py-1 text-xs font-medium text-ink shadow-lg backdrop-blur-sm"
-                  >
-                    <span className="font-semibold text-white">{pin.city}</span>
-                    <span className="ml-1.5 font-mono text-[11px] text-blue-300">
-                      {pin.items.length}
-                    </span>
-                  </div>
-                )}
-              </div>
-            )
-          })}
-
-          {visiblePins.length === 0 && (
-            <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#070b14]/55 p-4 text-center">
-              <p className="rounded-lg border border-raised bg-surface/95 px-4 py-2 text-sm text-muted">
-                {t('emptyState')}
-              </p>
-            </div>
-          )}
+          <span className="inline-block h-1.5 w-8 border-b-2 border-l-2 border-r-2 border-blue-200/80" />
+          <span>{approxScaleKm} km</span>
         </div>
+
+        {/* Clickable pixel-art pin markers */}
+        {projectedPins.map(({ pin, left, top }) => {
+          const isSelected = selectedPinKey === pin.key
+          const isHovered = hoveredPinKey === pin.key
+
+          return (
+            <div
+              key={pin.key}
+              className="absolute z-20 -translate-x-1/2 -translate-y-1/2"
+              style={{ left: `${left}%`, top: `${top}%` }}
+            >
+              <button
+                type="button"
+                onClick={() => onSelectPin(pin)}
+                onMouseEnter={() => setHoveredPinKey(pin.key)}
+                onMouseLeave={() => setHoveredPinKey(null)}
+                onFocus={() => setHoveredPinKey(pin.key)}
+                onBlur={() => setHoveredPinKey(null)}
+                aria-label={t('pinAria', {
+                  city: pin.city,
+                  count: pin.items.length,
+                })}
+                className={`group relative flex h-8 w-8 items-center justify-center rounded-sm transition-transform hover:scale-110 ${focusRing}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`absolute h-4 w-4 rounded-sm ${
+                    isSelected
+                      ? 'animate-ping bg-amber-300/75'
+                      : 'animate-pulse bg-[#1761FF]/65'
+                  }`}
+                />
+                <span
+                  aria-hidden="true"
+                  className={`relative block h-3.5 w-3.5 rotate-45 border-2 shadow-[0_2px_6px_rgba(0,0,0,0.65)] ${
+                    isSelected
+                      ? 'border-[#111827] bg-amber-400'
+                      : 'border-white bg-[#1761FF] group-hover:bg-[#3b82f6]'
+                  }`}
+                />
+              </button>
+
+              {/* Show tooltip on hover/select, or compact proximity city label at regional zoom */}
+              {(isHovered || isSelected || showCityLabels) && (
+                <div
+                  role={isHovered || isSelected ? 'tooltip' : undefined}
+                  className={`pointer-events-none absolute bottom-full left-1/2 z-30 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-medium shadow-lg backdrop-blur-sm ${
+                    isHovered || isSelected
+                      ? 'border-blue-400/60 bg-[#0b1222]/95 text-white'
+                      : 'border-white/20 bg-[#070b14]/80 text-blue-50'
+                  }`}
+                >
+                  <span className="font-semibold">{pin.city}</span>
+                  <span className="ml-1 font-mono text-[10px] text-blue-300">
+                    {pin.items.length}
+                  </span>
+                </div>
+              )}
+            </div>
+          )
+        })}
+
+        {projectedPins.length === 0 && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#070b14]/55 p-4 text-center">
+            <p className="rounded-lg border border-raised bg-surface/95 px-4 py-2 text-sm text-muted">
+              {t('emptyState')}
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Bottom RPG legend strip */}
@@ -708,7 +870,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
         </div>
 
         <span className="font-mono text-[11px] text-blue-300/85">
-          {zoom > 1
+          {camera.zoom > 1
             ? t('panHint')
             : viewMode === 'world'
               ? t('worldHint')

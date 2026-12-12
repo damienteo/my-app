@@ -521,105 +521,166 @@ const WORLD_POLYGONS: readonly GeoPolygon[] = [
 ]
 
 /**
- * Japan overworld regional polygons (lon, lat) quantized into a 120x120 grid.
- * Each region highlights independently in #1761FF when visited.
+ * Detailed Japan regional polygons (lon, lat) with recognizable peninsulas &
+ * bays (Boso, Izu, Noto, Kii, Tokyo Bay, Ise Bay, Osaka Bay, Seto Inland Sea)
+ * so zooming into regional scale stays crisp and geographically faithful.
  */
 const JAPAN_REGION_POLYGONS: readonly GeoPolygon[] = [
   {
     id: 'hokkaido',
     ring: [
-      [140.0, 41.5],
-      [141.3, 42.3],
-      [143.2, 42.1],
-      [145.6, 43.3],
+      [140.0, 41.45],
+      [140.75, 41.75],
+      [141.0, 42.3],
+      [141.7, 42.6],
+      [143.25, 42.0],
+      [144.4, 42.95],
+      [145.65, 43.35],
       [145.2, 44.3],
-      [143.5, 44.6],
-      [141.9, 45.5],
-      [141.3, 43.3],
-      [140.2, 42.9],
-      [139.8, 41.9],
+      [144.3, 44.0],
+      [143.2, 44.55],
+      [141.95, 45.5],
+      [141.65, 44.8],
+      [141.35, 43.3],
+      [140.4, 43.2],
+      [140.0, 42.5],
+      [139.85, 41.8],
     ],
   },
   {
     id: 'tohoku',
     ring: [
-      [139.8, 41.2],
-      [141.4, 41.3],
-      [142.0, 39.6],
-      [141.5, 38.3],
-      [141.0, 37.0],
-      [139.6, 37.1],
-      [139.8, 38.8],
-      [139.9, 40.3],
+      [140.2, 41.2],
+      [141.45, 41.4],
+      [141.6, 40.5],
+      [142.05, 39.6],
+      [141.6, 38.3],
+      [141.0, 37.8],
+      [140.95, 36.85],
+      [139.6, 37.05],
+      [139.5, 38.2],
+      [139.9, 39.2],
+      [140.0, 40.4],
     ],
   },
   {
     id: 'kanto',
     ring: [
-      [139.6, 37.1],
-      [141.0, 37.0],
-      [140.9, 35.7],
-      [140.3, 35.0],
-      [139.6, 35.2],
-      [139.0, 35.3],
-      [138.8, 36.4],
+      [139.6, 37.05],
+      [140.95, 36.85],
+      [140.85, 35.75], // Choshi
+      [140.3, 35.15], // Boso south-east
+      [139.85, 34.95], // Boso tip
+      [139.9, 35.55], // Tokyo Bay east
+      [139.75, 35.65], // Tokyo Bay head
+      [139.65, 35.25], // Miura Peninsula
+      [139.1, 35.2], // Sagami Bay / Odawara
+      [138.85, 35.75],
+      [138.65, 36.5],
+      [139.2, 36.9],
     ],
   },
   {
     id: 'chubu',
     ring: [
-      [136.3, 36.2],
-      [137.2, 37.3],
-      [138.8, 37.9],
-      [139.6, 37.1],
-      [138.8, 36.4],
-      [139.0, 35.3],
-      [138.2, 34.6],
-      [136.8, 34.7],
+      [136.2, 35.7],
+      [136.65, 36.7],
+      [136.75, 37.3], // Noto west
+      [137.35, 37.5], // Noto tip
+      [137.05, 36.85], // Toyama Bay
+      [137.6, 36.85],
+      [138.3, 37.25],
+      [139.1, 37.95], // Niigata
+      [139.6, 37.05],
+      [139.2, 36.9],
+      [138.65, 36.5],
+      [138.85, 35.75],
+      [139.1, 35.2], // Izu east
+      [138.95, 34.62], // Izu tip
+      [138.75, 35.05], // Suruga Bay east
+      [138.5, 35.1], // Suruga Bay head
+      [138.22, 34.6], // Omaezaki
+      [137.5, 34.68], // Hamamatsu
+      [137.05, 34.65], // Atsumi
+      [136.9, 35.02], // Ise Bay head (Nagoya)
+      [136.55, 34.7], // Mie border
       [136.4, 35.4],
     ],
   },
   {
     id: 'kansai',
     ring: [
-      [134.5, 35.6],
-      [136.4, 35.8],
-      [136.8, 34.7],
-      [135.9, 33.5],
-      [135.1, 34.2],
-      [134.4, 34.7],
+      [134.35, 35.62], // Hyogo north
+      [135.25, 35.75], // Tango Peninsula
+      [135.8, 35.5], // Wakasa Bay
+      [136.2, 35.7],
+      [136.4, 35.4],
+      [136.55, 34.7],
+      [136.9, 34.4], // Shima Peninsula
+      [136.25, 34.0], // Kii east
+      [135.8, 33.45], // Kii tip (Wakayama)
+      [135.15, 33.85], // Kii west
+      [135.05, 34.25], // Wakayama coast
+      [135.4, 34.65], // Osaka Bay
+      [135.1, 34.68], // Kobe
+      [134.4, 34.72], // Himeji / Ako
     ],
   },
   {
     id: 'chugoku',
     ring: [
-      [130.9, 34.1],
-      [132.2, 35.1],
-      [134.5, 35.6],
-      [134.4, 34.7],
-      [132.8, 34.3],
-      [131.0, 33.9],
+      [130.9, 34.15], // Shimonoseki
+      [131.7, 34.7],
+      [132.7, 35.45], // Shimane / Matsue
+      [133.4, 35.55], // Tottori
+      [134.35, 35.62],
+      [134.4, 34.72],
+      [133.9, 34.55], // Okayama
+      [133.2, 34.4], // Fukuyama
+      [132.45, 34.3], // Hiroshima
+      [131.9, 33.95],
+      [131.0, 33.95],
     ],
   },
   {
     id: 'shikoku',
     ring: [
-      [132.2, 33.3],
-      [133.5, 34.3],
-      [134.7, 34.2],
-      [134.4, 33.3],
-      [133.0, 32.8],
+      [132.1, 33.4], // Sadamisaki
+      [132.75, 33.85], // Matsuyama
+      [133.5, 34.15],
+      [134.05, 34.35], // Takamatsu
+      [134.65, 34.2], // Tokushima
+      [134.75, 33.8],
+      [134.2, 33.25], // Muroto
+      [133.55, 33.5], // Kochi
+      [133.0, 32.75], // Ashizuri
+      [132.45, 33.05],
     ],
   },
   {
     id: 'kyushu',
     ring: [
-      [129.6, 33.5],
-      [131.0, 33.9],
-      [131.8, 33.2],
-      [131.5, 31.4],
-      [130.4, 31.1],
-      [129.9, 32.3],
+      [129.7, 33.4], // Saga / Nagasaki
+      [130.4, 33.8], // Fukuoka
+      [131.0, 33.95], // Kitakyushu
+      [131.75, 33.55], // Oita
+      [131.7, 32.5], // Miyazaki
+      [131.4, 31.4],
+      [130.7, 31.0], // Osumi
+      [130.5, 31.6], // Kagoshima Bay
+      [130.2, 31.25], // Satsuma
+      [130.15, 32.2], // Kumamoto
+      [129.85, 32.75], // Nagasaki
+    ],
+  },
+  {
+    id: 'okinawa',
+    ring: [
+      [127.62, 26.08],
+      [127.85, 26.25],
+      [128.32, 26.85],
+      [128.18, 26.88],
+      [127.72, 26.42],
     ],
   },
 ]
@@ -829,4 +890,99 @@ export function getJapanPixelMap(): PixelGridMap {
 
   cachedJapanMap = { width, height, cells, biomes }
   return cachedJapanMap
+}
+
+export interface GeoViewport {
+  minLon: number
+  maxLon: number
+  minLat: number
+  maxLat: number
+}
+
+/**
+ * Multi-level LOD pixel-art rasterizer (Google Maps-style): re-rasterizes any
+ * geographic viewport onto a crisp logical pixel grid so zooming in reveals
+ * sharper coastlines and detailed Japanese regional geography instead of
+ * blowing up coarse pixels.
+ */
+export function rasterizeGeoViewport(
+  viewport: GeoViewport,
+  width: number,
+  height: number,
+  options: { useJapanDetail: boolean }
+): PixelGridMap {
+  const cells = new Array<string>(width * height).fill('')
+  const biomes = new Array<TerrainBiome>(width * height).fill('ocean')
+  const { minLon, maxLon, minLat, maxLat } = viewport
+  const lonSpan = maxLon - minLon
+  const latSpan = maxLat - minLat
+
+  // Pre-filter polygons that actually intersect the current viewport
+  const activeWorld = BOUNDED_WORLD.filter((poly) => {
+    if (options.useJapanDetail && poly.id === 'JP') return false
+    return (
+      poly.maxLon >= minLon &&
+      poly.minLon <= maxLon &&
+      poly.maxLat >= minLat &&
+      poly.minLat <= maxLat
+    )
+  })
+
+  const activeJapan = options.useJapanDetail
+    ? BOUNDED_JAPAN.filter(
+        (poly) =>
+          poly.maxLon >= minLon &&
+          poly.minLon <= maxLon &&
+          poly.maxLat >= minLat &&
+          poly.minLat <= maxLat
+      )
+    : []
+
+  for (let py = 0; py < height; py++) {
+    const lat = maxLat - ((py + 0.5) / height) * latSpan
+    for (let px = 0; px < width; px++) {
+      const lon = minLon + ((px + 0.5) / width) * lonSpan
+      let hit = ''
+      let isJapanRegion = false
+
+      for (const poly of activeWorld) {
+        if (
+          lon < poly.minLon ||
+          lon > poly.maxLon ||
+          lat < poly.minLat ||
+          lat > poly.maxLat
+        ) {
+          continue
+        }
+        if (pointInRing(lon, lat, poly.ring)) {
+          hit = poly.id
+        }
+      }
+
+      for (const poly of activeJapan) {
+        if (
+          lon < poly.minLon ||
+          lon > poly.maxLon ||
+          lat < poly.minLat ||
+          lat > poly.maxLat
+        ) {
+          continue
+        }
+        if (pointInRing(lon, lat, poly.ring)) {
+          hit = poly.id
+          isJapanRegion = true
+        }
+      }
+
+      if (hit) {
+        const idx = py * width + px
+        cells[idx] = hit
+        biomes[idx] = isJapanRegion
+          ? classifyJapanBiome(hit, lat)
+          : classifyWorldBiome(hit, lat, lon)
+      }
+    }
+  }
+
+  return { width, height, cells, biomes }
 }

@@ -15,6 +15,7 @@ import { MOCK_TRAVEL_MEDIA } from '../../src/lib/travel/mockData'
 import {
   getJapanPixelMap,
   getWorldPixelMap,
+  rasterizeGeoViewport,
 } from '../../src/lib/travel/pixelMapData'
 import {
   deriveCloudinaryPublicId,
@@ -158,5 +159,20 @@ describe('travel filtering, grouping, and pixel map generation', () => {
     expect(japan.cells).toContain('kanto')
     expect(japan.cells).toContain('kansai')
     expect(japan.cells).toContain('okinawa')
+  })
+
+  it('re-rasterizes zoomed Honshu regional viewports with detailed Japanese regions', () => {
+    const regional = rasterizeGeoViewport(
+      { minLon: 132, maxLon: 141, minLat: 33, maxLat: 38 },
+      240,
+      128,
+      { useJapanDetail: true }
+    )
+    expect(regional.cells).toHaveLength(240 * 128)
+    expect(regional.cells).toContain('kanto')
+    expect(regional.cells).toContain('chubu')
+    expect(regional.cells).toContain('kansai')
+    expect(regional.cells).toContain('shikoku')
+    expect(regional.cells).not.toContain('JP')
   })
 })
