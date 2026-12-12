@@ -42,6 +42,8 @@ export interface TravelMediaItem {
   japanPinX: number | null
   japanPinY: number | null
   notes: string | null
+  /** Optional Instagram Highlight / story group title. */
+  storyTitle?: string | null
   /** Optional blog post slug (e.g. "kyoto-autumn") or "animals:<clip-name>". */
   relatedPostSlug: string | null
   /** Optional direct URL override used only by mock/local preview media. */
@@ -75,6 +77,8 @@ export interface TravelDataPayload {
 
 export interface ManifestEntry {
   relative_path?: string
+  /** Relative path to untouched raw media inside the Instagram export folder. */
+  source_uri?: string
   cloudinary_public_id?: string
   media_type: TravelMediaType
   captured_at: string
@@ -86,6 +90,8 @@ export interface ManifestEntry {
   tags: string[]
   latitude?: number | null
   longitude?: number | null
+  location_source?: string | null
+  story_title?: string | null
   pin_x?: number | null
   pin_y?: number | null
   japan_pin_x?: number | null

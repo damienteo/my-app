@@ -19,6 +19,7 @@ import {
 } from '../../src/lib/travel/pixelMapData'
 import {
   deriveCloudinaryPublicId,
+  lookupCityLatLng,
   projectLatLngToJapan,
   projectLatLngToWorld,
   resolveCountryCode,
@@ -63,10 +64,27 @@ describe('travel projection & manifest helpers', () => {
     expect(resolveCountryCode('Taiwan')).toBe('TW')
     expect(resolveCountryCode('Singapore')).toBe('SG')
     expect(resolveCountryCode('Switzerland')).toBe('CH')
+    expect(resolveCountryCode('Nepal')).toBe('NP')
+    expect(resolveCountryCode('Tanzania')).toBe('TZ')
     expect(resolveJapanRegion('Kyoto')).toBe('kansai')
     expect(resolveJapanRegion('Shinjuku')).toBe('kanto')
+    expect(resolveJapanRegion('Hakone')).toBe('kanto')
     expect(resolveJapanRegion('Naha')).toBe('okinawa')
     expect(resolveJapanRegion('Sapporo')).toBe('hokkaido')
+  })
+
+  it('resolves built-in city coordinates when EXIF latitude/longitude are null', () => {
+    const hakone = lookupCityLatLng('Japan', 'Hakone')
+    expect(hakone).toEqual({ lat: 35.2324, lon: 139.1069, source: 'city' })
+
+    const kathmandu = lookupCityLatLng('Nepal', 'Kathmandu')
+    expect(kathmandu?.source).toBe('city')
+
+    const kili = lookupCityLatLng('Tanzania', 'Kilimanjaro')
+    expect(kili?.source).toBe('city')
+
+    const fallback = lookupCityLatLng('Thailand', 'UnknownVillageXYZ')
+    expect(fallback?.source).toBe('country')
   })
 })
 

@@ -38,6 +38,7 @@ create table if not exists public.travel_media (
     japan_pin_y is null or (japan_pin_y >= 0 and japan_pin_y <= 100)
   ),
   notes text,
+  story_title text,
   related_post_slug text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()

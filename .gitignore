@@ -35,3 +35,6 @@ yarn-error.log*
 .env.development.local
 .env.test.local
 .env.production.local
+
+# local travel upload resume checkpoint
+.travel-upload-checkpoint.json

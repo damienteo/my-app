@@ -37,6 +37,7 @@ interface TravelMediaRow {
   japan_pin_x: number | null
   japan_pin_y: number | null
   notes: string | null
+  story_title: string | null
   related_post_slug: string | null
 }
 
@@ -65,6 +66,7 @@ function mapRowToItem(row: TravelMediaRow): TravelMediaItem {
     japanPinX: row.japan_pin_x,
     japanPinY: row.japan_pin_y,
     notes: row.notes,
+    storyTitle: row.story_title ?? null,
     relatedPostSlug: row.related_post_slug,
   }
 }
@@ -83,7 +85,7 @@ export async function getTravelMedia(): Promise<TravelDataPayload> {
     const { data, error } = await supabase
       .from('travel_media')
       .select(
-        'id, cloudinary_public_id, media_type, captured_at, country, country_code, region, city, landmark, tags, pin_x, pin_y, japan_pin_x, japan_pin_y, notes, related_post_slug'
+        'id, cloudinary_public_id, media_type, captured_at, country, country_code, region, city, landmark, tags, pin_x, pin_y, japan_pin_x, japan_pin_y, notes, story_title, related_post_slug'
       )
       .order('captured_at', { ascending: false })
 

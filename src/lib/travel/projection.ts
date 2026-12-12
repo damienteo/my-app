@@ -79,6 +79,13 @@ const COUNTRY_NAME_TO_CODE: Record<string, string> = {
   philippines: 'PH',
   china: 'CN',
   'hong kong': 'HK',
+  nepal: 'NP',
+  tanzania: 'TZ',
+  cambodia: 'KH',
+  laos: 'LA',
+  myanmar: 'MM',
+  india: 'IN',
+  'sri lanka': 'LK',
   australia: 'AU',
   'new zealand': 'NZ',
   'united kingdom': 'GB',
@@ -233,4 +240,252 @@ export function deriveCloudinaryPublicId(
     return normalized
   }
   return `${prefix}/${normalized}`
+}
+
+/**
+ * Built-in city-center coordinates for records where EXIF GPS is null
+ * (e.g. location_source: "manual_review"). Covers major cities across all 12
+ * travel countries plus country-center fallbacks so no pin ever lands in the ocean.
+ */
+const CITY_CENTER_COORDS: Record<string, readonly [number, number]> = {
+  // Japan
+  tokyo: [35.6762, 139.6503],
+  shinjuku: [35.6938, 139.7034],
+  shibuya: [35.6595, 139.7004],
+  hakone: [35.2324, 139.1069],
+  yokohama: [35.4437, 139.638],
+  kamakura: [35.3192, 139.5467],
+  enoshima: [35.2998, 139.4803],
+  nikko: [36.7199, 139.6982],
+  chiba: [35.6074, 140.1065],
+  kawaguchiko: [35.4982, 138.7686],
+  fuji: [35.3606, 138.7274],
+  'mt fuji': [35.3606, 138.7274],
+  shizuoka: [34.9756, 138.3828],
+  izu: [34.9765, 138.9467],
+  atami: [35.0963, 139.0717],
+  kyoto: [35.0116, 135.7681],
+  osaka: [34.6937, 135.5023],
+  nara: [34.6851, 135.8048],
+  kobe: [34.6901, 135.1956],
+  himeji: [34.8151, 134.6853],
+  wakayama: [34.2305, 135.1708],
+  uji: [34.8844, 135.7998],
+  nagoya: [35.1815, 136.9066],
+  takayama: [36.1461, 137.2522],
+  shirakawago: [36.2578, 136.9062],
+  'shirakawa-go': [36.2578, 136.9062],
+  kanazawa: [36.5613, 136.6562],
+  nagano: [36.6486, 138.1942],
+  matsumoto: [36.238, 137.972],
+  karuizawa: [36.3489, 138.597],
+  hakuba: [36.6982, 137.8619],
+  toyama: [36.6959, 137.2137],
+  niigata: [37.9162, 139.0364],
+  sapporo: [43.0618, 141.3545],
+  otaru: [43.1907, 140.9947],
+  hakodate: [41.7687, 140.7288],
+  furano: [43.3421, 142.3832],
+  biei: [43.5886, 142.4675],
+  asahikawa: [43.7706, 142.365],
+  niseko: [42.8048, 140.6874],
+  noboribetsu: [42.4128, 141.1066],
+  kushiro: [42.9849, 144.3814],
+  sendai: [38.2682, 140.8694],
+  aomori: [40.8222, 140.7474],
+  akita: [39.72, 140.1026],
+  yamagata: [38.2554, 140.3396],
+  hiroshima: [34.3853, 132.4553],
+  miyajima: [34.296, 132.3198],
+  okayama: [34.6551, 133.9195],
+  kurashiki: [34.585, 133.772],
+  tottori: [35.5011, 134.2351],
+  matsue: [35.4681, 133.0484],
+  takamatsu: [34.3428, 134.0466],
+  naoshima: [34.4597, 133.9958],
+  matsuyama: [33.8392, 132.7657],
+  kochi: [33.5597, 133.5311],
+  tokushima: [34.0703, 134.5548],
+  fukuoka: [33.5902, 130.4017],
+  nagasaki: [32.7503, 129.8777],
+  kumamoto: [32.8032, 130.7079],
+  kagoshima: [31.5966, 130.5571],
+  beppu: [33.2846, 131.4912],
+  yufuin: [33.266, 131.355],
+  oita: [33.2382, 131.6126],
+  miyazaki: [31.9077, 131.4202],
+  okinawa: [26.2124, 127.6809],
+  naha: [26.2124, 127.6809],
+  ishigaki: [24.3407, 124.1556],
+  miyakojima: [24.8055, 125.2811],
+  // Singapore
+  singapore: [1.3521, 103.8198],
+  // Taiwan
+  taipei: [25.033, 121.5654],
+  jiufen: [25.1099, 121.8452],
+  taichung: [24.1477, 120.6736],
+  tainan: [22.9999, 120.2269],
+  kaohsiung: [22.6273, 120.3014],
+  hualien: [23.9872, 121.6016],
+  alishan: [23.5105, 120.8027],
+  'sun moon lake': [23.862, 120.9163],
+  kenting: [21.9465, 120.7972],
+  // South Korea
+  seoul: [37.5665, 126.978],
+  busan: [35.1796, 129.0756],
+  jeju: [33.4996, 126.5312],
+  gyeongju: [35.8562, 129.2247],
+  incheon: [37.4563, 126.7052],
+  gangneung: [37.7519, 128.8761],
+  suwon: [37.2636, 127.0286],
+  // China
+  beijing: [39.9042, 116.4074],
+  shanghai: [31.2304, 121.4737],
+  chengdu: [30.5728, 104.0668],
+  chongqing: [29.563, 106.5516],
+  xian: [34.3416, 108.9398],
+  "xi'an": [34.3416, 108.9398],
+  guilin: [25.274, 110.2993],
+  yangshuo: [24.7785, 110.4966],
+  shenzhen: [22.5431, 114.0579],
+  guangzhou: [23.1291, 113.2644],
+  hangzhou: [30.2741, 120.1551],
+  suzhou: [31.299, 120.5853],
+  kunming: [24.8801, 102.8329],
+  lijiang: [26.855, 100.2278],
+  harbin: [45.8038, 126.5349],
+  zhangjiajie: [29.1171, 110.4792],
+  'hong kong': [22.3193, 114.1694],
+  macau: [22.1987, 113.5439],
+  // Malaysia
+  'kuala lumpur': [3.139, 101.6869],
+  penang: [5.4141, 100.3288],
+  georgetown: [5.4141, 100.3288],
+  malacca: [2.1896, 102.2501],
+  melaka: [2.1896, 102.2501],
+  'johor bahru': [1.4927, 103.7414],
+  'kota kinabalu': [5.9804, 116.0735],
+  sabah: [5.9804, 116.0735],
+  kinabalu: [6.0753, 116.5588],
+  langkawi: [6.35, 99.8],
+  ipoh: [4.5975, 101.0901],
+  kuching: [1.5533, 110.3592],
+  'cameron highlands': [4.4718, 101.3767],
+  // Indonesia
+  bali: [-8.4095, 115.1889],
+  ubud: [-8.5069, 115.2625],
+  canggu: [-8.6478, 115.1385],
+  seminyak: [-8.6913, 115.1682],
+  jakarta: [-6.2088, 106.8456],
+  yogyakarta: [-7.7956, 110.3695],
+  surabaya: [-7.2575, 112.7521],
+  bandung: [-6.9175, 107.6191],
+  lombok: [-8.65, 116.3249],
+  'labuan bajo': [-8.4964, 119.8877],
+  komodo: [-8.55, 119.45],
+  batam: [1.0456, 104.0305],
+  bintan: [1.0766, 104.4567],
+  // Thailand
+  bangkok: [13.7563, 100.5018],
+  'chiang mai': [18.7883, 98.9853],
+  'chiang rai': [19.9105, 99.8406],
+  phuket: [7.8804, 98.3923],
+  krabi: [8.0863, 98.9063],
+  pattaya: [12.9236, 100.8825],
+  ayutthaya: [14.3692, 100.5877],
+  'koh samui': [9.512, 100.0136],
+  'hua hin': [12.5684, 99.9577],
+  // Vietnam
+  hanoi: [21.0285, 105.8542],
+  'ho chi minh': [10.8231, 106.6297],
+  'ho chi minh city': [10.8231, 106.6297],
+  saigon: [10.8231, 106.6297],
+  'da nang': [16.0544, 108.2022],
+  danang: [16.0544, 108.2022],
+  'hoi an': [15.8801, 108.338],
+  hue: [16.4637, 107.5909],
+  'ha long': [20.9101, 107.1839],
+  halong: [20.9101, 107.1839],
+  sapa: [22.3364, 103.8438],
+  'phu quoc': [10.2899, 103.984],
+  'nha trang': [12.2388, 109.1967],
+  'da lat': [11.9404, 108.4583],
+  'ninh binh': [20.2506, 105.9745],
+  // Philippines
+  manila: [14.5995, 120.9842],
+  cebu: [10.3157, 123.8854],
+  boracay: [11.9674, 121.9248],
+  palawan: [9.8349, 118.7384],
+  'el nido': [11.1955, 119.4075],
+  coron: [11.9986, 120.2043],
+  siargao: [9.8482, 126.0458],
+  bohol: [9.85, 124.1435],
+  // Nepal
+  kathmandu: [27.7172, 85.324],
+  pokhara: [28.2096, 83.9856],
+  lukla: [27.6869, 86.7297],
+  'namche bazaar': [27.8069, 86.714],
+  everest: [27.9881, 86.925],
+  annapurna: [28.5961, 83.8203],
+  chitwan: [27.5291, 84.3542],
+  nagarkot: [27.7174, 85.5208],
+  // Tanzania
+  kilimanjaro: [-3.0674, 37.3556],
+  moshi: [-3.3349, 37.3404],
+  arusha: [-3.3869, 36.683],
+  serengeti: [-2.3333, 34.8333],
+  ngorongoro: [-3.1618, 35.5877],
+  zanzibar: [-6.1659, 39.2026],
+  'dar es salaam': [-6.7924, 39.2083],
+}
+
+const COUNTRY_CENTER_COORDS: Record<string, readonly [number, number]> = {
+  JP: [35.6762, 139.6503],
+  SG: [1.3521, 103.8198],
+  TW: [25.033, 121.5654],
+  KR: [37.5665, 126.978],
+  CN: [35.8617, 104.1954],
+  MY: [3.139, 101.6869],
+  ID: [-6.2088, 106.8456],
+  TH: [13.7563, 100.5018],
+  VN: [16.0544, 108.2022],
+  PH: [14.5995, 120.9842],
+  NP: [27.7172, 85.324],
+  TZ: [-3.3869, 36.683],
+  CH: [46.8182, 8.2275],
+  GB: [51.5074, -0.1278],
+  FR: [48.8566, 2.3522],
+  US: [39.8283, -98.5795],
+  AU: [-33.8688, 151.2093],
+}
+
+/**
+ * Resolves city-level [lat, lon] when EXIF GPS is null (manual_review entries).
+ * Returns `{ lat, lon, source: 'city' | 'country' }` or `null` if unknown.
+ */
+export function lookupCityLatLng(
+  country: string,
+  city: string
+): { lat: number; lon: number; source: 'city' | 'country' } | null {
+  const normalizedCity = city.trim().toLowerCase()
+  const exact = CITY_CENTER_COORDS[normalizedCity]
+  if (exact) {
+    return { lat: exact[0], lon: exact[1], source: 'city' }
+  }
+
+  for (const [key, coords] of Object.entries(CITY_CENTER_COORDS)) {
+    if (normalizedCity.includes(key) || key.includes(normalizedCity)) {
+      if (normalizedCity.length >= 3) {
+        return { lat: coords[0], lon: coords[1], source: 'city' }
+      }
+    }
+  }
+
+  const code = resolveCountryCode(country)
+  const fallback = COUNTRY_CENTER_COORDS[code]
+  if (fallback) {
+    return { lat: fallback[0], lon: fallback[1], source: 'country' }
+  }
+
+  return null
 }
