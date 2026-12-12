@@ -68,23 +68,21 @@ const PinIcon: React.FunctionComponent<PinIconProps> = ({
         <svg
           width={size}
           height={size}
-          viewBox="0 0 12 12"
+          viewBox="0 0 11 11"
           shapeRendering="crispEdges"
           aria-hidden="true"
           className={className}
         >
-          {/* Dark pixel teardrop outline */}
+          {/* Crisp 1px-tip plump pixel water droplet */}
           <path
-            d="M5 0h2v2h1v1h1v2h1v3H9v2H8v1H4v-1H3V8H2V5h1V3h1V2h1V0z"
-            fill={outline}
+            d="M5 0h1v1h1v2h1v1h1v1h1v3H9v1H8v1H3V9H2V8H1V5h1V4h1V3h1V1h1V0z"
+            fill="#38bdf8"
           />
-          {/* Sky-blue water droplet body */}
-          <path d="M5 1h2v2h1v2h1v3H8v2H4V8H3V5h1V3h1V1z" fill="#38bdf8" />
-          {/* Deeper lake-blue right/bottom shading */}
-          <path d="M6 3h1v2h2v3H8v2H5V9h2V7h1V5H6V3z" fill="#0284c7" />
-          {/* Glossy highlight pixels */}
-          <rect x="4" y="5" width="1" height="2" fill="#e0f2fe" />
-          <rect x="5" y="7" width="1" height="1" fill="#bae6fd" />
+          {/* Deeper blue right/bottom shading */}
+          <path d="M6 2h1v2h1v1h1v3H8v1H4V9h3V8h1V5H7V4H6V2z" fill="#0284c7" />
+          {/* Classic curved specular highlight */}
+          <rect x="3" y="5" width="1" height="2" fill="#f0f9ff" />
+          <rect x="4" y="7" width="1" height="1" fill="#e0f2fe" />
         </svg>
       )
 
