@@ -23,6 +23,7 @@ export const primaryNavLinks: NavLinkItem[] = [
   { url: 'about', text: 'about' },
   { url: 'cpf-forecast', text: 'cpf forecast' },
   { url: 'japan-tax', text: 'japan tax' },
+  { url: 'travel', text: 'travel' },
   { url: 'animals', text: 'animals' },
   { url: 'transcribe', text: 'transcribe' },
 ]
@@ -32,6 +33,7 @@ export const navEntries: NavEntry[] = [
   { group: 'personal', items: personalNavLinks },
   { url: 'cpf-forecast', text: 'cpf forecast' },
   { url: 'japan-tax', text: 'japan tax' },
+  { url: 'travel', text: 'travel' },
   { url: 'animals', text: 'animals' },
   { url: 'transcribe', text: 'transcribe' },
 ]

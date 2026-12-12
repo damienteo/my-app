@@ -1,0 +1,95 @@
+export const TRAVEL_TAGS = [
+  'mountain',
+  'temple',
+  'landmark',
+  'museum',
+  'food',
+  'nature',
+  'cityscape',
+] as const
+
+export type TravelTag = (typeof TRAVEL_TAGS)[number]
+
+export type TravelMediaType = 'image' | 'video'
+
+export type MapViewMode = 'world' | 'japan'
+
+export type JapanRegion =
+  | 'hokkaido'
+  | 'tohoku'
+  | 'kanto'
+  | 'chubu'
+  | 'kansai'
+  | 'chugoku'
+  | 'shikoku'
+  | 'kyushu'
+  | 'okinawa'
+
+export interface TravelMediaItem {
+  id: string
+  cloudinaryPublicId: string
+  mediaType: TravelMediaType
+  capturedAt: string
+  country: string
+  countryCode: string
+  region: JapanRegion | null
+  city: string
+  landmark: string
+  tags: TravelTag[]
+  /** City-level normalized map placement (0..100) — never displayed to users. */
+  pinX: number
+  pinY: number
+  japanPinX: number | null
+  japanPinY: number | null
+  notes: string | null
+  /** Optional blog post slug (e.g. "kyoto-autumn") or "animals:<clip-name>". */
+  relatedPostSlug: string | null
+  /** Optional direct URL override used only by mock/local preview media. */
+  mockMediaUrl?: string
+  mockPosterUrl?: string
+  /** Optional decorative gradient theme for mock 9:16 photo cards. */
+  mockGradient?: [string, string]
+}
+
+export interface TravelPinGroup {
+  key: string
+  country: string
+  countryCode: string
+  region: JapanRegion | null
+  city: string
+  pinX: number
+  pinY: number
+  japanPinX: number | null
+  japanPinY: number | null
+  items: TravelMediaItem[]
+  startDate: string
+  endDate: string
+  notes: string | null
+  relatedPostSlug: string | null
+}
+
+export interface TravelDataPayload {
+  items: TravelMediaItem[]
+  isMock: boolean
+}
+
+export interface ManifestEntry {
+  relative_path?: string
+  cloudinary_public_id?: string
+  media_type: TravelMediaType
+  captured_at: string
+  country: string
+  country_code?: string
+  region?: string | null
+  city: string
+  landmark: string
+  tags: string[]
+  latitude?: number | null
+  longitude?: number | null
+  pin_x?: number | null
+  pin_y?: number | null
+  japan_pin_x?: number | null
+  japan_pin_y?: number | null
+  notes?: string | null
+  related_post_slug?: string | null
+}

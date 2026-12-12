@@ -35,6 +35,10 @@
       "title": "Animals",
       "description": "I saw them while I was travelling."
     },
+    "travel": {
+      "title": "Travel",
+      "description": "An interactive pixel-art world and Japan map of my travel photos and short vertical clips."
+    },
     "transcribe": {
       "title": "Japanese Live Practice",
       "description": "Private live Japanese speech transcription, romaji, and English translation."
@@ -57,6 +61,7 @@
     "cpf forecast": "cpf forecast",
     "japan tax": "japan tax",
     "daily checks": "daily checks",
+    "travel": "travel",
     "animals": "animals",
     "transcribe": "transcribe",
     "signOut": "sign out"
@@ -875,6 +880,50 @@
         "taxableNational": "Taxable Income (National Income Tax)",
         "taxableResident": "Taxable Income (Resident Tax)"
       }
+    }
+  },
+  "TravelPage": {
+    "header": "Travel",
+    "description": "Places I have visited, rendered as a retro pixel-art overworld. Click any glowing pin or country to open trip stories.",
+    "mockBadge": "Preview · sample data",
+    "mapModeLabel": "Map view mode",
+    "viewWorld": "World",
+    "viewJapan": "Japan",
+    "yearFilterLabel": "Filter by year",
+    "allYears": "All years",
+    "tagFilterLabel": "Filter by tag",
+    "allTags": "All",
+    "statsSummary": "{countries, plural, one {# country} other {# countries}} · {cities, plural, one {# stop} other {# stops}} · {stories, plural, one {# story} other {# stories}}",
+    "mapAriaWorld": "Interactive pixel-art world map showing visited countries and travel pins",
+    "mapAriaJapan": "Interactive pixel-art Japan overworld map showing visited regions and travel pins",
+    "okinawaInset": "Okinawa",
+    "pinAria": "Open {city} trip ({count, plural, one {# story} other {# stories}})",
+    "emptyState": "No travel stories match the selected filters.",
+    "legendVisited": "Visited",
+    "legendUnvisited": "Unvisited",
+    "legendPin": "Trip stop",
+    "worldHint": "Click Japan to zoom in",
+    "japanHint": "Click any pin to view stories",
+    "storyCount": "{count, plural, one {# story} other {# stories}}",
+    "closeDrawer": "Close trip drawer",
+    "relatedBlog": "Read related blog post",
+    "relatedAnimals": "See related animal clip",
+    "samplePreview": "Sample preview",
+    "videoBadge": "Video",
+    "storyViewer": "Travel story viewer",
+    "closeViewer": "Close story viewer",
+    "previousStory": "Previous story",
+    "nextStory": "Next story",
+    "muteVideo": "Mute",
+    "unmuteVideo": "Unmute",
+    "tags": {
+      "mountain": "Mountain",
+      "temple": "Temple",
+      "landmark": "Landmark",
+      "museum": "Museum",
+      "food": "Food",
+      "nature": "Nature",
+      "cityscape": "Cityscape"
     }
   }
 }

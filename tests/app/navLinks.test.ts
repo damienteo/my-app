@@ -36,6 +36,7 @@ describe('navLinks configuration', () => {
       'personal',
       'cpf-forecast',
       'japan-tax',
+      'travel',
       'animals',
       'transcribe',
     ])
@@ -44,6 +45,7 @@ describe('navLinks configuration', () => {
       'about',
       'cpf-forecast',
       'japan-tax',
+      'travel',
       'animals',
       'transcribe',
     ])
