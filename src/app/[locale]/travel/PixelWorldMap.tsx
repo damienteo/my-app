@@ -51,7 +51,7 @@ const GRID_H = 128
 const PIXEL_SCALE = 3
 
 const MIN_ZOOM = 1
-const MAX_ZOOM = 80
+const MAX_ZOOM = 250
 
 const WORLD_PRESET: CameraState = {
   centerLon: (DISPLAY_WORLD_BOUNDS.minLon + DISPLAY_WORLD_BOUNDS.maxLon) / 2,
@@ -856,7 +856,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     const totalKm =
       (viewport.maxLon - viewport.minLon) * 111.32 * Math.cos(midLatRad)
     const rawBarKm = totalKm * 0.14
-    const niceSteps = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
+    const niceSteps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
     return (
       niceSteps.find((step) => step >= rawBarKm) ??
       niceSteps[niceSteps.length - 1]
