@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 
@@ -70,6 +70,9 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
   const t = useTranslations('TravelPage')
   const locale = useLocale()
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE)
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const sentinelRef = useRef<HTMLDivElement>(null)
+  const hasMore = !isLoading && visibleCount < items.length
 
   useEffect(() => {
     if (!pin) return
@@ -79,6 +82,27 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [pin, onClose])
+
+  useEffect(() => {
+    if (!hasMore) return
+    const sentinel = sentinelRef.current
+    if (!sentinel) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((prev) => prev + PAGE_SIZE)
+        }
+      },
+      {
+        root: scrollContainerRef.current,
+        rootMargin: '250px 0px',
+      }
+    )
+
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [hasMore, visibleCount])
 
   if (!pin) return null
 
@@ -138,7 +162,10 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
         </div>
 
         {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div
+          ref={scrollContainerRef}
+          className="flex-1 overflow-y-auto px-5 py-4"
+        >
           {pin.notes && (
             <p className="mb-4 text-sm leading-relaxed text-muted">
               {pin.notes}
@@ -244,14 +271,13 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
               </div>
 
               {remaining > 0 && (
-                <div className="mt-4 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                    className={`rounded-full border border-raised bg-canvas px-4 py-2 text-xs font-medium text-ink transition hover:border-accent ${focusRing}`}
-                  >
-                    {t('showMoreStories', { count: remaining })}
-                  </button>
+                <div
+                  ref={sentinelRef}
+                  role="status"
+                  aria-label={t('loadingStories')}
+                  className="mt-4 flex items-center justify-center py-3"
+                >
+                  <span className="h-5 w-5 animate-spin rounded-full border-2 border-raised border-t-[#1761FF]" />
                 </div>
               )}
             </>
