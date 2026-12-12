@@ -884,7 +884,7 @@
   },
   "TravelPage": {
     "header": "Travel",
-    "description": "Places I have visited, rendered as a retro pixel-art overworld. Click any glowing pin or country to open trip stories.",
+    "description": "Places I have visited. Click any glowing pin or country to open trip stories.",
     "mockBadge": "Preview · sample data",
     "mapModeLabel": "Map view mode",
     "viewWorld": "World",
