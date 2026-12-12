@@ -46,23 +46,53 @@ interface WorldGeoDataset {
 
 const WORLD_GEO = worldGeoRaw as unknown as WorldGeoDataset
 
+export const DISPLAY_WORLD_BOUNDS: GeoViewport = {
+  minLon: -28,
+  maxLon: 326,
+  minLat: WORLD_BOUNDS.minLat,
+  maxLat: WORLD_BOUNDS.maxLat,
+}
+
+/**
+ * Wraps longitude into the Asia-Pacific-centered display domain (-28°..332°),
+ * placing Europe/Africa on the left, Asia/Japan/Australia dead-center, and the
+ * Americas intact on the right without splitting any continent.
+ */
+export function wrapDisplayLon(lon: number): number {
+  return lon < DISPLAY_WORLD_BOUNDS.minLon ? lon + 360 : lon
+}
+
 function withBounds(polygons: readonly GeoPolygon[]): BoundedPolygon[] {
   const result: BoundedPolygon[] = []
   for (const poly of polygons) {
+    let rawMinLon = Infinity
+    let rawMaxLon = -Infinity
+    let sumLon = 0
+    for (const [lon] of poly.ring) {
+      if (lon < rawMinLon) rawMinLon = lon
+      if (lon > rawMaxLon) rawMaxLon = lon
+      sumLon += lon
+    }
+    // Skip antimeridian-crossing rings (e.g. Fiji / Chukotka ±180° wrap)
+    if (rawMaxLon - rawMinLon > 180) continue
+
+    const meanLon = sumLon / poly.ring.length
+    const shift = meanLon < DISPLAY_WORLD_BOUNDS.minLon ? 360 : 0
+    const ring: LonLat[] = shift
+      ? poly.ring.map(([lon, lat]) => [lon + shift, lat] as const)
+      : [...poly.ring]
+
     let minLon = Infinity
     let maxLon = -Infinity
     let minLat = Infinity
     let maxLat = -Infinity
-    for (const [lon, lat] of poly.ring) {
+    for (const [lon, lat] of ring) {
       if (lon < minLon) minLon = lon
       if (lon > maxLon) maxLon = lon
       if (lat < minLat) minLat = lat
       if (lat > maxLat) maxLat = lat
     }
-    // Skip antimeridian-crossing rings (e.g. Fiji / Chukotka ±180° wrap)
-    // that would otherwise draw horizontal scanline bands across the globe.
-    if (maxLon - minLon > 180) continue
-    result.push({ ...poly, minLon, maxLon, minLat, maxLat })
+    result.push({ id: poly.id, ring, minLon, maxLon, minLat, maxLat })
   }
   return result
 }
@@ -126,22 +156,24 @@ function classifyWorldBiome(
   lon: number
 ): TerrainBiome {
   if (!id) return 'ocean'
-  const snowWave = Math.sin(lon * 0.08) * 3.5 + Math.cos(lon * 0.17) * 1.8
+  // Unwrap shifted Western Hemisphere longitudes (> 180) back to -180..180
+  const geoLon = lon > 180 ? lon - 360 : lon
+  const snowWave = Math.sin(geoLon * 0.08) * 3.5 + Math.cos(geoLon * 0.17) * 1.8
   if (id === 'GL' || id === 'IS' || lat >= 61 + snowWave || lat <= -51) {
     return 'snow'
   }
 
-  const desertWave = Math.sin(lon * 0.14 + lat * 0.2) * 1.4
+  const desertWave = Math.sin(geoLon * 0.14 + lat * 0.2) * 1.4
   // Sahara + Arabian Peninsula + Iranian Plateau
   if (
-    inEllipse(lon, lat + desertWave, 14, 23, 30, 10) ||
-    inEllipse(lon, lat + desertWave, 46, 24, 17, 10) ||
+    inEllipse(geoLon, lat + desertWave, 14, 23, 30, 10) ||
+    inEllipse(geoLon, lat + desertWave, 46, 24, 17, 10) ||
     // Gobi & Central Asian desert (organic ellipse, no rectangular edge)
-    inEllipse(lon, lat + desertWave, 84, 41, 24, 7.5) ||
+    inEllipse(geoLon, lat + desertWave, 84, 41, 24, 7.5) ||
     // Australian Outback (leaving lush green east/southeast coast)
-    (id === 'AU' && inEllipse(lon, lat, 129, -25, 16, 8)) ||
+    (id === 'AU' && inEllipse(geoLon, lat, 129, -25, 16, 8)) ||
     // Sonoran / Chihuahuan Desert (SW US + N Mexico)
-    inEllipse(lon, lat, -108, 30, 10, 6.5)
+    inEllipse(geoLon, lat, -108, 30, 10, 6.5)
   ) {
     return 'desert'
   }
@@ -165,17 +197,9 @@ let cachedJapanMap: PixelGridMap | null = null
 
 export function getWorldPixelMap(): PixelGridMap {
   if (cachedWorldMap) return cachedWorldMap
-  const grid = rasterizeGeoViewport(
-    {
-      minLon: WORLD_BOUNDS.minLon,
-      maxLon: WORLD_BOUNDS.maxLon,
-      minLat: WORLD_BOUNDS.minLat,
-      maxLat: WORLD_BOUNDS.maxLat,
-    },
-    320,
-    168,
-    { useJapanDetail: false }
-  )
+  const grid = rasterizeGeoViewport(DISPLAY_WORLD_BOUNDS, 320, 168, {
+    useJapanDetail: false,
+  })
   cachedWorldMap = grid
   return cachedWorldMap
 }

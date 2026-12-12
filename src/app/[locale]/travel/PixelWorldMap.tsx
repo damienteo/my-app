@@ -5,7 +5,9 @@ import { useTranslations } from 'next-intl'
 
 import { focusRing } from '../components/common/classes'
 import {
+  DISPLAY_WORLD_BOUNDS,
   rasterizeGeoViewport,
+  wrapDisplayLon,
   type GeoViewport,
   type TerrainBiome,
 } from '../../../lib/travel/pixelMapData'
@@ -52,8 +54,8 @@ const MIN_ZOOM = 1
 const MAX_ZOOM = 24
 
 const WORLD_PRESET: CameraState = {
-  centerLon: (WORLD_BOUNDS.minLon + WORLD_BOUNDS.maxLon) / 2,
-  centerLat: (WORLD_BOUNDS.minLat + WORLD_BOUNDS.maxLat) / 2,
+  centerLon: (DISPLAY_WORLD_BOUNDS.minLon + DISPLAY_WORLD_BOUNDS.maxLon) / 2,
+  centerLat: (DISPLAY_WORLD_BOUNDS.minLat + DISPLAY_WORLD_BOUNDS.maxLat) / 2,
   zoom: 1,
 }
 
@@ -107,12 +109,7 @@ const BIOME_COLORS: Record<
   },
 }
 
-const WORLD_VIEW_BASE: GeoViewport = {
-  minLon: WORLD_BOUNDS.minLon,
-  maxLon: WORLD_BOUNDS.maxLon,
-  minLat: WORLD_BOUNDS.minLat,
-  maxLat: WORLD_BOUNDS.maxLat,
-}
+const WORLD_VIEW_BASE: GeoViewport = DISPLAY_WORLD_BOUNDS
 
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val))
@@ -136,9 +133,10 @@ function pinToGeo(pin: TravelPinGroup): { lon: number; lat: number } {
     return { lon, lat }
   }
 
-  const lon =
+  const lon = wrapDisplayLon(
     WORLD_BOUNDS.minLon +
-    (pin.pinX / 100) * (WORLD_BOUNDS.maxLon - WORLD_BOUNDS.minLon)
+      (pin.pinX / 100) * (WORLD_BOUNDS.maxLon - WORLD_BOUNDS.minLon)
+  )
   const lat =
     WORLD_BOUNDS.maxLat -
     (pin.pinY / 100) * (WORLD_BOUNDS.maxLat - WORLD_BOUNDS.minLat)
@@ -563,8 +561,10 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
 
     // 4. Geo-anchored 16-bit RPG Overworld Sprites
     const projectGeoToGrid = (lon: number, lat: number) => {
+      const displayLon = wrapDisplayLon(lon)
       const gx =
-        ((lon - viewport.minLon) / (viewport.maxLon - viewport.minLon)) * width
+        ((displayLon - viewport.minLon) / (viewport.maxLon - viewport.minLon)) *
+        width
       const gy =
         ((viewport.maxLat - lat) / (viewport.maxLat - viewport.minLat)) * height
       return { gx, gy }
