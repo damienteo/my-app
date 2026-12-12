@@ -34,7 +34,11 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
   isMock,
 }) => {
   const t = useTranslations('TravelPage')
-  const [viewMode, setViewMode] = useState<MapViewMode>('world')
+  const [activeFocus, setActiveFocus] = useState<MapViewMode>('world')
+  const [cameraPreset, setCameraPreset] = useState<{
+    mode: MapViewMode
+    seq: number
+  }>({ mode: 'world', seq: 0 })
   const [selectedTag, setSelectedTag] = useState<TravelTag | 'all'>('all')
   const [selectedYear, setSelectedYear] = useState<number | 'all'>('all')
   const [selectedPinKey, setSelectedPinKey] = useState<string | null>(null)
@@ -43,16 +47,23 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
     index: number
   } | null>(null)
 
+  const flyToMode = (mode: MapViewMode) => {
+    setActiveFocus(mode)
+    setCameraPreset((prev) => ({ mode, seq: prev.seq + 1 }))
+  }
+
   const years = useMemo(() => extractAvailableYears(items), [items])
 
+  // Unified map: always keep all destinations on the globe so panning/zooming
+  // seamlessly transitions between World and Japan without hiding pins.
   const filteredItems = useMemo(
     () =>
       filterTravelMedia(items, {
-        viewMode,
+        viewMode: 'world',
         tag: selectedTag,
         year: selectedYear,
       }),
-    [items, viewMode, selectedTag, selectedYear]
+    [items, selectedTag, selectedYear]
   )
 
   const pins = useMemo(() => groupMediaIntoPins(filteredItems), [filteredItems])
@@ -90,7 +101,7 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
       {/* Top Filter Bar */}
       <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-raised bg-surface/80 p-3.5 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* World / Japan Toggle */}
+          {/* World / Japan Camera Presets */}
           <div
             role="group"
             aria-label={t('mapModeLabel')}
@@ -98,10 +109,10 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
           >
             <button
               type="button"
-              onClick={() => setViewMode('world')}
-              aria-pressed={viewMode === 'world'}
+              onClick={() => flyToMode('world')}
+              aria-pressed={activeFocus === 'world'}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${focusRing} ${
-                viewMode === 'world'
+                activeFocus === 'world'
                   ? 'bg-[#1761FF] text-white shadow'
                   : 'text-muted hover:text-ink'
               }`}
@@ -110,10 +121,10 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setViewMode('japan')}
-              aria-pressed={viewMode === 'japan'}
+              onClick={() => flyToMode('japan')}
+              aria-pressed={activeFocus === 'japan'}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${focusRing} ${
-                viewMode === 'japan'
+                activeFocus === 'japan'
                   ? 'bg-[#1761FF] text-white shadow'
                   : 'text-muted hover:text-ink'
               }`}
@@ -186,49 +197,46 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
         </div>
       </div>
 
-      {/* Pixel-Art Map Stage */}
+      {/* Unified Pixel-Art Map Stage */}
       <div className="mt-4">
         <PixelWorldMap
-          key={viewMode}
-          viewMode={viewMode}
+          cameraPreset={cameraPreset}
           pins={pins}
           visitedCountries={visitedCountries}
           visitedJapanRegions={visitedJapanRegions}
           selectedPinKey={selectedPinKey}
           onSelectPin={(pin) => setSelectedPinKey(pin.key)}
-          onSelectJapanView={() => setViewMode('japan')}
+          onFocusModeChange={setActiveFocus}
         />
       </div>
 
       {/* Quick Destination Pills below map for keyboard / mobile convenience */}
       {pins.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-2">
-          {pins
-            .filter((pin) => viewMode === 'world' || pin.countryCode === 'JP')
-            .map((pin) => {
-              const isSelected = pin.key === selectedPinKey
-              return (
-                <button
-                  key={pin.key}
-                  type="button"
-                  onClick={() => setSelectedPinKey(pin.key)}
-                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition ${focusRing} ${
-                    isSelected
-                      ? 'border-blue-400 bg-blue-500/20 text-white'
-                      : 'border-raised bg-surface text-muted hover:border-accent hover:text-ink'
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="inline-block h-1.5 w-1.5 rotate-45 bg-[#1761FF]"
-                  />
-                  <span>{pin.city}</span>
-                  <span className="font-mono text-[11px] text-blue-300/80">
-                    {pin.items.length}
-                  </span>
-                </button>
-              )
-            })}
+          {pins.map((pin) => {
+            const isSelected = pin.key === selectedPinKey
+            return (
+              <button
+                key={pin.key}
+                type="button"
+                onClick={() => setSelectedPinKey(pin.key)}
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition ${focusRing} ${
+                  isSelected
+                    ? 'border-blue-400 bg-blue-500/20 text-white'
+                    : 'border-raised bg-surface text-muted hover:border-accent hover:text-ink'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-1.5 w-1.5 rotate-45 bg-[#1761FF]"
+                />
+                <span>{pin.city}</span>
+                <span className="font-mono text-[11px] text-blue-300/80">
+                  {pin.items.length}
+                </span>
+              </button>
+            )
+          })}
         </div>
       )}
 

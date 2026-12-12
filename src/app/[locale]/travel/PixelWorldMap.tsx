@@ -27,25 +27,42 @@ import type {
   TravelPinGroup,
 } from '../../../lib/travel/types'
 
+interface CameraState {
+  centerLon: number
+  centerLat: number
+  zoom: number
+}
+
 interface PixelWorldMapProps {
-  viewMode: MapViewMode
+  /** Incremented trigger to smoothly fly camera to 'world' or 'japan' preset. */
+  cameraPreset: { mode: MapViewMode; seq: number }
   pins: TravelPinGroup[]
   visitedCountries: Set<string>
   visitedJapanRegions: Set<JapanRegion>
   selectedPinKey: string | null
   onSelectPin: (pin: TravelPinGroup) => void
-  onSelectJapanView: () => void
+  onFocusModeChange?: (mode: MapViewMode) => void
 }
 
 const GRID_W = 240
 const GRID_H = 128
 const PIXEL_SCALE = 3
 
-// Discrete Google Maps-style zoom steps:
-// World: 1x (globe) -> 2x (continent) -> 4x (East Asia/Europe) -> 8x (Japan) -> 14x (Honshu regional)
-// Japan: 1x (all Japan) -> 1.8x (Honshu + Shikoku + Kyushu) -> 2.8x (Chugoku..Kanto regional) -> 4x (Kanto/Kansai proximity)
-const WORLD_ZOOM_STEPS = [1, 2, 4, 8, 14] as const
-const JAPAN_ZOOM_STEPS = [1, 1.8, 2.8, 4] as const
+const MIN_ZOOM = 1
+const MAX_ZOOM = 24
+
+const WORLD_PRESET: CameraState = {
+  centerLon: (WORLD_BOUNDS.minLon + WORLD_BOUNDS.maxLon) / 2,
+  centerLat: (WORLD_BOUNDS.minLat + WORLD_BOUNDS.maxLat) / 2,
+  zoom: 1,
+}
+
+// Japan overview preset on the unified World map (frames Kyushu..Hokkaido cleanly)
+const JAPAN_PRESET: CameraState = {
+  centerLon: 137.4,
+  centerLat: 36.2,
+  zoom: 9,
+}
 
 const OCEAN_DEEP = '#1458ad'
 const OCEAN_MID = '#1a6cc7'
@@ -90,14 +107,6 @@ const BIOME_COLORS: Record<
   },
 }
 
-// Japan wide regional base bounds (matching 240x128 aspect ratio nicely)
-const JAPAN_VIEW_BASE: GeoViewport = {
-  minLon: 122.0,
-  maxLon: 151.0,
-  minLat: 24.5,
-  maxLat: 46.5,
-}
-
 const WORLD_VIEW_BASE: GeoViewport = {
   minLon: WORLD_BOUNDS.minLon,
   maxLon: WORLD_BOUNDS.maxLon,
@@ -109,18 +118,12 @@ function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val))
 }
 
-/**
- * Reconstructs city-level (lon, lat) from normalized map percentages so pins
- * project accurately across all multi-level LOD zoom viewports without ever
- * exposing raw EXIF GPS.
- */
 function pinToGeo(pin: TravelPinGroup): { lon: number; lat: number } {
   if (
     pin.countryCode === 'JP' &&
     pin.japanPinX !== null &&
     pin.japanPinY !== null
   ) {
-    // Okinawa uses the top-left inset in normalized japanPinX/Y; map to Naha area
     if (pin.region === 'okinawa') {
       return { lon: 127.68, lat: 26.21 }
     }
@@ -142,44 +145,61 @@ function pinToGeo(pin: TravelPinGroup): { lon: number; lat: number } {
   return { lon, lat }
 }
 
-function computeViewport(
-  base: GeoViewport,
-  centerLon: number,
-  centerLat: number,
-  zoom: number
-): GeoViewport {
-  const baseLonSpan = base.maxLon - base.minLon
-  const baseLatSpan = base.maxLat - base.minLat
+function clampCamera(cam: CameraState): CameraState {
+  const zoom = clamp(cam.zoom, MIN_ZOOM, MAX_ZOOM)
+  const baseLonSpan = WORLD_VIEW_BASE.maxLon - WORLD_VIEW_BASE.minLon
+  const baseLatSpan = WORLD_VIEW_BASE.maxLat - WORLD_VIEW_BASE.minLat
   const halfLon = baseLonSpan / (2 * zoom)
   const halfLat = baseLatSpan / (2 * zoom)
 
-  const clampedLon = clamp(
-    centerLon,
-    base.minLon + halfLon,
-    base.maxLon - halfLon
-  )
-  const clampedLat = clamp(
-    centerLat,
-    base.minLat + halfLat,
-    base.maxLat - halfLat
-  )
-
   return {
-    minLon: clampedLon - halfLon,
-    maxLon: clampedLon + halfLon,
-    minLat: clampedLat - halfLat,
-    maxLat: clampedLat + halfLat,
+    centerLon: clamp(
+      cam.centerLon,
+      WORLD_VIEW_BASE.minLon + halfLon,
+      WORLD_VIEW_BASE.maxLon - halfLon
+    ),
+    centerLat: clamp(
+      cam.centerLat,
+      WORLD_VIEW_BASE.minLat + halfLat,
+      WORLD_VIEW_BASE.maxLat - halfLat
+    ),
+    zoom,
   }
 }
 
+function computeViewport(cam: CameraState): GeoViewport {
+  const clamped = clampCamera(cam)
+  const baseLonSpan = WORLD_VIEW_BASE.maxLon - WORLD_VIEW_BASE.minLon
+  const baseLatSpan = WORLD_VIEW_BASE.maxLat - WORLD_VIEW_BASE.minLat
+  const halfLon = baseLonSpan / (2 * clamped.zoom)
+  const halfLat = baseLatSpan / (2 * clamped.zoom)
+
+  return {
+    minLon: clamped.centerLon - halfLon,
+    maxLon: clamped.centerLon + halfLon,
+    minLat: clamped.centerLat - halfLat,
+    maxLat: clamped.centerLat + halfLat,
+  }
+}
+
+function isFocusedOnJapan(cam: CameraState): boolean {
+  return (
+    cam.zoom >= 4.5 &&
+    cam.centerLon >= 122 &&
+    cam.centerLon <= 152 &&
+    cam.centerLat >= 23 &&
+    cam.centerLat <= 48
+  )
+}
+
 const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
-  viewMode,
+  cameraPreset,
   pins,
   visitedCountries,
   visitedJapanRegions,
   selectedPinKey,
   onSelectPin,
-  onSelectJapanView,
+  onFocusModeChange,
 }) => {
   const t = useTranslations('TravelPage')
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -187,18 +207,9 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   const [hoveredCellId, setHoveredCellId] = useState<string | null>(null)
   const [hoveredPinKey, setHoveredPinKey] = useState<string | null>(null)
 
-  const baseBounds = viewMode === 'world' ? WORLD_VIEW_BASE : JAPAN_VIEW_BASE
-  const zoomSteps = viewMode === 'world' ? WORLD_ZOOM_STEPS : JAPAN_ZOOM_STEPS
-
-  const [camera, setCamera] = useState<{
-    centerLon: number
-    centerLat: number
-    zoom: number
-  }>(() => ({
-    centerLon: (baseBounds.minLon + baseBounds.maxLon) / 2,
-    centerLat: (baseBounds.minLat + baseBounds.maxLat) / 2,
-    zoom: 1,
-  }))
+  const [camera, setCamera] = useState<CameraState>(WORLD_PRESET)
+  const cameraRef = useRef<CameraState>(WORLD_PRESET)
+  const animFrameRef = useRef<number | null>(null)
 
   const [isDragging, setIsDragging] = useState<boolean>(false)
   const dragRef = useRef<{
@@ -213,24 +224,129 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     initialZoom: number
   } | null>(null)
 
-  const viewport = useMemo(
-    () =>
-      computeViewport(
-        baseBounds,
-        camera.centerLon,
-        camera.centerLat,
-        camera.zoom
-      ),
-    [baseBounds, camera]
+  const cancelAnimation = useCallback(() => {
+    if (animFrameRef.current !== null) {
+      window.cancelAnimationFrame(animFrameRef.current)
+      animFrameRef.current = null
+    }
+  }, [])
+
+  const applyCamera = useCallback((next: CameraState) => {
+    const clamped = clampCamera(next)
+    cameraRef.current = clamped
+    setCamera(clamped)
+  }, [])
+
+  /**
+   * Smoothly animates the camera (logarithmic zoom easing, like Google Maps flyTo).
+   */
+  const animateCameraTo = useCallback(
+    (target: CameraState, durationMs = 360) => {
+      cancelAnimation()
+      const start = cameraRef.current
+      const end = clampCamera(target)
+      const startLogZ = Math.log(start.zoom)
+      const endLogZ = Math.log(end.zoom)
+      const startTime = performance.now()
+
+      const tick = (now: number) => {
+        const progress = Math.min(1, (now - startTime) / durationMs)
+        // Ease-out cubic
+        const eased = 1 - Math.pow(1 - progress, 3)
+        const zoom = Math.exp(startLogZ + (endLogZ - startLogZ) * eased)
+        const centerLon =
+          start.centerLon + (end.centerLon - start.centerLon) * eased
+        const centerLat =
+          start.centerLat + (end.centerLat - start.centerLat) * eased
+
+        applyCamera({ centerLon, centerLat, zoom })
+
+        if (progress < 1) {
+          animFrameRef.current = window.requestAnimationFrame(tick)
+        } else {
+          animFrameRef.current = null
+        }
+      }
+
+      animFrameRef.current = window.requestAnimationFrame(tick)
+    },
+    [cancelAnimation, applyCamera]
   )
 
-  // Switch seamlessly to detailed Japanese regional polygons whenever zoomed in on Japan
-  const useJapanDetail = viewMode === 'japan' || camera.zoom >= 4
+  useEffect(() => cancelAnimation, [cancelAnimation])
+
+  // Fly smoothly when user clicks the World / Japan preset buttons
+  const lastSeqRef = useRef<number>(cameraPreset.seq)
+  useEffect(() => {
+    if (cameraPreset.seq === lastSeqRef.current) return
+    lastSeqRef.current = cameraPreset.seq
+    animateCameraTo(
+      cameraPreset.mode === 'japan' ? JAPAN_PRESET : WORLD_PRESET,
+      440
+    )
+  }, [cameraPreset, animateCameraTo])
+
+  // Keep parent World/Japan active pill synced as user zooms/pans continuously
+  useEffect(() => {
+    if (!onFocusModeChange) return
+    onFocusModeChange(isFocusedOnJapan(camera) ? 'japan' : 'world')
+  }, [camera, onFocusModeChange])
+
+  // Continuous cursor-centered mouse wheel & trackpad pinch zoom
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage) return
+
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault()
+      cancelAnimation()
+
+      const rect = stage.getBoundingClientRect()
+      if (rect.width === 0 || rect.height === 0) return
+
+      const current = cameraRef.current
+      const vp = computeViewport(current)
+
+      // Normalized cursor position (0..1) inside the map viewport
+      const u = clamp((event.clientX - rect.left) / rect.width, 0, 1)
+      const v = clamp((event.clientY - rect.top) / rect.height, 0, 1)
+
+      // Geographic point currently under the cursor
+      const cursorLon = vp.minLon + u * (vp.maxLon - vp.minLon)
+      const cursorLat = vp.maxLat - v * (vp.maxLat - vp.minLat)
+
+      // Smooth exponential zoom factor from wheel delta
+      const sensitivity = event.ctrlKey ? 0.012 : 0.0022
+      const factor = Math.exp(-event.deltaY * sensitivity)
+      const nextZoom = clamp(current.zoom * factor, MIN_ZOOM, MAX_ZOOM)
+
+      const baseLonSpan = WORLD_VIEW_BASE.maxLon - WORLD_VIEW_BASE.minLon
+      const baseLatSpan = WORLD_VIEW_BASE.maxLat - WORLD_VIEW_BASE.minLat
+      const nextLonSpan = baseLonSpan / nextZoom
+      const nextLatSpan = baseLatSpan / nextZoom
+
+      // Keep the geographic point under the cursor anchored in place
+      const nextMinLon = cursorLon - u * nextLonSpan
+      const nextMaxLat = cursorLat + v * nextLatSpan
+
+      applyCamera({
+        centerLon: nextMinLon + nextLonSpan / 2,
+        centerLat: nextMaxLat - nextLatSpan / 2,
+        zoom: nextZoom,
+      })
+    }
+
+    stage.addEventListener('wheel', handleWheel, { passive: false })
+    return () => stage.removeEventListener('wheel', handleWheel)
+  }, [cancelAnimation, applyCamera])
+
+  const viewport = useMemo(() => computeViewport(camera), [camera])
+
+  // Seamlessly switch to detailed Japanese regional coastlines once zoomed in past 3.5x
+  const useJapanDetail = camera.zoom >= 3.5
 
   // Show persistent proximity city labels once zoomed to regional level
-  const showCityLabels =
-    (viewMode === 'japan' && camera.zoom >= 1.8) ||
-    (viewMode === 'world' && camera.zoom >= 8)
+  const showCityLabels = camera.zoom >= 6
 
   const grid = useMemo(
     () =>
@@ -248,38 +364,20 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     return combined
   }, [visitedCountries, visitedJapanRegions])
 
-  const maxZoom = zoomSteps[zoomSteps.length - 1]
-
-  const stepZoom = useCallback(
-    (direction: 1 | -1, focusGeo?: { lon: number; lat: number }) => {
-      setCamera((prev) => {
-        let nextZoom = prev.zoom
-        if (direction > 0) {
-          const higher = zoomSteps.find((z) => z > prev.zoom + 0.05)
-          nextZoom = higher ?? maxZoom
-        } else {
-          const lower = [...zoomSteps]
-            .reverse()
-            .find((z) => z < prev.zoom - 0.05)
-          nextZoom = lower ?? 1
-        }
-        return {
-          centerLon: focusGeo ? focusGeo.lon : prev.centerLon,
-          centerLat: focusGeo ? focusGeo.lat : prev.centerLat,
-          zoom: nextZoom,
-        }
-      })
+  const zoomBy = useCallback(
+    (multiplier: number, focusGeo?: { lon: number; lat: number }) => {
+      const current = cameraRef.current
+      animateCameraTo(
+        {
+          centerLon: focusGeo ? focusGeo.lon : current.centerLon,
+          centerLat: focusGeo ? focusGeo.lat : current.centerLat,
+          zoom: clamp(current.zoom * multiplier, MIN_ZOOM, MAX_ZOOM),
+        },
+        260
+      )
     },
-    [zoomSteps, maxZoom]
+    [animateCameraTo]
   )
-
-  const resetCamera = useCallback(() => {
-    setCamera({
-      centerLon: (baseBounds.minLon + baseBounds.maxLon) / 2,
-      centerLat: (baseBounds.minLat + baseBounds.maxLat) / 2,
-      zoom: 1,
-    })
-  }, [baseBounds])
 
   // Paint the live LOD pixel-art viewport onto the canvas
   useEffect(() => {
@@ -454,7 +552,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       }
     }
 
-    // 4. Geo-anchored 16-bit RPG Overworld Sprites (stay anchored to real geography as you zoom/pan!)
+    // 4. Geo-anchored 16-bit RPG Overworld Sprites
     const projectGeoToGrid = (lon: number, lat: number) => {
       const gx =
         ((lon - viewport.minLon) / (viewport.maxLon - viewport.minLon)) * width
@@ -479,19 +577,17 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     }
 
     if (useJapanDetail) {
-      // Iconic Japanese landmarks & flora
       drawIfVisible(138.73, 35.36, drawPixelFuji) // Mt. Fuji
       drawIfVisible(142.8, 43.4, drawPixelPine) // Hokkaido
       drawIfVisible(144.2, 43.8, drawPixelPine)
       drawIfVisible(140.7, 39.2, drawPixelPine) // Tohoku
-      drawIfVisible(137.8, 36.4, drawPixelMountain) // Japanese Alps (Nagano)
+      drawIfVisible(137.8, 36.4, drawPixelMountain) // Japanese Alps
       drawIfVisible(133.2, 35.1, drawPixelTree) // Chugoku
       drawIfVisible(133.5, 33.7, drawPixelTree) // Shikoku
       drawIfVisible(131.0, 32.6, drawPixelTree) // Kyushu
       drawIfVisible(142.0, 33.0, drawPixelShip) // Pacific ship
-      drawIfVisible(133.5, 31.2, drawPixelPlane) // Plane south of Shikoku
+      drawIfVisible(133.5, 31.2, drawPixelPlane) // Plane
     } else {
-      // World overworld sprites
       drawIfVisible(-105, 55, drawPixelPine)
       drawIfVisible(-88, 52, drawPixelPine)
       drawIfVisible(-82, 38, drawPixelTree)
@@ -514,8 +610,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       drawIfVisible(64, -34, drawPixelPlane)
     }
 
-    // Subtle framing clouds at zoom 1x
-    if (camera.zoom === 1) {
+    if (camera.zoom <= 1.2) {
       drawPixelCloud(ctx, 12, 16, PIXEL_SCALE)
       drawPixelCloud(ctx, 12, 112, PIXEL_SCALE)
       drawPixelCloud(ctx, width - 14, 110, PIXEL_SCALE)
@@ -567,15 +662,15 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     const id = getCellIdFromPointer(event)
     if (!id || !activeSet.has(id)) return
 
-    if (viewMode === 'world' && id === 'JP' && camera.zoom < 4) {
-      onSelectJapanView()
+    // Clicking Japan while zoomed out smoothly flies into Japan!
+    if (id === 'JP' && camera.zoom < 4) {
+      animateCameraTo(JAPAN_PRESET, 440)
       return
     }
 
-    const matchingPin =
-      viewMode === 'world' && !useJapanDetail
-        ? pins.find((pin) => pin.countryCode === id)
-        : pins.find((pin) => pin.region === id || pin.countryCode === id)
+    const matchingPin = !useJapanDetail
+      ? pins.find((pin) => pin.countryCode === id)
+      : pins.find((pin) => pin.region === id || pin.countryCode === id)
 
     if (matchingPin) {
       onSelectPin(matchingPin)
@@ -585,20 +680,21 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   const handleDoubleClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
     const geo = pointerToGeo(event.clientX, event.clientY)
     if (!geo) return
-    stepZoom(1, geo)
+    zoomBy(1.8, geo)
   }
 
-  // Drag-to-pan across the geographic map when zoomed in
+  // Drag-to-pan when zoomed in
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (camera.zoom <= 1) return
+    if (cameraRef.current.zoom <= 1.01) return
     const target = event.target
     if (target instanceof Element && target.closest('button')) return
+    cancelAnimation()
     setIsDragging(true)
     dragRef.current = {
       startX: event.clientX,
       startY: event.clientY,
-      originLon: camera.centerLon,
-      originLat: camera.centerLat,
+      originLon: cameraRef.current.centerLon,
+      originLat: cameraRef.current.centerLat,
       moved: false,
     }
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -618,11 +714,11 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     const lonPerPx = (viewport.maxLon - viewport.minLon) / rect.width
     const latPerPx = (viewport.maxLat - viewport.minLat) / rect.height
 
-    setCamera((prev) => ({
-      ...prev,
+    applyCamera({
       centerLon: drag.originLon - dxPx * lonPerPx,
       centerLat: drag.originLat + dyPx * latPerPx,
-    }))
+      zoom: cameraRef.current.zoom,
+    })
   }
 
   const handlePointerUp = () => {
@@ -632,12 +728,16 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     }, 0)
   }
 
-  // Two-finger pinch-to-zoom on mobile
+  // Continuous 2-finger pinch-to-zoom on mobile
   const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
     if (event.touches.length === 2) {
+      cancelAnimation()
       const [t1, t2] = [event.touches[0], event.touches[1]]
       const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
-      pinchRef.current = { initialDistance: dist, initialZoom: camera.zoom }
+      pinchRef.current = {
+        initialDistance: dist,
+        initialZoom: cameraRef.current.zoom,
+      }
     }
   }
 
@@ -647,8 +747,10 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
       if (pinchRef.current.initialDistance > 0) {
         const ratio = dist / pinchRef.current.initialDistance
-        const nextZoom = clamp(pinchRef.current.initialZoom * ratio, 1, maxZoom)
-        setCamera((prev) => ({ ...prev, zoom: nextZoom }))
+        applyCamera({
+          ...cameraRef.current,
+          zoom: clamp(pinchRef.current.initialZoom * ratio, MIN_ZOOM, MAX_ZOOM),
+        })
       }
     }
   }
@@ -659,13 +761,12 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     }
   }
 
-  // Project pins into live viewport coordinates (hiding any pins panned off-screen)
+  // Project ALL pins onto the unified continuous map
   const projectedPins = useMemo(() => {
     const lonSpan = viewport.maxLon - viewport.minLon
     const latSpan = viewport.maxLat - viewport.minLat
 
     return pins
-      .filter((pin) => viewMode === 'world' || pin.countryCode === 'JP')
       .map((pin) => {
         const { lon, lat } = pinToGeo(pin)
         const left = ((lon - viewport.minLon) / lonSpan) * 100
@@ -675,9 +776,8 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       .filter(
         ({ left, top }) => left >= -2 && left <= 102 && top >= -2 && top <= 102
       )
-  }, [pins, viewMode, viewport])
+  }, [pins, viewport])
 
-  // Approximate horizontal scale bar in km (like Google Maps bottom-right scale)
   const approxScaleKm = useMemo(() => {
     const midLatRad =
       (((viewport.minLat + viewport.maxLat) / 2) * Math.PI) / 180
@@ -691,9 +791,14 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     )
   }, [viewport])
 
+  const zoomLabel =
+    camera.zoom >= 10
+      ? `${Math.round(camera.zoom)}×`
+      : `${camera.zoom.toFixed(1)}×`
+
   return (
     <div className="relative overflow-hidden rounded-2xl border border-raised bg-[#1458ad] shadow-xl">
-      {/* Floating Multi-Level LOD Zoom Controls */}
+      {/* Floating Continuous Zoom Controls */}
       <div
         role="group"
         aria-label={t('zoomControlsLabel')}
@@ -701,8 +806,8 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       >
         <button
           type="button"
-          onClick={() => stepZoom(-1)}
-          disabled={camera.zoom <= 1}
+          onClick={() => zoomBy(1 / 1.5)}
+          disabled={camera.zoom <= MIN_ZOOM + 0.01}
           aria-label={t('zoomOut')}
           className={`flex h-6 w-6 items-center justify-center rounded-md transition hover:bg-white/15 disabled:opacity-35 sm:h-7 sm:w-7 sm:rounded-lg ${focusRing}`}
         >
@@ -710,16 +815,16 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
         </button>
         <button
           type="button"
-          onClick={resetCamera}
+          onClick={() => animateCameraTo(WORLD_PRESET, 400)}
           aria-label={t('zoomReset')}
-          className={`min-w-[2.2rem] rounded-md px-1 py-0.5 text-[10px] transition hover:bg-white/15 sm:min-w-[2.6rem] sm:rounded-lg sm:px-1.5 sm:py-1 sm:text-[11px] ${focusRing}`}
+          className={`min-w-[2.4rem] rounded-md px-1 py-0.5 text-[10px] transition hover:bg-white/15 sm:min-w-[2.8rem] sm:rounded-lg sm:px-1.5 sm:py-1 sm:text-[11px] ${focusRing}`}
         >
-          {camera.zoom.toFixed(camera.zoom % 1 === 0 ? 0 : 1)}×
+          {zoomLabel}
         </button>
         <button
           type="button"
-          onClick={() => stepZoom(1)}
-          disabled={camera.zoom >= maxZoom}
+          onClick={() => zoomBy(1.5)}
+          disabled={camera.zoom >= MAX_ZOOM - 0.01}
           aria-label={t('zoomIn')}
           className={`flex h-6 w-6 items-center justify-center rounded-md transition hover:bg-white/15 disabled:opacity-35 sm:h-7 sm:w-7 sm:rounded-lg ${focusRing}`}
         >
@@ -727,7 +832,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
         </button>
       </div>
 
-      {/* Live Multi-Level Geographic Pixel Canvas Stage */}
+      {/* Unified Continuous Multi-Level Geographic Pixel Canvas Stage */}
       <div
         ref={stageRef}
         onPointerDown={handlePointerDown}
@@ -738,11 +843,11 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
         className={`relative mx-auto aspect-[240/128] w-full overflow-hidden select-none ${
-          camera.zoom > 1 ? 'touch-none' : 'touch-pan-y'
+          camera.zoom > 1.01 ? 'touch-none' : 'touch-pan-y'
         } ${
           isDragging
             ? 'cursor-grabbing'
-            : camera.zoom > 1
+            : camera.zoom > 1.01
               ? 'cursor-grab'
               : 'cursor-default'
         }`}
@@ -755,7 +860,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
           onDoubleClick={handleDoubleClick}
           role="img"
           aria-label={
-            viewMode === 'world' ? t('mapAriaWorld') : t('mapAriaJapan')
+            isFocusedOnJapan(camera) ? t('mapAriaJapan') : t('mapAriaWorld')
           }
           className={`block h-full w-full ${
             hoveredCellId && !isDragging ? 'cursor-pointer' : ''
@@ -763,7 +868,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
           style={{ imageRendering: 'pixelated' }}
         />
 
-        {/* Dynamic Geographic Scale Bar (Google Maps style) */}
+        {/* Dynamic Geographic Scale Bar */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute bottom-2 right-2 z-20 flex items-center gap-1.5 rounded bg-[#070b14]/75 px-2 py-0.5 font-mono text-[10px] text-blue-100 backdrop-blur-sm"
@@ -814,7 +919,6 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
                 />
               </button>
 
-              {/* Show tooltip on hover/select, or compact proximity city label at regional zoom */}
               {(isHovered || isSelected || showCityLabels) && (
                 <div
                   role={isHovered || isSelected ? 'tooltip' : undefined}
@@ -870,11 +974,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
         </div>
 
         <span className="font-mono text-[11px] text-blue-300/85">
-          {camera.zoom > 1
-            ? t('panHint')
-            : viewMode === 'world'
-              ? t('worldHint')
-              : t('japanHint')}
+          {camera.zoom > 1.05 ? t('panHint') : t('worldHint')}
         </span>
       </div>
     </div>

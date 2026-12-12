@@ -902,7 +902,7 @@
     "legendVisited": "Visited",
     "legendUnvisited": "Unvisited",
     "legendPin": "Trip stop",
-    "worldHint": "Click Japan to zoom in · use +/− to zoom",
+    "worldHint": "Scroll, pinch, or use +/− to zoom · click Japan to fly in",
     "japanHint": "Use +/− or pinch to zoom into nearby cities",
     "panHint": "Drag to pan · click × to reset zoom",
     "zoomControlsLabel": "Map zoom controls",
