@@ -921,6 +921,7 @@
     "closeViewer": "ビューアを閉じる",
     "previousStory": "前のストーリー",
     "nextStory": "次のストーリー",
+    "playVideo": "動画を再生",
     "muteVideo": "ミュート",
     "unmuteVideo": "音声オン",
     "tags": {

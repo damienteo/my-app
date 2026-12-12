@@ -39,6 +39,7 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
   const swipeStart = useRef<{ x: number; y: number } | null>(null)
   const [currentIndex, setCurrentIndex] = useState<number>(startIndex)
   const [muted, setMuted] = useState<boolean>(true)
+  const [playingItemId, setPlayingItemId] = useState<string | null>(null)
 
   const isOpen = items.length > 0
 
@@ -173,16 +174,45 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
           {/* 9:16 Media Canvas */}
           <div className="relative flex flex-1 items-center justify-center bg-black">
             {item.mediaType === 'video' && urls.mediaUrl ? (
-              <video
-                key={item.id}
-                src={urls.mediaUrl}
-                poster={urls.posterUrl ?? undefined}
-                autoPlay
-                loop
-                playsInline
-                muted={muted}
-                className="h-full w-full object-cover"
-              />
+              playingItemId === item.id ? (
+                <video
+                  key={item.id}
+                  src={urls.mediaUrl}
+                  poster={urls.posterUrl ?? undefined}
+                  autoPlay
+                  loop
+                  playsInline
+                  muted={muted}
+                  onClick={() => setPlayingItemId(null)}
+                  className="h-full w-full cursor-pointer object-cover"
+                />
+              ) : (
+                <div className="relative h-full w-full">
+                  {urls.posterUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={urls.posterUrl}
+                      alt={item.landmark}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      className="h-full w-full"
+                      style={{
+                        background: `linear-gradient(155deg, ${gradFrom}, ${gradTo})`,
+                      }}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPlayingItemId(item.id)}
+                    aria-label={t('playVideo')}
+                    className={`absolute left-1/2 top-1/2 z-20 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white/80 bg-[#1761FF]/90 pl-1 text-2xl text-white shadow-2xl backdrop-blur-sm transition hover:scale-105 hover:bg-[#1761FF] ${focusRing}`}
+                  >
+                    ▶
+                  </button>
+                </div>
+              )
             ) : urls.mediaUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -231,17 +261,19 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
               </>
             )}
 
-            {/* Video Mute / Unmute Toggle */}
-            {item.mediaType === 'video' && urls.mediaUrl && (
-              <button
-                type="button"
-                onClick={() => setMuted((prev) => !prev)}
-                aria-label={muted ? t('unmuteVideo') : t('muteVideo')}
-                className={`absolute bottom-24 right-3 z-20 rounded-full border border-white/25 bg-black/70 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition hover:border-blue-400 ${focusRing}`}
-              >
-                {muted ? `🔇 ${t('unmuteVideo')}` : `🔊 ${t('muteVideo')}`}
-              </button>
-            )}
+            {/* Video Mute / Unmute Toggle (shown while video is playing) */}
+            {item.mediaType === 'video' &&
+              urls.mediaUrl &&
+              playingItemId === item.id && (
+                <button
+                  type="button"
+                  onClick={() => setMuted((prev) => !prev)}
+                  aria-label={muted ? t('unmuteVideo') : t('muteVideo')}
+                  className={`absolute bottom-24 right-3 z-20 rounded-full border border-white/25 bg-black/70 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition hover:border-blue-400 ${focusRing}`}
+                >
+                  {muted ? `🔇 ${t('unmuteVideo')}` : `🔊 ${t('muteVideo')}`}
+                </button>
+              )}
           </div>
 
           {/* Bottom overlay with tags + notes */}
