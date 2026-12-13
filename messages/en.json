@@ -31,6 +31,10 @@
       "title": "Japan Tax & Furusato Nozei",
       "description": "Estimate Japan take-home pay after social insurance, income tax, and resident tax, plus your annual Furusato Nozei deduction cap."
     },
+    "nenkinForecast": {
+      "title": "Japan Nenkin Forecast",
+      "description": "Estimate your Japanese public pension (Kokumin Nenkin + Kosei Nenkin) monthly and annual payouts across claiming ages 60–75."
+    },
     "animals": {
       "title": "Animals",
       "description": "I saw them while I was travelling."
@@ -65,6 +69,7 @@
     "blog": "blog",
     "cpf forecast": "cpf forecast",
     "japan tax": "japan tax",
+    "nenkin forecast": "nenkin forecast",
     "daily checks": "daily checks",
     "travel": "travel",
     "animals": "animals",
@@ -922,6 +927,93 @@
         "taxableNational": "Taxable Income (National Income Tax)",
         "taxableResident": "Taxable Income (Resident Tax)"
       }
+    }
+  },
+  "NenkinForecastPage": {
+    "intro": {
+      "title": "Japan Nenkin Forecast",
+      "subtitle": "Estimate your Tier 1 (Kokumin Nenkin) and Tier 2 (Kosei Nenkin) Japanese public pension payouts across claiming ages 60–75.",
+      "disclaimer": {
+        "title": "Disclaimer",
+        "notAdvice": "This forecast is an educational estimate and is not official pension or financial advice.",
+        "assumptions": "Calculations use FY2026 Japan Pension Service rates (¥847,300 full annual Kokumin Nenkin, 5.481/1,000 Kosei Nenkin accrual factor, and the ¥680,000/mo statutory remuneration ceiling from Sep 2027) in today's yen.",
+        "nenkinNet": "For your exact statutory record and official projections, check your Nenkin Teikibin (ねんきん定期便) or Nenkin Net (ねんきんネット)."
+      }
+    },
+    "rules": {
+      "headingLabel": "Japan Public Pension Rules (FY2026)",
+      "intro": "2-tier statutory formula (Kokumin Nenkin + Kosei Nenkin), 10-year eligibility, and early/deferred claiming adjustments",
+      "tier1Label": "Tier 1 — Kokumin Nenkin (国民年金)",
+      "tier1Body": "Full annual Basic Pension is ¥847,300/yr (¥70,608/mo) in FY2026 for 480 months (40 years) of contributions between ages 20–60, prorated linearly by months paid. At least 120 qualifying months (10 years, including social security totalization agreements) are required to claim.",
+      "tier2Label": "Tier 2 — Kosei Nenkin (厚生年金)",
+      "tier2Body": "Employees' Pension accrues up to age 70 using: Average Standard Monthly Remuneration × (5.481 / 1,000) × Months Contributed. Remuneration is capped at statutory limits (¥680,000/mo from Sep 2027 + up to ¥1.5M/bonus). Employee contribution is 9.15% (employer matches 9.15%).",
+      "claimingLabel": "Early vs. Deferred Claiming (繰上げ・繰下げ受給)",
+      "claimingBody": "Standard claiming age is 65 (100%). Claiming early reduces payouts permanently by 0.4% per month (up to -24% at age 60). Deferring increases payouts permanently by 0.7% per month (up to +42% at age 70 and +84% at age 75).",
+      "notModelledLabel": "Not modelled",
+      "notModelledMacro": "Future macroeconomic slide (マクロ経済スライド) or inflation adjustments — payouts are shown in today's yen.",
+      "notModelledTaxes": "Post-retirement income tax, resident tax, and National Health / Nursing Care Insurance withheld from pension payouts.",
+      "notModelledSpecial": "Pre-April 2003 accrual multipliers, dependent additions (加給年金), or bilateral totalization credit transfers.",
+      "sources": {
+        "title": "Official Japan Pension Service Sources",
+        "kokumin": "Japan Pension Service — Old-Age Basic Pension (老齢基礎年金)",
+        "kosei": "Japan Pension Service — Old-Age Employees' Pension (老齢厚生年金)",
+        "remunerationTable": "Japan Pension Service — Standard Remuneration Table (厚生年金保険料額表)",
+        "nenkinNet": "Nenkin Net Portal (ねんきんネット)"
+      }
+    },
+    "userInput": {
+      "profileSection": "Age & Claiming",
+      "profileHelp": "Set your current age, planned retirement age, and when you want to start receiving Nenkin.",
+      "currentAgeLabel": "Current Age",
+      "retirementAgeLabel": "Stop Working Age",
+      "claimingAgeLabel": "Pension Claiming Age (Standard: 65)",
+      "claimingAgeHint": "Age 60 = -24% · Age 65 = 100% · Age 70 = +42% · Age 75 = +84%",
+      "ageYears": "Age {age}",
+      "ageError": "Please enter a current age between 20 and 69.",
+      "retireAgeError": "Retirement age must be between your current age and 70.",
+      "pastSection": "Past Contributions",
+      "pastHelp": "Years already contributed in Japan so far (Kosei Nenkin counts toward both Tier 1 and Tier 2).",
+      "pastKoseiLabel": "Past Kosei Years",
+      "pastKokuminLabel": "Past Kokumin-Only Years",
+      "pastAvgSalaryLabel": "Past Avg Annual Salary (JPY)",
+      "futureSection": "Future Contributions",
+      "futureHelp": "Select whether you will contribute as an employee (Kosei Nenkin) or self-employed (Kokumin Nenkin) going forward.",
+      "enrollmentLabel": "Future enrollment category",
+      "koseiOption": "Employee (Kosei Nenkin)",
+      "kokuminOption": "Self-Employed (Kokumin)",
+      "futureSalaryLabel": "Expected Annual Gross Salary (JPY)",
+      "salaryGrowthLabel": "Annual Salary Growth (%)",
+      "calculate": "Forecast my Nenkin"
+    },
+    "results": {
+      "ineligibleTitle": "Below 10-year (120-month) minimum eligibility",
+      "ineligibleBody": "Your projected total is {months} months ({short} months short of 120). Unless combined with a Social Security Totalization Agreement country, public pension payout is ¥0 (foreign nationals leaving Japan may instead apply for a Lump-Sum Withdrawal within 2 years).",
+      "summaryTitle": "Estimated Pension at Age {age}",
+      "standardRate": "100% standard",
+      "monthlyPension": "Monthly Gross Pension",
+      "annualPension": "Annual Gross Pension",
+      "tierSplitNote": "Tier 1 {t1} + Tier 2 {t2}",
+      "qualifyingMonthsNote": "{months} qualifying months ({years} yrs)",
+      "barAriaLabel": "Breakdown of estimated pension into Tier 1 Kokumin Nenkin and Tier 2 Kosei Nenkin",
+      "tier1Short": "Kokumin (Tier 1)",
+      "tier2Short": "Kosei (Tier 2)",
+      "breakdownTitle": "Tier 1 & Tier 2 Breakdown",
+      "colTier": "Pension Tier",
+      "colMonths": "Months",
+      "colMonthly": "Monthly",
+      "colAnnual": "Annual",
+      "tier1Name": "Kokumin Nenkin (老齢基礎年金)",
+      "tier2Name": "Kosei Nenkin (老齢厚生年金)",
+      "totalRow": "Total Gross Pension",
+      "avgRemunerationLabel": "Avg Capped Remuneration",
+      "futureContributionsLabel": "Est. Future Employee Contributions",
+      "claimingTitle": "Claiming Age Comparison",
+      "claimingSubtitle": "Compare monthly payouts and cumulative gross payouts by age 85 and 90 across early (60), standard (65), and deferred (70 / 75) claiming.",
+      "colStartAge": "Start Age",
+      "colAdj": "Adj.",
+      "colCum85": "Total by 85",
+      "colCum90": "Total by 90",
+      "ageYears": "Age {age}"
     }
   },
   "TravelPage": {

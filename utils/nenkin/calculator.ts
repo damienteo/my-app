@@ -1,0 +1,326 @@
+export type NenkinEnrollmentType = 'kosei' | 'kokumin'
+
+export interface NenkinInput {
+  /** Current age in years (20–69). */
+  currentAge: number
+  /** Age when stopping contributions (currentAge–70). */
+  retirementAge: number
+  /** Past months paid into Kokumin Nenkin only (Category 1 / 3, without Kosei Nenkin). */
+  pastKokuminOnlyMonths: number
+  /** Past months paid into Kosei Nenkin (Category 2 employee — counts toward both Tier 1 & Tier 2). */
+  pastKoseiMonths: number
+  /** Historical average annual gross salary (JPY, incl. bonuses) during past Kosei Nenkin months. */
+  pastAvgAnnualSalary: number
+  /** Future enrollment category from currentAge to retirementAge. */
+  futureEnrollment: NenkinEnrollmentType
+  /** Current / expected annual gross salary (JPY, incl. bonuses) for future Kosei Nenkin years. */
+  futureAnnualSalary: number
+  /** Optional annual salary growth rate in % (e.g. 2 for 2%/yr). */
+  annualSalaryGrowthPct?: number
+  /** Age to start receiving pension benefits (60–75; standard is 65). */
+  claimingAge: number
+}
+
+export interface NenkinPayoutBreakdown {
+  kokuminAnnual: number
+  koseiAnnual: number
+  totalAnnual: number
+  kokuminMonthly: number
+  koseiMonthly: number
+  totalMonthly: number
+}
+
+export interface NenkinClaimingOption {
+  age: number
+  adjustmentPct: number
+  monthlyTotal: number
+  annualTotal: number
+  cumulativeAt85: number
+  cumulativeAt90: number
+}
+
+export interface NenkinResult {
+  currentAge: number
+  retirementAge: number
+  claimingAge: number
+  futureEnrollment: NenkinEnrollmentType
+  /** Total qualifying months across Kokumin + Kosei Nenkin (eligibility requires >= 120). */
+  totalQualifyingMonths: number
+  /** Tier 1 payable months (capped at 480). */
+  tier1PayableMonths: number
+  /** Total Tier 2 Kosei Nenkin months (past + future up to age 70). */
+  totalKoseiMonths: number
+  isEligible: boolean
+  monthsShortOfEligibility: number
+  /** Weighted average capped standard monthly remuneration (JPY/mo) across all Kosei months. */
+  avgStandardMonthlyRemuneration: number
+  /** Benefit amounts at standard claiming age 65 (100%). */
+  baseAt65: NenkinPayoutBreakdown
+  /** Early (-0.4%/mo) or deferred (+0.7%/mo) adjustment percentage (e.g. -24, 0, +42, +84). */
+  adjustmentPct: number
+  /** Benefit amounts at the selected claimingAge. */
+  adjusted: NenkinPayoutBreakdown
+  /** Side-by-side comparison for claiming at 60, 65, 70, and 75. */
+  claimingComparison: NenkinClaimingOption[]
+  /** Estimated total future employee-side Nenkin contributions until retirementAge. */
+  estimatedFutureContributions: number
+}
+
+/**
+ * Official FY2026 (令和8年度) Japan Pension Service (日本年金機構) parameters.
+ */
+export const NENKIN_CONSTANTS = {
+  /** Full annual Kokumin Nenkin (老齢基礎年金) for 480 months (FY2026, born on/after Apr 2, 1956). */
+  kokuminFullAnnual2026: 847_300,
+  /** Maximum payable months for Tier 1 Kokumin Nenkin (40 years). */
+  kokuminMaxMonths: 480,
+  /** Minimum qualifying months required to receive Old-Age Pension (10 years). */
+  minQualifyingMonths: 120,
+  /** Post-April 2003 Kosei Nenkin (老齢厚生年金) accrual multiplier per month. */
+  koseiMultiplier: 5.481 / 1_000,
+  /** Statutory Standard Monthly Remuneration cap from Sep 2027 (¥680k/mo; ¥650k/mo in 2026). */
+  koseiMonthlyRemunerationCap: 680_000,
+  /** Typical annual standard bonus cap (¥1.5M/payout × 2 payouts/yr). */
+  koseiAnnualBonusCap: 3_000_000,
+  /** Combined annual remuneration cap for standard monthly + typical bonuses. */
+  koseiAnnualCombinedCap: 680_000 * 12 + 3_000_000,
+  /** Employee share of Kosei Nenkin contribution rate (18.3% / 2). */
+  koseiEmployeeRate: 0.0915,
+  /** FY2026 monthly flat Kokumin Nenkin premium (Category 1 self-employed). */
+  kokuminMonthlyPremium2026: 17_920,
+  /** Early claiming reduction per month before age 65 (0.4%/mo, max -24% at 60). */
+  earlyReductionPerMonth: 0.004,
+  /** Deferred claiming increase per month after age 65 (0.7%/mo, max +84% at 75). */
+  deferredIncreasePerMonth: 0.007,
+  standardClaimingAge: 65,
+  minClaimingAge: 60,
+  maxClaimingAge: 75,
+  kokuminMaxAge: 60,
+  koseiMaxAge: 70,
+} as const
+
+function clamp(val: number, min: number, max: number): number {
+  if (!Number.isFinite(val)) return min
+  return Math.max(min, Math.min(max, val))
+}
+
+/**
+ * Returns the early/deferred claiming adjustment multiplier (e.g. 0.76 at 60, 1.0 at 65, 1.42 at 70, 1.84 at 75).
+ */
+export function getClaimingAdjustmentFactor(claimingAge: number): {
+  factor: number
+  adjustmentPct: number
+} {
+  const age = Math.round(
+    clamp(
+      claimingAge,
+      NENKIN_CONSTANTS.minClaimingAge,
+      NENKIN_CONSTANTS.maxClaimingAge
+    )
+  )
+  const monthDiff = (age - NENKIN_CONSTANTS.standardClaimingAge) * 12
+  if (monthDiff < 0) {
+    const adjustmentPct =
+      Math.round(monthDiff * NENKIN_CONSTANTS.earlyReductionPerMonth * 1000) /
+      10
+    return {
+      factor: Math.round((1 + adjustmentPct / 100) * 10000) / 10000,
+      adjustmentPct,
+    }
+  }
+  if (monthDiff > 0) {
+    const adjustmentPct =
+      Math.round(
+        monthDiff * NENKIN_CONSTANTS.deferredIncreasePerMonth * 1000
+      ) / 10
+    return {
+      factor: Math.round((1 + adjustmentPct / 100) * 10000) / 10000,
+      adjustmentPct,
+    }
+  }
+  return { factor: 1, adjustmentPct: 0 }
+}
+
+/**
+ * Converts an annual gross salary (including bonuses) into the capped
+ * Standard Monthly Remuneration equivalent (平均標準報酬額) per month.
+ */
+export function annualSalaryToCappedMonthlyRemuneration(
+  annualGrossSalary: number
+): number {
+  const gross = Math.max(
+    0,
+    Number.isFinite(annualGrossSalary) ? annualGrossSalary : 0
+  )
+  // Assume up to ¥680k/mo base + up to ¥3M/yr bonus (capped at combined statutory ceiling)
+  const cappedAnnual = Math.min(gross, NENKIN_CONSTANTS.koseiAnnualCombinedCap)
+  return cappedAnnual / 12
+}
+
+/**
+ * Estimates Tier 1 (Kokumin Nenkin) and Tier 2 (Kosei Nenkin) Japanese public pension payouts.
+ */
+export function calculateNenkinForecast(rawInput: NenkinInput): NenkinResult {
+  const currentAge = Math.round(clamp(rawInput.currentAge, 20, 69))
+  const retirementAge = Math.round(
+    clamp(rawInput.retirementAge, currentAge, NENKIN_CONSTANTS.koseiMaxAge)
+  )
+  const claimingAge = Math.round(
+    clamp(
+      rawInput.claimingAge,
+      NENKIN_CONSTANTS.minClaimingAge,
+      NENKIN_CONSTANTS.maxClaimingAge
+    )
+  )
+
+  const maxPastMonths = Math.max(0, (currentAge - 20) * 12)
+  const pastKoseiMonths = Math.round(
+    clamp(rawInput.pastKoseiMonths, 0, Math.min(600, maxPastMonths + 120))
+  )
+  const pastKokuminOnlyMonths = Math.round(
+    clamp(rawInput.pastKokuminOnlyMonths, 0, NENKIN_CONSTANTS.kokuminMaxMonths)
+  )
+  const pastAvgAnnualSalary = Math.max(
+    0,
+    Number.isFinite(rawInput.pastAvgAnnualSalary)
+      ? rawInput.pastAvgAnnualSalary
+      : 0
+  )
+  const futureAnnualSalary = Math.max(
+    0,
+    Number.isFinite(rawInput.futureAnnualSalary)
+      ? rawInput.futureAnnualSalary
+      : 0
+  )
+  const growthRate = clamp(rawInput.annualSalaryGrowthPct ?? 0, -5, 15) / 100
+  const futureEnrollment: NenkinEnrollmentType =
+    rawInput.futureEnrollment === 'kokumin' ? 'kokumin' : 'kosei'
+
+  // Simulate future contribution years from currentAge to retirementAge
+  let futureKokuminOnlyMonths = 0
+  let futureKoseiMonths = 0
+  let futureKoseiWeightedRemuneration = 0
+  let estimatedFutureContributions = 0
+
+  const yearsRemaining = Math.max(0, retirementAge - currentAge)
+  for (let y = 0; y < yearsRemaining; y++) {
+    const age = currentAge + y
+    if (futureEnrollment === 'kosei') {
+      if (age < NENKIN_CONSTANTS.koseiMaxAge) {
+        const projectedSalary = futureAnnualSalary * Math.pow(1 + growthRate, y)
+        const cappedMonthly =
+          annualSalaryToCappedMonthlyRemuneration(projectedSalary)
+        futureKoseiMonths += 12
+        futureKoseiWeightedRemuneration += cappedMonthly * 12
+        estimatedFutureContributions += Math.round(
+          cappedMonthly * 12 * NENKIN_CONSTANTS.koseiEmployeeRate
+        )
+      }
+    } else if (age < NENKIN_CONSTANTS.kokuminMaxAge) {
+      futureKokuminOnlyMonths += 12
+      estimatedFutureContributions +=
+        NENKIN_CONSTANTS.kokuminMonthlyPremium2026 * 12
+    }
+  }
+
+  const totalKoseiMonths = pastKoseiMonths + futureKoseiMonths
+  const totalQualifyingMonths =
+    pastKokuminOnlyMonths + futureKokuminOnlyMonths + totalKoseiMonths
+  const tier1PayableMonths = Math.min(
+    NENKIN_CONSTANTS.kokuminMaxMonths,
+    totalQualifyingMonths
+  )
+
+  const isEligible =
+    totalQualifyingMonths >= NENKIN_CONSTANTS.minQualifyingMonths
+  const monthsShortOfEligibility = Math.max(
+    0,
+    NENKIN_CONSTANTS.minQualifyingMonths - totalQualifyingMonths
+  )
+
+  // Weighted average standard monthly remuneration across past + future Kosei months
+  const pastCappedMonthly =
+    annualSalaryToCappedMonthlyRemuneration(pastAvgAnnualSalary)
+  const totalWeightedRemuneration =
+    pastCappedMonthly * pastKoseiMonths + futureKoseiWeightedRemuneration
+  const avgStandardMonthlyRemuneration =
+    totalKoseiMonths > 0
+      ? Math.round(totalWeightedRemuneration / totalKoseiMonths)
+      : 0
+
+  // Base annual benefits at Age 65 (100%)
+  const kokuminAnnual65 = isEligible
+    ? Math.round(
+        NENKIN_CONSTANTS.kokuminFullAnnual2026 *
+          (tier1PayableMonths / NENKIN_CONSTANTS.kokuminMaxMonths)
+      )
+    : 0
+
+  const koseiAnnual65 = isEligible
+    ? Math.round(
+        avgStandardMonthlyRemuneration *
+          NENKIN_CONSTANTS.koseiMultiplier *
+          totalKoseiMonths
+      )
+    : 0
+
+  const totalAnnual65 = kokuminAnnual65 + koseiAnnual65
+  const baseAt65: NenkinPayoutBreakdown = {
+    kokuminAnnual: kokuminAnnual65,
+    koseiAnnual: koseiAnnual65,
+    totalAnnual: totalAnnual65,
+    kokuminMonthly: Math.round(kokuminAnnual65 / 12),
+    koseiMonthly: Math.round(koseiAnnual65 / 12),
+    totalMonthly: Math.round(totalAnnual65 / 12),
+  }
+
+  const { factor, adjustmentPct } = getClaimingAdjustmentFactor(claimingAge)
+  const adjustedKokuminAnnual = Math.round(kokuminAnnual65 * factor)
+  const adjustedKoseiAnnual = Math.round(koseiAnnual65 * factor)
+  const adjustedTotalAnnual = adjustedKokuminAnnual + adjustedKoseiAnnual
+  const adjusted: NenkinPayoutBreakdown = {
+    kokuminAnnual: adjustedKokuminAnnual,
+    koseiAnnual: adjustedKoseiAnnual,
+    totalAnnual: adjustedTotalAnnual,
+    kokuminMonthly: Math.round(adjustedKokuminAnnual / 12),
+    koseiMonthly: Math.round(adjustedKoseiAnnual / 12),
+    totalMonthly: Math.round(adjustedTotalAnnual / 12),
+  }
+
+  const claimingComparison: NenkinClaimingOption[] = [60, 65, 70, 75].map(
+    (age) => {
+      const opt = getClaimingAdjustmentFactor(age)
+      const annual = Math.round(totalAnnual65 * opt.factor)
+      return {
+        age,
+        adjustmentPct: opt.adjustmentPct,
+        annualTotal: annual,
+        monthlyTotal: Math.round(annual / 12),
+        cumulativeAt85: annual * Math.max(0, 85 - age),
+        cumulativeAt90: annual * Math.max(0, 90 - age),
+      }
+    }
+  )
+
+  return {
+    currentAge,
+    retirementAge,
+    claimingAge,
+    futureEnrollment,
+    totalQualifyingMonths,
+    tier1PayableMonths,
+    totalKoseiMonths,
+    isEligible,
+    monthsShortOfEligibility,
+    avgStandardMonthlyRemuneration,
+    baseAt65,
+    adjustmentPct,
+    adjusted,
+    claimingComparison,
+    estimatedFutureContributions,
+  }
+}
+
+export function formatNenkinJpy(amount: number): string {
+  return `¥${Math.round(amount).toLocaleString('en-US')}`
+}

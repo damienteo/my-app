@@ -31,6 +31,10 @@
       "title": "日本の手取り・ふるさと納税計算",
       "description": "社会保険料・所得税・住民税を差し引いた手取り額と、ふるさと納税の控除上限額の目安を計算します。"
     },
+    "nenkinForecast": {
+      "title": "年金受給額シミュレーション",
+      "description": "老齢基礎年金（国民年金）と老齢厚生年金の将来受給額（月額・年額）を60〜75歳の受給開始年齢別に試算します。"
+    },
     "animals": {
       "title": "動物たち",
       "description": "旅行中に見かけました。"
@@ -65,6 +69,7 @@
     "blog": "ブログ",
     "cpf forecast": "CPF予測",
     "japan tax": "日本税金計算",
+    "nenkin forecast": "年金予測",
     "daily checks": "日次チェック",
     "travel": "旅の記録",
     "animals": "動物たち",
@@ -922,6 +927,93 @@
         "taxableNational": "課税所得金額（所得税）",
         "taxableResident": "課税所得金額（住民税）"
       }
+    }
+  },
+  "NenkinForecastPage": {
+    "intro": {
+      "title": "年金受給額シミュレーション",
+      "subtitle": "1階（老齢基礎年金・国民年金）と2階（老齢厚生年金）の将来受給額を、60〜75歳の受給開始年齢別に試算します。",
+      "disclaimer": {
+        "title": "免責事項",
+        "notAdvice": "このシミュレーションは教育目的の概算であり、公式の年金見込額やファイナンシャルアドバイスではありません。",
+        "assumptions": "令和8年度（2026年度）の日本年金機構基準（老齢基礎年金 満額年847,300円、厚生年金乗率 5.481/1,000、2027年9月以降の標準報酬月額上限68万円）を用い、現在価値ベースで試算しています。",
+        "nenkinNet": "正確な加入記録と公式見込額は「ねんきん定期便」または「ねんきんネット」でご確認ください。"
+      }
+    },
+    "rules": {
+      "headingLabel": "公的年金の計算前提（令和8年度）",
+      "intro": "2階建ての計算式（国民年金＋厚生年金）、受給資格期間10年、繰上げ・繰下げ受給の増減率",
+      "tier1Label": "1階 — 老齢基礎年金（国民年金）",
+      "tier1Body": "令和8年度の満額は年額847,300円（月額70,608円）で、20〜60歳の納付月数（上限480ヶ月）に比例して計算されます。受給には原則120ヶ月（10年・社会保障協定の通算期間を含む）の資格期間が必要です。",
+      "tier2Label": "2階 — 老齢厚生年金（会社員など）",
+      "tier2Body": "70歳までの加入期間について「平均標準報酬額 × 5.481/1,000 × 加入月数」で算出されます。標準報酬月額には上限（2027年9月より月68万円、賞与は1回150万円まで）があります。保険料率は従業員負担9.15%（労使折半）。",
+      "claimingLabel": "繰上げ・繰下げ受給（60〜75歳）",
+      "claimingBody": "原則の受給開始は65歳（100%）です。60〜64歳への繰上げは1ヶ月ごとに-0.4%（60歳で-24%）、66〜75歳への繰下げは1ヶ月ごとに+0.7%（70歳で+42%、75歳で+84%）が生涯適用されます。",
+      "notModelledLabel": "対象外の項目",
+      "notModelledMacro": "将来のマクロ経済スライドや物価・賃金改定（現在価値ベースで表示）。",
+      "notModelledTaxes": "年金受給時の所得税・住民税および国民健康保険料・介護保険料の天引き。",
+      "notModelledSpecial": "2003年3月以前の旧乗率、加給年金、二国間社会保障協定の期間通算。",
+      "sources": {
+        "title": "日本年金機構の公式出典",
+        "kokumin": "日本年金機構 — 老齢基礎年金の受給要件・支給開始時期・年金額",
+        "kosei": "日本年金機構 — 老齢厚生年金の受給要件・支給開始時期・年金額",
+        "remunerationTable": "日本年金機構 — 厚生年金保険料額表",
+        "nenkinNet": "ねんきんネット"
+      }
+    },
+    "userInput": {
+      "profileSection": "年齢・受給開始年齢",
+      "profileHelp": "現在の年齢、就労終了予定年齢、年金を受け取り始める年齢を設定してください。",
+      "currentAgeLabel": "現在の年齢",
+      "retirementAgeLabel": "就労終了年齢",
+      "claimingAgeLabel": "受給開始年齢（標準：65歳）",
+      "claimingAgeHint": "60歳 = -24%・65歳 = 100%・70歳 = +42%・75歳 = +84%",
+      "ageYears": "{age}歳",
+      "ageError": "現在の年齢は20〜69歳で入力してください。",
+      "retireAgeError": "就労終了年齢は現在の年齢〜70歳で入力してください。",
+      "pastSection": "これまでの加入実績",
+      "pastHelp": "日本でのこれまでの年金納付年数を入力してください（厚生年金は1階・2階の両方に算入されます）。",
+      "pastKoseiLabel": "過去の厚生年金（年）",
+      "pastKokuminLabel": "国民年金のみ（年）",
+      "pastAvgSalaryLabel": "過去の平均年収（額面・円）",
+      "futureSection": "今後の加入見込み",
+      "futureHelp": "今後の加入区分（会社員＝厚生年金、自営業＝国民年金）と年収見込みを設定します。",
+      "enrollmentLabel": "今後の加入区分",
+      "koseiOption": "会社員（厚生年金）",
+      "kokuminOption": "自営業（国民年金）",
+      "futureSalaryLabel": "今後の年収見込み（額面・円）",
+      "salaryGrowthLabel": "年間昇給率（%）",
+      "calculate": "年金を試算する"
+    },
+    "results": {
+      "ineligibleTitle": "受給資格期間（10年＝120ヶ月）未満です",
+      "ineligibleBody": "見込み加入期間は{months}ヶ月です（120ヶ月まであと{short}ヶ月不足）。社会保障協定の通算がない場合、老齢年金は0円となります（帰国時は2年以内の脱退一時金請求の対象となる場合があります）。",
+      "summaryTitle": "{age}歳からの受給見込額",
+      "standardRate": "標準 100%",
+      "monthlyPension": "月額（額面目安）",
+      "annualPension": "年額（額面目安）",
+      "tierSplitNote": "基礎 {t1} ＋ 厚生 {t2}",
+      "qualifyingMonthsNote": "資格期間 {months}ヶ月（{years}年）",
+      "barAriaLabel": "老齢基礎年金と老齢厚生年金の受給額内訳",
+      "tier1Short": "国民年金（1階）",
+      "tier2Short": "厚生年金（2階）",
+      "breakdownTitle": "1階・2階の内訳",
+      "colTier": "年金種別",
+      "colMonths": "納付月数",
+      "colMonthly": "月額目安",
+      "colAnnual": "年額目安",
+      "tier1Name": "老齢基礎年金（国民年金）",
+      "tier2Name": "老齢厚生年金（報酬比例）",
+      "totalRow": "受給額合計（額面）",
+      "avgRemunerationLabel": "平均標準報酬月額（上限考慮）",
+      "futureContributionsLabel": "今後の従業員負担保険料（目安）",
+      "claimingTitle": "受給開始年齢別の比較",
+      "claimingSubtitle": "繰上げ（60歳）・標準（65歳）・繰下げ（70歳・75歳）の月額と、85歳・90歳時点の累計受給額を比較できます。",
+      "colStartAge": "開始年齢",
+      "colAdj": "増減率",
+      "colCum85": "85歳累計",
+      "colCum90": "90歳累計",
+      "ageYears": "{age}歳"
     }
   },
   "TravelPage": {
