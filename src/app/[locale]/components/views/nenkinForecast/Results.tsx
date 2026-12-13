@@ -277,7 +277,7 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
           </table>
         </div>
 
-        <dl className="mt-4 grid grid-cols-1 gap-2 rounded-xl bg-canvas/70 p-3.5 text-xs ring-1 ring-raised sm:grid-cols-2">
+        <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2 rounded-xl bg-canvas/70 p-3.5 text-xs ring-1 ring-raised sm:grid-cols-2">
           <div className="flex justify-between gap-3">
             <dt className="text-muted">{t('avgRemunerationLabel')}</dt>
             <dd className="font-mono font-medium text-ink">
