@@ -247,4 +247,20 @@ describe('Night of the Typing Dead game engine', () => {
     expect(state.status).toBe('gameover')
     expect(getHudSnapshot(state).hp).toBe(0)
   })
+
+  it('accepts ASCII space, iOS non-breaking space, and full-width space in multi-word English prompts', () => {
+    for (const spaceChar of [' ', '\u00A0', '\u3000']) {
+      const state = startNewGame('en')
+      state.enemies = []
+      state.pendingSpawns = []
+      const enemy = spawnEnemy(state, 'brute', 0.4)
+      enemy.prompts = [{ text: 'red moon', meaning: 'blood-tinted lunar disc' }]
+      enemy.promptIndex = 0
+      enemy.enTypedCount = 0
+
+      const res = typeWord(state, `red${spaceChar}moon`)
+      expect(res.killed).toBe(true)
+      expect(state.enemies).toHaveLength(0)
+    }
+  })
 })

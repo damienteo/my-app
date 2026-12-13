@@ -333,7 +333,7 @@ export function handleKeyChar(
   if (state.status !== 'playing') return { hit: false, killed: false }
   if (rawChar.length !== 1) return { hit: false, killed: false }
 
-  const ch = rawChar.toLowerCase()
+  const ch = (/\s/.test(rawChar) ? ' ' : rawChar).toLowerCase()
   if (!/^[a-z0-9 \-']$/.test(ch)) return { hit: false, killed: false }
 
   let target: EnemyEntity | undefined
