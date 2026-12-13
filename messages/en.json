@@ -933,6 +933,16 @@
     "intro": {
       "title": "Japan Nenkin Forecast",
       "subtitle": "Estimate your Tier 1 (Kokumin Nenkin) and Tier 2 (Kosei Nenkin) Japanese public pension payouts across claiming ages 60–75.",
+      "overview": {
+        "kokuminTitle": "Tier 1: Kokumin Nenkin (国民年金 · National Pension)",
+        "kokuminWho": "Who: Mandatory for all residents in Japan aged 20–59 (self-employed, students, and employees).",
+        "kokuminPay": "Contribution: Flat ¥17,920/mo (FY2026) if self-employed; automatically bundled inside Kosei Nenkin for company employees.",
+        "kokuminReq": "Requirement & Payout: Needs 10+ years (120 months) total to qualify; flat prorated benefit up to ¥847,300/yr (¥70,608/mo) at 40 years.",
+        "koseiTitle": "Tier 2: Kosei Nenkin (厚生年金 · Employees' Pension)",
+        "koseiWho": "Who: Mandatory for company employees (full-time & eligible part-time) up to age 70 — stacks on top of Tier 1.",
+        "koseiPay": "Contribution: 18.3% of salary & bonuses split 50/50 (9.15% employee / 9.15% employer), subject to statutory monthly & bonus caps.",
+        "koseiReq": "Requirement & Payout: Earnings-related — higher salary and longer enrollment increase payouts; pays out with 1+ month once 10-year Tier 1 eligibility is met."
+      },
       "disclaimer": {
         "title": "Disclaimer",
         "notAdvice": "This forecast is an educational estimate and is not official pension or financial advice.",
