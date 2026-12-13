@@ -247,14 +247,16 @@ const TypingGameClient: React.FC = () => {
         return
       }
 
+      // When the mobile input is focused, let it handle printable keys (including Space)
+      // via onChange instead of calling preventDefault() on Space and dropping the input.
+      if (document.activeElement === mobileInputRef.current) return
+
       if (event.key === ' ') {
         // Prevent page scrolling when typing spaces in multi-word English phrases
         event.preventDefault()
       }
 
       if (event.key.length === 1) {
-        // Avoid double-handling if mobile input is focused and firing onChange
-        if (document.activeElement === mobileInputRef.current) return
         handleKeyChar(st, event.key, callbacks)
         setHud(getHudSnapshot(st))
         setActiveTarget(getActiveTargetDisplay(st))
