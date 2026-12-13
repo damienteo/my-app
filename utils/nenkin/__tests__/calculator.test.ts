@@ -51,13 +51,33 @@ describe('calculateNenkinForecast', () => {
       237_279
     )
 
-    // Net take-home for ¥2.0M/yr Tokyo single retiree is typically ~88-90% of gross (~¥148k/mo)
+    // Net take-home for ¥2.0M/yr Tokyo single retiree is typically ~88-90% of gross (~¥149k/mo)
     expect(res.netTakeHome.netMonthly).toBeGreaterThan(140_000)
     expect(res.netTakeHome.netMonthly).toBeLessThan(156_000)
     expect(res.netTakeHome.nationalHealthInsurance).toBeGreaterThan(0)
     expect(res.netTakeHome.nursingCareInsurance).toBeGreaterThan(0)
     expect(res.netTakeHome.effectiveDeductionPct).toBeGreaterThan(8)
     expect(res.netTakeHome.effectiveDeductionPct).toBeLessThan(15)
+  })
+
+  it('applies statutory 70% NHI reduction and Stage 1 Nursing Care for low 10-year pensions', () => {
+    const res = calculateNenkinForecast({
+      currentAge: 38,
+      retirementAge: 48,
+      pastKokuminOnlyMonths: 0,
+      pastKoseiMonths: 0,
+      pastAvgAnnualSalary: 0,
+      futureEnrollment: 'kosei',
+      futureAnnualSalary: 7_000_000,
+      claimingAge: 65,
+    })
+
+    expect(res.isEligible).toBe(true)
+    expect(res.netTakeHome.incomeTax).toBe(0)
+    expect(res.netTakeHome.residentTax).toBe(0)
+    expect(res.netTakeHome.nationalHealthInsurance).toBe(19_800)
+    expect(res.netTakeHome.nursingCareInsurance).toBe(24_000)
+    expect(res.netTakeHome.effectiveDeductionPct).toBeLessThan(10)
   })
 
   it('calculates full 40-year Kokumin + Kosei Nenkin payout accurately at age 65', () => {
