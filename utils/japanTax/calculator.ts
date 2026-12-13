@@ -1,4 +1,8 @@
+export type JapanTaxYear = 2026 | 2027
+
 export interface JapanTaxInput {
+  /** Tax year rules to apply (2026 vs. 2027). Defaults to 2026 when omitted. */
+  taxYear?: JapanTaxYear
   /** Annual gross salary in JPY (including bonuses). */
   annualGrossSalary: number
   /** Whether employee is age 40–64 (triggers Nursing Care Insurance / 介護保険). */
@@ -18,6 +22,7 @@ export interface JapanTaxInput {
 }
 
 export interface JapanTaxResult {
+  taxYear: JapanTaxYear
   annualGrossSalary: number
   annualBaseSalary: number
   annualBonus: number
@@ -62,6 +67,7 @@ export interface JapanTaxResult {
     safeTarget: number
     selfBurden: number
     taxCredit: number
+    hitFlatCeiling: boolean
   }
 }
 
@@ -74,14 +80,18 @@ export const JAPAN_TAX_CONSTANTS = {
   pensionRateEmployee: 0.0915, // 18.3% / 2
   employmentRateEmployee: 0.005, // 0.50% (FY2026 general business)
   healthAnnualRemunerationCap: 1_390_000 * 12, // ¥16,680,000
-  pensionAnnualRemunerationCap: 650_000 * 12, // ¥7,800,000
+  pensionAnnualRemunerationCap: 650_000 * 12, // ¥7,800,000 (2026: ¥650k/mo)
+  pensionAnnualRemunerationCap2027: 650_000 * 8 + 680_000 * 4, // ¥7,920,000 (Jan–Aug ¥650k + Sep–Dec ¥680k)
   healthAnnualBonusCap: 5_730_000, // Statutory annual standard bonus cap
   pensionAnnualBonusCap: 1_500_000 * 2, // ¥1.5M/bonus × 2 typical payouts/yr
+  idecoMaxAnnual2026: 816_000,
+  idecoMaxAnnual2027: 900_000, // Expanded Dec 2026 iDeCo cap (up to ¥75k/mo self-employed, ¥62k/mo employee)
   reconstructionSurtaxRate: 0.021,
   residentTaxIncomeRate: 0.1,
   residentTaxPerCapita: 5_000, // ¥4,000 local + ¥1,000 forest environment tax
   residentAdjustmentCredit: 2_500, // Standard 調整控除
   furusatoSelfBurden: 2_000,
+  furusatoSpecialDeductionCap2027: 1_930_000, // Flat resident tax special deduction ceiling from Jan 1, 2027
 } as const
 
 export const INCOME_TAX_BRACKETS = [
@@ -107,20 +117,46 @@ export function calculateEmploymentIncomeDeduction(gross: number): number {
   return 1_950_000
 }
 
-function getBasicDeductions(employmentIncome: number): {
+function getBasicDeductions(
+  employmentIncome: number,
+  taxYear: JapanTaxYear
+): {
   national: number
   resident: number
 } {
+  const resident =
+    employmentIncome <= 24_000_000
+      ? 430_000
+      : employmentIncome <= 24_500_000
+        ? 290_000
+        : employmentIncome <= 25_000_000
+          ? 150_000
+          : 0
+
+  if (taxYear >= 2027) {
+    // Revised NTA national basic deduction (基礎控除) tiers
+    let national = 0
+    if (employmentIncome <= 1_320_000) national = 950_000
+    else if (employmentIncome <= 3_360_000) national = 880_000
+    else if (employmentIncome <= 4_890_000) national = 680_000
+    else if (employmentIncome <= 6_550_000) national = 630_000
+    else if (employmentIncome <= 23_500_000) national = 580_000
+    else if (employmentIncome <= 24_000_000) national = 480_000
+    else if (employmentIncome <= 24_500_000) national = 320_000
+    else if (employmentIncome <= 25_000_000) national = 160_000
+    return { national, resident }
+  }
+
   if (employmentIncome <= 24_000_000) {
-    return { national: 480_000, resident: 430_000 }
+    return { national: 480_000, resident }
   }
   if (employmentIncome <= 24_500_000) {
-    return { national: 320_000, resident: 290_000 }
+    return { national: 320_000, resident }
   }
   if (employmentIncome <= 25_000_000) {
-    return { national: 160_000, resident: 150_000 }
+    return { national: 160_000, resident }
   }
-  return { national: 0, resident: 0 }
+  return { national: 0, resident }
 }
 
 function getSpouseDeductions(
@@ -149,6 +185,16 @@ function roundDownToThousand(amount: number): number {
  * resident tax, and the statutory Furusato Nozei (ふるさと納税) deduction cap.
  */
 export function calculateJapanTax(rawInput: JapanTaxInput): JapanTaxResult {
+  const taxYear: JapanTaxYear = rawInput.taxYear === 2027 ? 2027 : 2026
+  const maxIdecoCap =
+    taxYear >= 2027
+      ? JAPAN_TAX_CONSTANTS.idecoMaxAnnual2027
+      : JAPAN_TAX_CONSTANTS.idecoMaxAnnual2026
+  const pensionAnnualCap =
+    taxYear >= 2027
+      ? JAPAN_TAX_CONSTANTS.pensionAnnualRemunerationCap2027
+      : JAPAN_TAX_CONSTANTS.pensionAnnualRemunerationCap
+
   const annualGrossSalary = Math.max(
     0,
     Math.round(
@@ -169,7 +215,7 @@ export function calculateJapanTax(rawInput: JapanTaxInput): JapanTaxResult {
   const annualIdeco = Math.max(
     0,
     Math.min(
-      816_000,
+      maxIdecoCap,
       Math.round(
         Number.isFinite(rawInput.annualIdeco) ? rawInput.annualIdeco : 0
       )
@@ -213,10 +259,7 @@ export function calculateJapanTax(rawInput: JapanTaxInput): JapanTaxResult {
     annualBonus,
     JAPAN_TAX_CONSTANTS.healthAnnualBonusCap
   )
-  const basePensionRemuneration = Math.min(
-    annualBaseSalary,
-    JAPAN_TAX_CONSTANTS.pensionAnnualRemunerationCap
-  )
+  const basePensionRemuneration = Math.min(annualBaseSalary, pensionAnnualCap)
   const bonusPensionRemuneration = Math.min(
     annualBonus,
     JAPAN_TAX_CONSTANTS.pensionAnnualBonusCap
@@ -262,7 +305,7 @@ export function calculateJapanTax(rawInput: JapanTaxInput): JapanTaxResult {
     baseSocialInsuranceTotal + bonusSocialInsuranceTotal
 
   // Personal & Optional Deductions
-  const basic = getBasicDeductions(employmentIncome)
+  const basic = getBasicDeductions(employmentIncome, taxYear)
   const spouse = getSpouseDeductions(
     employmentIncome,
     rawInput.hasSpouseDeduction
@@ -346,16 +389,29 @@ export function calculateJapanTax(rawInput: JapanTaxInput): JapanTaxResult {
     annualGrossSalary > 0 ? (totalDeductions / annualGrossSalary) * 100 : 0
 
   // Statutory Furusato Nozei Cap
-  // Max special deduction = 20% of Resident Tax Income Levy
-  // Cap = (ResidentTaxIncomeLevy * 0.20) / (0.90 - marginalRate * 1.021) + 2,000
+  // Max special deduction = 20% of Resident Tax Income Levy (capped at ¥1,930,000 from Jan 1, 2027)
+  // Cap = specialDeductionCap / (0.90 - marginalRate * 1.021) + 2,000
   let furusatoMaxCap = 0
+  let hitFlatCeiling = false
   if (residentTaxIncomeLevy > 0) {
     const denominator =
       0.9 -
       marginalIncomeTaxRate * (1 + JAPAN_TAX_CONSTANTS.reconstructionSurtaxRate)
     if (denominator > 0) {
+      const uncappedSpecialDeduction = residentTaxIncomeLevy * 0.2
+      const specialDeductionCap =
+        taxYear >= 2027
+          ? Math.min(
+              uncappedSpecialDeduction,
+              JAPAN_TAX_CONSTANTS.furusatoSpecialDeductionCap2027
+            )
+          : uncappedSpecialDeduction
+      hitFlatCeiling =
+        taxYear >= 2027 &&
+        uncappedSpecialDeduction >
+          JAPAN_TAX_CONSTANTS.furusatoSpecialDeductionCap2027
       const rawCap =
-        (residentTaxIncomeLevy * 0.2) / denominator +
+        specialDeductionCap / denominator +
         JAPAN_TAX_CONSTANTS.furusatoSelfBurden
       furusatoMaxCap = roundDownToThousand(rawCap)
     }
@@ -371,6 +427,7 @@ export function calculateJapanTax(rawInput: JapanTaxInput): JapanTaxResult {
   const furusatoTaxCredit = Math.max(0, furusatoMaxCap - furusatoSelfBurden)
 
   return {
+    taxYear,
     annualGrossSalary,
     annualBaseSalary,
     annualBonus,
@@ -415,6 +472,7 @@ export function calculateJapanTax(rawInput: JapanTaxInput): JapanTaxResult {
       safeTarget: furusatoSafeTarget,
       selfBurden: furusatoSelfBurden,
       taxCredit: furusatoTaxCredit,
+      hitFlatCeiling,
     },
   }
 }

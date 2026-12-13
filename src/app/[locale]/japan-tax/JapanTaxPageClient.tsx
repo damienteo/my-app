@@ -12,6 +12,7 @@ import {
 } from '@/utils/japanTax/calculator'
 
 const DEFAULT_JAPAN_TAX_RESULT = calculateJapanTax({
+  taxYear: 2027,
   annualGrossSalary: 8_000_000,
   annualBonus: 0,
   isFirstYearInJapan: false,

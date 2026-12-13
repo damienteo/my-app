@@ -171,6 +171,78 @@ describe('calculateJapanTax', () => {
     ).toBeCloseTo(result.annualTakeHome, -2)
   })
 
+  it('applies 2027 rules: ¥1,930,000 Furusato flat ceiling, Sep 2027 pension cap, revised basic deduction, and expanded iDeCo', () => {
+    // 1. Everyday ¥8M earner: 2027 revised basic deduction lowers national tax,
+    // while Sep 2027 pension cap (¥7.92M vs ¥7.8M) slightly raises pension & lowers Furusato cap
+    const y2026 = calculateJapanTax({
+      taxYear: 2026,
+      annualGrossSalary: 8_000_000,
+      isAge40OrOlder: false,
+      hasSpouseDeduction: false,
+      dependentsCount: 0,
+      annualIdeco: 0,
+    })
+    const y2027 = calculateJapanTax({
+      taxYear: 2027,
+      annualGrossSalary: 8_000_000,
+      isAge40OrOlder: false,
+      hasSpouseDeduction: false,
+      dependentsCount: 0,
+      annualIdeco: 0,
+    })
+
+    // ¥8M gross -> ¥6.1M employment income (<= ¥6.55M tier -> ¥630k national basic deduction)
+    expect(y2027.deductions.basicNational).toBe(630_000)
+    expect(y2026.deductions.basicNational).toBe(480_000)
+    expect(y2027.socialInsurance.pension).toBe(
+      Math.round(
+        JAPAN_TAX_CONSTANTS.pensionAnnualRemunerationCap2027 *
+          JAPAN_TAX_CONSTANTS.pensionRateEmployee
+      )
+    )
+    expect(y2027.socialInsurance.pension).toBeGreaterThan(
+      y2026.socialInsurance.pension
+    )
+    expect(y2027.furusatoNozei.hitFlatCeiling).toBe(false)
+
+    // 2. Expanded Dec 2026 iDeCo cap allows up to ¥900,000 in 2027
+    const ideco2027 = calculateJapanTax({
+      taxYear: 2027,
+      annualGrossSalary: 10_000_000,
+      isAge40OrOlder: false,
+      hasSpouseDeduction: false,
+      dependentsCount: 0,
+      annualIdeco: 900_000,
+    })
+    expect(ideco2027.deductions.ideco).toBe(900_000)
+
+    // 3. Top-bracket ¥150M earner hits the new ¥1,930,000 flat special deduction ceiling in 2027
+    const top2026 = calculateJapanTax({
+      taxYear: 2026,
+      annualGrossSalary: 150_000_000,
+      isAge40OrOlder: false,
+      hasSpouseDeduction: false,
+      dependentsCount: 0,
+      annualIdeco: 0,
+    })
+    const top2027 = calculateJapanTax({
+      taxYear: 2027,
+      annualGrossSalary: 150_000_000,
+      isAge40OrOlder: false,
+      hasSpouseDeduction: false,
+      dependentsCount: 0,
+      annualIdeco: 0,
+    })
+
+    expect(top2026.furusatoNozei.hitFlatCeiling).toBe(false)
+    expect(top2027.furusatoNozei.hitFlatCeiling).toBe(true)
+    expect(top2027.furusatoNozei.maxCap).toBeLessThan(
+      top2026.furusatoNozei.maxCap
+    )
+    // ¥1,930,000 / (0.9 - 0.45 * 1.021) + ¥2,000 ≈ ¥4,382,000
+    expect(top2027.furusatoNozei.maxCap).toBe(4_382_000)
+  })
+
   it('handles zero salary cleanly without negative taxes or NaN', () => {
     const result = calculateJapanTax({
       annualGrossSalary: 0,
