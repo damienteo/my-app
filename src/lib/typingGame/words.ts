@@ -1123,6 +1123,636 @@ export const JP_BOSS: PromptEntry[] = [
   },
 ]
 
+// Curated FE IT Exam (基本情報技術者試験) — Easy / Core Concepts (36 entries)
+export const FE_EASY: PromptEntry[] = [
+  { display: '符号', kana: 'ふごう', text: 'fugou', meaning: 'code / sign' },
+  { display: '補数', kana: 'ほすう', text: 'hosuu', meaning: 'complement' },
+  {
+    display: '進数',
+    kana: 'しんすう',
+    text: 'shinsuu',
+    meaning: 'radix / base',
+  },
+  { display: '論理', kana: 'ろんり', text: 'ronri', meaning: 'logic' },
+  { display: '集合', kana: 'しゅうごう', text: 'shuugou', meaning: 'set' },
+  {
+    display: '確率',
+    kana: 'かくりつ',
+    text: 'kakuritsu',
+    meaning: 'probability',
+  },
+  { display: '配列', kana: 'はいれつ', text: 'hairetsu', meaning: 'array' },
+  {
+    display: '木構造',
+    kana: 'きこうぞう',
+    text: 'kikouzou',
+    meaning: 'tree structure',
+  },
+  { display: '再帰', kana: 'さいき', text: 'saiki', meaning: 'recursion' },
+  { display: '探索', kana: 'たんさく', text: 'tansaku', meaning: 'search' },
+  { display: '整列', kana: 'せいれつ', text: 'seiretsu', meaning: 'sorting' },
+  { display: '変数', kana: 'へんすう', text: 'hensuu', meaning: 'variable' },
+  { display: '関数', kana: 'かんすう', text: 'kansuu', meaning: 'function' },
+  { display: '引数', kana: 'ひきすう', text: 'hikisuu', meaning: 'argument' },
+  {
+    display: '戻り値',
+    kana: 'もどりち',
+    text: 'modorichi',
+    meaning: 'return value',
+  },
+  { display: '制御', kana: 'せいぎょ', text: 'seigyo', meaning: 'control' },
+  {
+    display: '記憶',
+    kana: 'きおく',
+    text: 'kioku',
+    meaning: 'memory / storage',
+  },
+  {
+    display: '演算',
+    kana: 'えんざん',
+    text: 'enzann',
+    meaning: 'arithmetic op',
+  },
+  {
+    display: '割込み',
+    kana: 'わりこみ',
+    text: 'warikomi',
+    meaning: 'interrupt',
+  },
+  { display: '処理', kana: 'しょり', text: 'shori', meaning: 'processing' },
+  {
+    display: '通信',
+    kana: 'つうしん',
+    text: 'tsuushinn',
+    meaning: 'communication',
+  },
+  { display: '経路', kana: 'けいろ', text: 'keiro', meaning: 'route / path' },
+  {
+    display: '暗号',
+    kana: 'あんごう',
+    text: 'angou',
+    meaning: 'cipher / crypto',
+  },
+  {
+    display: '認証',
+    kana: 'にんしょう',
+    text: 'ninshou',
+    meaning: 'authentication',
+  },
+  { display: '権限', kana: 'けんげん', text: 'kengenn', meaning: 'privilege' },
+  { display: '監査', kana: 'かんさ', text: 'kansa', meaning: 'audit' },
+  {
+    display: '障害',
+    kana: 'しょうがい',
+    text: 'shougai',
+    meaning: 'failure / fault',
+  },
+  { display: '復旧', kana: 'ふっきゅう', text: 'fukkyuu', meaning: 'recovery' },
+  {
+    display: '要件',
+    kana: 'ようけん',
+    text: 'youkenn',
+    meaning: 'requirement',
+  },
+  { display: '設計', kana: 'せっけい', text: 'sekkei', meaning: 'design' },
+  {
+    display: '結合',
+    kana: 'けつごう',
+    text: 'ketsugou',
+    meaning: 'join / integration',
+  },
+  { display: '運用', kana: 'うんよう', text: 'unyou', meaning: 'operations' },
+  { display: '保守', kana: 'ほしゅ', text: 'hoshu', meaning: 'maintenance' },
+  { display: '利益', kana: 'りえき', text: 'rieki', meaning: 'profit' },
+  { display: '原価', kana: 'げんか', text: 'genka', meaning: 'cost price' },
+  { display: '特許', kana: 'とっきょ', text: 'tokkyo', meaning: 'patent' },
+]
+
+// Curated FE IT Exam — Medium / Core Technical & Management Terms (40 entries)
+export const FE_MEDIUM: PromptEntry[] = [
+  {
+    display: '二進数',
+    kana: 'にしんすう',
+    text: 'nishinsuu',
+    meaning: 'binary number',
+  },
+  {
+    display: '十六進数',
+    kana: 'じゅうろくしんすう',
+    text: 'juurokushinsuu',
+    meaning: 'hexadecimal',
+  },
+  {
+    display: '論理回路',
+    kana: 'ろんりかいろ',
+    text: 'ronrikairo',
+    meaning: 'logic circuit',
+  },
+  {
+    display: '計算量',
+    kana: 'けいさんりょう',
+    text: 'keisanryou',
+    meaning: 'time complexity',
+  },
+  {
+    display: '線形探索',
+    kana: 'せんけいたんさく',
+    text: 'senkeitansaku',
+    meaning: 'linear search',
+  },
+  {
+    display: '二分探索',
+    kana: 'にぶんたんさく',
+    text: 'nibuntansaku',
+    meaning: 'binary search',
+  },
+  {
+    display: '仮想記憶',
+    kana: 'かそうきおく',
+    text: 'kasoukioku',
+    meaning: 'virtual memory',
+  },
+  {
+    display: '主記憶',
+    kana: 'しゅきおく',
+    text: 'shukioku',
+    meaning: 'main memory',
+  },
+  {
+    display: '補助記憶',
+    kana: 'ほじょきおく',
+    text: 'hojokioku',
+    meaning: 'secondary storage',
+  },
+  {
+    display: '稼働率',
+    kana: 'かどうりつ',
+    text: 'kadouritsu',
+    meaning: 'availability rate',
+  },
+  {
+    display: '冗長化',
+    kana: 'じょうちょうか',
+    text: 'jouchouka',
+    meaning: 'redundancy',
+  },
+  {
+    display: '負荷分散',
+    kana: 'ふかぶんさん',
+    text: 'fukabunsann',
+    meaning: 'load balancing',
+  },
+  {
+    display: '正規化',
+    kana: 'せいきか',
+    text: 'seikika',
+    meaning: 'normalization',
+  },
+  {
+    display: '主キー',
+    kana: 'しゅきー',
+    text: 'shuki-',
+    meaning: 'primary key',
+  },
+  {
+    display: '外部キー',
+    kana: 'がいぶきー',
+    text: 'gaibuki-',
+    meaning: 'foreign key',
+  },
+  {
+    display: '排他制御',
+    kana: 'はいたせいぎょ',
+    text: 'haitaseigyo',
+    meaning: 'exclusive control',
+  },
+  { display: '索引', kana: 'さくいん', text: 'sakuinn', meaning: 'DB index' },
+  {
+    display: '暗号化',
+    kana: 'あんごうか',
+    text: 'angouka',
+    meaning: 'encryption',
+  },
+  { display: '復号', kana: 'ふくごう', text: 'fukugou', meaning: 'decryption' },
+  {
+    display: '公開鍵',
+    kana: 'こうかいかぎ',
+    text: 'koukaikagi',
+    meaning: 'public key',
+  },
+  {
+    display: '秘密鍵',
+    kana: 'ひみつかぎ',
+    text: 'himitsukagi',
+    meaning: 'private key',
+  },
+  {
+    display: '共通鍵',
+    kana: 'きょうつうかぎ',
+    text: 'kyoutsuukagi',
+    meaning: 'symmetric key',
+  },
+  {
+    display: '電子署名',
+    kana: 'でんししょめい',
+    text: 'denshishomei',
+    meaning: 'digital signature',
+  },
+  {
+    display: '脆弱性',
+    kana: 'ぜいじゃくせい',
+    text: 'zeijakusei',
+    meaning: 'vulnerability',
+  },
+  {
+    display: '機密性',
+    kana: 'きみつせい',
+    text: 'kimitsusei',
+    meaning: 'confidentiality',
+  },
+  {
+    display: '完全性',
+    kana: 'かんぜんせい',
+    text: 'kanzensei',
+    meaning: 'integrity',
+  },
+  {
+    display: '可用性',
+    kana: 'かようせい',
+    text: 'kayousei',
+    meaning: 'availability',
+  },
+  {
+    display: '改ざん',
+    kana: 'かいざん',
+    text: 'kaizann',
+    meaning: 'tampering',
+  },
+  {
+    display: '盗聴',
+    kana: 'とうちょう',
+    text: 'touchou',
+    meaning: 'eavesdropping',
+  },
+  {
+    display: 'なりすまし',
+    kana: 'なりすまし',
+    text: 'narisumashi',
+    meaning: 'spoofing',
+  },
+  {
+    display: '単体テスト',
+    kana: 'たんたいてすと',
+    text: 'tantaitesuto',
+    meaning: 'unit test',
+  },
+  {
+    display: '結合テスト',
+    kana: 'けつごうてすと',
+    text: 'ketsugoutesuto',
+    meaning: 'integration test',
+  },
+  {
+    display: '要件定義',
+    kana: 'ようけんていぎ',
+    text: 'youkenteigi',
+    meaning: 'requirements def',
+  },
+  {
+    display: '基本設計',
+    kana: 'きほんせっけい',
+    text: 'kihonsekkei',
+    meaning: 'basic design',
+  },
+  {
+    display: '詳細設計',
+    kana: 'しょうさいせっけい',
+    text: 'shousaisekkei',
+    meaning: 'detailed design',
+  },
+  {
+    display: '著作権',
+    kana: 'ちょさくけん',
+    text: 'chosakukenn',
+    meaning: 'copyright',
+  },
+  {
+    display: '個人情報',
+    kana: 'こじんじょうほう',
+    text: 'kojinjouhou',
+    meaning: 'personal data',
+  },
+  {
+    display: '損益計算',
+    kana: 'そんえきけいさん',
+    text: 'sonekikeisann',
+    meaning: 'P&L statement',
+  },
+  {
+    display: '貸借対照',
+    kana: 'たいしゃくたいしょう',
+    text: 'taishakutaishou',
+    meaning: 'balance sheet',
+  },
+  {
+    display: '品質管理',
+    kana: 'ひんしつかんり',
+    text: 'hinshitsukanri',
+    meaning: 'quality control',
+  },
+]
+
+// Curated FE IT Exam — Hard / Multi-Kanji Technical Phrases (28 entries)
+export const FE_HARD: PromptEntry[] = [
+  {
+    display: '浮動小数点',
+    kana: 'ふどうしょうすうてん',
+    text: 'fudoushousuutenn',
+    meaning: 'floating point',
+  },
+  {
+    display: '丸め誤差',
+    kana: 'まるめごさ',
+    text: 'marumegosa',
+    meaning: 'rounding error',
+  },
+  {
+    display: '桁落ち',
+    kana: 'けたおち',
+    text: 'ketaochi',
+    meaning: 'loss of significance',
+  },
+  {
+    display: '情報落ち',
+    kana: 'じょうほうおち',
+    text: 'jouhouochi',
+    meaning: 'loss of trailing digits',
+  },
+  {
+    display: '二分探索木',
+    kana: 'にぶんたんさくぎ',
+    text: 'nibuntansakugi',
+    meaning: 'binary search tree',
+  },
+  {
+    display: '並列処理',
+    kana: 'へいれつしょり',
+    text: 'heiretsushori',
+    meaning: 'parallel processing',
+  },
+  {
+    display: '参照整合性',
+    kana: 'さんしょうせいごうせい',
+    text: 'sanshouseigousei',
+    meaning: 'referential integrity',
+  },
+  {
+    display: '同時実行制御',
+    kana: 'どうじじっこうせいぎょ',
+    text: 'doujijikkouseigyo',
+    meaning: 'concurrency control',
+  },
+  {
+    display: '二相コミット',
+    kana: 'にそうこみっと',
+    text: 'nisoukomitto',
+    meaning: 'two-phase commit',
+  },
+  {
+    display: '関係データベース',
+    kana: 'かんけいでーたべーす',
+    text: 'kankeide-tabe-su',
+    meaning: 'relational DB',
+  },
+  {
+    display: '公開鍵基盤',
+    kana: 'こうかいかぎきばん',
+    text: 'koukaikagikibann',
+    meaning: 'PKI infrastructure',
+  },
+  {
+    display: '多要素認証',
+    kana: 'たようそにんしょう',
+    text: 'tayousoninshou',
+    meaning: 'multi-factor auth',
+  },
+  {
+    display: '不正アクセス',
+    kana: 'ふせいあくせす',
+    text: 'fuseiakusesu',
+    meaning: 'unauthorized access',
+  },
+  {
+    display: '標的型攻撃',
+    kana: 'ひょうてきがたこうげき',
+    text: 'hyoutekigatakougeki',
+    meaning: 'targeted attack',
+  },
+  {
+    display: '情報漏えい',
+    kana: 'じょうほうろうえい',
+    text: 'jouhourouei',
+    meaning: 'data breach',
+  },
+  {
+    display: '危険度評価',
+    kana: 'きけんどひょうか',
+    text: 'kikendohyouka',
+    meaning: 'risk assessment',
+  },
+  {
+    display: '事業継続計画',
+    kana: 'じぎょうけいぞくけいかく',
+    text: 'jigyoukeizokukeikaku',
+    meaning: 'BCP plan',
+  },
+  {
+    display: '損益分岐点',
+    kana: 'そんえきぶんきてん',
+    text: 'sonekibunkitenn',
+    meaning: 'break-even point',
+  },
+  {
+    display: '減価償却',
+    kana: 'げんかしょうきゃく',
+    text: 'genkashoukyaku',
+    meaning: 'depreciation',
+  },
+  {
+    display: '知的財産権',
+    kana: 'ちてきざいさんけん',
+    text: 'chitekizaisankenn',
+    meaning: 'IP rights',
+  },
+  {
+    display: '請負契約',
+    kana: 'うけおいけいやく',
+    text: 'ukeoikeiyaku',
+    meaning: 'contract for work',
+  },
+  {
+    display: '準委任契約',
+    kana: 'じゅんいにんけいやく',
+    text: 'junininkeiyaku',
+    meaning: 'quasi-mandate',
+  },
+  {
+    display: '労働者派遣',
+    kana: 'ろうどうしゃはけん',
+    text: 'roudoushahakenn',
+    meaning: 'worker dispatch',
+  },
+  {
+    display: '機能要件',
+    kana: 'きのうようけん',
+    text: 'kinouyoukenn',
+    meaning: 'functional req',
+  },
+  {
+    display: '非機能要件',
+    kana: 'ひきのうようけん',
+    text: 'hikinouyoukenn',
+    meaning: 'non-functional req',
+  },
+  {
+    display: '構成管理',
+    kana: 'こうせいかんり',
+    text: 'kouseikanri',
+    meaning: 'config management',
+  },
+  {
+    display: '進捗管理',
+    kana: 'しんちょくかんり',
+    text: 'shinchokukanri',
+    meaning: 'progress tracking',
+  },
+  {
+    display: '費用対効果',
+    kana: 'ひようたいこうか',
+    text: 'hiyoutaikouka',
+    meaning: 'cost-effectiveness',
+  },
+]
+
+// Fast FE IT Exam projectile terms (12 entries)
+export const FE_PROJECTILE: PromptEntry[] = [
+  { display: 'バグ', kana: 'ばぐ', text: 'bagu', meaning: 'bug' },
+  { display: '遅延', kana: 'ちえん', text: 'chienn', meaning: 'latency' },
+  { display: '過負荷', kana: 'かふか', text: 'kafuka', meaning: 'overload' },
+  { display: '改変', kana: 'かいへん', text: 'kaihenn', meaning: 'alteration' },
+  { display: '漏洩', kana: 'ろうえい', text: 'rouei', meaning: 'leak' },
+  { display: '溢れ', kana: 'あふれ', text: 'afure', meaning: 'overflow' },
+  { display: '停止', kana: 'ていし', text: 'teishi', meaning: 'downtime' },
+  {
+    display: '衝突',
+    kana: 'しょうとつ',
+    text: 'shoutotsu',
+    meaning: 'collision',
+  },
+  { display: '欠陥', kana: 'けっかん', text: 'kekkann', meaning: 'defect' },
+  { display: '偽装', kana: 'ぎそう', text: 'gisou', meaning: 'forgery' },
+  {
+    display: '妨害',
+    kana: 'ぼうがい',
+    text: 'bougai',
+    meaning: 'DoS / disruption',
+  },
+  {
+    display: '侵入',
+    kana: 'しんにゅう',
+    text: 'shinnyuu',
+    meaning: 'intrusion',
+  },
+]
+
+// FE IT Exam Boss phrases (14 entries)
+export const FE_BOSS: PromptEntry[] = [
+  {
+    display: '基本情報技術者',
+    kana: 'きほんじょうほうぎじゅつしゃ',
+    text: 'kihonjouhougijutsusha',
+    meaning: 'FE IT Engineer',
+  },
+  {
+    display: '第三正規形にせよ',
+    kana: 'だいさんせいきけいにせよ',
+    text: 'daisanseikikeiniseyo',
+    meaning: 'normalize to 3NF',
+  },
+  {
+    display: '排他制御を実行せよ',
+    kana: 'はいたせいぎょをじっこうせよ',
+    text: 'haitaseigyowojikkouseyo',
+    meaning: 'run exclusive lock',
+  },
+  {
+    display: '公開鍵で暗号化せよ',
+    kana: 'こうかいかぎであんごうかせよ',
+    text: 'koukaikagideangoukaseyo',
+    meaning: 'encrypt with public key',
+  },
+  {
+    display: '脆弱性を修正せよ',
+    kana: 'ぜいじゃくせいをしゅうせいせよ',
+    text: 'zeijakuseiwoshuuseiseyo',
+    meaning: 'patch vulnerability',
+  },
+  {
+    display: '可用性を維持せよ',
+    kana: 'かようせいをいじせよ',
+    text: 'kayouseiwoijiseyo',
+    meaning: 'maintain availability',
+  },
+  {
+    display: 'デッドロックを防げ',
+    kana: 'でっどろっくをふせげ',
+    text: 'deddorokkuwofusege',
+    meaning: 'prevent deadlock',
+  },
+  {
+    display: 'ロールバックを実行',
+    kana: 'ろーるばっくをじっこう',
+    text: 'ro-rubakkuwojikkou',
+    meaning: 'execute rollback',
+  },
+  {
+    display: '損益分岐点を超えろ',
+    kana: 'そんえきぶんきてんをこえろ',
+    text: 'sonekibunkitennwokoero',
+    meaning: 'pass break-even',
+  },
+  {
+    display: '要件定義を確定せよ',
+    kana: 'ようけんていぎをかくていせよ',
+    text: 'youkenteigiwokakuteiseyo',
+    meaning: 'finalize requirements',
+  },
+  {
+    display: '結合テストを突破せよ',
+    kana: 'けつごうてすとをとっぱせよ',
+    text: 'ketsugoutesutowotoppaseyo',
+    meaning: 'pass integration test',
+  },
+  {
+    display: '不正アクセスを遮断',
+    kana: 'ふせいあくせすをしゃだん',
+    text: 'fuseiakusesuwoshadann',
+    meaning: 'block intrusion',
+  },
+  {
+    display: '多重化で耐障害向上',
+    kana: 'たじゅうかでたいしょうがいこうじょう',
+    text: 'tajuukadetaishougaikoujou',
+    meaning: 'boost fault tolerance',
+  },
+  {
+    display: '合格を掴み取れ',
+    kana: 'ごうかくをつかみとれ',
+    text: 'goukakkuwotsukamitore',
+    meaning: 'pass the FE exam!',
+  },
+]
+
 export const POWERUP_PROMPTS: Record<
   GameMode,
   { medkit: PromptEntry; freeze: PromptEntry }
@@ -1143,6 +1773,20 @@ export const POWERUP_PROMPTS: Record<
       kana: 'とうけつ',
       text: 'touketsu',
       meaning: 'slow-mo freeze',
+    },
+  },
+  fe: {
+    medkit: {
+      display: '復旧',
+      kana: 'ふっきゅう',
+      text: 'fukkyuu',
+      meaning: '+1 HP recovery',
+    },
+    freeze: {
+      display: '一時停止',
+      kana: 'いちじていし',
+      text: 'ichijiteishi',
+      meaning: 'slow-mo suspend',
     },
   },
 }
@@ -1188,9 +1832,10 @@ export function pickPromptsForEnemy(
   if (kind === 'freeze') return [POWERUP_PROMPTS[mode].freeze]
 
   const isEn = mode === 'en'
+  const isFe = mode === 'fe'
   if (kind === 'boss') {
     const count = Math.min(6, 4 + Math.floor(wave / 10))
-    const pool = isEn ? EN_BOSS : JP_BOSS
+    const pool = isEn ? EN_BOSS : isFe ? FE_BOSS : JP_BOSS
     const prompts: PromptEntry[] = []
     const localUsed = new Set(used)
     for (let i = 0; i < count; i++) {
@@ -1203,14 +1848,30 @@ export function pickPromptsForEnemy(
 
   if (kind === 'bat') {
     return [
-      pickUnused(isEn ? EN_PROJECTILE : JP_PROJECTILE, used, avoidFirstChars),
+      pickUnused(
+        isEn ? EN_PROJECTILE : isFe ? FE_PROJECTILE : JP_PROJECTILE,
+        used,
+        avoidFirstChars
+      ),
     ]
   }
   if (kind === 'runner') {
-    return [pickUnused(isEn ? EN_EASY : JP_EASY, used, avoidFirstChars)]
+    return [
+      pickUnused(
+        isEn ? EN_EASY : isFe ? FE_EASY : JP_EASY,
+        used,
+        avoidFirstChars
+      ),
+    ]
   }
   if (kind === 'brute') {
-    return [pickUnused(isEn ? EN_HARD : JP_HARD, used, avoidFirstChars)]
+    return [
+      pickUnused(
+        isEn ? EN_HARD : isFe ? FE_HARD : JP_HARD,
+        used,
+        avoidFirstChars
+      ),
+    ]
   }
 
   // Walker scales from easy (waves 1-2) -> medium (waves 3+) -> occasional hard (wave 7+)
@@ -1218,18 +1879,26 @@ export function pickPromptsForEnemy(
     wave <= 2
       ? isEn
         ? EN_EASY
-        : JP_EASY
+        : isFe
+          ? FE_EASY
+          : JP_EASY
       : wave <= 6
         ? isEn
           ? EN_MEDIUM
-          : JP_MEDIUM
+          : isFe
+            ? FE_MEDIUM
+            : JP_MEDIUM
         : Math.random() < 0.35
           ? isEn
             ? EN_HARD
-            : JP_HARD
+            : isFe
+              ? FE_HARD
+              : JP_HARD
           : isEn
             ? EN_MEDIUM
-            : JP_MEDIUM
+            : isFe
+              ? FE_MEDIUM
+              : JP_MEDIUM
 
   return [pickUnused(pool, used, avoidFirstChars)]
 }

@@ -14,6 +14,11 @@ import {
   matchRomajiChar,
 } from '../../src/lib/typingGame/romaji'
 import {
+  FE_BOSS,
+  FE_EASY,
+  FE_HARD,
+  FE_MEDIUM,
+  FE_PROJECTILE,
   JP_BOSS,
   JP_EASY,
   JP_HARD,
@@ -80,15 +85,20 @@ describe('Japanese Romaji flexible matcher', () => {
     expect(completedN).toBe(true)
   })
 
-  it('completes every Japanese dictionary entry cleanly via its display romaji', () => {
+  it('completes every Japanese and FE IT Exam dictionary entry cleanly via its display romaji', () => {
     const allJp = [
       ...JP_EASY,
       ...JP_MEDIUM,
       ...JP_HARD,
       ...JP_PROJECTILE,
       ...JP_BOSS,
+      ...FE_EASY,
+      ...FE_MEDIUM,
+      ...FE_HARD,
+      ...FE_PROJECTILE,
+      ...FE_BOSS,
     ]
-    expect(allJp.length).toBeGreaterThanOrEqual(200)
+    expect(allJp.length).toBeGreaterThanOrEqual(330)
 
     for (const entry of allJp) {
       expect(entry.meaning).toBeTruthy()

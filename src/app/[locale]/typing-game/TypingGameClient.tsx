@@ -8,6 +8,7 @@ import { focusRing, surfaceCard } from '../components/common/classes'
 import PageContainer from '../components/layout/PageContainer'
 import {
   createInitialState,
+  getActiveTargetDisplay,
   getHudSnapshot,
   handleKeyChar,
   startNewGame,
@@ -55,9 +56,12 @@ const TypingGameClient: React.FC = () => {
   const [hud, setHud] = useState<HudSnapshot>(() =>
     getHudSnapshot(createInitialState(initialMode))
   )
+  const [activeTarget, setActiveTarget] =
+    useState<ReturnType<typeof getActiveTargetDisplay>>(null)
 
   const syncHud = useCallback(() => {
     setHud(getHudSnapshot(stateRef.current))
+    setActiveTarget(getActiveTargetDisplay(stateRef.current))
   }, [])
 
   const getCallbacks = useCallback((): EngineCallbacks => {
@@ -149,6 +153,7 @@ const TypingGameClient: React.FC = () => {
         if (hudTimer >= 0.25) {
           hudTimer = 0
           setHud(getHudSnapshot(st))
+          setActiveTarget(getActiveTargetDisplay(st))
         }
       } else {
         // Keep stars/fog gently animated on title/paused screens
@@ -219,6 +224,7 @@ const TypingGameClient: React.FC = () => {
         if (document.activeElement === mobileInputRef.current) return
         handleKeyChar(st, event.key, callbacks)
         setHud(getHudSnapshot(st))
+        setActiveTarget(getActiveTargetDisplay(st))
       }
     }
 
@@ -324,38 +330,38 @@ const TypingGameClient: React.FC = () => {
       </div>
 
       {/* Main 16-Bit Pixel-Art Game Stage */}
-      <div className="relative mt-3 overflow-hidden rounded-2xl border border-raised bg-[#060812] shadow-2xl">
+      <div className="relative mt-3 min-h-[340px] overflow-hidden rounded-2xl border border-raised bg-[#060812] shadow-2xl sm:min-h-0">
         <canvas
           ref={canvasRef}
           width={CANVAS_W}
           height={CANVAS_H}
-          className="block aspect-[16/9] w-full select-none [image-rendering:pixelated]"
+          className="block h-[340px] w-full select-none object-cover [image-rendering:pixelated] sm:aspect-[16/9] sm:h-auto sm:object-fill"
         />
 
         {/* Title Screen Overlay */}
         {hud.status === 'title' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#060812]/78 p-4 text-center backdrop-blur-[2px]">
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.25em] text-blue-400">
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#060812]/80 p-4 text-center backdrop-blur-[2px]">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-blue-400 sm:text-xs">
               16-BIT ARCADE SURVIVAL
             </p>
-            <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-4xl">
+            <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-white sm:mt-2 sm:text-4xl">
               {t('title')}
             </h2>
-            <p className="mt-2 max-w-md text-xs text-muted sm:text-sm">
+            <p className="mt-1.5 max-w-md text-xs text-muted sm:mt-2 sm:text-sm">
               {t('subtitle')}
             </p>
 
-            {/* Mode Selector (English / Japanese Romaji) */}
+            {/* Mode Selector (English / Japanese Romaji / FE IT Exam) */}
             <div
               role="group"
               aria-label="Typing mode"
-              className="mt-5 inline-flex rounded-xl border border-raised bg-canvas/90 p-1"
+              className="mt-4 inline-flex flex-wrap justify-center gap-1 rounded-xl border border-raised bg-canvas/90 p-1 sm:mt-5"
             >
               <button
                 type="button"
                 onClick={() => handleSelectMode('en')}
                 aria-pressed={mode === 'en'}
-                className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition sm:text-sm ${focusRing} ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:text-sm ${focusRing} ${
                   mode === 'en'
                     ? 'bg-[#1761FF] text-white shadow'
                     : 'text-muted hover:text-ink'
@@ -367,7 +373,7 @@ const TypingGameClient: React.FC = () => {
                 type="button"
                 onClick={() => handleSelectMode('jp')}
                 aria-pressed={mode === 'jp'}
-                className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition sm:text-sm ${focusRing} ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:text-sm ${focusRing} ${
                   mode === 'jp'
                     ? 'bg-[#1761FF] text-white shadow'
                     : 'text-muted hover:text-ink'
@@ -375,12 +381,24 @@ const TypingGameClient: React.FC = () => {
               >
                 {t('modeJapanese')}
               </button>
+              <button
+                type="button"
+                onClick={() => handleSelectMode('fe')}
+                aria-pressed={mode === 'fe'}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:text-sm ${focusRing} ${
+                  mode === 'fe'
+                    ? 'bg-[#1761FF] text-white shadow'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                {t('modeFeExam')}
+              </button>
             </div>
 
             <button
               type="button"
               onClick={() => handleStart(mode)}
-              className={`mt-5 rounded-xl bg-[#1761FF] px-7 py-3 font-mono text-sm font-bold uppercase tracking-wider text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-500 ${focusRing}`}
+              className={`mt-4 rounded-xl bg-[#1761FF] px-7 py-2.5 font-mono text-sm font-bold uppercase tracking-wider text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-500 sm:mt-5 sm:py-3 ${focusRing}`}
             >
               {t('startGame')}
             </button>
@@ -502,6 +520,18 @@ const TypingGameClient: React.FC = () => {
                 >
                   {t('modeJapanese')}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectMode('fe')}
+                  aria-pressed={mode === 'fe'}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${focusRing} ${
+                    mode === 'fe'
+                      ? 'bg-[#1761FF] text-white'
+                      : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  {t('modeFeExam')}
+                </button>
               </div>
 
               <button
@@ -522,6 +552,37 @@ const TypingGameClient: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Mobile Active Target Readout (full-size crisp typography on narrow screens) */}
+      {hud.status === 'playing' && activeTarget && (
+        <div
+          className={`mt-3 rounded-xl border bg-surface/95 px-4 py-2.5 text-center sm:hidden ${
+            activeTarget.locked ? 'border-[#1761FF]' : 'border-raised'
+          }`}
+        >
+          {activeTarget.headline && (
+            <p className="text-xl font-bold text-white">
+              {activeTarget.headline}
+            </p>
+          )}
+          <p className="mt-0.5 font-mono text-base font-bold tracking-wide">
+            <span className="text-emerald-400">{activeTarget.typed}</span>
+            {activeTarget.remaining.length > 0 && (
+              <>
+                <span className="text-amber-300 underline decoration-[#1761FF] decoration-2 underline-offset-4">
+                  {activeTarget.remaining[0]}
+                </span>
+                <span className="text-ink">
+                  {activeTarget.remaining.slice(1)}
+                </span>
+              </>
+            )}
+          </p>
+          {activeTarget.meaning && (
+            <p className="mt-0.5 text-xs text-muted">{activeTarget.meaning}</p>
+          )}
+        </div>
+      )}
 
       {/* Mobile Keyboard Trigger + Controls Legend */}
       <div className="mt-3 flex flex-col items-center justify-between gap-2 sm:flex-row">

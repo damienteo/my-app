@@ -1,4 +1,4 @@
-export type GameMode = 'en' | 'jp'
+export type GameMode = 'en' | 'jp' | 'fe'
 
 export type GameStatus = 'title' | 'playing' | 'paused' | 'gameover'
 

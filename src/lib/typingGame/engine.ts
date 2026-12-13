@@ -50,6 +50,10 @@ export function projectEnemyToScreen(
   return { x, y, scale }
 }
 
+function isRomajiMode(mode: GameMode): boolean {
+  return mode === 'jp' || mode === 'fe'
+}
+
 export function getEnemyPromptDisplay(
   enemy: EnemyEntity,
   mode: GameMode
@@ -57,7 +61,7 @@ export function getEnemyPromptDisplay(
   const prompt = enemy.prompts[enemy.promptIndex]
   if (!prompt) return { typed: '', remaining: '' }
 
-  if (mode === 'jp' && enemy.romaji) {
+  if (isRomajiMode(mode) && enemy.romaji) {
     const { typed, remaining } = getRomajiDisplay(enemy.romaji)
     return {
       headline: prompt.display ?? prompt.kana,
@@ -75,13 +79,38 @@ export function getEnemyPromptDisplay(
   }
 }
 
+export function getActiveTargetDisplay(state: TypingGameState): {
+  headline?: string
+  typed: string
+  remaining: string
+  meaning?: string
+  locked: boolean
+} | null {
+  if (state.enemies.length === 0) return null
+  const locked =
+    state.lockedEnemyId !== null
+      ? state.enemies.find((e) => e.id === state.lockedEnemyId)
+      : undefined
+  const target =
+    locked ??
+    [...state.enemies].sort((a, b) => {
+      if (a.isPowerUp !== b.isPowerUp) return a.isPowerUp ? 1 : -1
+      return b.depth - a.depth
+    })[0]
+  if (!target) return null
+  return {
+    ...getEnemyPromptDisplay(target, state.mode),
+    locked: Boolean(locked),
+  }
+}
+
 function getEnemyAcceptedNextChars(
   enemy: EnemyEntity,
   mode: GameMode
 ): string[] {
   const prompt = enemy.prompts[enemy.promptIndex]
   if (!prompt) return []
-  if (mode === 'jp' && enemy.romaji) {
+  if (isRomajiMode(mode) && enemy.romaji) {
     return getRomajiFirstChars(enemy.romaji)
   }
   const ch = prompt.text[enemy.enTypedCount]
@@ -91,7 +120,7 @@ function getEnemyAcceptedNextChars(
 function initPromptOnEnemy(enemy: EnemyEntity, mode: GameMode): void {
   const prompt: PromptEntry | undefined = enemy.prompts[enemy.promptIndex]
   enemy.enTypedCount = 0
-  if (mode === 'jp' && prompt) {
+  if (isRomajiMode(mode) && prompt) {
     enemy.romaji = createRomajiProgress(prompt.kana, prompt.text)
   } else {
     enemy.romaji = undefined
@@ -360,7 +389,7 @@ export function handleKeyChar(
   let matched = false
   let completedPrompt = false
 
-  if (state.mode === 'jp' && target.romaji) {
+  if (isRomajiMode(state.mode) && target.romaji) {
     const res = matchRomajiChar(target.romaji, ch)
     matched = res.matched
     completedPrompt = res.completed
