@@ -103,6 +103,8 @@ export interface NenkinResult {
   estimatedFutureContributions: number
   /** Estimated total employee-side Nenkin contributions (past + future). */
   estimatedTotalContributions: number
+  /** Weighted average monthly employee-side Nenkin contribution across all qualifying months. */
+  avgMonthlyContribution: number
 }
 
 /**
@@ -556,6 +558,10 @@ export function calculateNenkinForecast(rawInput: NenkinInput): NenkinResult {
   )
   const estimatedTotalContributions =
     estimatedPastContributions + estimatedFutureContributions
+  const avgMonthlyContribution =
+    totalQualifyingMonths > 0
+      ? Math.round(estimatedTotalContributions / totalQualifyingMonths)
+      : 0
   const totalWeightedRemuneration =
     pastCappedMonthly * pastKoseiMonths + futureKoseiWeightedRemuneration
   const avgStandardMonthlyRemuneration =
@@ -657,6 +663,7 @@ export function calculateNenkinForecast(rawInput: NenkinInput): NenkinResult {
     estimatedPastContributions,
     estimatedFutureContributions,
     estimatedTotalContributions,
+    avgMonthlyContribution,
   }
 }
 

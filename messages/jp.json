@@ -1030,6 +1030,7 @@
       "tier2Name": "老齢厚生年金（報酬比例）",
       "totalRow": "受給額合計（額面）",
       "avgRemunerationLabel": "平均標準報酬月額（上限考慮）",
+      "avgMonthlyContributionLabel": "月平均の従業員負担（目安）",
       "futureContributionsLabel": "今後の従業員負担保険料（目安）",
       "claimingTitle": "受給開始年齢別の比較",
       "claimingSubtitle": "繰上げ（60歳）・標準（65歳）・繰下げ（70歳・75歳）の月額と、85歳・90歳時点の累計受給額を比較できます。",

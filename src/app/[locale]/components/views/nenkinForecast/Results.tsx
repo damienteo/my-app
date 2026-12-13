@@ -285,6 +285,12 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
             </dd>
           </div>
           <div className="flex justify-between gap-3">
+            <dt className="text-muted">{t('avgMonthlyContributionLabel')}</dt>
+            <dd className="font-mono font-medium text-ink">
+              {formatNenkinJpy(result.avgMonthlyContribution)}/mo
+            </dd>
+          </div>
+          <div className="flex justify-between gap-3 border-t border-raised/70 pt-2 sm:col-span-2">
             <dt className="text-muted">{t('futureContributionsLabel')}</dt>
             <dd className="font-mono font-medium text-ink">
               {formatNenkinJpy(result.estimatedFutureContributions)}

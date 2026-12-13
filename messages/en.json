@@ -1030,6 +1030,7 @@
       "tier2Name": "Kosei Nenkin (老齢厚生年金)",
       "totalRow": "Total Gross Pension",
       "avgRemunerationLabel": "Avg Capped Remuneration",
+      "avgMonthlyContributionLabel": "Avg Monthly Contribution",
       "futureContributionsLabel": "Est. Future Employee Contributions",
       "claimingTitle": "Claiming Age Comparison",
       "claimingSubtitle": "Compare monthly payouts and cumulative gross payouts by age 85 and 90 across early (60), standard (65), and deferred (70 / 75) claiming.",

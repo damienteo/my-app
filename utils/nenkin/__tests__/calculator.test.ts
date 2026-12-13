@@ -243,6 +243,9 @@ describe('calculateNenkinForecast', () => {
     expect(res.estimatedTotalContributions).toBe(
       res.estimatedPastContributions + res.estimatedFutureContributions
     )
+    expect(res.avgMonthlyContribution).toBe(
+      NENKIN_CONSTANTS.kokuminMonthlyPremium2026
+    )
   })
 
   it('calculates Kosei Nenkin Lump-Sum Withdrawal milestones (1–5+ yrs) with 20.42% refundable withholding', () => {
@@ -270,9 +273,10 @@ describe('calculateNenkinForecast', () => {
     expect(cap5.grossAmount).toBe(2_750_000)
     expect(cap5.withholdingTax).toBe(Math.floor(2_750_000 * 0.2042))
     expect(cap5.initialNetAmount).toBe(cap5.grossAmount - cap5.withholdingTax)
-    // Past 2 yrs (¥1,098,000) + Future 5 yrs (¥2,745,000) = ¥3,843,000
+    // Past 2 yrs (¥1,098,000) + Future 5 yrs (¥2,745,000) = ¥3,843,000 -> ¥45,750/mo
     expect(res.estimatedPastContributions).toBe(1_098_000)
     expect(res.estimatedTotalContributions).toBe(3_843_000)
+    expect(res.avgMonthlyContribution).toBe(45_750)
   })
 })
 
