@@ -340,27 +340,25 @@ function drawLanternPost(
   ctx.fillRect((x - 1) * S, (y - 14) * S, 4 * S, S)
 }
 
-function drawBackdrop(
+const backdropCache: {
+  normal: HTMLCanvasElement | null
+  frozen: HTMLCanvasElement | null
+} = {
+  normal: null,
+  frozen: null,
+}
+
+function drawStaticBackdrop(
   ctx: CanvasRenderingContext2D,
-  elapsed: number,
-  freezeTimer: number
+  frozen: boolean
 ): void {
   const S = CANVAS_SCALE
-  const frozen = freezeTimer > 0
 
   // Sky gradient bands (retro 16-bit dithering steps)
   const skyColors = ['#060812', '#090d1e', '#0e142d', '#141c3d']
   for (let i = 0; i < skyColors.length; i++) {
     ctx.fillStyle = skyColors[i]
     ctx.fillRect(0, i * 14 * S, CANVAS_W, 15 * S)
-  }
-
-  // Twinkling pixel stars
-  for (let i = 0; i < STARS.length; i++) {
-    const [sx, sy] = STARS[i]
-    const bright = Math.sin(elapsed * 2.5 + i * 1.7) > 0.2
-    ctx.fillStyle = bright ? '#e2e8f0' : '#475569'
-    ctx.fillRect(sx * S, sy * S, S, S)
   }
 
   // Full moon with subtle blue-white halo
@@ -489,20 +487,6 @@ function drawBackdrop(
     }
   }
 
-  // Flickering graveyard gate lanterns flanking the road
-  drawLanternPost(ctx, 88, 96, elapsed, frozen)
-  drawLanternPost(ctx, 230, 96, elapsed, frozen)
-
-  // Drifting pixel fog near horizon
-  const fogOffset = (elapsed * 10) % LOGICAL_W
-  ctx.fillStyle = frozen
-    ? 'rgba(125, 211, 252, 0.12)'
-    : 'rgba(148, 163, 184, 0.08)'
-  for (let i = 0; i < 4; i++) {
-    const fx = ((i * 92 + fogOffset) % (LOGICAL_W + 60)) - 30
-    ctx.fillRect(fx * S, (54 + (i % 2) * 5) * S, 44 * S, 3 * S)
-  }
-
   // Chunky 16-bit Stone & Iron Barricade Wall at bottom
   const barY = 152
   // Top shadow lip
@@ -554,6 +538,58 @@ function drawBackdrop(
   ctx.fillRect((midX - 3) * S, (barY - 6) * S, 6 * S, 6 * S)
   ctx.fillStyle = frozen ? '#7dd3fc' : '#3b82f6'
   ctx.fillRect((midX - 2) * S, (barY - 5) * S, 4 * S, 2 * S)
+}
+
+function getCachedBackdrop(frozen: boolean): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null
+  const key = frozen ? 'frozen' : 'normal'
+  if (backdropCache[key]) return backdropCache[key]
+  const offscreen = document.createElement('canvas')
+  offscreen.width = CANVAS_W
+  offscreen.height = CANVAS_H
+  const offCtx = offscreen.getContext('2d')
+  if (!offCtx) return null
+  drawStaticBackdrop(offCtx, frozen)
+  backdropCache[key] = offscreen
+  return offscreen
+}
+
+function drawBackdrop(
+  ctx: CanvasRenderingContext2D,
+  elapsed: number,
+  freezeTimer: number
+): void {
+  const S = CANVAS_SCALE
+  const frozen = freezeTimer > 0
+
+  const cached = getCachedBackdrop(frozen)
+  if (cached) {
+    ctx.drawImage(cached, 0, 0)
+  } else {
+    drawStaticBackdrop(ctx, frozen)
+  }
+
+  // Twinkling pixel stars
+  for (let i = 0; i < STARS.length; i++) {
+    const [sx, sy] = STARS[i]
+    const bright = Math.sin(elapsed * 2.5 + i * 1.7) > 0.2
+    ctx.fillStyle = bright ? '#e2e8f0' : '#475569'
+    ctx.fillRect(sx * S, sy * S, S, S)
+  }
+
+  // Flickering graveyard gate lanterns flanking the road
+  drawLanternPost(ctx, 88, 96, elapsed, frozen)
+  drawLanternPost(ctx, 230, 96, elapsed, frozen)
+
+  // Drifting pixel fog near horizon
+  const fogOffset = (elapsed * 10) % LOGICAL_W
+  ctx.fillStyle = frozen
+    ? 'rgba(125, 211, 252, 0.12)'
+    : 'rgba(148, 163, 184, 0.08)'
+  for (let i = 0; i < 4; i++) {
+    const fx = ((i * 92 + fogOffset) % (LOGICAL_W + 60)) - 30
+    ctx.fillRect(fx * S, (54 + (i % 2) * 5) * S, 44 * S, 3 * S)
+  }
 }
 
 function drawWordPlate(

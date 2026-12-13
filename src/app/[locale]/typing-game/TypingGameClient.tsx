@@ -169,8 +169,34 @@ const TypingGameClient: React.FC = () => {
       rafId = window.requestAnimationFrame(tick)
     }
 
-    rafId = window.requestAnimationFrame(tick)
-    return () => window.cancelAnimationFrame(rafId)
+    const startLoop = () => {
+      if (rafId !== 0) return
+      lastTime = performance.now()
+      rafId = window.requestAnimationFrame(tick)
+    }
+
+    const stopLoop = () => {
+      if (rafId === 0) return
+      window.cancelAnimationFrame(rafId)
+      rafId = 0
+    }
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop()
+      } else {
+        startLoop()
+      }
+    }
+
+    if (!document.hidden) {
+      startLoop()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      stopLoop()
+    }
   }, [getCallbacks])
 
   // Desktop keyboard listener
