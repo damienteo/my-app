@@ -141,6 +141,38 @@ describe('calculateNenkinForecast', () => {
       NENKIN_CONSTANTS.kokuminFullAnnual2026
     )
     expect(res.baseAt65.koseiAnnual).toBe(0)
+    // Kokumin-only lump sum at 5+ yrs (60 months) is tax-free
+    const cap5 = res.lumpSumMilestones[res.lumpSumMilestones.length - 1]
+    expect(cap5.months).toBe(60)
+    expect(cap5.withholdingTax).toBe(0)
+    expect(cap5.grossAmount).toBe(
+      Math.round(NENKIN_CONSTANTS.kokuminMonthlyPremium2026 * 0.5 * 60)
+    )
+  })
+
+  it('calculates Kosei Nenkin Lump-Sum Withdrawal milestones (1–5+ yrs) with 20.42% refundable withholding', () => {
+    const res = calculateNenkinForecast({
+      currentAge: 30,
+      retirementAge: 35,
+      pastKokuminOnlyMonths: 0,
+      pastKoseiMonths: 0,
+      pastAvgAnnualSalary: 0,
+      futureEnrollment: 'kosei',
+      futureAnnualSalary: 6_000_000, // ¥500,000/mo
+      claimingAge: 65,
+    })
+
+    expect(res.lumpSumMilestones).toHaveLength(5)
+    // 1 yr (12 mo): ¥500k * 1.1 = ¥550,000
+    expect(res.lumpSumMilestones[0].grossAmount).toBe(550_000)
+    // 3 yrs (36 mo): ¥500k * 3.3 = ¥1,650,000
+    expect(res.lumpSumMilestones[2].grossAmount).toBe(1_650_000)
+    // 5+ yrs (60 mo cap): ¥500k * 5.5 = ¥2,750,000
+    const cap5 = res.lumpSumMilestones[4]
+    expect(cap5.isMaxCap).toBe(true)
+    expect(cap5.grossAmount).toBe(2_750_000)
+    expect(cap5.withholdingTax).toBe(Math.floor(2_750_000 * 0.2042))
+    expect(cap5.initialNetAmount).toBe(cap5.grossAmount - cap5.withholdingTax)
   })
 })
 

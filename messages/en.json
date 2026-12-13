@@ -1023,7 +1023,17 @@
       "colAdj": "Adj.",
       "colCum85": "Total by 85",
       "colCum90": "Total by 90",
-      "ageYears": "Age {age}"
+      "ageYears": "Age {age}",
+      "lumpSumBadge": "Leaving Japan Early · 脱退一時金",
+      "lumpSumTitle": "Foreign-Resident Lump-Sum Withdrawal",
+      "lumpSumSubtitle": "Non-Japanese nationals who leave Japan with 6+ months (and under 10 years) of contributions can claim a Lump-Sum Withdrawal within 2 years of departure. Estimates below use your salary/enrollment profile.",
+      "colLeaveAfter": "Contributed",
+      "colInitialPayout": "Initial Payout",
+      "colTaxReclaim": "20.42% Tax Reclaim",
+      "colTotalRefund": "Total Refund",
+      "yearsLabel": "{years, plural, one {# year} other {# years}}",
+      "yearsCap": "{years}+ years (max cap)",
+      "lumpSumNote": "Capped at 60 months (5 years): contributions beyond 5 years do not increase the Lump-Sum Withdrawal. For Kosei Nenkin, 20.42% income tax is withheld initially but can be reclaimed via a Japan tax representative (納税管理人) within 5 years. Kokumin-only withdrawals are tax-free. Claiming forfeits those contribution months."
     }
   },
   "TravelPage": {

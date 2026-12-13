@@ -1023,7 +1023,17 @@
       "colAdj": "増減率",
       "colCum85": "85歳累計",
       "colCum90": "90歳累計",
-      "ageYears": "{age}歳"
+      "ageYears": "{age}歳",
+      "lumpSumBadge": "早期帰国・出国時 · 脱退一時金",
+      "lumpSumTitle": "外国人向け 脱退一時金の目安",
+      "lumpSumSubtitle": "日本国籍を有しない方が6ヶ月以上（10年未満）納付して出国した場合、出国後2年以内に脱退一時金を請求できます（入力した年収・加入区分に基づく目安）。",
+      "colLeaveAfter": "加入期間",
+      "colInitialPayout": "初回振込額",
+      "colTaxReclaim": "源泉税還付 (20.42%)",
+      "colTotalRefund": "実質受取合計",
+      "yearsLabel": "{years}年",
+      "yearsCap": "{years}年以上（上限）",
+      "lumpSumNote": "計算上限は60ヶ月（5年）です。5年を超えて納付しても脱退一時金は増えません。厚生年金は初回支給時に20.42%が源泉徴収されますが、納税管理人を通じて5年以内に確定申告すれば還付可能です（国民年金のみの場合は非課税）。受給するとその加入期間は消滅します。"
     }
   },
   "TravelPage": {

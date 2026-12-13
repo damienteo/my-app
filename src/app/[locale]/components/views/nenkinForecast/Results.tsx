@@ -284,6 +284,71 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
           </table>
         </div>
       </section>
+      {/* Card 4: Early Departure — Lump-Sum Withdrawal (脱退一時金) */}
+      <section className={`${surfaceCard} p-5 text-gray-300 sm:p-6`}>
+        <p className={labelClass}>{t('lumpSumBadge')}</p>
+        <h2 className="mt-1 text-lg font-semibold text-ink">
+          {t('lumpSumTitle')}
+        </h2>
+        <p className="mt-1 text-xs leading-relaxed text-muted">
+          {t('lumpSumSubtitle')}
+        </p>
+
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[20rem] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-raised text-[11px] uppercase tracking-wider text-muted">
+                <th scope="col" className="py-2 pr-3 font-medium">
+                  {t('colLeaveAfter')}
+                </th>
+                <th scope="col" className="py-2 pr-3 text-right font-medium">
+                  {t('colInitialPayout')}
+                </th>
+                <th scope="col" className="py-2 pr-3 text-right font-medium">
+                  {t('colTaxReclaim')}
+                </th>
+                <th scope="col" className="py-2 text-right font-medium">
+                  {t('colTotalRefund')}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="font-mono tabular-nums text-ink">
+              {result.lumpSumMilestones.map((row) => (
+                <tr
+                  key={row.years}
+                  className={`border-b border-raised/70 ${
+                    row.isMaxCap ? 'bg-accent/10 font-semibold' : ''
+                  }`}
+                >
+                  <th
+                    scope="row"
+                    className="py-2.5 pr-3 text-left font-sans text-gray-200"
+                  >
+                    {row.isMaxCap
+                      ? t('yearsCap', { years: row.years })
+                      : t('yearsLabel', { years: row.years })}
+                  </th>
+                  <td className="py-2.5 pr-3 text-right whitespace-nowrap">
+                    {formatNenkinJpy(row.initialNetAmount)}
+                  </td>
+                  <td className="py-2.5 pr-3 text-right whitespace-nowrap text-muted">
+                    {row.withholdingTax > 0
+                      ? `+${formatNenkinJpy(row.withholdingTax)}`
+                      : '¥0'}
+                  </td>
+                  <td className="py-2.5 text-right whitespace-nowrap text-accent-text">
+                    {formatNenkinJpy(row.grossAmount)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <p className="mt-3 rounded-lg bg-canvas/70 px-3 py-2 text-xs leading-relaxed text-muted ring-1 ring-raised">
+          {t('lumpSumNote')}
+        </p>
+      </section>
     </div>
   )
 }
