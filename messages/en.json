@@ -39,6 +39,10 @@
       "title": "Travel",
       "description": "An interactive pixel-art world and Japan map of my travel photos and short vertical clips."
     },
+    "typingGame": {
+      "title": "Night of the Typing Dead",
+      "description": "A retro 16-bit pixel-art zombie typing survival game with English and Japanese Romaji modes."
+    },
     "transcribe": {
       "title": "Japanese Live Practice",
       "description": "Private live Japanese speech transcription, romaji, and English translation."
@@ -64,8 +68,40 @@
     "daily checks": "daily checks",
     "travel": "travel",
     "animals": "animals",
+    "typing game": "typing game",
     "transcribe": "transcribe",
     "signOut": "sign out"
+  },
+  "TypingGamePage": {
+    "title": "Night of the Typing Dead",
+    "subtitle": "Type words to blast approaching 16-bit undead before they reach the barricade. A boss awaits every 5th wave.",
+    "modeEnglish": "English",
+    "modeJapanese": "Japanese (Romaji)",
+    "modeFeExam": "IT Exam (FE / AP)",
+    "startGame": "Start Game",
+    "playAgain": "Play Again",
+    "backToMenu": "Main Menu",
+    "resume": "Resume",
+    "pause": "Pause",
+    "pausedTitle": "Paused",
+    "soundOn": "SFX On",
+    "soundOff": "SFX Muted",
+    "wave": "Wave {wave}",
+    "bossWave": "BOSS WAVE {wave}",
+    "combo": "{count}x Combo",
+    "wpm": "{wpm} WPM",
+    "accuracy": "{accuracy}% ACC",
+    "score": "Score",
+    "kills": "Defeated",
+    "bestCombo": "Best Combo",
+    "waveReached": "Wave Reached",
+    "gameOverTitle": "OVERRUN!",
+    "gameOverSubtitle": "The horde breached the barricade.",
+    "controlsHint": "Type directly on your keyboard · Esc / Tab unlocks target · Power-ups: MEDKIT (+1 HP), FREEZE (slow-mo)",
+    "mobileKeyboard": "Tap to open keyboard",
+    "freezeActive": "FREEZE!",
+    "bossIncoming": "BOSS APPROACHING!",
+    "waveCleared": "WAVE {wave} CLEARED"
   },
   "AboutPage": {
     "name": "Damien Teo",

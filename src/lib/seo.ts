@@ -13,6 +13,7 @@ export const PAGE_PATHS = {
   japanTax: '/japan-tax',
   travel: '/travel',
   animals: '/animals',
+  typingGame: '/typing-game',
 } as const
 
 export type PageKey = keyof typeof PAGE_PATHS
@@ -28,6 +29,7 @@ const SITEMAP_PATHS = [
   PAGE_PATHS.japanTax,
   PAGE_PATHS.travel,
   PAGE_PATHS.animals,
+  PAGE_PATHS.typingGame,
 ] as const
 
 export function htmlLang(locale: string): 'en' | 'ja' {

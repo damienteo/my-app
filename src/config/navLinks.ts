@@ -17,6 +17,7 @@ export const personalNavLinks: NavLinkItem[] = [
   { url: 'blog', text: 'blog' },
   { url: 'daily-checks', text: 'daily checks' },
   { url: 'portfolio', text: 'portfolio' },
+  { url: 'animals', text: 'animals' },
 ]
 
 export const toolsNavLinks: NavLinkItem[] = [
@@ -28,7 +29,7 @@ export const toolsNavLinks: NavLinkItem[] = [
 export const primaryNavLinks: NavLinkItem[] = [
   { url: 'about', text: 'about' },
   { url: 'travel', text: 'travel' },
-  { url: 'animals', text: 'animals' },
+  { url: 'typing-game', text: 'typing game' },
 ]
 
 export const navEntries: NavEntry[] = [
@@ -36,7 +37,7 @@ export const navEntries: NavEntry[] = [
   { group: 'personal', items: personalNavLinks },
   { group: 'tools', items: toolsNavLinks },
   { url: 'travel', text: 'travel' },
-  { url: 'animals', text: 'animals' },
+  { url: 'typing-game', text: 'typing game' },
 ]
 
 export const navLinks: NavLinkItem[] = [
