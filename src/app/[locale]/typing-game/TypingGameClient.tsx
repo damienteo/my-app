@@ -115,6 +115,11 @@ const TypingGameClient: React.FC = () => {
     }
   }, [syncHud])
 
+  const handleBackToMenu = useCallback(() => {
+    stateRef.current = createInitialState(mode)
+    syncHud()
+  }, [mode, syncHud])
+
   const handleSelectMode = useCallback(
     (nextMode: GameMode) => {
       setMode(nextMode)
@@ -388,7 +393,7 @@ const TypingGameClient: React.FC = () => {
             <h2 className="font-mono text-2xl font-bold uppercase tracking-widest text-white">
               {t('pausedTitle')}
             </h2>
-            <div className="mt-5 flex items-center gap-3">
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={handleTogglePause}
@@ -402,6 +407,13 @@ const TypingGameClient: React.FC = () => {
                 className={`rounded-xl border border-raised bg-surface px-5 py-2.5 font-mono text-sm font-semibold text-ink transition hover:border-accent ${focusRing}`}
               >
                 {t('playAgain')}
+              </button>
+              <button
+                type="button"
+                onClick={handleBackToMenu}
+                className={`rounded-xl border border-raised bg-canvas px-5 py-2.5 font-mono text-sm font-semibold text-muted transition hover:border-accent hover:text-ink ${focusRing}`}
+              >
+                {t('backToMenu')}
               </button>
             </div>
           </div>
@@ -498,6 +510,13 @@ const TypingGameClient: React.FC = () => {
                 className={`rounded-xl bg-[#1761FF] px-6 py-2.5 font-mono text-sm font-bold uppercase tracking-wider text-white transition hover:bg-blue-500 ${focusRing}`}
               >
                 {t('playAgain')}
+              </button>
+              <button
+                type="button"
+                onClick={handleBackToMenu}
+                className={`rounded-xl border border-raised bg-surface px-5 py-2.5 font-mono text-sm font-semibold text-muted transition hover:border-accent hover:text-ink ${focusRing}`}
+              >
+                {t('backToMenu')}
               </button>
             </div>
           </div>
