@@ -121,7 +121,7 @@ describe('Japanese Romaji flexible matcher', () => {
       ...FE_PROJECTILE,
       ...FE_BOSS,
     ]
-    expect(allJp.length).toBeGreaterThanOrEqual(510)
+    expect(allJp.length).toBeGreaterThanOrEqual(620)
 
     for (const entry of allJp) {
       expect(entry.meaning).toBeTruthy()
