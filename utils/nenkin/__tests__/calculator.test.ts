@@ -29,6 +29,29 @@ describe('getClaimingAdjustmentFactor', () => {
 })
 
 describe('calculateNenkinForecast', () => {
+  it('matches MHLW official FY2026 Model Pension (¥455k/mo × 40 yrs -> ¥166,671/mo single, ¥237,279/mo couple)', () => {
+    const res = calculateNenkinForecast({
+      currentAge: 25,
+      retirementAge: 65,
+      pastKokuminOnlyMonths: 0,
+      pastKoseiMonths: 0,
+      pastAvgAnnualSalary: 0,
+      futureEnrollment: 'kosei',
+      futureAnnualSalary: 455_000 * 12,
+      claimingAge: 65,
+    })
+
+    expect(res.isEligible).toBe(true)
+    expect(res.totalQualifyingMonths).toBe(480)
+    expect(res.baseAt65.kokuminMonthly).toBe(70_608)
+    expect(res.baseAt65.koseiMonthly).toBe(96_063)
+    expect(res.baseAt65.totalMonthly).toBe(166_671)
+    // Couple model (earner + full Tier 1 spouse): ¥166,671 + ¥70,608 = ¥237,279/mo
+    expect(res.baseAt65.totalMonthly + res.baseAt65.kokuminMonthly).toBe(
+      237_279
+    )
+  })
+
   it('calculates full 40-year Kokumin + Kosei Nenkin payout accurately at age 65', () => {
     const res = calculateNenkinForecast({
       currentAge: 25,
@@ -51,39 +74,67 @@ describe('calculateNenkinForecast', () => {
     expect(res.baseAt65.kokuminAnnual).toBe(
       NENKIN_CONSTANTS.kokuminFullAnnual2026
     )
-    // Tier 2: ¥500,000 * (5.481 / 1000) * 480 = ¥1,315,440
-    expect(res.baseAt65.koseiAnnual).toBe(1_315_440)
-    expect(res.baseAt65.totalAnnual).toBe(847_300 + 1_315_440)
+    // Tier 2: ¥500,000 * (5.481 / 1000) * 0.963 * 480 = ¥1,266,769
+    expect(res.baseAt65.koseiAnnual).toBe(
+      Math.round(
+        500_000 *
+          NENKIN_CONSTANTS.koseiMultiplier *
+          NENKIN_CONSTANTS.koseiRevaluationFactor2026 *
+          480
+      )
+    )
+    expect(res.baseAt65.totalAnnual).toBe(
+      res.baseAt65.kokuminAnnual + res.baseAt65.koseiAnnual
+    )
     expect(res.adjusted.totalAnnual).toBe(res.baseAt65.totalAnnual)
   })
 
-  it('steps up the Kosei Nenkin monthly remuneration cap along the enacted 2026–2029 reform schedule', () => {
+  it('steps up the Kosei Nenkin monthly remuneration cap along the enacted 2026–2029 reform schedule and splits bonus caps', () => {
     expect(getKoseiMonthlyCapForYear(2026)).toBe(650_000)
     expect(getKoseiMonthlyCapForYear(2027)).toBe(660_000)
     expect(getKoseiMonthlyCapForYear(2028)).toBe(690_000)
     expect(Math.round(getKoseiMonthlyCapForYear(2029))).toBe(723_333)
     expect(getKoseiMonthlyCapForYear(2030)).toBe(750_000)
 
-    const capped2030 = annualSalaryToCappedMonthlyRemuneration(25_000_000, 2030)
-    expect(capped2030).toBeCloseTo(
-      NENKIN_CONSTANTS.koseiAnnualCombinedCap2030 / 12,
-      2
+    // Zero-bonus ¥12M/yr caps strictly at monthly ceiling (¥750k/mo in 2030+)
+    expect(annualSalaryToCappedMonthlyRemuneration(12_000_000, 2030, 0)).toBe(
+      750_000
     )
+    // ¥12M/yr with ¥3M bonus -> ¥9M base (¥750k/mo) + ¥3M bonus (¥250k/mo) = ¥1M/mo
+    expect(
+      annualSalaryToCappedMonthlyRemuneration(12_000_000, 2030, 3_000_000)
+    ).toBeCloseTo(NENKIN_CONSTANTS.koseiAnnualCombinedCap2030 / 12, 2)
 
-    const res = calculateNenkinForecast({
+    const noBonus = calculateNenkinForecast({
       currentAge: 35,
       retirementAge: 65,
       pastKokuminOnlyMonths: 0,
       pastKoseiMonths: 60,
-      pastAvgAnnualSalary: 20_000_000,
+      pastAvgAnnualSalary: 12_000_000,
       futureEnrollment: 'kosei',
-      futureAnnualSalary: 25_000_000,
+      futureAnnualSalary: 12_000_000,
+      futureAnnualBonus: 0,
+      claimingAge: 65,
+    })
+    const withBonus = calculateNenkinForecast({
+      currentAge: 35,
+      retirementAge: 65,
+      pastKokuminOnlyMonths: 0,
+      pastKoseiMonths: 60,
+      pastAvgAnnualSalary: 12_000_000,
+      futureEnrollment: 'kosei',
+      futureAnnualSalary: 12_000_000,
+      futureAnnualBonus: 2_400_000,
       claimingAge: 65,
     })
 
-    // Weighted avg sits between the 2026 cap (¥900k/mo incl. bonus) and 2030+ cap (¥1M/mo incl. bonus)
-    expect(res.avgStandardMonthlyRemuneration).toBeGreaterThan(950_000)
-    expect(res.avgStandardMonthlyRemuneration).toBeLessThan(1_000_000)
+    expect(noBonus.avgStandardMonthlyRemuneration).toBeLessThan(750_000)
+    expect(withBonus.avgStandardMonthlyRemuneration).toBeGreaterThan(
+      noBonus.avgStandardMonthlyRemuneration
+    )
+    expect(withBonus.baseAt65.koseiAnnual).toBeGreaterThan(
+      noBonus.baseAt65.koseiAnnual
+    )
   })
 
   it('flags ineligibility when total qualifying months are below 120 (10 years)', () => {

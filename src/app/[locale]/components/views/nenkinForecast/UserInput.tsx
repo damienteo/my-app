@@ -60,6 +60,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
   const [futureEnrollment, setFutureEnrollment] =
     useState<NenkinEnrollmentType>('kosei')
   const [futureSalaryStr, setFutureSalaryStr] = useState<string>('8,000,000')
+  const [futureBonusStr, setFutureBonusStr] = useState<string>('0')
   const [growthPctStr, setGrowthPctStr] = useState<string>('0')
   const [claimingAge, setClaimingAge] = useState<number>(65)
   const [error, setError] = useState<string | null>(null)
@@ -91,6 +92,8 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
           }
           if (typeof parsed.futureSalaryStr === 'string')
             setFutureSalaryStr(parsed.futureSalaryStr)
+          if (typeof parsed.futureBonusStr === 'string')
+            setFutureBonusStr(parsed.futureBonusStr)
           if (typeof parsed.growthPctStr === 'string')
             setGrowthPctStr(parsed.growthPctStr)
           if (
@@ -147,6 +150,11 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
                     ? parsed.futureSalaryStr
                     : '8,000,000'
                 ),
+                futureAnnualBonus: parseYenInput(
+                  typeof parsed.futureBonusStr === 'string'
+                    ? parsed.futureBonusStr
+                    : '0'
+                ),
                 annualSalaryGrowthPct:
                   typeof parsed.growthPctStr === 'string'
                     ? Number.parseFloat(parsed.growthPctStr) || 0
@@ -186,6 +194,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
             pastAvgSalaryStr,
             futureEnrollment,
             futureSalaryStr,
+            futureBonusStr,
             growthPctStr,
             claimingAge,
           })
@@ -203,6 +212,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
     pastAvgSalaryStr,
     futureEnrollment,
     futureSalaryStr,
+    futureBonusStr,
     growthPctStr,
     claimingAge,
   ])
@@ -230,6 +240,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
       pastAvgAnnualSalary: parseYenInput(pastAvgSalaryStr),
       futureEnrollment,
       futureAnnualSalary: parseYenInput(futureSalaryStr),
+      futureAnnualBonus: parseYenInput(futureBonusStr),
       annualSalaryGrowthPct: growth,
       claimingAge: overrideClaimingAge ?? claimingAge,
     }
@@ -434,6 +445,34 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
                     className={yenInputClass}
                   />
                 </div>
+              </div>
+
+              <div>
+                <label htmlFor="nk-future-bonus" className={fieldLabel}>
+                  {t('futureBonusLabel')}
+                </label>
+                <div className="relative">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-muted"
+                  >
+                    ¥
+                  </span>
+                  <input
+                    id="nk-future-bonus"
+                    type="text"
+                    inputMode="numeric"
+                    value={futureBonusStr}
+                    onChange={(e) =>
+                      setFutureBonusStr(formatWithCommas(e.target.value))
+                    }
+                    placeholder="0"
+                    className={yenInputClass}
+                  />
+                </div>
+                <p className="mt-1 text-xs text-muted">
+                  {t('futureBonusHint')}
+                </p>
               </div>
 
               <div>

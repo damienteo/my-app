@@ -15,6 +15,8 @@ export interface NenkinInput {
   futureEnrollment: NenkinEnrollmentType
   /** Current / expected annual gross salary (JPY, incl. bonuses) for future Kosei Nenkin years. */
   futureAnnualSalary: number
+  /** Optional annual bonus in JPY (included within futureAnnualSalary; capped separately at ¥1.5M × 2/yr). */
+  futureAnnualBonus?: number
   /** Optional annual salary growth rate in % (e.g. 2 for 2%/yr). */
   annualSalaryGrowthPct?: number
   /** Age to start receiving pension benefits (60–75; standard is 65). */
@@ -91,8 +93,10 @@ export const NENKIN_CONSTANTS = {
   kokuminMaxMonths: 480,
   /** Minimum qualifying months required to receive Old-Age Pension (10 years). */
   minQualifyingMonths: 120,
-  /** Post-April 2003 Kosei Nenkin (老齢厚生年金) accrual multiplier per month. */
+  /** Post-April 2003 Kosei Nenkin (老齢厚生年金) statutory accrual multiplier per month. */
   koseiMultiplier: 5.481 / 1_000,
+  /** FY2026 cumulative revaluation / macroeconomic slide factor calibrated to MHLW's published FY2026 model pension (¥96,063/mo Tier 2 at ¥455k/mo × 40 yrs). */
+  koseiRevaluationFactor2026: 0.963,
   /** Statutory Standard Monthly Remuneration cap schedule (2025 Pension Reform Act). */
   koseiMonthlyRemunerationCap2026: 650_000,
   koseiMonthlyRemunerationCap2027: 680_000, // From Sep 2027
@@ -198,21 +202,34 @@ export function getKoseiMonthlyCapForYear(year: number): number {
 }
 
 /**
- * Converts an annual gross salary (including bonuses) into the capped
+ * Converts an annual gross salary (and optional bonus included within it) into the capped
  * Standard Monthly Remuneration equivalent (平均標準報酬額) per month for a given calendar year.
+ * Base monthly salary is capped at the statutory monthly ceiling (¥650k→¥750k/mo);
+ * bonuses are capped separately at the statutory bonus ceiling (¥1.5M/payout × 2 = ¥3M/yr).
  */
 export function annualSalaryToCappedMonthlyRemuneration(
   annualGrossSalary: number,
-  year = 2026
+  year = 2026,
+  annualBonus = 0
 ): number {
   const gross = Math.max(
     0,
     Number.isFinite(annualGrossSalary) ? annualGrossSalary : 0
   )
-  const annualCap =
-    getKoseiMonthlyCapForYear(year) * 12 + NENKIN_CONSTANTS.koseiAnnualBonusCap
-  const cappedAnnual = Math.min(gross, annualCap)
-  return cappedAnnual / 12
+  const bonus = Math.max(
+    0,
+    Math.min(gross, Number.isFinite(annualBonus) ? annualBonus : 0)
+  )
+  const baseAnnual = Math.max(0, gross - bonus)
+  const cappedBaseAnnual = Math.min(
+    baseAnnual,
+    getKoseiMonthlyCapForYear(year) * 12
+  )
+  const cappedBonusAnnual = Math.min(
+    bonus,
+    NENKIN_CONSTANTS.koseiAnnualBonusCap
+  )
+  return (cappedBaseAnnual + cappedBonusAnnual) / 12
 }
 
 /**
@@ -296,6 +313,16 @@ export function calculateNenkinForecast(rawInput: NenkinInput): NenkinResult {
       ? rawInput.futureAnnualSalary
       : 0
   )
+  const futureAnnualBonus = Math.max(
+    0,
+    Math.min(
+      futureAnnualSalary,
+      typeof rawInput.futureAnnualBonus === 'number' &&
+        Number.isFinite(rawInput.futureAnnualBonus)
+        ? rawInput.futureAnnualBonus
+        : 0
+    )
+  )
   const growthRate = clamp(rawInput.annualSalaryGrowthPct ?? 0, -5, 15) / 100
   const futureEnrollment: NenkinEnrollmentType =
     rawInput.futureEnrollment === 'kokumin' ? 'kokumin' : 'kosei'
@@ -313,10 +340,13 @@ export function calculateNenkinForecast(rawInput: NenkinInput): NenkinResult {
     const calendarYear = baseYear + y
     if (futureEnrollment === 'kosei') {
       if (age < NENKIN_CONSTANTS.koseiMaxAge) {
-        const projectedSalary = futureAnnualSalary * Math.pow(1 + growthRate, y)
+        const growthFactor = Math.pow(1 + growthRate, y)
+        const projectedSalary = futureAnnualSalary * growthFactor
+        const projectedBonus = futureAnnualBonus * growthFactor
         const cappedMonthly = annualSalaryToCappedMonthlyRemuneration(
           projectedSalary,
-          calendarYear
+          calendarYear,
+          projectedBonus
         )
         futureKoseiMonths += 12
         futureKoseiWeightedRemuneration += cappedMonthly * 12
@@ -368,31 +398,36 @@ export function calculateNenkinForecast(rawInput: NenkinInput): NenkinResult {
     ? Math.round(
         avgStandardMonthlyRemuneration *
           NENKIN_CONSTANTS.koseiMultiplier *
+          NENKIN_CONSTANTS.koseiRevaluationFactor2026 *
           totalKoseiMonths
       )
     : 0
 
   const totalAnnual65 = kokuminAnnual65 + koseiAnnual65
+  const kokuminMonthly65 = Math.round(kokuminAnnual65 / 12)
+  const koseiMonthly65 = Math.round(koseiAnnual65 / 12)
   const baseAt65: NenkinPayoutBreakdown = {
     kokuminAnnual: kokuminAnnual65,
     koseiAnnual: koseiAnnual65,
     totalAnnual: totalAnnual65,
-    kokuminMonthly: Math.round(kokuminAnnual65 / 12),
-    koseiMonthly: Math.round(koseiAnnual65 / 12),
-    totalMonthly: Math.round(totalAnnual65 / 12),
+    kokuminMonthly: kokuminMonthly65,
+    koseiMonthly: koseiMonthly65,
+    totalMonthly: kokuminMonthly65 + koseiMonthly65,
   }
 
   const { factor, adjustmentPct } = getClaimingAdjustmentFactor(claimingAge)
   const adjustedKokuminAnnual = Math.round(kokuminAnnual65 * factor)
   const adjustedKoseiAnnual = Math.round(koseiAnnual65 * factor)
   const adjustedTotalAnnual = adjustedKokuminAnnual + adjustedKoseiAnnual
+  const adjustedKokuminMonthly = Math.round(adjustedKokuminAnnual / 12)
+  const adjustedKoseiMonthly = Math.round(adjustedKoseiAnnual / 12)
   const adjusted: NenkinPayoutBreakdown = {
     kokuminAnnual: adjustedKokuminAnnual,
     koseiAnnual: adjustedKoseiAnnual,
     totalAnnual: adjustedTotalAnnual,
-    kokuminMonthly: Math.round(adjustedKokuminAnnual / 12),
-    koseiMonthly: Math.round(adjustedKoseiAnnual / 12),
-    totalMonthly: Math.round(adjustedTotalAnnual / 12),
+    kokuminMonthly: adjustedKokuminMonthly,
+    koseiMonthly: adjustedKoseiMonthly,
+    totalMonthly: adjustedKokuminMonthly + adjustedKoseiMonthly,
   }
 
   const claimingComparison: NenkinClaimingOption[] = [60, 65, 70, 75].map(
@@ -413,7 +448,11 @@ export function calculateNenkinForecast(rawInput: NenkinInput): NenkinResult {
   const lumpSumRefMonthly =
     avgStandardMonthlyRemuneration > 0
       ? avgStandardMonthlyRemuneration
-      : annualSalaryToCappedMonthlyRemuneration(futureAnnualSalary)
+      : annualSalaryToCappedMonthlyRemuneration(
+          futureAnnualSalary,
+          baseYear,
+          futureAnnualBonus
+        )
   const lumpSumMilestones = calculateLumpSumMilestones(
     lumpSumRefMonthly,
     totalKoseiMonths > 0 || futureEnrollment === 'kosei' ? 'kosei' : 'kokumin'

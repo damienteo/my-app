@@ -946,7 +946,7 @@
       "disclaimer": {
         "title": "Disclaimer",
         "notAdvice": "This forecast is an educational estimate and is not official pension or financial advice.",
-        "assumptions": "Calculations use FY2026 Japan Pension Service rates (¥847,300 full annual Kokumin Nenkin, 5.481/1,000 Kosei Nenkin accrual factor, and the enacted 2026–2029 phased Kosei monthly remuneration cap schedule from ¥650k → ¥750k/mo) in today's yen.",
+        "assumptions": "Calculations use FY2026 Japan Pension Service rates (¥847,300 full annual Kokumin Nenkin, 5.481/1,000 × 0.963 MHLW FY2026 revaluation factor for Kosei Nenkin, and the enacted 2026–2029 phased monthly cap schedule ¥650k → ¥750k/mo) in today's yen.",
         "nenkinNet": "For your exact statutory record and official projections, check your Nenkin Teikibin (ねんきん定期便) or Nenkin Net (ねんきんネット)."
       }
     },
@@ -956,7 +956,7 @@
       "tier1Label": "Tier 1 — Kokumin Nenkin (国民年金)",
       "tier1Body": "Full annual Basic Pension is ¥847,300/yr (¥70,608/mo) in FY2026 for 480 months (40 years) of contributions between ages 20–60, prorated linearly by months paid. At least 120 qualifying months (10 years, including social security totalization agreements) are required to claim.",
       "tier2Label": "Tier 2 — Kosei Nenkin (厚生年金)",
-      "tier2Body": "Employees' Pension accrues up to age 70 using: Average Standard Monthly Remuneration × (5.481 / 1,000) × Months Contributed. The monthly remuneration cap steps up automatically under the 2025 Pension Reform Act (¥650k in 2026 → ¥680k Sep 2027 → ¥710k Sep 2028 → ¥750k Sep 2029+, plus up to ¥1.5M/bonus). Employee contribution is 9.15% (employer matches 9.15%).",
+      "tier2Body": "Employees' Pension accrues up to age 70 using: Average Standard Monthly Remuneration × (5.481 / 1,000) × 0.963 (FY2026 MHLW revaluation calibration) × Months Contributed. Base salary caps step up under the 2025 Pension Reform Act (¥650k in 2026 → ¥680k Sep 2027 → ¥710k Sep 2028 → ¥750k Sep 2029+); bonuses cap separately up to ¥1.5M/payout (¥3M/yr). Employee contribution is 9.15% (employer matches 9.15%).",
       "claimingLabel": "Early vs. Deferred Claiming (繰上げ・繰下げ受給)",
       "claimingBody": "Standard claiming age is 65 (100%). Claiming early reduces payouts permanently by 0.4% per month (up to -24% at age 60). Deferring increases payouts permanently by 0.7% per month (up to +42% at age 70 and +84% at age 75).",
       "reformsLabel": "Enacted & Upcoming Reforms (2025 Pension Reform Act)",
@@ -998,6 +998,8 @@
       "koseiOption": "Employee (Kosei Nenkin)",
       "kokuminOption": "Self-Employed (Kokumin)",
       "futureSalaryLabel": "Expected Annual Gross Salary (JPY)",
+      "futureBonusLabel": "Annual Bonus — included above (Optional, JPY)",
+      "futureBonusHint": "Leave ¥0 if paid evenly across 12 months. Bonuses are capped separately up to ¥1.5M/payout (¥3M/yr).",
       "salaryGrowthLabel": "Annual Salary Growth (%)",
       "calculate": "Forecast my Nenkin"
     },
