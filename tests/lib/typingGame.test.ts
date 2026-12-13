@@ -13,6 +13,13 @@ import {
   getRomajiDisplay,
   matchRomajiChar,
 } from '../../src/lib/typingGame/romaji'
+import {
+  JP_BOSS,
+  JP_EASY,
+  JP_HARD,
+  JP_MEDIUM,
+  JP_PROJECTILE,
+} from '../../src/lib/typingGame/words'
 
 function typeWord(
   state: ReturnType<typeof startNewGame>,
@@ -71,6 +78,31 @@ describe('Japanese Romaji flexible matcher', () => {
       progN = res.next
     }
     expect(completedN).toBe(true)
+  })
+
+  it('completes every Japanese dictionary entry cleanly via its display romaji', () => {
+    const allJp = [
+      ...JP_EASY,
+      ...JP_MEDIUM,
+      ...JP_HARD,
+      ...JP_PROJECTILE,
+      ...JP_BOSS,
+    ]
+    expect(allJp.length).toBeGreaterThanOrEqual(200)
+
+    for (const entry of allJp) {
+      expect(entry.meaning).toBeTruthy()
+      let prog = createRomajiProgress(entry.kana, entry.text)
+      const target = getRomajiDisplay(prog).remaining
+      let completed = false
+      for (const ch of target) {
+        const res = matchRomajiChar(prog, ch)
+        expect(res.matched).toBe(true)
+        completed = res.completed
+        prog = res.next
+      }
+      expect(completed).toBe(true)
+    }
   })
 })
 

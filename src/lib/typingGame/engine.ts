@@ -222,7 +222,7 @@ export function spawnEnemy(
   }
 
   // Reset used prompts when the pool gets saturated so endless runs stay fresh
-  if (state.usedPrompts.size > 40) {
+  if (state.usedPrompts.size > 140) {
     state.usedPrompts.clear()
   }
 
