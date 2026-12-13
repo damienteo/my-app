@@ -340,7 +340,7 @@ const TypingGameClient: React.FC = () => {
 
         {/* Title Screen Overlay */}
         {hud.status === 'title' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#060812]/80 p-4 text-center backdrop-blur-[2px]">
+          <div className="absolute inset-0 flex flex-col items-center justify-center overflow-y-auto bg-[#060812]/80 p-3 text-center backdrop-blur-[2px] sm:p-4">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-blue-400 sm:text-xs">
               16-BIT ARCADE SURVIVAL
             </p>
@@ -439,15 +439,15 @@ const TypingGameClient: React.FC = () => {
 
         {/* Game Over Overlay */}
         {hud.status === 'gameover' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09040a]/85 p-4 text-center backdrop-blur-xs">
-            <h2 className="font-mono text-3xl font-extrabold uppercase tracking-widest text-rose-500 sm:text-4xl">
+          <div className="absolute inset-0 flex flex-col items-center justify-center overflow-y-auto bg-[#09040a]/85 p-3 text-center backdrop-blur-xs sm:p-4">
+            <h2 className="font-mono text-2xl font-extrabold uppercase tracking-widest text-rose-500 sm:text-4xl">
               {t('gameOverTitle')}
             </h2>
-            <p className="mt-1 text-xs text-muted sm:text-sm">
+            <p className="mt-0.5 text-xs text-muted sm:mt-1 sm:text-sm">
               {t('gameOverSubtitle')}
             </p>
 
-            <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-3">
+            <div className="mt-2.5 grid grid-cols-3 gap-2 sm:mt-4 sm:gap-3">
               <div className="rounded-xl border border-raised bg-surface/90 px-3 py-2">
                 <p className="text-[10px] uppercase text-muted">
                   {t('waveReached')}
@@ -490,11 +490,11 @@ const TypingGameClient: React.FC = () => {
               </div>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:mt-4 sm:gap-3">
               <div
                 role="group"
                 aria-label="Typing mode"
-                className="inline-flex rounded-xl border border-raised bg-canvas/90 p-1"
+                className="inline-flex flex-wrap justify-center gap-1 rounded-xl border border-raised bg-canvas/90 p-1"
               >
                 <button
                   type="button"
