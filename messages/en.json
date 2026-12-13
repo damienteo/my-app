@@ -772,6 +772,17 @@
         "notTaxAdvice": "This calculator provides an educational estimate and is not official tax or financial advice.",
         "assumptions": "Social insurance uses Tokyo Kyokai Kenpo (協会けんぽ) employee rates and statutory remuneration caps, with national income tax (including the 2.1% reconstruction surtax) and standard 10% resident tax + ¥5,000 flat levy.",
         "furusatoNote": "Your actual Furusato Nozei limit can vary slightly depending on bonus timing, mortgage tax credits (住宅ローン控除), medical deductions, and municipal rounding. Leaving a 5% buffer (Safe Target) is generally recommended."
+      },
+      "changes2027": {
+        "title": "What's changing in 2027 (use the 2026 / 2027 toggle below to compare)",
+        "furusatoCap": "Jan 1, 2027: New ¥1,930,000 flat ceiling on the resident tax special deduction caps the ¥2,000 net-cost Furusato Nozei limit for top-bracket earners.",
+        "micSource": "MIC Furusato Nozei Mechanism",
+        "micRule": "Oct 1, 2027: MIC rules step up required municipal net retention from 52.5% to 55.0%, which may raise return-gift donation tiers (does not change your statutory tax cap).",
+        "micTopicsSource": "MIC Notices",
+        "deductionsShift": "Full-year 2027 impacts: Dec 2026 iDeCo cap expansion, revised national income tax basic deductions (基礎控除), and the Sep 2027 Employees' Pension ceiling increase (¥650k → ¥680k/mo) all shift your true 2027 donation cap.",
+        "ntaBasicSource": "NTA Basic Deduction",
+        "mhlwIdecoSource": "MHLW iDeCo",
+        "nenkinSource": "Japan Pension Service"
       }
     },
     "rules": {
