@@ -1,0 +1,538 @@
+'use client'
+
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocale, useTranslations } from 'next-intl'
+
+import { Paragraph } from '../components/common'
+import { focusRing, surfaceCard } from '../components/common/classes'
+import PageContainer from '../components/layout/PageContainer'
+import {
+  createInitialState,
+  getHudSnapshot,
+  handleKeyChar,
+  startNewGame,
+  stepGame,
+  unlockTarget,
+  type EngineCallbacks,
+} from '../../../lib/typingGame/engine'
+import { RetroSoundEngine } from '../../../lib/typingGame/sound'
+import {
+  CANVAS_H,
+  CANVAS_W,
+  renderTypingGame,
+} from '../../../lib/typingGame/sprites'
+import type {
+  GameMode,
+  HudSnapshot,
+  TypingGameState,
+} from '../../../lib/typingGame/types'
+
+const HeartIcon: React.FC<{ filled: boolean }> = ({ filled }) => (
+  <svg
+    viewBox="0 0 16 16"
+    className={`h-4 w-4 transition-transform ${
+      filled ? 'scale-100 text-rose-500' : 'scale-90 text-raised'
+    }`}
+    fill="currentColor"
+    aria-hidden="true"
+  >
+    <path d="M4 2h3v1h2V2h3v1h2v4h-1v2h-2v2H9v2H7v-2H5V9H3V7H2V3h2V2z" />
+  </svg>
+)
+
+const TypingGameClient: React.FC = () => {
+  const t = useTranslations('TypingGamePage')
+  const locale = useLocale()
+  const initialMode: GameMode = locale === 'jp' ? 'jp' : 'en'
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const mobileInputRef = useRef<HTMLInputElement | null>(null)
+  const stateRef = useRef<TypingGameState>(createInitialState(initialMode))
+  const soundRef = useRef<RetroSoundEngine | null>(null)
+
+  const [mode, setMode] = useState<GameMode>(initialMode)
+  const [muted, setMuted] = useState<boolean>(true)
+  const [hud, setHud] = useState<HudSnapshot>(() =>
+    getHudSnapshot(createInitialState(initialMode))
+  )
+
+  const syncHud = useCallback(() => {
+    setHud(getHudSnapshot(stateRef.current))
+  }, [])
+
+  const getCallbacks = useCallback((): EngineCallbacks => {
+    return {
+      onShot: () => soundRef.current?.playShot(),
+      onKill: (kind) => soundRef.current?.playKill(kind === 'boss'),
+      onBossHit: () => soundRef.current?.playBossHit(),
+      onMistype: () => soundRef.current?.playMistype(),
+      onDamage: () => soundRef.current?.playDamage(),
+      onPowerUp: (kind) => soundRef.current?.playPowerUp(kind),
+      onWaveChange: (_wave, isBoss) => soundRef.current?.playWaveStart(isBoss),
+      onGameOver: () => {
+        soundRef.current?.playGameOver()
+        syncHud()
+      },
+    }
+  }, [syncHud])
+
+  // Initialize sound engine once and dispose cleanly on unmount
+  useEffect(() => {
+    const sound = new RetroSoundEngine()
+    sound.setMuted(true)
+    soundRef.current = sound
+    return () => {
+      sound.dispose()
+      soundRef.current = null
+    }
+  }, [])
+
+  const toggleMute = useCallback(() => {
+    setMuted((prev) => {
+      const next = !prev
+      soundRef.current?.setMuted(next)
+      return next
+    })
+  }, [])
+
+  const handleStart = useCallback(
+    (selectedMode: GameMode = mode) => {
+      stateRef.current = startNewGame(selectedMode)
+      soundRef.current?.playWaveStart(false)
+      syncHud()
+    },
+    [mode, syncHud]
+  )
+
+  const handleTogglePause = useCallback(() => {
+    const st = stateRef.current
+    if (st.status === 'playing') {
+      st.status = 'paused'
+      syncHud()
+    } else if (st.status === 'paused') {
+      st.status = 'playing'
+      syncHud()
+    }
+  }, [syncHud])
+
+  const handleSelectMode = useCallback(
+    (nextMode: GameMode) => {
+      setMode(nextMode)
+      if (stateRef.current.status !== 'playing') {
+        stateRef.current.mode = nextMode
+        syncHud()
+      }
+    },
+    [syncHud]
+  )
+
+  // Main 60fps requestAnimationFrame loop (zero React re-renders per frame)
+  useEffect(() => {
+    let rafId = 0
+    let lastTime = performance.now()
+    let hudTimer = 0
+    const callbacks = getCallbacks()
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, (now - lastTime) / 1000)
+      lastTime = now
+
+      const st = stateRef.current
+      if (st.status === 'playing') {
+        stepGame(st, dt, callbacks)
+        hudTimer += dt
+        if (hudTimer >= 0.25) {
+          hudTimer = 0
+          setHud(getHudSnapshot(st))
+        }
+      } else {
+        // Keep stars/fog gently animated on title/paused screens
+        st.elapsedSeconds += dt * 0.4
+      }
+
+      const canvas = canvasRef.current
+      const ctx = canvas?.getContext('2d')
+      if (ctx) {
+        renderTypingGame(ctx, st)
+      }
+
+      rafId = window.requestAnimationFrame(tick)
+    }
+
+    rafId = window.requestAnimationFrame(tick)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [getCallbacks])
+
+  // Desktop keyboard listener
+  useEffect(() => {
+    const callbacks = getCallbacks()
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+
+      const st = stateRef.current
+      if (st.status === 'title' || st.status === 'gameover') {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          handleStart(mode)
+        }
+        return
+      }
+
+      if (st.status === 'paused') {
+        if (event.key === 'Escape' || event.key === 'Enter') {
+          event.preventDefault()
+          handleTogglePause()
+        }
+        return
+      }
+
+      // Playing state
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        if (st.lockedEnemyId !== null) {
+          unlockTarget(st)
+        } else {
+          handleTogglePause()
+        }
+        return
+      }
+
+      if (event.key === 'Tab') {
+        event.preventDefault()
+        unlockTarget(st)
+        return
+      }
+
+      if (event.key === ' ') {
+        // Prevent page scrolling when typing spaces in multi-word English phrases
+        event.preventDefault()
+      }
+
+      if (event.key.length === 1) {
+        // Avoid double-handling if mobile input is focused and firing onChange
+        if (document.activeElement === mobileInputRef.current) return
+        handleKeyChar(st, event.key, callbacks)
+        setHud(getHudSnapshot(st))
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [getCallbacks, handleStart, handleTogglePause, mode])
+
+  // Mobile software keyboard handler
+  const handleMobileInput = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const val = event.target.value
+    if (!val) return
+    const callbacks = getCallbacks()
+    for (const ch of val) {
+      handleKeyChar(stateRef.current, ch, callbacks)
+    }
+    event.target.value = ''
+    syncHud()
+  }
+
+  return (
+    <PageContainer title={t('title')}>
+      <Paragraph className="max-w-2xl">{t('subtitle')}</Paragraph>
+
+      {/* Top Arcade HUD Bar */}
+      <div
+        className={`${surfaceCard} mt-4 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5`}
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          {/* HP Hearts */}
+          <div
+            className="flex items-center gap-1"
+            aria-label={`HP ${hud.hp} / ${hud.maxHp}`}
+          >
+            {Array.from({ length: hud.maxHp }).map((_, idx) => (
+              <HeartIcon key={idx} filled={idx < hud.hp} />
+            ))}
+          </div>
+
+          {/* Wave Pill */}
+          <span
+            className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold uppercase ${
+              hud.isBossWave
+                ? 'bg-rose-500/20 text-rose-300 ring-1 ring-rose-500/50'
+                : 'bg-[#1761FF]/20 text-blue-300 ring-1 ring-[#1761FF]/40'
+            }`}
+          >
+            {hud.isBossWave
+              ? t('bossWave', { wave: hud.wave })
+              : t('wave', { wave: hud.wave })}
+          </span>
+
+          {/* Active Freeze Indicator */}
+          {hud.freezeRemaining > 0 && (
+            <span className="rounded-md bg-sky-500/20 px-2 py-0.5 font-mono text-xs font-bold text-sky-300 ring-1 ring-sky-400/50">
+              {t('freezeActive')} {hud.freezeRemaining}s
+            </span>
+          )}
+        </div>
+
+        {/* Live Stats + Controls */}
+        <div className="flex flex-wrap items-center gap-3 font-mono text-xs">
+          <span className="text-ink">
+            {t('score')}:{' '}
+            <strong className="text-blue-300">
+              {hud.score.toLocaleString()}
+            </strong>
+          </span>
+          {hud.combo >= 3 && (
+            <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-bold text-amber-300">
+              {t('combo', { count: hud.combo })}
+            </span>
+          )}
+          <span className="hidden text-muted sm:inline">
+            {t('wpm', { wpm: hud.wpm })}
+          </span>
+          <span className="hidden text-muted sm:inline">
+            {t('accuracy', { accuracy: hud.accuracy })}
+          </span>
+
+          {(hud.status === 'playing' || hud.status === 'paused') && (
+            <button
+              type="button"
+              onClick={handleTogglePause}
+              className={`rounded-md border border-raised bg-canvas px-2.5 py-1 text-xs font-medium text-ink transition hover:border-accent ${focusRing}`}
+            >
+              {hud.status === 'paused' ? t('resume') : t('pause')}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleMute}
+            aria-pressed={!muted}
+            className={`rounded-md border border-raised bg-canvas px-2.5 py-1 text-xs font-medium transition ${focusRing} ${
+              muted
+                ? 'text-muted hover:text-ink'
+                : 'border-accent/60 text-blue-300'
+            }`}
+          >
+            {muted ? `🔇 ${t('soundOff')}` : `🔊 ${t('soundOn')}`}
+          </button>
+        </div>
+      </div>
+
+      {/* Main 16-Bit Pixel-Art Game Stage */}
+      <div className="relative mt-3 overflow-hidden rounded-2xl border border-raised bg-[#060812] shadow-2xl">
+        <canvas
+          ref={canvasRef}
+          width={CANVAS_W}
+          height={CANVAS_H}
+          className="block aspect-[16/9] w-full select-none [image-rendering:pixelated]"
+        />
+
+        {/* Title Screen Overlay */}
+        {hud.status === 'title' && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#060812]/78 p-4 text-center backdrop-blur-[2px]">
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.25em] text-blue-400">
+              16-BIT ARCADE SURVIVAL
+            </p>
+            <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-4xl">
+              {t('title')}
+            </h2>
+            <p className="mt-2 max-w-md text-xs text-muted sm:text-sm">
+              {t('subtitle')}
+            </p>
+
+            {/* Mode Selector (English / Japanese Romaji) */}
+            <div
+              role="group"
+              aria-label="Typing mode"
+              className="mt-5 inline-flex rounded-xl border border-raised bg-canvas/90 p-1"
+            >
+              <button
+                type="button"
+                onClick={() => handleSelectMode('en')}
+                aria-pressed={mode === 'en'}
+                className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition sm:text-sm ${focusRing} ${
+                  mode === 'en'
+                    ? 'bg-[#1761FF] text-white shadow'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                {t('modeEnglish')}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectMode('jp')}
+                aria-pressed={mode === 'jp'}
+                className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition sm:text-sm ${focusRing} ${
+                  mode === 'jp'
+                    ? 'bg-[#1761FF] text-white shadow'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                {t('modeJapanese')}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleStart(mode)}
+              className={`mt-5 rounded-xl bg-[#1761FF] px-7 py-3 font-mono text-sm font-bold uppercase tracking-wider text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-500 ${focusRing}`}
+            >
+              {t('startGame')}
+            </button>
+          </div>
+        )}
+
+        {/* Pause Overlay */}
+        {hud.status === 'paused' && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#060812]/80 p-4 text-center backdrop-blur-xs">
+            <h2 className="font-mono text-2xl font-bold uppercase tracking-widest text-white">
+              {t('pausedTitle')}
+            </h2>
+            <div className="mt-5 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleTogglePause}
+                className={`rounded-xl bg-[#1761FF] px-6 py-2.5 font-mono text-sm font-bold text-white transition hover:bg-blue-500 ${focusRing}`}
+              >
+                {t('resume')}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleStart(mode)}
+                className={`rounded-xl border border-raised bg-surface px-5 py-2.5 font-mono text-sm font-semibold text-ink transition hover:border-accent ${focusRing}`}
+              >
+                {t('playAgain')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Game Over Overlay */}
+        {hud.status === 'gameover' && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09040a]/85 p-4 text-center backdrop-blur-xs">
+            <h2 className="font-mono text-3xl font-extrabold uppercase tracking-widest text-rose-500 sm:text-4xl">
+              {t('gameOverTitle')}
+            </h2>
+            <p className="mt-1 text-xs text-muted sm:text-sm">
+              {t('gameOverSubtitle')}
+            </p>
+
+            <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-3">
+              <div className="rounded-xl border border-raised bg-surface/90 px-3 py-2">
+                <p className="text-[10px] uppercase text-muted">
+                  {t('waveReached')}
+                </p>
+                <p className="font-mono text-lg font-bold text-white">
+                  {hud.wave}
+                </p>
+              </div>
+              <div className="rounded-xl border border-raised bg-surface/90 px-3 py-2">
+                <p className="text-[10px] uppercase text-muted">{t('score')}</p>
+                <p className="font-mono text-lg font-bold text-blue-300">
+                  {hud.score.toLocaleString()}
+                </p>
+              </div>
+              <div className="rounded-xl border border-raised bg-surface/90 px-3 py-2">
+                <p className="text-[10px] uppercase text-muted">{t('kills')}</p>
+                <p className="font-mono text-lg font-bold text-emerald-300">
+                  {hud.kills}
+                </p>
+              </div>
+              <div className="rounded-xl border border-raised bg-surface/90 px-3 py-2">
+                <p className="text-[10px] uppercase text-muted">WPM</p>
+                <p className="font-mono text-base font-bold text-ink">
+                  {hud.wpm}
+                </p>
+              </div>
+              <div className="rounded-xl border border-raised bg-surface/90 px-3 py-2">
+                <p className="text-[10px] uppercase text-muted">ACC</p>
+                <p className="font-mono text-base font-bold text-ink">
+                  {hud.accuracy}%
+                </p>
+              </div>
+              <div className="rounded-xl border border-raised bg-surface/90 px-3 py-2">
+                <p className="text-[10px] uppercase text-muted">
+                  {t('bestCombo')}
+                </p>
+                <p className="font-mono text-base font-bold text-amber-300">
+                  {hud.bestCombo}x
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+              <div
+                role="group"
+                aria-label="Typing mode"
+                className="inline-flex rounded-xl border border-raised bg-canvas/90 p-1"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleSelectMode('en')}
+                  aria-pressed={mode === 'en'}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${focusRing} ${
+                    mode === 'en'
+                      ? 'bg-[#1761FF] text-white'
+                      : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  {t('modeEnglish')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectMode('jp')}
+                  aria-pressed={mode === 'jp'}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${focusRing} ${
+                    mode === 'jp'
+                      ? 'bg-[#1761FF] text-white'
+                      : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  {t('modeJapanese')}
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleStart(mode)}
+                className={`rounded-xl bg-[#1761FF] px-6 py-2.5 font-mono text-sm font-bold uppercase tracking-wider text-white transition hover:bg-blue-500 ${focusRing}`}
+              >
+                {t('playAgain')}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Mobile Keyboard Trigger + Controls Legend */}
+      <div className="mt-3 flex flex-col items-center justify-between gap-2 sm:flex-row">
+        <p className="text-xs text-muted">{t('controlsHint')}</p>
+
+        {hud.status === 'playing' && (
+          <div className="relative sm:hidden">
+            <input
+              ref={mobileInputRef}
+              type="text"
+              autoCapitalize="none"
+              autoCorrect="off"
+              autoComplete="off"
+              spellCheck={false}
+              onChange={handleMobileInput}
+              aria-label={t('mobileKeyboard')}
+              className="sr-only"
+            />
+            <button
+              type="button"
+              onClick={() => mobileInputRef.current?.focus()}
+              className={`rounded-lg border border-accent/60 bg-[#1761FF]/15 px-4 py-2 text-xs font-semibold text-blue-300 ${focusRing}`}
+            >
+              ⌨ {t('mobileKeyboard')}
+            </button>
+          </div>
+        )}
+      </div>
+    </PageContainer>
+  )
+}
+
+export default TypingGameClient

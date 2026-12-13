@@ -56,12 +56,14 @@ describe('navLinks configuration', () => {
       'tools',
       'travel',
       'animals',
+      'typing-game',
     ])
 
     expect(primaryNavLinks.map((item) => item.url)).toEqual([
       'about',
       'travel',
       'animals',
+      'typing-game',
     ])
 
     const allUrls = navLinks.map((item) => item.url)

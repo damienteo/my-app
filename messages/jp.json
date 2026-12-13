@@ -39,6 +39,10 @@
       "title": "旅の記録",
       "description": "訪れた場所の写真やショート動画をドット絵の世界地図・日本地図でたどるトラベルマップ。"
     },
+    "typingGame": {
+      "title": "タイピング・デッド",
+      "description": "迫りくるドット絵のゾンビをタイピングで撃退するエンドレス・サバイバルゲーム（英語・日本語ローマ字対応）。"
+    },
     "transcribe": {
       "title": "日本語ライブ練習",
       "description": "日本語の発話を文字起こし・ローマ字・英語にリアルタイム変換します。"
@@ -64,8 +68,38 @@
     "daily checks": "日次チェック",
     "travel": "旅の記録",
     "animals": "動物たち",
+    "typing game": "タイピングゲーム",
     "transcribe": "文字起こし",
     "signOut": "サインアウト"
+  },
+  "TypingGamePage": {
+    "title": "タイピング・デッド",
+    "subtitle": "迫りくる16ビットのゾンビをタイピングで撃退しよう。5ウェーブごとにボスが出現します。",
+    "modeEnglish": "英語",
+    "modeJapanese": "日本語（ローマ字）",
+    "startGame": "ゲーム開始",
+    "playAgain": "もう一度プレイ",
+    "resume": "再開",
+    "pause": "一時停止",
+    "pausedTitle": "一時停止中",
+    "soundOn": "効果音 オン",
+    "soundOff": "効果音 ミュート",
+    "wave": "ウェーブ {wave}",
+    "bossWave": "ボス戦 ウェーブ {wave}",
+    "combo": "{count}コンボ",
+    "wpm": "{wpm} WPM",
+    "accuracy": "正確率 {accuracy}%",
+    "score": "スコア",
+    "kills": "撃破数",
+    "bestCombo": "最大コンボ",
+    "waveReached": "到達ウェーブ",
+    "gameOverTitle": "防衛失敗！",
+    "gameOverSubtitle": "ゾンビの群れに突破されました。",
+    "controlsHint": "キーボードでそのまま入力 · Esc / Tab でロック解除 · アイテム: MEDKIT (+1 HP), FREEZE (スロー)",
+    "mobileKeyboard": "タップしてキーボードを開く",
+    "freezeActive": "フリーズ中！",
+    "bossIncoming": "ボス出現！",
+    "waveCleared": "ウェーブ {wave} クリア"
   },
   "AboutPage": {
     "name": "ダミアン・テオ",
