@@ -143,6 +143,7 @@ const RulesNote: React.FunctionComponent = () => {
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm leading-relaxed">
             <li>{t('notModelledMortgage')}</li>
             <li>{t('notModelledPrefecture')}</li>
+            <li>{t('notModelledSpecialDeductions')}</li>
           </ul>
         </div>
       </div>

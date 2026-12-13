@@ -85,8 +85,10 @@ export const JAPAN_TAX_CONSTANTS = {
   healthAnnualBonusCap: 5_730_000, // Statutory annual standard bonus cap
   pensionAnnualBonusCap: 1_500_000 * 2, // ¥1.5M/bonus × 2 typical payouts/yr
   idecoMaxAnnual2026: 816_000,
-  idecoMaxAnnual2027: 900_000, // Expanded Dec 2026 iDeCo cap (up to ¥75k/mo self-employed, ¥62k/mo employee)
-  reconstructionSurtaxRate: 0.021,
+  idecoMaxAnnual2027: 900_000, // Expanded Dec 2026 iDeCo cap (up to ¥75k/mo self-employed, ¥62k/mo employee) & age limit (<70)
+  reconstructionSurtaxRate: 0.021, // 2026: 2.1% Reconstruction Surtax; 2027: 1.1% Reconstruction + 1.0% Defense Special Income Tax = 2.1% net
+  reconstructionSurtaxRate2027: 0.011,
+  defenseSpecialIncomeTaxRate2027: 0.01,
   residentTaxIncomeRate: 0.1,
   residentTaxPerCapita: 5_000, // ¥4,000 local + ¥1,000 forest environment tax
   residentAdjustmentCredit: 2_500, // Standard 調整控除
@@ -105,12 +107,20 @@ export const INCOME_TAX_BRACKETS = [
 ] as const
 
 /**
- * Employment Income Deduction (給与所得控除) using current NTA brackets
- * (including the ¥650,000 minimum floor introduced in the 2025 tax reform).
+ * Employment Income Deduction (給与所得控除) using NTA brackets.
+ * 2026 uses the ¥650,000 minimum floor (up to ¥1.9M gross);
+ * 2027 reflects the FY2026 tax reform ¥740,000 minimum floor (up to ¥2.2M gross).
  */
-export function calculateEmploymentIncomeDeduction(gross: number): number {
+export function calculateEmploymentIncomeDeduction(
+  gross: number,
+  taxYear: JapanTaxYear = 2026
+): number {
   if (gross <= 0) return 0
-  if (gross <= 1_900_000) return Math.min(gross, 650_000)
+  if (taxYear >= 2027) {
+    if (gross <= 2_200_000) return Math.min(gross, 740_000)
+  } else if (gross <= 1_900_000) {
+    return Math.min(gross, 650_000)
+  }
   if (gross <= 3_600_000) return Math.floor(gross * 0.3 + 80_000)
   if (gross <= 6_600_000) return Math.floor(gross * 0.2 + 440_000)
   if (gross <= 8_500_000) return Math.floor(gross * 0.1 + 1_100_000)
@@ -134,13 +144,12 @@ function getBasicDeductions(
           : 0
 
   if (taxYear >= 2027) {
-    // Revised NTA national basic deduction (基礎控除) tiers
+    // FY2026 tax reform inflation-adjusted NTA national basic deduction (基礎控除) tiers
+    // Combined with the ¥740k min employment deduction, creates the ¥1.78M tax-free threshold.
     let national = 0
-    if (employmentIncome <= 1_320_000) national = 950_000
-    else if (employmentIncome <= 3_360_000) national = 880_000
-    else if (employmentIncome <= 4_890_000) national = 680_000
-    else if (employmentIncome <= 6_550_000) national = 630_000
-    else if (employmentIncome <= 23_500_000) national = 580_000
+    if (employmentIncome <= 4_890_000) national = 1_040_000
+    else if (employmentIncome <= 6_550_000) national = 670_000
+    else if (employmentIncome <= 23_500_000) national = 620_000
     else if (employmentIncome <= 24_000_000) national = 480_000
     else if (employmentIncome <= 24_500_000) national = 320_000
     else if (employmentIncome <= 25_000_000) national = 160_000
@@ -237,8 +246,10 @@ export function calculateJapanTax(rawInput: JapanTaxInput): JapanTaxResult {
   const annualBaseSalary = Math.max(0, annualGrossSalary - annualBonus)
   const isFirstYearInJapan = Boolean(rawInput.isFirstYearInJapan)
 
-  const employmentIncomeDeduction =
-    calculateEmploymentIncomeDeduction(annualGrossSalary)
+  const employmentIncomeDeduction = calculateEmploymentIncomeDeduction(
+    annualGrossSalary,
+    taxYear
+  )
   const employmentIncome = Math.max(
     0,
     annualGrossSalary - employmentIncomeDeduction

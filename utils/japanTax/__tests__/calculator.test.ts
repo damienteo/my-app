@@ -6,13 +6,15 @@ import {
 } from '../calculator'
 
 describe('calculateEmploymentIncomeDeduction', () => {
-  it('applies the ¥650,000 minimum floor and caps at ¥1,950,000', () => {
+  it('applies the ¥650,000 minimum floor in 2026, ¥740,000 in 2027, and caps at ¥1,950,000', () => {
     expect(calculateEmploymentIncomeDeduction(0)).toBe(0)
     expect(calculateEmploymentIncomeDeduction(500_000)).toBe(500_000)
-    expect(calculateEmploymentIncomeDeduction(1_800_000)).toBe(650_000)
-    expect(calculateEmploymentIncomeDeduction(5_000_000)).toBe(1_440_000)
-    expect(calculateEmploymentIncomeDeduction(8_500_000)).toBe(1_950_000)
-    expect(calculateEmploymentIncomeDeduction(15_000_000)).toBe(1_950_000)
+    expect(calculateEmploymentIncomeDeduction(1_800_000, 2026)).toBe(650_000)
+    expect(calculateEmploymentIncomeDeduction(1_800_000, 2027)).toBe(740_000)
+    expect(calculateEmploymentIncomeDeduction(2_200_000, 2027)).toBe(740_000)
+    expect(calculateEmploymentIncomeDeduction(5_000_000, 2027)).toBe(1_440_000)
+    expect(calculateEmploymentIncomeDeduction(8_500_000, 2027)).toBe(1_950_000)
+    expect(calculateEmploymentIncomeDeduction(15_000_000, 2027)).toBe(1_950_000)
   })
 })
 
@@ -191,9 +193,37 @@ describe('calculateJapanTax', () => {
       annualIdeco: 0,
     })
 
-    // ¥8M gross -> ¥6.1M employment income (<= ¥6.55M tier -> ¥630k national basic deduction)
-    expect(y2027.deductions.basicNational).toBe(630_000)
+    // ¥8M gross -> ¥6.1M employment income (<= ¥6.55M tier -> ¥670k national basic deduction in 2027)
+    expect(y2027.deductions.basicNational).toBe(670_000)
     expect(y2026.deductions.basicNational).toBe(480_000)
+    // ¥1.78M gross -> ¥740k min employment deduction + ¥1.04M basic deduction -> ¥0 national taxable income
+    const wall2027 = calculateJapanTax({
+      taxYear: 2027,
+      annualGrossSalary: 1_780_000,
+      isAge40OrOlder: false,
+      hasSpouseDeduction: false,
+      dependentsCount: 0,
+      annualIdeco: 0,
+    })
+    expect(wall2027.employmentIncomeDeduction).toBe(740_000)
+    expect(wall2027.deductions.basicNational).toBe(1_040_000)
+    expect(wall2027.taxableIncomeNational).toBe(0)
+    expect(wall2027.incomeTaxTotal).toBe(0)
+    // ¥12M gross -> ¥10.05M employment income (<= ¥23.5M tier -> ¥620k national basic deduction)
+    const upper2027 = calculateJapanTax({
+      taxYear: 2027,
+      annualGrossSalary: 12_000_000,
+      isAge40OrOlder: false,
+      hasSpouseDeduction: false,
+      dependentsCount: 0,
+      annualIdeco: 0,
+    })
+    expect(upper2027.deductions.basicNational).toBe(620_000)
+    // Combined 2027 surtax (1.1% Reconstruction + 1.0% Defense Special) stays at 2.1%
+    expect(
+      JAPAN_TAX_CONSTANTS.reconstructionSurtaxRate2027 +
+        JAPAN_TAX_CONSTANTS.defenseSpecialIncomeTaxRate2027
+    ).toBeCloseTo(JAPAN_TAX_CONSTANTS.reconstructionSurtaxRate, 6)
     expect(y2027.socialInsurance.pension).toBe(
       Math.round(
         JAPAN_TAX_CONSTANTS.pensionAnnualRemunerationCap2027 *

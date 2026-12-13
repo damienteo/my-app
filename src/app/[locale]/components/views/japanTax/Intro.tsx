@@ -56,6 +56,13 @@ const Intro: React.FunctionComponent = () => {
               label={t('changes2027.nenkinSource')}
             />
           </li>
+          <li>
+            {t('changes2027.defenseSurtax')}{' '}
+            <ExternalLink
+              url="https://www.mof.go.jp/tax_policy/tax_reform/outline/index.html"
+              label={t('changes2027.mofReformSource')}
+            />
+          </li>
         </ul>
       </div>
     </div>
