@@ -100,6 +100,66 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
           ) {
             setClaimingAge(parsed.claimingAge)
           }
+
+          // Recompute results from restored sessionStorage so Results stay in sync across locale switches
+          const restoredCurAge =
+            typeof parsed.currentAge === 'string'
+              ? Number.parseInt(parsed.currentAge, 10)
+              : 32
+          const restoredRetAge =
+            typeof parsed.retirementAge === 'string'
+              ? Number.parseInt(parsed.retirementAge, 10)
+              : 65
+          if (
+            Number.isFinite(restoredCurAge) &&
+            restoredCurAge >= 20 &&
+            restoredCurAge <= 69 &&
+            Number.isFinite(restoredRetAge) &&
+            restoredRetAge >= restoredCurAge &&
+            restoredRetAge <= 70
+          ) {
+            const restoredKoseiYrs =
+              typeof parsed.pastKoseiYears === 'string'
+                ? Number.parseFloat(parsed.pastKoseiYears) || 0
+                : 3
+            const restoredKokuminYrs =
+              typeof parsed.pastKokuminYears === 'string'
+                ? Number.parseFloat(parsed.pastKokuminYears) || 0
+                : 0
+            setResult(
+              calculateNenkinForecast({
+                currentAge: restoredCurAge,
+                retirementAge: restoredRetAge,
+                pastKoseiMonths: Math.max(0, Math.round(restoredKoseiYrs * 12)),
+                pastKokuminOnlyMonths: Math.max(
+                  0,
+                  Math.round(restoredKokuminYrs * 12)
+                ),
+                pastAvgAnnualSalary: parseYenInput(
+                  typeof parsed.pastAvgSalaryStr === 'string'
+                    ? parsed.pastAvgSalaryStr
+                    : '7,000,000'
+                ),
+                futureEnrollment:
+                  parsed.futureEnrollment === 'kokumin' ? 'kokumin' : 'kosei',
+                futureAnnualSalary: parseYenInput(
+                  typeof parsed.futureSalaryStr === 'string'
+                    ? parsed.futureSalaryStr
+                    : '8,000,000'
+                ),
+                annualSalaryGrowthPct:
+                  typeof parsed.growthPctStr === 'string'
+                    ? Number.parseFloat(parsed.growthPctStr) || 0
+                    : 0,
+                claimingAge:
+                  typeof parsed.claimingAge === 'number' &&
+                  parsed.claimingAge >= 60 &&
+                  parsed.claimingAge <= 75
+                    ? parsed.claimingAge
+                    : 65,
+              })
+            )
+          }
         }
       } catch {
         // Ignore unavailable or malformed sessionStorage
@@ -110,7 +170,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [setResult])
 
   useEffect(() => {
     if (!hasLoadedStorage.current) return
@@ -194,7 +254,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
         </h2>
         <p className={instructionClass}>{t('profileHelp')}</p>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 items-end gap-3">
           <div>
             <label htmlFor="nk-current-age" className={fieldLabel}>
               {t('currentAgeLabel')}
@@ -228,7 +288,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
 
         <div className="mt-4">
           <p className={fieldLabel}>{t('claimingAgeLabel')}</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
             {CLAIMING_PRESETS.map((age) => (
               <button
                 key={age}
@@ -239,7 +299,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
                   const input = buildInput(age)
                   if (input) setResult(calculateNenkinForecast(input))
                 }}
-                className={`rounded-full px-3 py-1 font-mono text-xs font-medium transition ${
+                className={`rounded-full px-2 py-1.5 font-mono text-xs font-medium whitespace-nowrap transition sm:px-3 sm:py-1 ${
                   claimingAge === age ? periodPillOn : periodPillOff
                 } ${focusRing}`}
               >
@@ -260,7 +320,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
         <p className={instructionClass}>{t('pastHelp')}</p>
 
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 items-end gap-3">
             <div>
               <label htmlFor="nk-past-kosei" className={fieldLabel}>
                 {t('pastKoseiLabel')}
@@ -332,7 +392,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
           <div
             role="group"
             aria-label={t('enrollmentLabel')}
-            className="grid grid-cols-2 gap-2"
+            className="grid grid-cols-1 gap-2 sm:grid-cols-2"
           >
             {(['kosei', 'kokumin'] as const).map((kind) => (
               <button
@@ -340,7 +400,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
                 type="button"
                 aria-pressed={futureEnrollment === kind}
                 onClick={() => setFutureEnrollment(kind)}
-                className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                className={`min-h-11 rounded-lg px-3 py-2 text-xs font-semibold transition sm:min-h-0 ${
                   futureEnrollment === kind ? periodPillOn : periodPillOff
                 } ${focusRing}`}
               >

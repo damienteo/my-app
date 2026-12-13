@@ -129,19 +129,28 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
         </h2>
 
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[18rem] border-collapse text-left text-sm">
+          <table className="w-full border-collapse text-left text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-raised text-[11px] uppercase tracking-wider text-muted">
-                <th scope="col" className="py-2 pr-3 font-medium">
+                <th scope="col" className="py-2 pr-2 font-medium sm:pr-3">
                   {t('colTier')}
                 </th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">
+                <th
+                  scope="col"
+                  className="py-2 pr-2 text-right font-medium whitespace-nowrap sm:pr-3"
+                >
                   {t('colMonths')}
                 </th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">
+                <th
+                  scope="col"
+                  className="py-2 text-right font-medium whitespace-nowrap sm:pr-3"
+                >
                   {t('colMonthly')}
                 </th>
-                <th scope="col" className="py-2 text-right font-medium">
+                <th
+                  scope="col"
+                  className="hidden py-2 text-right font-medium whitespace-nowrap sm:table-cell"
+                >
                   {t('colAnnual')}
                 </th>
               </tr>
@@ -150,52 +159,52 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
               <tr className="border-b border-raised/70">
                 <th
                   scope="row"
-                  className="py-2.5 pr-3 text-left font-sans font-medium text-gray-300"
+                  className="py-2.5 pr-2 text-left font-sans font-medium text-gray-300 sm:pr-3"
                 >
                   {t('tier1Name')}
                 </th>
-                <td className="py-2.5 pr-3 text-right whitespace-nowrap text-muted">
+                <td className="py-2.5 pr-2 text-right whitespace-nowrap text-muted sm:pr-3">
                   {result.tier1PayableMonths} /{' '}
                   {NENKIN_CONSTANTS.kokuminMaxMonths}
                 </td>
-                <td className="py-2.5 pr-3 text-right whitespace-nowrap">
+                <td className="py-2.5 text-right whitespace-nowrap sm:pr-3">
                   {formatNenkinJpy(result.adjusted.kokuminMonthly)}
                 </td>
-                <td className="py-2.5 text-right whitespace-nowrap">
+                <td className="hidden py-2.5 text-right whitespace-nowrap sm:table-cell">
                   {formatNenkinJpy(result.adjusted.kokuminAnnual)}
                 </td>
               </tr>
               <tr className="border-b border-raised/70">
                 <th
                   scope="row"
-                  className="py-2.5 pr-3 text-left font-sans font-medium text-gray-300"
+                  className="py-2.5 pr-2 text-left font-sans font-medium text-gray-300 sm:pr-3"
                 >
                   {t('tier2Name')}
                 </th>
-                <td className="py-2.5 pr-3 text-right whitespace-nowrap text-muted">
+                <td className="py-2.5 pr-2 text-right whitespace-nowrap text-muted sm:pr-3">
                   {result.totalKoseiMonths}
                 </td>
-                <td className="py-2.5 pr-3 text-right whitespace-nowrap">
+                <td className="py-2.5 text-right whitespace-nowrap sm:pr-3">
                   {formatNenkinJpy(result.adjusted.koseiMonthly)}
                 </td>
-                <td className="py-2.5 text-right whitespace-nowrap">
+                <td className="hidden py-2.5 text-right whitespace-nowrap sm:table-cell">
                   {formatNenkinJpy(result.adjusted.koseiAnnual)}
                 </td>
               </tr>
               <tr className="border-t-2 border-raised font-semibold">
                 <th
                   scope="row"
-                  className="py-2.5 pr-3 text-left font-sans text-ink"
+                  className="py-2.5 pr-2 text-left font-sans text-ink sm:pr-3"
                 >
                   {t('totalRow')}
                 </th>
-                <td className="py-2.5 pr-3 text-right whitespace-nowrap text-muted">
+                <td className="py-2.5 pr-2 text-right whitespace-nowrap text-muted sm:pr-3">
                   —
                 </td>
-                <td className="py-2.5 pr-3 text-right whitespace-nowrap text-accent-text">
+                <td className="py-2.5 text-right whitespace-nowrap text-accent-text sm:pr-3">
                   {formatNenkinJpy(result.adjusted.totalMonthly)}
                 </td>
-                <td className="py-2.5 text-right whitespace-nowrap text-accent-text">
+                <td className="hidden py-2.5 text-right whitespace-nowrap text-accent-text sm:table-cell">
                   {formatNenkinJpy(result.adjusted.totalAnnual)}
                 </td>
               </tr>
@@ -227,22 +236,37 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
         </p>
 
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[20rem] border-collapse text-left text-sm">
+          <table className="w-full border-collapse text-left text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-raised text-[11px] uppercase tracking-wider text-muted">
-                <th scope="col" className="py-2 pr-3 font-medium">
+                <th
+                  scope="col"
+                  className="py-2 pr-2 font-medium whitespace-nowrap sm:pr-3"
+                >
                   {t('colStartAge')}
                 </th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">
+                <th
+                  scope="col"
+                  className="py-2 pr-2 text-right font-medium whitespace-nowrap sm:pr-3"
+                >
                   {t('colAdj')}
                 </th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">
+                <th
+                  scope="col"
+                  className="py-2 pr-2 text-right font-medium whitespace-nowrap sm:pr-3"
+                >
                   {t('colMonthly')}
                 </th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">
+                <th
+                  scope="col"
+                  className="hidden py-2 pr-3 text-right font-medium whitespace-nowrap sm:table-cell"
+                >
                   {t('colCum85')}
                 </th>
-                <th scope="col" className="py-2 text-right font-medium">
+                <th
+                  scope="col"
+                  className="py-2 text-right font-medium whitespace-nowrap"
+                >
                   {t('colCum90')}
                 </th>
               </tr>
@@ -259,22 +283,22 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
                   >
                     <th
                       scope="row"
-                      className="py-2.5 pr-3 text-left font-sans text-gray-200"
+                      className="py-2.5 pr-2 text-left font-sans whitespace-nowrap text-gray-200 sm:pr-3"
                     >
                       {t('ageYears', { age: row.age })}
                     </th>
-                    <td className="py-2.5 pr-3 text-right whitespace-nowrap text-muted">
+                    <td className="py-2.5 pr-2 text-right whitespace-nowrap text-muted sm:pr-3">
                       {row.adjustmentPct > 0
                         ? `+${row.adjustmentPct}%`
                         : `${row.adjustmentPct}%`}
                     </td>
-                    <td className="py-2.5 pr-3 text-right whitespace-nowrap text-accent-text">
+                    <td className="py-2.5 pr-2 text-right whitespace-nowrap text-accent-text sm:pr-3">
                       {formatNenkinJpy(row.monthlyTotal)}
                     </td>
-                    <td className="py-2.5 pr-3 text-right whitespace-nowrap">
+                    <td className="hidden py-2.5 pr-3 text-right whitespace-nowrap sm:table-cell">
                       {formatNenkinJpy(row.cumulativeAt85)}
                     </td>
-                    <td className="py-2 text-right whitespace-nowrap">
+                    <td className="py-2.5 text-right whitespace-nowrap">
                       {formatNenkinJpy(row.cumulativeAt90)}
                     </td>
                   </tr>
@@ -295,19 +319,31 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
         </p>
 
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[20rem] border-collapse text-left text-sm">
+          <table className="w-full border-collapse text-left text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-raised text-[11px] uppercase tracking-wider text-muted">
-                <th scope="col" className="py-2 pr-3 font-medium">
+                <th
+                  scope="col"
+                  className="py-2 pr-2 font-medium whitespace-nowrap sm:pr-3"
+                >
                   {t('colLeaveAfter')}
                 </th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">
+                <th
+                  scope="col"
+                  className="py-2 pr-2 text-right font-medium whitespace-nowrap sm:pr-3"
+                >
                   {t('colInitialPayout')}
                 </th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">
+                <th
+                  scope="col"
+                  className="hidden py-2 pr-3 text-right font-medium whitespace-nowrap sm:table-cell"
+                >
                   {t('colTaxReclaim')}
                 </th>
-                <th scope="col" className="py-2 text-right font-medium">
+                <th
+                  scope="col"
+                  className="py-2 text-right font-medium whitespace-nowrap"
+                >
                   {t('colTotalRefund')}
                 </th>
               </tr>
@@ -322,16 +358,16 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
                 >
                   <th
                     scope="row"
-                    className="py-2.5 pr-3 text-left font-sans text-gray-200"
+                    className="py-2.5 pr-2 text-left font-sans whitespace-nowrap text-gray-200 sm:pr-3"
                   >
                     {row.isMaxCap
                       ? t('yearsCap', { years: row.years })
                       : t('yearsLabel', { years: row.years })}
                   </th>
-                  <td className="py-2.5 pr-3 text-right whitespace-nowrap">
+                  <td className="py-2.5 pr-2 text-right whitespace-nowrap sm:pr-3">
                     {formatNenkinJpy(row.initialNetAmount)}
                   </td>
-                  <td className="py-2.5 pr-3 text-right whitespace-nowrap text-muted">
+                  <td className="hidden py-2.5 pr-3 text-right whitespace-nowrap text-muted sm:table-cell">
                     {row.withholdingTax > 0
                       ? `+${formatNenkinJpy(row.withholdingTax)}`
                       : '¥0'}
