@@ -51,13 +51,33 @@ describe('calculateNenkinForecast', () => {
       237_279
     )
 
-    // Net take-home for ¥2.0M/yr Tokyo single retiree is typically ~88-90% of gross (~¥148k/mo)
+    // Net take-home for ¥2.0M/yr Tokyo single retiree is typically ~88-90% of gross (~¥149k/mo)
     expect(res.netTakeHome.netMonthly).toBeGreaterThan(140_000)
     expect(res.netTakeHome.netMonthly).toBeLessThan(156_000)
     expect(res.netTakeHome.nationalHealthInsurance).toBeGreaterThan(0)
     expect(res.netTakeHome.nursingCareInsurance).toBeGreaterThan(0)
     expect(res.netTakeHome.effectiveDeductionPct).toBeGreaterThan(8)
     expect(res.netTakeHome.effectiveDeductionPct).toBeLessThan(15)
+  })
+
+  it('applies statutory 70% NHI reduction and Stage 1 Nursing Care for low 10-year pensions', () => {
+    const res = calculateNenkinForecast({
+      currentAge: 38,
+      retirementAge: 48,
+      pastKokuminOnlyMonths: 0,
+      pastKoseiMonths: 0,
+      pastAvgAnnualSalary: 0,
+      futureEnrollment: 'kosei',
+      futureAnnualSalary: 7_000_000,
+      claimingAge: 65,
+    })
+
+    expect(res.isEligible).toBe(true)
+    expect(res.netTakeHome.incomeTax).toBe(0)
+    expect(res.netTakeHome.residentTax).toBe(0)
+    expect(res.netTakeHome.nationalHealthInsurance).toBe(19_800)
+    expect(res.netTakeHome.nursingCareInsurance).toBe(24_000)
+    expect(res.netTakeHome.effectiveDeductionPct).toBeLessThan(10)
   })
 
   it('calculates full 40-year Kokumin + Kosei Nenkin payout accurately at age 65', () => {
@@ -210,9 +230,21 @@ describe('calculateNenkinForecast', () => {
     // Kokumin-only lump sum at 5+ yrs (60 months) is tax-free
     const cap5 = res.lumpSumMilestones[res.lumpSumMilestones.length - 1]
     expect(cap5.months).toBe(60)
+    expect(cap5.estimatedPaidIn).toBe(
+      NENKIN_CONSTANTS.kokuminMonthlyPremium2026 * 60
+    )
     expect(cap5.withholdingTax).toBe(0)
     expect(cap5.grossAmount).toBe(
       Math.round(NENKIN_CONSTANTS.kokuminMonthlyPremium2026 * 0.5 * 60)
+    )
+    expect(res.estimatedPastContributions).toBe(
+      NENKIN_CONSTANTS.kokuminMonthlyPremium2026 * 120
+    )
+    expect(res.estimatedTotalContributions).toBe(
+      res.estimatedPastContributions + res.estimatedFutureContributions
+    )
+    expect(res.avgMonthlyContribution).toBe(
+      NENKIN_CONSTANTS.kokuminMonthlyPremium2026
     )
   })
 
@@ -221,24 +253,30 @@ describe('calculateNenkinForecast', () => {
       currentAge: 30,
       retirementAge: 35,
       pastKokuminOnlyMonths: 0,
-      pastKoseiMonths: 0,
-      pastAvgAnnualSalary: 0,
+      pastKoseiMonths: 24,
+      pastAvgAnnualSalary: 6_000_000, // ¥500,000/mo
       futureEnrollment: 'kosei',
       futureAnnualSalary: 6_000_000, // ¥500,000/mo
       claimingAge: 65,
     })
 
     expect(res.lumpSumMilestones).toHaveLength(5)
-    // 1 yr (12 mo): ¥500k * 1.1 = ¥550,000
+    // 1 yr (12 mo): employee paid in = ¥500k * 12 * 9.15% = ¥549,000; gross refund = ¥500k * 1.1 = ¥550,000
+    expect(res.lumpSumMilestones[0].estimatedPaidIn).toBe(549_000)
     expect(res.lumpSumMilestones[0].grossAmount).toBe(550_000)
     // 3 yrs (36 mo): ¥500k * 3.3 = ¥1,650,000
     expect(res.lumpSumMilestones[2].grossAmount).toBe(1_650_000)
-    // 5+ yrs (60 mo cap): ¥500k * 5.5 = ¥2,750,000
+    // 5+ yrs (60 mo cap): employee paid in = ¥2,745,000; gross refund = ¥500k * 5.5 = ¥2,750,000
     const cap5 = res.lumpSumMilestones[4]
     expect(cap5.isMaxCap).toBe(true)
+    expect(cap5.estimatedPaidIn).toBe(2_745_000)
     expect(cap5.grossAmount).toBe(2_750_000)
     expect(cap5.withholdingTax).toBe(Math.floor(2_750_000 * 0.2042))
     expect(cap5.initialNetAmount).toBe(cap5.grossAmount - cap5.withholdingTax)
+    // Past 2 yrs (¥1,098,000) + Future 5 yrs (¥2,745,000) = ¥3,843,000 -> ¥45,750/mo
+    expect(res.estimatedPastContributions).toBe(1_098_000)
+    expect(res.estimatedTotalContributions).toBe(3_843_000)
+    expect(res.avgMonthlyContribution).toBe(45_750)
   })
 })
 

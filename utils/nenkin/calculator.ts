@@ -46,6 +46,8 @@ export interface NenkinLumpSumMilestone {
   years: number
   months: number
   isMaxCap: boolean
+  /** Estimated employee-side Nenkin contributions paid over this tenure (JPY). */
+  estimatedPaidIn: number
   /** Gross statutory Lump-Sum Withdrawal amount (JPY). */
   grossAmount: number
   /** 20.42% withholding tax on Kosei Nenkin (reclaimable via tax rep); ¥0 on Kokumin. */
@@ -95,8 +97,14 @@ export interface NenkinResult {
   claimingComparison: NenkinClaimingOption[]
   /** Foreign-resident Lump-Sum Withdrawal (脱退一時金) estimates at 1–5+ year milestones. */
   lumpSumMilestones: NenkinLumpSumMilestone[]
+  /** Estimated past employee-side Nenkin contributions paid so far. */
+  estimatedPastContributions: number
   /** Estimated total future employee-side Nenkin contributions until retirementAge. */
   estimatedFutureContributions: number
+  /** Estimated total employee-side Nenkin contributions (past + future). */
+  estimatedTotalContributions: number
+  /** Weighted average monthly employee-side Nenkin contribution across all qualifying months. */
+  avgMonthlyContribution: number
 }
 
 /**
@@ -303,17 +311,27 @@ export function estimateNetPension(
   )
   const pensionIncome = Math.max(0, grossAnnual - publicPensionDeduction)
 
-  // Tokyo 23-ward NHI baseline (~10.9% on income above ¥430k + ¥66k flat, capped at ¥890k/yr)
+  // Tokyo 23-ward NHI baseline (~10.9% on income above ¥430k + ¥66k flat with 70%/50%/20% statutory low-income reductions, capped at ¥890k/yr)
   const nhiIncomeBase = Math.max(0, pensionIncome - 430_000)
+  const nhiFlatBase =
+    pensionIncome <= 430_000
+      ? Math.round(66_000 * 0.3) // 7割軽減 (70% low-income reduction)
+      : pensionIncome <= 735_000
+        ? Math.round(66_000 * 0.5) // 5割軽減 (50% reduction)
+        : pensionIncome <= 990_000
+          ? Math.round(66_000 * 0.8) // 2割軽減 (20% reduction)
+          : 66_000
   const nationalHealthInsurance = Math.min(
     890_000,
-    Math.round(nhiIncomeBase * 0.109 + 66_000)
+    Math.round(nhiIncomeBase * 0.109 + nhiFlatBase)
   )
 
-  // Tokyo 23-ward Category 1 Nursing Care Insurance stepped estimate (age 65+; Category 2 bundled in NHI under 65)
+  // Tokyo 23-ward Category 1 Nursing Care Insurance stepped estimate (age 65+; Stage 1 reduced for <= ¥800k gross pension)
   let nursingCareInsurance = 0
   if (claimingAge >= 65) {
-    if (pensionIncome <= 800_000) nursingCareInsurance = 45_000
+    if (pensionIncome <= 450_000 && grossAnnual <= 800_000)
+      nursingCareInsurance = 24_000
+    else if (pensionIncome <= 800_000) nursingCareInsurance = 45_000
     else if (pensionIncome <= 1_200_000) nursingCareInsurance = 68_000
     else if (pensionIncome <= 2_100_000) nursingCareInsurance = 92_000
     else if (pensionIncome <= 3_200_000) nursingCareInsurance = 112_000
@@ -397,6 +415,9 @@ export function calculateLumpSumMilestones(
 
   return milestones.map((m) => {
     if (enrollment === 'kosei') {
+      const estimatedPaidIn = Math.round(
+        avgMonthlyRemuneration * m.months * NENKIN_CONSTANTS.koseiEmployeeRate
+      )
       const grossAmount = Math.round(avgMonthlyRemuneration * m.koseiRate)
       const withholdingTax = Math.floor(
         grossAmount * NENKIN_CONSTANTS.lumpSumKoseiWithholdingRate
@@ -405,12 +426,16 @@ export function calculateLumpSumMilestones(
         years: m.years,
         months: m.months,
         isMaxCap: m.isMaxCap,
+        estimatedPaidIn,
         grossAmount,
         withholdingTax,
         initialNetAmount: Math.max(0, grossAmount - withholdingTax),
       }
     }
     // Kokumin Nenkin Category 1 lump-sum: 0.5 × monthly premium × months (tax-free)
+    const estimatedPaidIn = Math.round(
+      NENKIN_CONSTANTS.kokuminMonthlyPremium2026 * m.months
+    )
     const grossAmount = Math.round(
       NENKIN_CONSTANTS.kokuminMonthlyPremium2026 * 0.5 * m.months
     )
@@ -418,6 +443,7 @@ export function calculateLumpSumMilestones(
       years: m.years,
       months: m.months,
       isMaxCap: m.isMaxCap,
+      estimatedPaidIn,
       grossAmount,
       withholdingTax: 0,
       initialNetAmount: grossAmount,
@@ -526,6 +552,16 @@ export function calculateNenkinForecast(rawInput: NenkinInput): NenkinResult {
   // Weighted average standard monthly remuneration across past + future Kosei months
   const pastCappedMonthly =
     annualSalaryToCappedMonthlyRemuneration(pastAvgAnnualSalary)
+  const estimatedPastContributions = Math.round(
+    pastCappedMonthly * pastKoseiMonths * NENKIN_CONSTANTS.koseiEmployeeRate +
+      pastKokuminOnlyMonths * NENKIN_CONSTANTS.kokuminMonthlyPremium2026
+  )
+  const estimatedTotalContributions =
+    estimatedPastContributions + estimatedFutureContributions
+  const avgMonthlyContribution =
+    totalQualifyingMonths > 0
+      ? Math.round(estimatedTotalContributions / totalQualifyingMonths)
+      : 0
   const totalWeightedRemuneration =
     pastCappedMonthly * pastKoseiMonths + futureKoseiWeightedRemuneration
   const avgStandardMonthlyRemuneration =
@@ -624,7 +660,10 @@ export function calculateNenkinForecast(rawInput: NenkinInput): NenkinResult {
     netTakeHome,
     claimingComparison,
     lumpSumMilestones,
+    estimatedPastContributions,
     estimatedFutureContributions,
+    estimatedTotalContributions,
+    avgMonthlyContribution,
   }
 }
 
