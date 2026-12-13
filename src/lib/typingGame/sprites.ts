@@ -564,7 +564,7 @@ function drawWordPlate(
   y: number,
   isLocked: boolean
 ): void {
-  const { headline, typed, remaining } = getEnemyPromptDisplay(
+  const { headline, typed, remaining, meaning } = getEnemyPromptDisplay(
     enemy,
     state.mode
   )
@@ -574,7 +574,11 @@ function drawWordPlate(
   const cx = Math.round(x * CANVAS_SCALE + shakeX)
   const plateY = Math.round(y * CANVAS_SCALE + 14)
 
-  const fontSize = enemy.kind === 'boss' ? 20 : 17
+  const isBoss = enemy.kind === 'boss'
+  const fontSize = isBoss ? 19 : headline ? 16 : 17
+  const headFontSize = isBoss ? 26 : 22
+  const meaningFontSize = 12
+
   ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`
   const typedW = ctx.measureText(typed).width
   const remW = ctx.measureText(remaining).width
@@ -582,14 +586,25 @@ function drawWordPlate(
 
   let headW = 0
   if (headline) {
-    ctx.font = `600 14px system-ui, -apple-system, sans-serif`
+    ctx.font = `700 ${headFontSize}px system-ui, -apple-system, sans-serif`
     headW = ctx.measureText(headline).width
   }
 
-  const padX = 12
-  const boxW = Math.max(textW, headW) + padX * 2
-  const hasBossBar = enemy.kind === 'boss'
-  const boxH = (headline ? 46 : 30) + (hasBossBar ? 10 : 0)
+  let meaningW = 0
+  if (meaning) {
+    ctx.font = `500 ${meaningFontSize}px system-ui, -apple-system, sans-serif`
+    meaningW = ctx.measureText(meaning).width
+  }
+
+  const padX = 14
+  const boxW = Math.max(textW, headW, meaningW) + padX * 2
+  const hasBossBar = isBoss
+  const boxH =
+    12 +
+    (hasBossBar ? 10 : 0) +
+    (headline ? headFontSize + 5 : 0) +
+    (fontSize + 4) +
+    (meaning ? meaningFontSize + 5 : 0)
 
   // Keep label inside canvas edges
   const clampedX = Math.max(boxW / 2 + 8, Math.min(CANVAS_W - boxW / 2 - 8, cx))
@@ -615,7 +630,7 @@ function drawWordPlate(
       ? '#f87171'
       : isLocked
         ? '#1761FF'
-        : enemy.kind === 'boss'
+        : isBoss
           ? '#f43f5e'
           : enemy.kind === 'medkit'
             ? '#34d399'
@@ -643,14 +658,14 @@ function drawWordPlate(
     cursorY += 10
   }
 
-  // Optional Japanese Kanji/Kana headline
+  // Prominent Japanese Kanji/Kana headline for easy reading & learning
   if (headline) {
-    ctx.font = `600 14px system-ui, -apple-system, sans-serif`
-    ctx.fillStyle = '#cbd5e1'
+    ctx.font = `700 ${headFontSize}px system-ui, -apple-system, sans-serif`
+    ctx.fillStyle = '#f8fafc'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
     ctx.fillText(headline, clampedX, cursorY)
-    cursorY += 18
+    cursorY += headFontSize + 5
   }
 
   // Typing prompt: typed prefix in emerald/blue, next char bright white + underline
@@ -681,6 +696,16 @@ function drawWordPlate(
       ctx.fillStyle = '#e2e8f0'
       ctx.fillText(restChars, textStartX + typedW + nextW, cursorY)
     }
+  }
+
+  // Optional short English meaning at the bottom in Japanese mode
+  if (meaning) {
+    cursorY += fontSize + 5
+    ctx.font = `500 ${meaningFontSize}px system-ui, -apple-system, sans-serif`
+    ctx.fillStyle = '#94a3b8'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'top'
+    ctx.fillText(meaning, clampedX, cursorY)
   }
 
   ctx.restore()

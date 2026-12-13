@@ -53,7 +53,7 @@ export function projectEnemyToScreen(
 export function getEnemyPromptDisplay(
   enemy: EnemyEntity,
   mode: GameMode
-): { headline?: string; typed: string; remaining: string } {
+): { headline?: string; typed: string; remaining: string; meaning?: string } {
   const prompt = enemy.prompts[enemy.promptIndex]
   if (!prompt) return { typed: '', remaining: '' }
 
@@ -63,6 +63,7 @@ export function getEnemyPromptDisplay(
       headline: prompt.display ?? prompt.kana,
       typed,
       remaining,
+      meaning: prompt.meaning,
     }
   }
 
@@ -70,6 +71,7 @@ export function getEnemyPromptDisplay(
     headline: prompt.display,
     typed: prompt.text.slice(0, enemy.enTypedCount),
     remaining: prompt.text.slice(enemy.enTypedCount),
+    meaning: prompt.meaning,
   }
 }
 
