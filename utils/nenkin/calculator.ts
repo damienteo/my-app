@@ -54,6 +54,20 @@ export interface NenkinLumpSumMilestone {
   initialNetAmount: number
 }
 
+export interface NenkinNetBreakdown {
+  grossAnnual: number
+  publicPensionDeduction: number
+  pensionIncome: number
+  nationalHealthInsurance: number
+  nursingCareInsurance: number
+  incomeTax: number
+  residentTax: number
+  totalDeductionsAnnual: number
+  netAnnual: number
+  netMonthly: number
+  effectiveDeductionPct: number
+}
+
 export interface NenkinResult {
   currentAge: number
   retirementAge: number
@@ -75,6 +89,8 @@ export interface NenkinResult {
   adjustmentPct: number
   /** Benefit amounts at the selected claimingAge. */
   adjusted: NenkinPayoutBreakdown
+  /** Estimated net take-home pension after Tokyo NHI, Nursing Care, Income & Resident Tax. */
+  netTakeHome: NenkinNetBreakdown
   /** Side-by-side comparison for claiming at 60, 65, 70, and 75. */
   claimingComparison: NenkinClaimingOption[]
   /** Foreign-resident Lump-Sum Withdrawal (脱退一時金) estimates at 1–5+ year milestones. */
@@ -230,6 +246,137 @@ export function annualSalaryToCappedMonthlyRemuneration(
     NENKIN_CONSTANTS.koseiAnnualBonusCap
   )
   return (cappedBaseAnnual + cappedBonusAnnual) / 12
+}
+
+/**
+ * Statutory Public Pension Income Deduction (公的年金等控除) for pension-only income.
+ */
+export function calculatePublicPensionDeduction(
+  grossAnnual: number,
+  claimingAge: number
+): number {
+  if (grossAnnual <= 0) return 0
+  if (claimingAge >= 65) {
+    if (grossAnnual < 3_300_000) return Math.min(grossAnnual, 1_100_000)
+    if (grossAnnual < 4_100_000) return Math.floor(grossAnnual * 0.25 + 275_000)
+    if (grossAnnual < 7_700_000) return Math.floor(grossAnnual * 0.15 + 685_000)
+    if (grossAnnual < 10_000_000)
+      return Math.floor(grossAnnual * 0.05 + 1_455_000)
+    return 1_955_000
+  }
+  if (grossAnnual < 1_300_000) return Math.min(grossAnnual, 600_000)
+  if (grossAnnual < 4_100_000) return Math.floor(grossAnnual * 0.25 + 275_000)
+  if (grossAnnual < 7_700_000) return Math.floor(grossAnnual * 0.15 + 685_000)
+  if (grossAnnual < 10_000_000)
+    return Math.floor(grossAnnual * 0.05 + 1_455_000)
+  return 1_955_000
+}
+
+/**
+ * Estimates net retirement pension take-home (Tokyo 23-ward single retiree baseline)
+ * after National Health Insurance (国民健康保険), Nursing Care Insurance (介護保険),
+ * National Income Tax (+ 2.1% surtax), and Resident Tax (住民税).
+ */
+export function estimateNetPension(
+  grossAnnual: number,
+  claimingAge: number
+): NenkinNetBreakdown {
+  if (grossAnnual <= 0) {
+    return {
+      grossAnnual: 0,
+      publicPensionDeduction: 0,
+      pensionIncome: 0,
+      nationalHealthInsurance: 0,
+      nursingCareInsurance: 0,
+      incomeTax: 0,
+      residentTax: 0,
+      totalDeductionsAnnual: 0,
+      netAnnual: 0,
+      netMonthly: 0,
+      effectiveDeductionPct: 0,
+    }
+  }
+
+  const publicPensionDeduction = calculatePublicPensionDeduction(
+    grossAnnual,
+    claimingAge
+  )
+  const pensionIncome = Math.max(0, grossAnnual - publicPensionDeduction)
+
+  // Tokyo 23-ward NHI baseline (~10.9% on income above ¥430k + ¥66k flat, capped at ¥890k/yr)
+  const nhiIncomeBase = Math.max(0, pensionIncome - 430_000)
+  const nationalHealthInsurance = Math.min(
+    890_000,
+    Math.round(nhiIncomeBase * 0.109 + 66_000)
+  )
+
+  // Tokyo 23-ward Category 1 Nursing Care Insurance stepped estimate (age 65+; Category 2 bundled in NHI under 65)
+  let nursingCareInsurance = 0
+  if (claimingAge >= 65) {
+    if (pensionIncome <= 800_000) nursingCareInsurance = 45_000
+    else if (pensionIncome <= 1_200_000) nursingCareInsurance = 68_000
+    else if (pensionIncome <= 2_100_000) nursingCareInsurance = 92_000
+    else if (pensionIncome <= 3_200_000) nursingCareInsurance = 112_000
+    else nursingCareInsurance = 135_000
+  }
+
+  const socialInsurance = nationalHealthInsurance + nursingCareInsurance
+
+  // National Income Tax (using 2027 NTA basic deduction tiers) + 2.1% surtax
+  const basicNational =
+    pensionIncome <= 4_890_000
+      ? 1_040_000
+      : pensionIncome <= 6_550_000
+        ? 670_000
+        : 620_000
+  const taxableNational =
+    Math.floor(
+      Math.max(0, pensionIncome - socialInsurance - basicNational) / 1_000
+    ) * 1_000
+  let incomeTaxBase = 0
+  if (taxableNational > 0) {
+    if (taxableNational <= 1_950_000)
+      incomeTaxBase = Math.floor(taxableNational * 0.05)
+    else if (taxableNational <= 3_300_000)
+      incomeTaxBase = Math.floor(taxableNational * 0.1 - 97_500)
+    else if (taxableNational <= 6_950_000)
+      incomeTaxBase = Math.floor(taxableNational * 0.2 - 427_500)
+    else incomeTaxBase = Math.floor(taxableNational * 0.23 - 636_000)
+  }
+  const incomeTax = Math.floor(incomeTaxBase * 1.021)
+
+  // Resident Tax (10% - ¥2,500 adjustment credit + ¥5,000 flat; exempt when pensionIncome <= ¥450k)
+  const taxableResident =
+    pensionIncome <= 450_000
+      ? 0
+      : Math.floor(
+          Math.max(0, pensionIncome - socialInsurance - 430_000) / 1_000
+        ) * 1_000
+  const residentTax =
+    taxableResident > 0
+      ? Math.max(0, Math.floor(taxableResident * 0.1) - 2_500) + 5_000
+      : 0
+
+  const totalDeductionsAnnual =
+    nationalHealthInsurance + nursingCareInsurance + incomeTax + residentTax
+  const netAnnual = Math.max(0, grossAnnual - totalDeductionsAnnual)
+  const netMonthly = Math.round(netAnnual / 12)
+  const effectiveDeductionPct =
+    Math.round((totalDeductionsAnnual / grossAnnual) * 1000) / 10
+
+  return {
+    grossAnnual,
+    publicPensionDeduction,
+    pensionIncome,
+    nationalHealthInsurance,
+    nursingCareInsurance,
+    incomeTax,
+    residentTax,
+    totalDeductionsAnnual,
+    netAnnual,
+    netMonthly,
+    effectiveDeductionPct,
+  }
 }
 
 /**
@@ -430,6 +577,8 @@ export function calculateNenkinForecast(rawInput: NenkinInput): NenkinResult {
     totalMonthly: adjustedKokuminMonthly + adjustedKoseiMonthly,
   }
 
+  const netTakeHome = estimateNetPension(adjustedTotalAnnual, claimingAge)
+
   const claimingComparison: NenkinClaimingOption[] = [60, 65, 70, 75].map(
     (age) => {
       const opt = getClaimingAdjustmentFactor(age)
@@ -472,6 +621,7 @@ export function calculateNenkinForecast(rawInput: NenkinInput): NenkinResult {
     baseAt65,
     adjustmentPct,
     adjusted,
+    netTakeHome,
     claimingComparison,
     lumpSumMilestones,
     estimatedFutureContributions,

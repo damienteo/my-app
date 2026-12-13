@@ -50,6 +50,14 @@ describe('calculateNenkinForecast', () => {
     expect(res.baseAt65.totalMonthly + res.baseAt65.kokuminMonthly).toBe(
       237_279
     )
+
+    // Net take-home for ¥2.0M/yr Tokyo single retiree is typically ~88-90% of gross (~¥148k/mo)
+    expect(res.netTakeHome.netMonthly).toBeGreaterThan(140_000)
+    expect(res.netTakeHome.netMonthly).toBeLessThan(156_000)
+    expect(res.netTakeHome.nationalHealthInsurance).toBeGreaterThan(0)
+    expect(res.netTakeHome.nursingCareInsurance).toBeGreaterThan(0)
+    expect(res.netTakeHome.effectiveDeductionPct).toBeGreaterThan(8)
+    expect(res.netTakeHome.effectiveDeductionPct).toBeLessThan(15)
   })
 
   it('calculates full 40-year Kokumin + Kosei Nenkin payout accurately at age 65', () => {

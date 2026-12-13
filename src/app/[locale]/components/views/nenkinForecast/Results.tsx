@@ -62,31 +62,96 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
 
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="rounded-xl bg-accent/10 p-4 ring-1 ring-accent/30">
-            <p className={labelClass}>{t('monthlyPension')}</p>
+            <p className={labelClass}>{t('netMonthlyPension')}</p>
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-accent-text sm:text-3xl">
-              {formatNenkinJpy(result.adjusted.totalMonthly)}
+              {formatNenkinJpy(result.netTakeHome.netMonthly)}
             </p>
             <p className="mt-1 text-xs text-muted">
-              {t('tierSplitNote', {
-                t1: formatNenkinJpy(result.adjusted.kokuminMonthly),
-                t2: formatNenkinJpy(result.adjusted.koseiMonthly),
+              {t('netDeductionNote', {
+                gross: formatNenkinJpy(result.adjusted.totalMonthly),
+                pct: result.netTakeHome.effectiveDeductionPct.toFixed(1),
               })}
             </p>
           </div>
 
           <div className="rounded-xl bg-canvas/70 p-4 ring-1 ring-raised">
-            <p className={labelClass}>{t('annualPension')}</p>
+            <p className={labelClass}>{t('annualGrossPension')}</p>
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-ink sm:text-3xl">
               {formatNenkinJpy(result.adjusted.totalAnnual)}
             </p>
             <p className="mt-1 text-xs text-muted">
-              {t('qualifyingMonthsNote', {
-                months: result.totalQualifyingMonths,
+              {t('annualNetNote', {
+                net: formatNenkinJpy(result.netTakeHome.netAnnual),
                 years: (result.totalQualifyingMonths / 12).toFixed(1),
               })}
             </p>
           </div>
         </div>
+
+        {/* Retirement Deductions Breakdown (Tokyo single retiree baseline) */}
+        {result.isEligible && result.adjusted.totalAnnual > 0 && (
+          <details className="mt-4 rounded-xl bg-canvas/70 px-3.5 py-2.5 text-xs ring-1 ring-raised">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-medium text-gray-200">
+              <span>
+                {t('deductionsSummary', {
+                  monthly: formatNenkinJpy(
+                    Math.round(result.netTakeHome.totalDeductionsAnnual / 12)
+                  ),
+                })}
+              </span>
+              <span className="font-mono text-muted" aria-hidden="true">
+                ▾
+              </span>
+            </summary>
+            <dl className="mt-2.5 space-y-1.5 border-t border-raised pt-2.5 text-xs">
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">{t('deductionNhi')}</dt>
+                <dd className="font-mono tabular-nums text-ink">
+                  -
+                  {formatNenkinJpy(
+                    Math.round(result.netTakeHome.nationalHealthInsurance / 12)
+                  )}
+                  /mo
+                </dd>
+              </div>
+              {result.netTakeHome.nursingCareInsurance > 0 && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">{t('deductionNursing')}</dt>
+                  <dd className="font-mono tabular-nums text-ink">
+                    -
+                    {formatNenkinJpy(
+                      Math.round(result.netTakeHome.nursingCareInsurance / 12)
+                    )}
+                    /mo
+                  </dd>
+                </div>
+              )}
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">{t('deductionIncomeTax')}</dt>
+                <dd className="font-mono tabular-nums text-ink">
+                  -
+                  {formatNenkinJpy(
+                    Math.round(result.netTakeHome.incomeTax / 12)
+                  )}
+                  /mo
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">{t('deductionResidentTax')}</dt>
+                <dd className="font-mono tabular-nums text-ink">
+                  -
+                  {formatNenkinJpy(
+                    Math.round(result.netTakeHome.residentTax / 12)
+                  )}
+                  /mo
+                </dd>
+              </div>
+              <p className="pt-1 text-[11px] leading-relaxed text-muted">
+                {t('deductionFootnote')}
+              </p>
+            </dl>
+          </details>
+        )}
 
         {/* Visual Stacked Tier Bar */}
         {result.isEligible && result.adjusted.totalAnnual > 0 && (
