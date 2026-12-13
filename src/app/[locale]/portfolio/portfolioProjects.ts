@@ -3,7 +3,6 @@ export const LINK_TYPES = ['live', 'code', 'contracts', 'api'] as const
 export type PortfolioLinkType = (typeof LINK_TYPES)[number]
 
 export type PortfolioProjectId =
-  | 'liveTranscriber'
   | 'mashikoPottery'
   | 'paymentsAgreement'
   | 'thunderdome'
@@ -42,28 +41,6 @@ export type PortfolioLinkGroup = {
 const PORTFOLIO_IMAGE_SIZES = '(min-width: 640px) 480px, 92vw'
 
 export const portfolioProjects: readonly PortfolioProject[] = [
-  {
-    id: 'liveTranscriber',
-    year: 2026,
-    image: {
-      src: '/live-transcriber.jpg',
-      width: 544,
-      height: 1024,
-      sizes: PORTFOLIO_IMAGE_SIZES,
-    },
-    links: [
-      {
-        type: 'live',
-        url: 'https://www.damienteo.com/en/transcribe',
-        labelKey: 'live',
-      },
-      {
-        type: 'code',
-        url: 'https://github.com/damienteo/my-app',
-        labelKey: 'code',
-      },
-    ],
-  },
   {
     id: 'mashikoPottery',
     year: 2025,
