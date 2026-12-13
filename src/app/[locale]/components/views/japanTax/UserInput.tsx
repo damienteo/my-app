@@ -14,6 +14,7 @@ import {
   calculateJapanTax,
   type JapanTaxInput,
   type JapanTaxResult,
+  type JapanTaxYear,
 } from '@/utils/japanTax/calculator'
 
 interface UserInputProps {
@@ -61,6 +62,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
 }) => {
   const t = useTranslations('JapanTaxPage.userInput')
 
+  const [taxYear, setTaxYear] = useState<JapanTaxYear>(2027)
   const [salaryStr, setSalaryStr] = useState<string>('8,000,000')
   const [bonusStr, setBonusStr] = useState<string>('0')
   const [isFirstYearInJapan, setIsFirstYearInJapan] = useState<boolean>(false)
@@ -82,6 +84,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
         const raw = window.sessionStorage.getItem(STORAGE_KEY)
         if (raw) {
           const parsed = JSON.parse(raw) as {
+            taxYear?: JapanTaxYear
             salaryStr?: string
             bonusStr?: string
             isFirstYearInJapan?: boolean
@@ -90,6 +93,9 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
             dependentsCount?: number
             idecoStr?: string
             healthRatePctStr?: string
+          }
+          if (parsed.taxYear === 2026 || parsed.taxYear === 2027) {
+            setTaxYear(parsed.taxYear)
           }
           if (typeof parsed.salaryStr === 'string') {
             setSalaryStr(parsed.salaryStr)
@@ -139,6 +145,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
         window.sessionStorage.setItem(
           STORAGE_KEY,
           JSON.stringify({
+            taxYear,
             salaryStr,
             bonusStr,
             isFirstYearInJapan,
@@ -155,6 +162,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
     }, 250)
     return () => window.clearTimeout(timer)
   }, [
+    taxYear,
     salaryStr,
     bonusStr,
     isFirstYearInJapan,
@@ -181,6 +189,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
 
     setError(null)
     const input: JapanTaxInput = {
+      taxYear,
       annualGrossSalary,
       annualBonus: parseYenInput(bonusStr),
       isFirstYearInJapan,
@@ -203,9 +212,53 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
       className={`text-left text-gray-300 ${surfaceCard} p-5 sm:p-6`}
     >
       <Section>
-        <h2 className="mb-1.5 text-base font-semibold text-ink">
-          {t('incomeSection')}
-        </h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-ink">
+            {t('incomeSection')}
+          </h2>
+          <div
+            role="group"
+            aria-label={t('taxYearLabel')}
+            className="inline-flex rounded-lg border border-raised bg-canvas p-0.5"
+          >
+            {([2026, 2027] as const).map((yr) => (
+              <button
+                key={yr}
+                type="button"
+                aria-pressed={taxYear === yr}
+                onClick={() => {
+                  setTaxYear(yr)
+                  const parsedHealthPct = Number.parseFloat(healthRatePctStr)
+                  const healthRateEmployee =
+                    Number.isFinite(parsedHealthPct) && parsedHealthPct >= 0
+                      ? parsedHealthPct / 100
+                      : undefined
+                  const gross = parseYenInput(salaryStr)
+                  if (gross > 0) {
+                    setResult(
+                      calculateJapanTax({
+                        taxYear: yr,
+                        annualGrossSalary: gross,
+                        annualBonus: parseYenInput(bonusStr),
+                        isFirstYearInJapan,
+                        isAge40OrOlder,
+                        hasSpouseDeduction,
+                        dependentsCount,
+                        annualIdeco: parseYenInput(idecoStr),
+                        healthRateEmployee,
+                      })
+                    )
+                  }
+                }}
+                className={`rounded-md px-2.5 py-1 font-mono text-xs font-semibold transition ${focusRing} ${
+                  taxYear === yr ? periodPillOn : periodPillOff
+                }`}
+              >
+                {yr}
+              </button>
+            ))}
+          </div>
+        </div>
         <p className={instructionClass}>{t('incomeHelp')}</p>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
@@ -362,7 +415,9 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
                 className={yenInputClass}
               />
             </div>
-            <p className="mt-1 text-xs text-muted">{t('idecoHint')}</p>
+            <p className="mt-1 text-xs text-muted">
+              {taxYear >= 2027 ? t('idecoHint2027') : t('idecoHint')}
+            </p>
           </div>
 
           <div>

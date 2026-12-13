@@ -770,19 +770,32 @@
       "disclaimer": {
         "title": "Disclaimer",
         "notTaxAdvice": "This calculator provides an educational estimate and is not official tax or financial advice.",
-        "assumptions": "Social insurance uses Tokyo Kyokai Kenpo (協会けんぽ) employee rates and statutory remuneration caps, with national income tax (including the 2.1% reconstruction surtax) and standard 10% resident tax + ¥5,000 flat levy.",
+        "assumptions": "Social insurance uses Tokyo Kyokai Kenpo (協会けんぽ) employee rates and statutory remuneration caps, with national income tax (including the 2.1% surtax: 2.1% Reconstruction in 2026; 1.1% Reconstruction + 1.0% Defense Special Income Tax in 2027) and standard 10% resident tax + ¥5,000 flat levy.",
         "furusatoNote": "Your actual Furusato Nozei limit can vary slightly depending on bonus timing, mortgage tax credits (住宅ローン控除), medical deductions, and municipal rounding. Leaving a 5% buffer (Safe Target) is generally recommended."
+      },
+      "changes2027": {
+        "title": "What's changing in 2027 (use the 2026 / 2027 toggle below to compare)",
+        "furusatoCap": "Jan 1, 2027: New ¥1,930,000 flat ceiling on the resident tax special deduction caps the ¥2,000 net-cost Furusato Nozei limit for top-bracket earners.",
+        "micSource": "MIC Furusato Nozei Mechanism",
+        "micRule": "Oct 1, 2027: MIC rules step up required municipal net retention from 52.5% to 55.0%, which may raise return-gift donation tiers (does not change your statutory tax cap).",
+        "micTopicsSource": "MIC Notices",
+        "deductionsShift": "Full-year 2027 impacts: Dec 2026 iDeCo cap & age expansion (under 70), inflation-adjusted national basic deduction (up to ¥1,040,000) & minimum employment deduction (¥740,000), and the Sep 2027 Employees' Pension ceiling increase (¥650k → ¥680k/mo) all shift your true 2027 donation cap.",
+        "ntaBasicSource": "NTA Basic Deduction",
+        "mhlwIdecoSource": "MHLW iDeCo",
+        "nenkinSource": "Japan Pension Service",
+        "defenseSurtax": "Jan 1, 2027: Defense Special Income Tax (1.0%) launches alongside a 1.0% cut to the Reconstruction Surtax (2.1% → 1.1%), keeping the combined surtax at 2.1% (net tax and Furusato Nozei cap math unchanged).",
+        "mofReformSource": "MOF Tax Reform Outline"
       }
     },
     "rules": {
       "headingLabel": "Tax & Social Insurance Rules (Tokyo)",
-      "intro": "FY2025/2026 Tokyo Kyokai Kenpo rates, NTA income tax brackets, and statutory Furusato Nozei formula",
+      "intro": "2026 & 2027 Tokyo Kyokai Kenpo rates, revised NTA basic deduction & brackets, and statutory Furusato Nozei rules",
       "socialLabel": "Social Insurance (Employee Share)",
-      "socialBody": "Health Insurance 4.955% default (Tokyo Kyokai Kenpo, capped at ¥1,390,000/mo; customizable for private health unions), Nursing Care 0.795% for ages 40–64, Employees' Pension 9.15% (capped at ¥650,000/mo), and Employment Insurance 0.50% (FY2026). All social insurance premiums are 100% tax-deductible.",
+      "socialBody": "Health Insurance 4.955% default (Tokyo Kyokai Kenpo, capped at ¥1,390,000/mo; customizable for private health unions), Nursing Care 0.795% for ages 40–64, Employees' Pension 9.15% (capped at ¥650,000/mo in 2026; stepping up to ¥680,000/mo from Sep 2027 for a ¥7,920,000 blended 2027 cap), and Employment Insurance 0.50%. All social insurance premiums are 100% tax-deductible.",
       "furusatoLabel": "Furusato Nozei Cap Formula",
-      "furusatoBody": "The special resident tax credit is capped at 20% of your Resident Tax Income Levy. The statutory maximum donation with ¥2,000 out-of-pocket cost is (Resident Tax Income Levy × 20%) / (90% − Marginal Income Tax Rate × 1.021) + ¥2,000.",
+      "furusatoBody": "The special resident tax credit is capped at 20% of your Resident Tax Income Levy — and starting Jan 1, 2027, subject to a new ¥1,930,000 flat ceiling for top-bracket earners. Formula: min(Resident Tax Income Levy × 20%, ¥1,930,000) / (90% − Marginal Income Tax Rate × 1.021) + ¥2,000. In 2027, revised national basic deductions (¥620k–¥1.04M), the ¥740k min employment deduction, expanded iDeCo limits, and the Sep 2027 pension ceiling also shift your true cap.",
       "bracketsLabel": "National Income Tax Brackets (NTA)",
-      "bracketsLead": "Applied to taxable income (rounded down to ¥1,000), plus 2.1% Special Reconstruction Income Tax.",
+      "bracketsLead": "Applied to taxable income (rounded down to ¥1,000), plus a 2.1% surtax (2026: 2.1% Special Reconstruction Income Tax; 2027: 1.1% Reconstruction + 1.0% Defense Special Income Tax = 2.1% net).",
       "taxableIncome": "Taxable Income",
       "taxRate": "Rate",
       "deduction": "Deduction",
@@ -798,6 +811,7 @@
       "notModelledLabel": "Not modelled",
       "notModelledMortgage": "Housing loan tax credits (住宅ローン控除), medical expense deductions, and life/earthquake insurance deductions.",
       "notModelledPrefecture": "Prefectural health insurance rates outside Tokyo or company-specific health unions (組合健保).",
+      "notModelledSpecialDeductions": "Single-parent deduction (ひとり親控除, rising ¥350,000 → ¥380,000 in 2027) and sole-proprietor Blue Return (青色申告) deduction revisions.",
       "sources": {
         "socialTitle": "Official Social Insurance Sources",
         "kyokaiKenpo": "Kyokai Kenpo — Prefectural Health & Nursing Care Rates (協会けんぽ)",
@@ -812,6 +826,7 @@
       }
     },
     "userInput": {
+      "taxYearLabel": "Tax Year",
       "incomeSection": "Annual Income",
       "incomeHelp": "Enter your total annual gross salary in JPY (including bonuses).",
       "annualSalaryLabel": "Annual Gross Salary (JPY)",
@@ -825,7 +840,8 @@
       "spouseLabel": "Claim Spouse Deduction (配偶者控除)",
       "dependentsLabel": "Dependents age 16+ (扶養親族)",
       "idecoLabel": "Annual iDeCo Contribution (JPY)",
-      "idecoHint": "Typical employee cap is ¥276,000/yr (¥23,000/mo). 100% deductible.",
+      "idecoHint": "2026 employee cap is typically ¥276,000/yr (¥23,000/mo). 100% deductible.",
+      "idecoHint2027": "2027 reflects the Dec 2026 iDeCo cap & age expansion (eligible up to age 70; up to ¥744,000/yr for employees without DB/DC, ¥900,000/yr self-employed). 100% deductible.",
       "healthRateLabel": "Health Insurance Rate (Employee Share %)",
       "healthPresetTokyo": "Tokyo Kyokai (4.955%)",
       "healthPresetIts": "ITS Kenpo (4.25%)",
