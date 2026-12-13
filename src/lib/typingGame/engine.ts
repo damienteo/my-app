@@ -310,6 +310,25 @@ export function handleKeyChar(
     target = state.enemies.find((e) => e.id === state.lockedEnemyId)
     if (!target) {
       state.lockedEnemyId = null
+    } else if (
+      target.kind === 'boss' &&
+      !getEnemyAcceptedNextChars(target, state.mode).includes(ch)
+    ) {
+      // During a Boss fight, seamlessly switch to an incoming creep/bat or power-up
+      // if the typed letter matches it, preserving the Boss's typed progress!
+      const creepCandidates = state.enemies.filter(
+        (enemy) =>
+          enemy.id !== target!.id &&
+          getEnemyAcceptedNextChars(enemy, state.mode).includes(ch)
+      )
+      if (creepCandidates.length > 0) {
+        creepCandidates.sort((a, b) => {
+          if (a.isPowerUp !== b.isPowerUp) return a.isPowerUp ? 1 : -1
+          return b.depth - a.depth
+        })
+        target = creepCandidates[0]
+        state.lockedEnemyId = target.id
+      }
     }
   }
 

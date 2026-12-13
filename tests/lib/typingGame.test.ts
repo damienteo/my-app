@@ -132,10 +132,18 @@ describe('Night of the Typing Dead game engine', () => {
     expect(boss.promptIndex).toBe(1)
     expect(boss.depth).toBeLessThan(0.4)
 
-    const phase2 = typeWord(state, 'break the curse')
+    // Halfway through Boss phrase 2, shoot down an incoming bat seamlessly without Esc/Tab
+    typeWord(state, 'break')
+    expect(state.lockedEnemyId).toBe(boss.id)
+    const bat = spawnEnemy(state, 'bat', 0.6)
+    bat.prompts = [{ text: 'zap' }]
+    const batRes = typeWord(state, 'zap')
+    expect(batRes.killed).toBe(true)
+    // Boss progress ('break') is preserved; finishing ' the curse' defeats the Boss
+    const phase2 = typeWord(state, ' the curse')
     expect(phase2.killed).toBe(true)
     expect(state.enemies).toHaveLength(0)
-    expect(state.kills).toBe(1)
+    expect(state.kills).toBe(2)
   })
 
   it('applies MEDKIT (+1 HP) and FREEZE power-ups and ignores them if missed', () => {

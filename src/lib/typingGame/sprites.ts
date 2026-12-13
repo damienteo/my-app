@@ -265,12 +265,88 @@ const TOMBSTONES = [
   { x: 282, y: 59, w: 9, h: 11 },
 ]
 
+const GROUND_GRAVES = [
+  { x: 26, y: 76, w: 9, h: 11, cross: true },
+  { x: 284, y: 74, w: 10, h: 12, cross: false },
+  { x: 16, y: 112, w: 12, h: 15, cross: false },
+  { x: 290, y: 116, w: 11, h: 14, cross: true },
+]
+
+const GRASS_TUFTS = [
+  [18, 66],
+  [46, 86],
+  [70, 72],
+  [28, 128],
+  [58, 140],
+  [10, 94],
+  [252, 70],
+  [274, 88],
+  [296, 68],
+  [262, 134],
+  [292, 142],
+  [244, 108],
+]
+
+function drawDeadTree(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  flip: boolean
+): void {
+  const S = CANVAS_SCALE
+  const dir = flip ? -1 : 1
+  ctx.fillStyle = '#0b101b'
+  // Trunk
+  ctx.fillRect(x * S, (y - 26) * S, 5 * S, 26 * S)
+  ctx.fillRect((x - 1) * S, (y - 5) * S, 7 * S, 5 * S)
+  // Gnarled branches
+  ctx.fillRect((x + 2 * dir) * S, (y - 22) * S, 8 * dir * S, 3 * S)
+  ctx.fillRect((x + 8 * dir) * S, (y - 27) * S, 3 * dir * S, 6 * S)
+  ctx.fillRect((x - 2 * dir) * S, (y - 18) * S, -7 * dir * S, 2 * S)
+  ctx.fillRect((x - 8 * dir) * S, (y - 23) * S, -2 * dir * S, 6 * S)
+  ctx.fillRect((x + 1) * S, (y - 31) * S, 3 * S, 6 * S)
+  // Subtle moonlit rim on trunk
+  ctx.fillStyle = '#1e293b'
+  ctx.fillRect((x + (flip ? 0 : 4)) * S, (y - 25) * S, S, 22 * S)
+}
+
+function drawLanternPost(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  elapsed: number,
+  frozen: boolean
+): void {
+  const S = CANVAS_SCALE
+  const flicker = 0.85 + Math.sin(elapsed * 9 + x) * 0.15
+  // Iron post
+  ctx.fillStyle = '#1e293b'
+  ctx.fillRect(x * S, (y - 20) * S, 2 * S, 20 * S)
+  ctx.fillRect((x - 2) * S, (y - 20) * S, 6 * S, 2 * S)
+  // Soft pixel lantern glow
+  ctx.fillStyle = frozen
+    ? `rgba(56, 189, 248, ${0.18 * flicker})`
+    : `rgba(251, 191, 36, ${0.18 * flicker})`
+  ctx.fillRect((x - 6) * S, (y - 24) * S, 14 * S, 14 * S)
+  ctx.fillStyle = frozen
+    ? `rgba(125, 211, 252, ${0.28 * flicker})`
+    : `rgba(253, 224, 71, ${0.3 * flicker})`
+  ctx.fillRect((x - 3) * S, (y - 21) * S, 8 * S, 8 * S)
+  // Lantern core
+  ctx.fillStyle = frozen ? '#e0f2fe' : '#fef08a'
+  ctx.fillRect((x - 1) * S, (y - 18) * S, 4 * S, 4 * S)
+  ctx.fillStyle = '#0f172a'
+  ctx.fillRect((x - 2) * S, (y - 19) * S, 6 * S, S)
+  ctx.fillRect((x - 1) * S, (y - 14) * S, 4 * S, S)
+}
+
 function drawBackdrop(
   ctx: CanvasRenderingContext2D,
   elapsed: number,
   freezeTimer: number
 ): void {
   const S = CANVAS_SCALE
+  const frozen = freezeTimer > 0
 
   // Sky gradient bands (retro 16-bit dithering steps)
   const skyColors = ['#060812', '#090d1e', '#0e142d', '#141c3d']
@@ -313,53 +389,171 @@ function drawBackdrop(
     ctx.fillRect((t.x + 1) * S, (t.y - t.h - 1) * S, (t.w - 2) * S, S)
   }
 
-  // Ground plane
-  ctx.fillStyle = freezeTimer > 0 ? '#0d1d33' : '#0f1722'
-  ctx.fillRect(0, 56 * S, CANVAS_W, (LOGICAL_H - 56) * S)
-
-  // Perspective road / graveyard path
-  ctx.fillStyle = freezeTimer > 0 ? '#132844' : '#161f2e'
-  ctx.beginPath()
-  ctx.moveTo(122 * S, 56 * S)
-  ctx.lineTo(198 * S, 56 * S)
-  ctx.lineTo(298 * S, LOGICAL_H * S)
-  ctx.lineTo(22 * S, LOGICAL_H * S)
-  ctx.closePath()
-  ctx.fill()
-
-  // Perspective grid lines (depth cues)
-  ctx.strokeStyle =
-    freezeTimer > 0 ? 'rgba(56, 189, 248, 0.22)' : 'rgba(23, 97, 255, 0.16)'
-  ctx.lineWidth = S * 0.5
-  for (let i = 1; i <= 6; i++) {
-    const t = Math.pow(i / 6, 1.5)
-    const y = (56 + t * (152 - 56)) * S
-    ctx.beginPath()
-    ctx.moveTo(0, y)
-    ctx.lineTo(CANVAS_W, y)
-    ctx.stroke()
+  // 16-bit layered graveyard turf (stepped depth bands instead of flat color)
+  const turfBands = frozen
+    ? ['#0b1729', '#0e1e36', '#112542', '#142c4d']
+    : ['#0b131d', '#0e1824', '#111d2a', '#142331']
+  const turfTop = 56
+  const turfBottom = 152
+  const bandH = Math.ceil((turfBottom - turfTop) / turfBands.length)
+  for (let i = 0; i < turfBands.length; i++) {
+    ctx.fillStyle = turfBands[i]
+    ctx.fillRect(0, (turfTop + i * bandH) * S, CANVAS_W, (bandH + 1) * S)
   }
+
+  // Pixel grass tufts / moss patches on left & right flanks
+  ctx.fillStyle = frozen ? '#1d3c64' : '#182b3a'
+  for (const [gx, gy] of GRASS_TUFTS) {
+    ctx.fillRect(gx * S, gy * S, 4 * S, S)
+    ctx.fillRect((gx + 1) * S, (gy - 1) * S, S, S)
+    ctx.fillRect((gx + 3) * S, (gy - 1) * S, S, S)
+  }
+
+  // Chunky stepped 16-bit cobblestone path (zero smooth vector diagonals)
+  const roadTopY = 56
+  const roadBotY = 152
+  const stepH = 4
+  for (let y = roadTopY; y < roadBotY; y += stepH) {
+    const progress = (y - roadTopY) / (roadBotY - roadTopY)
+    const halfW = Math.round(36 + progress * 102)
+    const leftX = Math.round(LOGICAL_W / 2 - halfW)
+    const width = halfW * 2
+
+    // Base stone row
+    const rowIdx = Math.floor((y - roadTopY) / stepH)
+    ctx.fillStyle = frozen
+      ? rowIdx % 2 === 0
+        ? '#172e4c'
+        : '#142843'
+      : rowIdx % 2 === 0
+        ? '#1a2333'
+        : '#161e2c'
+    ctx.fillRect(leftX * S, y * S, width * S, stepH * S)
+
+    // Raised stone curb blocks along both edges of the road
+    ctx.fillStyle = frozen ? '#284d7a' : '#293548'
+    ctx.fillRect((leftX - 3) * S, y * S, 4 * S, stepH * S)
+    ctx.fillRect((leftX + width - 1) * S, y * S, 4 * S, stepH * S)
+    ctx.fillStyle = frozen ? '#3b6ea5' : '#3b4a62'
+    ctx.fillRect((leftX - 3) * S, y * S, 4 * S, S)
+    ctx.fillRect((leftX + width - 1) * S, y * S, 4 * S, S)
+
+    // Individual pixel cobblestone pavers across the road
+    const tileW = Math.max(10, Math.round(12 + progress * 16))
+    const offset = (rowIdx % 2) * Math.floor(tileW / 2)
+    ctx.fillStyle = frozen ? '#1e3a5f' : '#212d42'
+    for (
+      let px = leftX + 4 + offset;
+      px < leftX + width - tileW;
+      px += tileW + 3
+    ) {
+      ctx.fillRect(px * S, (y + 1) * S, (tileW - 2) * S, (stepH - 2) * S)
+    }
+    // Mortar line between paver rows
+    ctx.fillStyle = '#0b101a'
+    ctx.fillRect(leftX * S, (y + stepH - 1) * S, width * S, S)
+  }
+
+  // Midground pixel scenery flanking the path (keeps center lane 100% clear for words)
+  drawDeadTree(ctx, 42, 92, false)
+  drawDeadTree(ctx, 274, 96, true)
+
+  for (const g of GROUND_GRAVES) {
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
+    ctx.fillRect((g.x - 1) * S, g.y * S, (g.w + 3) * S, 2 * S)
+    if (g.cross) {
+      ctx.fillStyle = '#253145'
+      ctx.fillRect(
+        (g.x + Math.floor(g.w / 2) - 1) * S,
+        (g.y - g.h) * S,
+        3 * S,
+        g.h * S
+      )
+      ctx.fillRect(g.x * S, (g.y - g.h + 3) * S, g.w * S, 3 * S)
+      ctx.fillStyle = '#3b4c68'
+      ctx.fillRect(
+        (g.x + Math.floor(g.w / 2) - 1) * S,
+        (g.y - g.h) * S,
+        3 * S,
+        S
+      )
+    } else {
+      ctx.fillStyle = '#253145'
+      ctx.fillRect(g.x * S, (g.y - g.h) * S, g.w * S, g.h * S)
+      ctx.fillStyle = '#3b4c68'
+      ctx.fillRect((g.x + 1) * S, (g.y - g.h - 1) * S, (g.w - 2) * S, 2 * S)
+      ctx.fillStyle = '#111827'
+      ctx.fillRect((g.x + 2) * S, (g.y - g.h + 4) * S, (g.w - 4) * S, S)
+      ctx.fillRect((g.x + 2) * S, (g.y - g.h + 7) * S, (g.w - 5) * S, S)
+    }
+  }
+
+  // Flickering graveyard gate lanterns flanking the road
+  drawLanternPost(ctx, 88, 96, elapsed, frozen)
+  drawLanternPost(ctx, 230, 96, elapsed, frozen)
 
   // Drifting pixel fog near horizon
   const fogOffset = (elapsed * 10) % LOGICAL_W
-  ctx.fillStyle =
-    freezeTimer > 0 ? 'rgba(125, 211, 252, 0.12)' : 'rgba(148, 163, 184, 0.08)'
+  ctx.fillStyle = frozen
+    ? 'rgba(125, 211, 252, 0.12)'
+    : 'rgba(148, 163, 184, 0.08)'
   for (let i = 0; i < 4; i++) {
     const fx = ((i * 92 + fogOffset) % (LOGICAL_W + 60)) - 30
     ctx.fillRect(fx * S, (54 + (i % 2) * 5) * S, 44 * S, 3 * S)
   }
 
-  // Foreground barricade defense line
-  const barY = 154 * S
-  ctx.fillStyle = '#090d16'
-  ctx.fillRect(0, barY, CANVAS_W, CANVAS_H - barY)
-  ctx.fillStyle = freezeTimer > 0 ? '#38bdf8' : '#1761FF'
-  ctx.fillRect(0, barY, CANVAS_W, S)
-  // Hazard ticks on barricade
-  ctx.fillStyle = 'rgba(255,255,255,0.12)'
-  for (let x = 8; x < LOGICAL_W; x += 24) {
-    ctx.fillRect(x * S, 156 * S, 10 * S, 2 * S)
+  // Chunky 16-bit Stone & Iron Barricade Wall at bottom
+  const barY = 152
+  // Top shadow lip
+  ctx.fillStyle = '#060911'
+  ctx.fillRect(0, (barY - 1) * S, CANVAS_W, 2 * S)
+
+  // Stone wall base
+  ctx.fillStyle = '#161e2e'
+  ctx.fillRect(0, barY * S, CANVAS_W, (LOGICAL_H - barY) * S)
+
+  // 2 rows of beveled pixel stone bricks along the barricade
+  for (let row = 0; row < 2; row++) {
+    const by = barY + 4 + row * 11
+    const offset = row === 1 ? 12 : 0
+    for (let bx = -offset; bx < LOGICAL_W; bx += 24) {
+      ctx.fillStyle = '#1e293b'
+      ctx.fillRect((bx + 1) * S, by * S, 22 * S, 9 * S)
+      ctx.fillStyle = '#334155'
+      ctx.fillRect((bx + 1) * S, by * S, 22 * S, S)
+      ctx.fillStyle = '#0f172a'
+      ctx.fillRect((bx + 1) * S, (by + 8) * S, 22 * S, S)
+    }
   }
+
+  // Iron barricade railing & glowing arcane ward line along the top coping
+  ctx.fillStyle = '#263348'
+  ctx.fillRect(0, barY * S, CANVAS_W, 4 * S)
+  ctx.fillStyle = frozen ? '#38bdf8' : '#1761FF'
+  ctx.fillRect(0, (barY + 1) * S, CANVAS_W, 2 * S)
+
+  // Vertical iron pickets / ward posts spaced across the barricade
+  for (let px = 12; px < LOGICAL_W; px += 32) {
+    ctx.fillStyle = '#0f172a'
+    ctx.fillRect((px - 1) * S, (barY - 5) * S, 6 * S, 10 * S)
+    ctx.fillStyle = '#475569'
+    ctx.fillRect(px * S, (barY - 4) * S, 4 * S, 8 * S)
+    // Glowing ward gem on each post
+    ctx.fillStyle = frozen ? '#7dd3fc' : '#60a5fa'
+    ctx.fillRect((px + 1) * S, (barY - 3) * S, 2 * S, 2 * S)
+  }
+
+  // Central pixel blaster / defense emitter where bullet tracers originate
+  const midX = Math.floor(LOGICAL_W / 2)
+  ctx.fillStyle = '#0f172a'
+  ctx.fillRect((midX - 10) * S, (barY - 3) * S, 20 * S, 12 * S)
+  ctx.fillStyle = '#334155'
+  ctx.fillRect((midX - 8) * S, (barY - 1) * S, 16 * S, 9 * S)
+  ctx.fillStyle = '#475569'
+  ctx.fillRect((midX - 3) * S, (barY - 6) * S, 6 * S, 6 * S)
+  ctx.fillStyle = frozen ? '#7dd3fc' : '#3b82f6'
+  ctx.fillRect((midX - 2) * S, (barY - 5) * S, 4 * S, 2 * S)
 }
 
 function drawWordPlate(
