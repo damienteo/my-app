@@ -46,6 +46,8 @@ export interface NenkinLumpSumMilestone {
   years: number
   months: number
   isMaxCap: boolean
+  /** Estimated employee-side Nenkin contributions paid over this tenure (JPY). */
+  estimatedPaidIn: number
   /** Gross statutory Lump-Sum Withdrawal amount (JPY). */
   grossAmount: number
   /** 20.42% withholding tax on Kosei Nenkin (reclaimable via tax rep); ¥0 on Kokumin. */
@@ -95,8 +97,12 @@ export interface NenkinResult {
   claimingComparison: NenkinClaimingOption[]
   /** Foreign-resident Lump-Sum Withdrawal (脱退一時金) estimates at 1–5+ year milestones. */
   lumpSumMilestones: NenkinLumpSumMilestone[]
+  /** Estimated past employee-side Nenkin contributions paid so far. */
+  estimatedPastContributions: number
   /** Estimated total future employee-side Nenkin contributions until retirementAge. */
   estimatedFutureContributions: number
+  /** Estimated total employee-side Nenkin contributions (past + future). */
+  estimatedTotalContributions: number
 }
 
 /**
@@ -407,6 +413,9 @@ export function calculateLumpSumMilestones(
 
   return milestones.map((m) => {
     if (enrollment === 'kosei') {
+      const estimatedPaidIn = Math.round(
+        avgMonthlyRemuneration * m.months * NENKIN_CONSTANTS.koseiEmployeeRate
+      )
       const grossAmount = Math.round(avgMonthlyRemuneration * m.koseiRate)
       const withholdingTax = Math.floor(
         grossAmount * NENKIN_CONSTANTS.lumpSumKoseiWithholdingRate
@@ -415,12 +424,16 @@ export function calculateLumpSumMilestones(
         years: m.years,
         months: m.months,
         isMaxCap: m.isMaxCap,
+        estimatedPaidIn,
         grossAmount,
         withholdingTax,
         initialNetAmount: Math.max(0, grossAmount - withholdingTax),
       }
     }
     // Kokumin Nenkin Category 1 lump-sum: 0.5 × monthly premium × months (tax-free)
+    const estimatedPaidIn = Math.round(
+      NENKIN_CONSTANTS.kokuminMonthlyPremium2026 * m.months
+    )
     const grossAmount = Math.round(
       NENKIN_CONSTANTS.kokuminMonthlyPremium2026 * 0.5 * m.months
     )
@@ -428,6 +441,7 @@ export function calculateLumpSumMilestones(
       years: m.years,
       months: m.months,
       isMaxCap: m.isMaxCap,
+      estimatedPaidIn,
       grossAmount,
       withholdingTax: 0,
       initialNetAmount: grossAmount,
@@ -536,6 +550,12 @@ export function calculateNenkinForecast(rawInput: NenkinInput): NenkinResult {
   // Weighted average standard monthly remuneration across past + future Kosei months
   const pastCappedMonthly =
     annualSalaryToCappedMonthlyRemuneration(pastAvgAnnualSalary)
+  const estimatedPastContributions = Math.round(
+    pastCappedMonthly * pastKoseiMonths * NENKIN_CONSTANTS.koseiEmployeeRate +
+      pastKokuminOnlyMonths * NENKIN_CONSTANTS.kokuminMonthlyPremium2026
+  )
+  const estimatedTotalContributions =
+    estimatedPastContributions + estimatedFutureContributions
   const totalWeightedRemuneration =
     pastCappedMonthly * pastKoseiMonths + futureKoseiWeightedRemuneration
   const avgStandardMonthlyRemuneration =
@@ -634,7 +654,9 @@ export function calculateNenkinForecast(rawInput: NenkinInput): NenkinResult {
     netTakeHome,
     claimingComparison,
     lumpSumMilestones,
+    estimatedPastContributions,
     estimatedFutureContributions,
+    estimatedTotalContributions,
   }
 }
 

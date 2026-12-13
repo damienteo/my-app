@@ -383,6 +383,25 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
           {t('lumpSumSubtitle')}
         </p>
 
+        <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2 rounded-xl bg-canvas/70 p-3.5 text-xs ring-1 ring-raised sm:grid-cols-2">
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted">{t('paidSoFarLabel')}</dt>
+            <dd className="font-mono font-medium text-ink">
+              {formatNenkinJpy(result.estimatedPastContributions)}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted">
+              {t('totalPaidLabel', {
+                years: (result.totalQualifyingMonths / 12).toFixed(1),
+              })}
+            </dt>
+            <dd className="font-mono font-medium text-ink">
+              {formatNenkinJpy(result.estimatedTotalContributions)}
+            </dd>
+          </div>
+        </dl>
+
         <div className="mt-4 overflow-x-auto">
           <table className="w-full border-collapse text-left text-xs sm:text-sm">
             <thead>
@@ -396,6 +415,12 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
                 <th
                   scope="col"
                   className="py-2 pr-2 text-right font-medium whitespace-nowrap sm:pr-3"
+                >
+                  {t('colPaidIn')}
+                </th>
+                <th
+                  scope="col"
+                  className="hidden py-2 pr-3 text-right font-medium whitespace-nowrap sm:table-cell"
                 >
                   {t('colInitialPayout')}
                 </th>
@@ -429,7 +454,10 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
                       ? t('yearsCap', { years: row.years })
                       : t('yearsLabel', { years: row.years })}
                   </th>
-                  <td className="py-2.5 pr-2 text-right whitespace-nowrap sm:pr-3">
+                  <td className="py-2.5 pr-2 text-right whitespace-nowrap text-muted sm:pr-3">
+                    {formatNenkinJpy(row.estimatedPaidIn)}
+                  </td>
+                  <td className="hidden py-2.5 pr-3 text-right whitespace-nowrap sm:table-cell">
                     {formatNenkinJpy(row.initialNetAmount)}
                   </td>
                   <td className="hidden py-2.5 pr-3 text-right whitespace-nowrap text-muted sm:table-cell">
