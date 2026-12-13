@@ -99,13 +99,19 @@ const TypingGameClient: React.FC = () => {
     })
   }, [])
 
+  const focusMobileInput = useCallback(() => {
+    if (typeof window === 'undefined' || window.innerWidth >= 640) return
+    mobileInputRef.current?.focus({ preventScroll: true })
+  }, [])
+
   const handleStart = useCallback(
     (selectedMode: GameMode = mode) => {
       stateRef.current = startNewGame(selectedMode)
       soundRef.current?.playWaveStart(false)
       syncHud()
+      focusMobileInput()
     },
-    [mode, syncHud]
+    [focusMobileInput, mode, syncHud]
   )
 
   const handleTogglePause = useCallback(() => {
@@ -116,8 +122,9 @@ const TypingGameClient: React.FC = () => {
     } else if (st.status === 'paused') {
       st.status = 'playing'
       syncHud()
+      focusMobileInput()
     }
-  }, [syncHud])
+  }, [focusMobileInput, syncHud])
 
   const handleBackToMenu = useCallback(() => {
     stateRef.current = createInitialState(mode)
@@ -272,11 +279,17 @@ const TypingGameClient: React.FC = () => {
 
   return (
     <PageContainer title={t('title')}>
-      <Paragraph className="max-w-2xl">{t('subtitle')}</Paragraph>
+      <Paragraph
+        className={
+          hud.status === 'playing' ? 'hidden max-w-2xl sm:block' : 'max-w-2xl'
+        }
+      >
+        {t('subtitle')}
+      </Paragraph>
 
       {/* Top Arcade HUD Bar */}
       <div
-        className={`${surfaceCard} mt-4 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5`}
+        className={`${surfaceCard} mt-2 flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:mt-4 sm:gap-3 sm:px-4 sm:py-2.5`}
       >
         <div className="flex flex-wrap items-center gap-3">
           {/* HP Hearts */}
@@ -356,12 +369,23 @@ const TypingGameClient: React.FC = () => {
       </div>
 
       {/* Main 16-Bit Pixel-Art Game Stage */}
-      <div className="relative mt-3 min-h-[340px] overflow-hidden rounded-2xl border border-raised bg-[#060812] shadow-2xl sm:min-h-0">
+      <div
+        className={`relative mt-2.5 overflow-hidden rounded-2xl border border-raised bg-[#060812] shadow-2xl sm:mt-3 sm:min-h-0 ${
+          hud.status === 'playing' ? 'min-h-[235px]' : 'min-h-[340px]'
+        }`}
+      >
         <canvas
           ref={canvasRef}
           width={CANVAS_W}
           height={CANVAS_H}
-          className="block h-[340px] w-full select-none object-cover [image-rendering:pixelated] sm:aspect-[16/9] sm:h-auto sm:object-fill"
+          onClick={() => {
+            if (stateRef.current.status === 'playing') {
+              focusMobileInput()
+            }
+          }}
+          className={`block w-full select-none object-cover [image-rendering:pixelated] sm:aspect-[16/9] sm:h-auto sm:object-fill ${
+            hud.status === 'playing' ? 'h-[235px]' : 'h-[340px]'
+          }`}
         />
 
         {/* Title Screen Overlay */}
@@ -579,63 +603,63 @@ const TypingGameClient: React.FC = () => {
         )}
       </div>
 
-      {/* Mobile Active Target Readout (full-size crisp typography on narrow screens) */}
-      {hud.status === 'playing' && activeTarget && (
-        <div
-          className={`mt-3 rounded-xl border bg-surface/95 px-4 py-2.5 text-center sm:hidden ${
-            activeTarget.locked ? 'border-[#1761FF]' : 'border-raised'
-          }`}
-        >
-          {activeTarget.headline && (
-            <p className="text-xl font-bold text-white">
-              {activeTarget.headline}
-            </p>
-          )}
-          <p className="mt-0.5 font-mono text-base font-bold tracking-wide">
-            <span className="text-emerald-400">{activeTarget.typed}</span>
-            {activeTarget.remaining.length > 0 && (
-              <>
-                <span className="text-amber-300 underline decoration-[#1761FF] decoration-2 underline-offset-4">
-                  {activeTarget.remaining[0]}
-                </span>
-                <span className="text-ink">
-                  {activeTarget.remaining.slice(1)}
-                </span>
-              </>
+      {/* Mobile Active Target & Direct Software Keyboard Input (always mounted for iOS Safari focus) */}
+      <div
+        className={
+          hud.status === 'playing'
+            ? `mt-2.5 rounded-xl border bg-surface/95 px-3 py-2.5 text-center sm:hidden ${
+                activeTarget?.locked ? 'border-[#1761FF]' : 'border-raised'
+              }`
+            : 'pointer-events-none h-0 overflow-hidden opacity-0 sm:hidden'
+        }
+      >
+        {hud.status === 'playing' && activeTarget && (
+          <div className="mb-2" onClick={focusMobileInput}>
+            {activeTarget.headline && (
+              <p className="text-xl font-bold text-white">
+                {activeTarget.headline}
+              </p>
             )}
-          </p>
-          {activeTarget.meaning && (
-            <p className="mt-0.5 text-xs text-muted">{activeTarget.meaning}</p>
-          )}
-        </div>
-      )}
-
-      {/* Mobile Keyboard Trigger + Controls Legend */}
-      <div className="mt-3 flex flex-col items-center justify-between gap-2 sm:flex-row">
-        <p className="text-xs text-muted">{t('controlsHint')}</p>
-
-        {hud.status === 'playing' && (
-          <div className="relative sm:hidden">
-            <input
-              ref={mobileInputRef}
-              type="text"
-              autoCapitalize="none"
-              autoCorrect="off"
-              autoComplete="off"
-              spellCheck={false}
-              onChange={handleMobileInput}
-              aria-label={t('mobileKeyboard')}
-              className="sr-only"
-            />
-            <button
-              type="button"
-              onClick={() => mobileInputRef.current?.focus()}
-              className={`rounded-lg border border-accent/60 bg-[#1761FF]/15 px-4 py-2 text-xs font-semibold text-blue-300 ${focusRing}`}
-            >
-              ⌨ {t('mobileKeyboard')}
-            </button>
+            <p className="mt-0.5 font-mono text-base font-bold tracking-wide">
+              <span className="text-emerald-400">{activeTarget.typed}</span>
+              {activeTarget.remaining.length > 0 && (
+                <>
+                  <span className="text-amber-300 underline decoration-[#1761FF] decoration-2 underline-offset-4">
+                    {activeTarget.remaining[0]}
+                  </span>
+                  <span className="text-ink">
+                    {activeTarget.remaining.slice(1)}
+                  </span>
+                </>
+              )}
+            </p>
+            {activeTarget.meaning && (
+              <p className="mt-0.5 text-xs text-muted">
+                {activeTarget.meaning}
+              </p>
+            )}
           </div>
         )}
+        <input
+          ref={mobileInputRef}
+          type="text"
+          inputMode="text"
+          enterKeyHint="go"
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          onChange={handleMobileInput}
+          placeholder={`⌨ ${t('mobileKeyboard')}`}
+          aria-label={t('mobileKeyboard')}
+          tabIndex={hud.status === 'playing' ? 0 : -1}
+          className={`w-full rounded-lg border border-accent/60 bg-canvas px-3 py-2 text-center font-mono text-base text-white placeholder:text-blue-300/80 ${focusRing}`}
+        />
+      </div>
+
+      {/* Controls Legend */}
+      <div className="mt-3 flex flex-col items-center justify-between gap-2 sm:flex-row">
+        <p className="text-xs text-muted">{t('controlsHint')}</p>
       </div>
     </PageContainer>
   )
