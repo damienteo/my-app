@@ -79,6 +79,26 @@ const RulesNote: React.FunctionComponent = () => {
         </div>
 
         <div className="mt-5 border-t border-raised pt-4">
+          <div className="flex items-center gap-1">
+            <h2 className={labelClass}>{t('reformsLabel')}</h2>
+            <InfoPopup title={t('sources.title')}>
+              <p className="m-0 text-sm text-gray-300">
+                <ExternalLink
+                  url="https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000147284_00017.html"
+                  label={t('sources.mhlwReform2025')}
+                />
+              </p>
+            </InfoPopup>
+          </div>
+          <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm leading-relaxed">
+            <li>{t('reformsCapStepUp')}</li>
+            <li>{t('reformsWorkingLimit')}</li>
+            <li>{t('reformsPartTime')}</li>
+            <li>{t('reformsFutureReview')}</li>
+          </ul>
+        </div>
+
+        <div className="mt-5 border-t border-raised pt-4">
           <h2 className={labelClass}>{t('notModelledLabel')}</h2>
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm leading-relaxed">
             <li>{t('notModelledMacro')}</li>

@@ -3,6 +3,7 @@ import {
   calculateNenkinForecast,
   formatNenkinJpy,
   getClaimingAdjustmentFactor,
+  getKoseiMonthlyCapForYear,
   NENKIN_CONSTANTS,
 } from '../calculator'
 
@@ -56,10 +57,16 @@ describe('calculateNenkinForecast', () => {
     expect(res.adjusted.totalAnnual).toBe(res.baseAt65.totalAnnual)
   })
 
-  it('caps Kosei Nenkin remuneration at statutory ceiling for high earners', () => {
-    const cappedMonthly = annualSalaryToCappedMonthlyRemuneration(25_000_000)
-    expect(cappedMonthly).toBeCloseTo(
-      NENKIN_CONSTANTS.koseiAnnualCombinedCap / 12,
+  it('steps up the Kosei Nenkin monthly remuneration cap along the enacted 2026–2029 reform schedule', () => {
+    expect(getKoseiMonthlyCapForYear(2026)).toBe(650_000)
+    expect(getKoseiMonthlyCapForYear(2027)).toBe(660_000)
+    expect(getKoseiMonthlyCapForYear(2028)).toBe(690_000)
+    expect(Math.round(getKoseiMonthlyCapForYear(2029))).toBe(723_333)
+    expect(getKoseiMonthlyCapForYear(2030)).toBe(750_000)
+
+    const capped2030 = annualSalaryToCappedMonthlyRemuneration(25_000_000, 2030)
+    expect(capped2030).toBeCloseTo(
+      NENKIN_CONSTANTS.koseiAnnualCombinedCap2030 / 12,
       2
     )
 
@@ -74,9 +81,9 @@ describe('calculateNenkinForecast', () => {
       claimingAge: 65,
     })
 
-    expect(res.avgStandardMonthlyRemuneration).toBe(
-      Math.round(NENKIN_CONSTANTS.koseiAnnualCombinedCap / 12)
-    )
+    // Weighted avg sits between the 2026 cap (¥900k/mo incl. bonus) and 2030+ cap (¥1M/mo incl. bonus)
+    expect(res.avgStandardMonthlyRemuneration).toBeGreaterThan(950_000)
+    expect(res.avgStandardMonthlyRemuneration).toBeLessThan(1_000_000)
   })
 
   it('flags ineligibility when total qualifying months are below 120 (10 years)', () => {

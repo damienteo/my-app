@@ -93,12 +93,15 @@ export const NENKIN_CONSTANTS = {
   minQualifyingMonths: 120,
   /** Post-April 2003 Kosei Nenkin (老齢厚生年金) accrual multiplier per month. */
   koseiMultiplier: 5.481 / 1_000,
-  /** Statutory Standard Monthly Remuneration cap from Sep 2027 (¥680k/mo; ¥650k/mo in 2026). */
-  koseiMonthlyRemunerationCap: 680_000,
+  /** Statutory Standard Monthly Remuneration cap schedule (2025 Pension Reform Act). */
+  koseiMonthlyRemunerationCap2026: 650_000,
+  koseiMonthlyRemunerationCap2027: 680_000, // From Sep 2027
+  koseiMonthlyRemunerationCap2028: 710_000, // From Sep 2028
+  koseiMonthlyRemunerationCap2029: 750_000, // From Sep 2029 onward
   /** Typical annual standard bonus cap (¥1.5M/payout × 2 payouts/yr). */
   koseiAnnualBonusCap: 3_000_000,
-  /** Combined annual remuneration cap for standard monthly + typical bonuses. */
-  koseiAnnualCombinedCap: 680_000 * 12 + 3_000_000,
+  /** Combined annual remuneration cap once ¥750k/mo ceiling is fully phased in (2030+). */
+  koseiAnnualCombinedCap2030: 750_000 * 12 + 3_000_000,
   /** Employee share of Kosei Nenkin contribution rate (18.3% / 2). */
   koseiEmployeeRate: 0.0915,
   /** FY2026 monthly flat Kokumin Nenkin premium (Category 1 self-employed). */
@@ -160,18 +163,55 @@ export function getClaimingAdjustmentFactor(claimingAge: number): {
 }
 
 /**
+ * Returns the statutory Kosei Nenkin Standard Monthly Remuneration cap (blended by calendar year)
+ * under the 2025 Pension System Reform Act:
+ * - <= 2026: ¥650,000/mo
+ * - 2027: ¥660,000/mo (Jan–Aug ¥650k + Sep–Dec ¥680k)
+ * - 2028: ¥690,000/mo (Jan–Aug ¥680k + Sep–Dec ¥710k)
+ * - 2029: ¥723,333/mo (Jan–Aug ¥710k + Sep–Dec ¥750k)
+ * - >= 2030: ¥750,000/mo
+ */
+export function getKoseiMonthlyCapForYear(year: number): number {
+  if (year <= 2026) return NENKIN_CONSTANTS.koseiMonthlyRemunerationCap2026
+  if (year === 2027) {
+    return (
+      (NENKIN_CONSTANTS.koseiMonthlyRemunerationCap2026 * 8 +
+        NENKIN_CONSTANTS.koseiMonthlyRemunerationCap2027 * 4) /
+      12
+    )
+  }
+  if (year === 2028) {
+    return (
+      (NENKIN_CONSTANTS.koseiMonthlyRemunerationCap2027 * 8 +
+        NENKIN_CONSTANTS.koseiMonthlyRemunerationCap2028 * 4) /
+      12
+    )
+  }
+  if (year === 2029) {
+    return (
+      (NENKIN_CONSTANTS.koseiMonthlyRemunerationCap2028 * 8 +
+        NENKIN_CONSTANTS.koseiMonthlyRemunerationCap2029 * 4) /
+      12
+    )
+  }
+  return NENKIN_CONSTANTS.koseiMonthlyRemunerationCap2029
+}
+
+/**
  * Converts an annual gross salary (including bonuses) into the capped
- * Standard Monthly Remuneration equivalent (平均標準報酬額) per month.
+ * Standard Monthly Remuneration equivalent (平均標準報酬額) per month for a given calendar year.
  */
 export function annualSalaryToCappedMonthlyRemuneration(
-  annualGrossSalary: number
+  annualGrossSalary: number,
+  year = 2026
 ): number {
   const gross = Math.max(
     0,
     Number.isFinite(annualGrossSalary) ? annualGrossSalary : 0
   )
-  // Assume up to ¥680k/mo base + up to ¥3M/yr bonus (capped at combined statutory ceiling)
-  const cappedAnnual = Math.min(gross, NENKIN_CONSTANTS.koseiAnnualCombinedCap)
+  const annualCap =
+    getKoseiMonthlyCapForYear(year) * 12 + NENKIN_CONSTANTS.koseiAnnualBonusCap
+  const cappedAnnual = Math.min(gross, annualCap)
   return cappedAnnual / 12
 }
 
@@ -266,14 +306,18 @@ export function calculateNenkinForecast(rawInput: NenkinInput): NenkinResult {
   let futureKoseiWeightedRemuneration = 0
   let estimatedFutureContributions = 0
 
+  const baseYear = 2026
   const yearsRemaining = Math.max(0, retirementAge - currentAge)
   for (let y = 0; y < yearsRemaining; y++) {
     const age = currentAge + y
+    const calendarYear = baseYear + y
     if (futureEnrollment === 'kosei') {
       if (age < NENKIN_CONSTANTS.koseiMaxAge) {
         const projectedSalary = futureAnnualSalary * Math.pow(1 + growthRate, y)
-        const cappedMonthly =
-          annualSalaryToCappedMonthlyRemuneration(projectedSalary)
+        const cappedMonthly = annualSalaryToCappedMonthlyRemuneration(
+          projectedSalary,
+          calendarYear
+        )
         futureKoseiMonths += 12
         futureKoseiWeightedRemuneration += cappedMonthly * 12
         estimatedFutureContributions += Math.round(
