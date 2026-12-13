@@ -12,7 +12,7 @@ export interface PromptEntry {
   display?: string
   /** Optional Hiragana reading used by the flexible Romaji matcher */
   kana?: string
-  /** Optional short English meaning shown underneath in Japanese mode */
+  /** Optional short meaning shown underneath the prompt */
   meaning?: string
 }
 

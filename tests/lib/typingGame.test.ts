@@ -14,6 +14,11 @@ import {
   matchRomajiChar,
 } from '../../src/lib/typingGame/romaji'
 import {
+  EN_BOSS,
+  EN_EASY,
+  EN_HARD,
+  EN_MEDIUM,
+  EN_PROJECTILE,
   FE_BOSS,
   FE_EASY,
   FE_HARD,
@@ -24,6 +29,7 @@ import {
   JP_HARD,
   JP_MEDIUM,
   JP_PROJECTILE,
+  POWERUP_PROMPTS,
 } from '../../src/lib/typingGame/words'
 
 function typeWord(
@@ -83,6 +89,23 @@ describe('Japanese Romaji flexible matcher', () => {
       progN = res.next
     }
     expect(completedN).toBe(true)
+  })
+
+  it('includes a non-empty meaning for every English dictionary and power-up entry', () => {
+    const allEn = [
+      ...EN_EASY,
+      ...EN_MEDIUM,
+      ...EN_HARD,
+      ...EN_PROJECTILE,
+      ...EN_BOSS,
+      POWERUP_PROMPTS.en.medkit,
+      POWERUP_PROMPTS.en.freeze,
+    ]
+    expect(allEn.length).toBeGreaterThanOrEqual(480)
+    for (const entry of allEn) {
+      expect(entry.text).toMatch(/^[a-z ]+$/)
+      expect(entry.meaning?.trim().length).toBeGreaterThan(0)
+    }
   })
 
   it('completes every Japanese and FE IT Exam dictionary entry cleanly via its display romaji', () => {
