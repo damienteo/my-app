@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl'
 
 import { Section } from '../../common'
 import {
-  blueButton,
   focusRing,
   periodPillOff,
   periodPillOn,
@@ -20,7 +19,6 @@ import {
 
 interface UserInputProps {
   setResult: (result: NenkinResult) => void
-  onCalculate?: () => void
   claimingAge: number
   setClaimingAge: (age: number) => void
 }
@@ -195,7 +193,6 @@ function buildValidNenkinInput(
 
 const UserInput: React.FunctionComponent<UserInputProps> = ({
   setResult,
-  onCalculate,
   claimingAge,
   setClaimingAge,
 }) => {
@@ -311,7 +308,6 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
     }
     setError(null)
     setResult(calculateNenkinForecast(built.input))
-    onCalculate?.()
   }
 
   const handleReset = () => {
@@ -657,15 +653,6 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({
           )}
         </div>
       </Section>
-
-      <div className="mt-5 lg:hidden">
-        <button
-          type="submit"
-          className={`min-h-11 w-full rounded-full px-5 py-2.5 text-sm font-medium transition sm:min-h-0 ${blueButton} ${focusRing}`}
-        >
-          {t('viewResults')}
-        </button>
-      </div>
     </form>
   )
 }
