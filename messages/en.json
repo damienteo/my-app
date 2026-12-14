@@ -980,8 +980,9 @@
     "userInput": {
       "presetsLabel": "Quick Scenarios",
       "resetButton": "Reset",
-      "preset_career40": "40-yr Career (¥6M)",
-      "preset_career30": "30-yr Career (¥8M)",
+      "preset_career40": "40-yr Career (¥5M)",
+      "preset_career30": "30-yr Career (¥5M)",
+      "preset_career20": "20-yr Career (¥5M)",
       "preset_defer70": "Defer to 70 (+42%)",
       "preset_kokumin": "Kokumin-Only (40 yrs)",
       "profileSection": "Age & Claiming",

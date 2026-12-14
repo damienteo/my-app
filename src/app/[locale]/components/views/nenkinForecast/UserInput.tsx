@@ -63,7 +63,7 @@ const DEFAULT_FORM: FormState = {
 }
 
 interface ScenarioPreset {
-  id: 'career40' | 'career30' | 'defer70' | 'kokumin'
+  id: 'career40' | 'career30' | 'career20' | 'defer70' | 'kokumin'
   form: FormState
   claimingAge: number
 }
@@ -77,9 +77,9 @@ const SCENARIO_PRESETS: ScenarioPreset[] = [
       retirementAge: '65',
       pastKoseiYears: '0',
       pastKokuminYears: '0',
-      pastAvgSalaryStr: '6,000,000',
+      pastAvgSalaryStr: '5,000,000',
       futureEnrollment: 'kosei',
-      futureSalaryStr: '6,000,000',
+      futureSalaryStr: '5,000,000',
       futureBonusStr: '0',
       growthPctStr: '0',
     },
@@ -92,9 +92,24 @@ const SCENARIO_PRESETS: ScenarioPreset[] = [
       retirementAge: '65',
       pastKoseiYears: '0',
       pastKokuminYears: '0',
-      pastAvgSalaryStr: '8,000,000',
+      pastAvgSalaryStr: '5,000,000',
       futureEnrollment: 'kosei',
-      futureSalaryStr: '8,000,000',
+      futureSalaryStr: '5,000,000',
+      futureBonusStr: '0',
+      growthPctStr: '0',
+    },
+  },
+  {
+    id: 'career20',
+    claimingAge: 65,
+    form: {
+      currentAge: '45',
+      retirementAge: '65',
+      pastKoseiYears: '0',
+      pastKokuminYears: '0',
+      pastAvgSalaryStr: '5,000,000',
+      futureEnrollment: 'kosei',
+      futureSalaryStr: '5,000,000',
       futureBonusStr: '0',
       growthPctStr: '0',
     },
