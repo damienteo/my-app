@@ -43,7 +43,7 @@ const PORTFOLIO_IMAGE_SIZES = '(min-width: 640px) 480px, 92vw'
 export const portfolioProjects: readonly PortfolioProject[] = [
   {
     id: 'mashikoPottery',
-    year: 2025,
+    year: 2026,
     image: {
       src: '/mashiko-pottery.png',
       width: 1024,

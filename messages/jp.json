@@ -184,10 +184,10 @@
     "projects": {
       "mashikoPottery": {
         "title": "Mashiko Pottery",
-        "imageAlt": "Mashiko Pottery のホーム画面",
-        "problem": "益子焼の陶芸家の手仕事を、多言語のオンラインショーケースとして見せる必要がありました。",
-        "approach": "Next.js 15 の App Router、React 19、Tailwind CSS 4、next-intl（既定は日本語、加えて英語と中国語）、Redux Toolkit、Prisma と PostgreSQL、Supabase のメールマジックリンク認証、Cloudinary を使い、Vercel にデプロイしています。ロケール対応のルーティングで、商品と陶芸家の閲覧、検索、フィルター、ギャラリー、詳細ページを用意し、管理画面で商品と陶芸家の作成・編集・削除ができます。",
-        "result": "管理画面付きの公開カタログです。制作中で、カートとチェックアウトは次のステップとして予定しています。",
+        "imageAlt": "Mashiko Ceramics Storefront コンセプトプロトタイプのホーム画面",
+        "problem": "益子焼の伝統的な器を、モダンな多言語ECストアフロントおよび陶器市マップ体験としてどう設計できるか検証するため、架空のサンプルデータを用いた非公式・非商用の技術プロトタイプとして制作しました。",
+        "approach": "Next.js 16（App Router）、React 19、Tailwind CSS 4、next-intl v4（日本語・英語・中国語）と多通貨表示、Redux Toolkit、Prisma 7＋PostgreSQL（Supabase Auth・RLS）、Stripe Elementsのデモ決済、Leaflet（3言語対応のインタラクティブ益子陶器市マップ）、Lexicalリッチテキスト、Cloudinaryを採用し、Vercelにデプロイしています。ロール制御付きの出品者・管理者ワークスペース、オンデマンドISR、動的サイトマップ、JSON-LD構造化データも実装しています。",
+        "result": "検索・フィルター付きカタログ、窯元プロフィール、お気に入り、ゲスト／DB同期カート、デモ決済・注文履歴、ダークモード、釉薬ガイド、益子陶器市マップまで備えたマルチロール対応プロトタイプとして公開中です。",
         "links": {
           "live": "公開サイト",
           "code": "コード"
