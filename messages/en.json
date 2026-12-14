@@ -978,6 +978,13 @@
       }
     },
     "userInput": {
+      "presetsLabel": "Quick Scenarios",
+      "resetButton": "Reset",
+      "preset_career40": "40-yr Career (¥5M)",
+      "preset_career30": "30-yr Career (¥5M)",
+      "preset_career20": "20-yr Career (¥5M)",
+      "preset_defer70": "Defer to 70 (+42%)",
+      "preset_kokumin": "Kokumin-Only (40 yrs)",
       "profileSection": "Age & Claiming",
       "profileHelp": "Set your current age, planned retirement age, and when you want to start receiving Nenkin.",
       "currentAgeLabel": "Current Age",
@@ -998,10 +1005,13 @@
       "koseiOption": "Employee (Kosei Nenkin)",
       "kokuminOption": "Self-Employed (Kokumin)",
       "futureSalaryLabel": "Expected Annual Gross Salary (JPY)",
+      "baseCapHint": "Base salary above ¥7.8M (¥9.0M from Sep 2029) hits the monthly cap — if part of your package is bonus, split it under Advanced below.",
+      "advancedSummary": "Advanced: Annual Bonus & Salary Growth",
       "futureBonusLabel": "Annual Bonus — included above (Optional, JPY)",
       "futureBonusHint": "Leave ¥0 if paid evenly across 12 months. Bonuses are capped separately up to ¥1.5M/payout (¥3M/yr).",
       "salaryGrowthLabel": "Annual Salary Growth (%)",
-      "calculate": "Forecast my Nenkin"
+      "calculate": "Forecast my Nenkin",
+      "viewResults": "View Updated Results"
     },
     "results": {
       "ineligibleTitle": "Below 10-year (120-month) minimum eligibility",
@@ -1031,9 +1041,11 @@
       "totalRow": "Total Gross Pension",
       "avgRemunerationLabel": "Avg Capped Remuneration",
       "avgMonthlyContributionLabel": "Avg Monthly Contribution",
-      "futureContributionsLabel": "Est. Future Employee Contributions",
+      "futureContributionsLabel": "Est. Future Contributions",
+      "breakEvenLabel": "Gross Break-Even",
+      "breakEvenAgeValue": "~Age {age}",
       "claimingTitle": "Claiming Age Comparison",
-      "claimingSubtitle": "Compare monthly payouts and cumulative gross payouts by age 85 and 90 across early (60), standard (65), and deferred (70 / 75) claiming.",
+      "claimingSubtitle": "Click any row to switch claiming age. Compare monthly payouts and cumulative gross payouts by age 85 and 90.",
       "colStartAge": "Start Age",
       "colAdj": "Adj.",
       "colCum85": "Total by 85",
