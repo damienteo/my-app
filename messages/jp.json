@@ -978,6 +978,12 @@
       }
     },
     "userInput": {
+      "presetsLabel": "クイック試算プリセット",
+      "resetButton": "リセット",
+      "preset_expat10": "10年勤務（700万円）",
+      "preset_exit5": "5年帰国（800万円）",
+      "preset_career40": "40年勤務（600万円）",
+      "preset_kokumin": "国民年金のみ",
       "profileSection": "年齢・受給開始年齢",
       "profileHelp": "現在の年齢、就労終了予定年齢、年金を受け取り始める年齢を設定してください。",
       "currentAgeLabel": "現在の年齢",
@@ -998,10 +1004,13 @@
       "koseiOption": "会社員（厚生年金）",
       "kokuminOption": "自営業（国民年金）",
       "futureSalaryLabel": "今後の年収見込み（額面・円）",
+      "baseCapHint": "基本給が年780万円（2029年9月以降は900万円）を超えると月額上限に達します。賞与が含まれる場合は下の詳細設定で分離できます。",
+      "advancedSummary": "詳細設定：年間賞与・昇給率",
       "futureBonusLabel": "うち年間賞与（任意・円）",
       "futureBonusHint": "12ヶ月均等払いの場合は0円のまま。賞与は月給とは別枠で上限（1回150万円・年300万円）が適用されます。",
       "salaryGrowthLabel": "年間昇給率（%）",
-      "calculate": "年金を試算する"
+      "calculate": "年金を試算する",
+      "viewResults": "試算結果を見る"
     },
     "results": {
       "ineligibleTitle": "受給資格期間（10年＝120ヶ月）未満です",
@@ -1031,9 +1040,11 @@
       "totalRow": "受給額合計（額面）",
       "avgRemunerationLabel": "平均標準報酬月額（上限考慮）",
       "avgMonthlyContributionLabel": "月平均の従業員負担（目安）",
-      "futureContributionsLabel": "今後の従業員負担保険料（目安）",
+      "futureContributionsLabel": "今後の従業員負担（目安）",
+      "breakEvenLabel": "元本回収の目安（額面）",
+      "breakEvenAgeValue": "約{age}歳",
       "claimingTitle": "受給開始年齢別の比較",
-      "claimingSubtitle": "繰上げ（60歳）・標準（65歳）・繰下げ（70歳・75歳）の月額と、85歳・90歳時点の累計受給額を比較できます。",
+      "claimingSubtitle": "各行をクリックすると受給開始年齢を切り替えられます。85歳・90歳時点の累計受給額を比較できます。",
       "colStartAge": "開始年齢",
       "colAdj": "増減率",
       "colCum85": "85歳累計",
