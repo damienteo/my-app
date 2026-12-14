@@ -34,7 +34,9 @@ const fieldClass =
 const yenInputClass = `${fieldClass} pl-8 font-mono tabular-nums`
 
 const CLAIMING_PRESETS = [60, 65, 70, 75] as const
-const SALARY_CHIPS = [5_000_000, 7_000_000, 10_000_000, 12_000_000] as const
+const SALARY_CHIPS = [
+  3_000_000, 5_000_000, 7_000_000, 10_000_000, 12_000_000,
+] as const
 
 interface FormState {
   currentAge: string
