@@ -30,7 +30,7 @@ describe('portfolioProjects', () => {
   it('lists five projects, newest first', () => {
     expect(portfolioProjects.map((project) => project.id)).toEqual(expectedIds)
     const years = portfolioProjects.map((project) => project.year)
-    expect(years).toEqual([2025, 2023, 2022, 2019, 2018])
+    expect(years).toEqual([2026, 2023, 2022, 2019, 2018])
     expect(years).toEqual([...years].sort((a, b) => b - a))
   })
 
@@ -187,9 +187,8 @@ describe('portfolio translations', () => {
     })
   })
 
-  it('does not describe Mashiko Pottery as a finished marketplace', () => {
+  it('describes Mashiko Pottery accurately as a non-commercial prototype without unbuilt integrations', () => {
     const forbidden = [
-      'stripe',
       'paypal',
       'oauth',
       'express',
@@ -212,8 +211,10 @@ describe('portfolio translations', () => {
 
     expect(
       en.PortfolioPage.projects.mashikoPottery.result.toLowerCase()
-    ).toContain('planned')
-    expect(jp.PortfolioPage.projects.mashikoPottery.result).toContain('予定')
+    ).toContain('prototype')
+    expect(jp.PortfolioPage.projects.mashikoPottery.result).toContain(
+      'プロトタイプ'
+    )
   })
 })
 

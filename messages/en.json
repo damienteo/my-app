@@ -184,10 +184,10 @@
     "projects": {
       "mashikoPottery": {
         "title": "Mashiko Pottery",
-        "imageAlt": "Mashiko Pottery home page",
-        "problem": "Handmade Mashiko pottery needed a multilingual online showcase for the potters' work.",
-        "approach": "A Next.js 15 App Router catalog with React 19, Tailwind CSS 4, next-intl (Japanese default, plus English and Chinese), Redux Toolkit, Prisma and PostgreSQL, Supabase email magic-link sign-in, and Cloudinary, deployed on Vercel. Locale-aware routing covers product and potter browsing, search, filters, galleries, and detail pages, with an admin CMS to create, edit, and delete products and potters.",
-        "result": "A live, work-in-progress catalog with an admin panel. Cart and checkout are planned as next steps.",
+        "imageAlt": "Mashiko Ceramics Storefront Concept Prototype home page",
+        "problem": "Explore how traditional Mashiko ceramics could be presented in a modern, multilingual e-commerce storefront and fair discovery experience—built as an unofficial, non-commercial technical prototype using fictional sample data.",
+        "approach": "Built with Next.js 16 (App Router), React 19, Tailwind CSS 4, next-intl v4 (Japanese, English, and Chinese) with multi-currency display, Redux Toolkit, Prisma 7 + PostgreSQL (Supabase Auth & Row Level Security), Stripe Elements simulated checkout, Leaflet (interactive trilingual Mashiko Pottery Fair map), Lexical rich text, and Cloudinary on Vercel. Includes role-guarded Seller and Admin workspaces, on-demand ISR, dynamic sitemaps, and JSON-LD structured data.",
+        "result": "A live multi-role storefront prototype covering catalog search and filters, studio profiles, wishlists, guest/DB-synced cart, simulated Stripe checkout, order history, dark mode, a glaze guide, and an interactive Mashiko Pottery Fair map.",
         "links": {
           "live": "Live site",
           "code": "Code"
