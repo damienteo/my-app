@@ -980,10 +980,10 @@
     "userInput": {
       "presetsLabel": "クイック試算プリセット",
       "resetButton": "リセット",
-      "preset_expat10": "10年勤務（700万円）",
-      "preset_exit5": "5年帰国（800万円）",
       "preset_career40": "40年勤務（600万円）",
-      "preset_kokumin": "国民年金のみ",
+      "preset_career30": "30年勤務（800万円）",
+      "preset_defer70": "70歳繰下げ（+42%）",
+      "preset_kokumin": "国民年金のみ（40年）",
       "profileSection": "年齢・受給開始年齢",
       "profileHelp": "現在の年齢、就労終了予定年齢、年金を受け取り始める年齢を設定してください。",
       "currentAgeLabel": "現在の年齢",

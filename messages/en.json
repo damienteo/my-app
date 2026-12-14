@@ -980,10 +980,10 @@
     "userInput": {
       "presetsLabel": "Quick Scenarios",
       "resetButton": "Reset",
-      "preset_expat10": "10-yr Expat (¥7M)",
-      "preset_exit5": "5-yr Exit (¥8M)",
       "preset_career40": "40-yr Career (¥6M)",
-      "preset_kokumin": "Kokumin-Only",
+      "preset_career30": "30-yr Career (¥8M)",
+      "preset_defer70": "Defer to 70 (+42%)",
+      "preset_kokumin": "Kokumin-Only (40 yrs)",
       "profileSection": "Age & Claiming",
       "profileHelp": "Set your current age, planned retirement age, and when you want to start receiving Nenkin.",
       "currentAgeLabel": "Current Age",
