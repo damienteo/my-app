@@ -980,8 +980,9 @@
     "userInput": {
       "presetsLabel": "クイック試算プリセット",
       "resetButton": "リセット",
-      "preset_career40": "40年勤務（600万円）",
-      "preset_career30": "30年勤務（800万円）",
+      "preset_career40": "40年勤務（500万円）",
+      "preset_career30": "30年勤務（500万円）",
+      "preset_career20": "20年勤務（500万円）",
       "preset_defer70": "70歳繰下げ（+42%）",
       "preset_kokumin": "国民年金のみ（40年）",
       "profileSection": "年齢・受給開始年齢",
