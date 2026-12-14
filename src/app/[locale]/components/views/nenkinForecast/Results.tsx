@@ -12,11 +12,15 @@ import {
 
 interface ResultsProps {
   result: NenkinResult
+  onSelectClaimingAge?: (age: number) => void
 }
 
 const labelClass = 'text-[11px] font-medium uppercase tracking-wider text-muted'
 
-const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
+const Results: React.FunctionComponent<ResultsProps> = ({
+  result,
+  onSelectClaimingAge,
+}) => {
   const t = useTranslations('NenkinForecastPage.results')
 
   const totalAnnual = result.adjusted.totalAnnual || 1
@@ -290,10 +294,20 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
               {formatNenkinJpy(result.avgMonthlyContribution)}/mo
             </dd>
           </div>
-          <div className="flex justify-between gap-3 border-t border-raised/70 pt-2 sm:col-span-2">
+          <div className="flex justify-between gap-3 border-t border-raised/70 pt-2">
             <dt className="text-muted">{t('futureContributionsLabel')}</dt>
             <dd className="font-mono font-medium text-ink">
               {formatNenkinJpy(result.estimatedFutureContributions)}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-3 border-t border-raised/70 pt-2">
+            <dt className="text-muted">{t('breakEvenLabel')}</dt>
+            <dd className="font-mono font-medium text-ink">
+              {result.breakEvenAge !== null
+                ? t('breakEvenAgeValue', {
+                    age: Math.round(result.breakEvenAge),
+                  })
+                : '—'}
             </dd>
           </div>
         </dl>
@@ -348,15 +362,32 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
                 return (
                   <tr
                     key={row.age}
-                    className={`border-b border-raised/70 ${
-                      isSelected ? 'bg-accent/10 font-semibold' : ''
-                    }`}
+                    onClick={() => onSelectClaimingAge?.(row.age)}
+                    className={`border-b border-raised/70 transition ${
+                      onSelectClaimingAge
+                        ? 'cursor-pointer hover:bg-raised/40'
+                        : ''
+                    } ${isSelected ? 'bg-accent/10 font-semibold' : ''}`}
                   >
                     <th
                       scope="row"
                       className="py-2.5 pr-2 text-left font-sans whitespace-nowrap text-gray-200 sm:pr-3"
                     >
-                      {t('ageYears', { age: row.age })}
+                      {onSelectClaimingAge ? (
+                        <button
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onSelectClaimingAge(row.age)
+                          }}
+                          className="text-left focus:outline-none focus-visible:underline"
+                        >
+                          {t('ageYears', { age: row.age })}
+                        </button>
+                      ) : (
+                        t('ageYears', { age: row.age })
+                      )}
                     </th>
                     <td className="py-2.5 pr-2 text-right whitespace-nowrap text-muted sm:pr-3">
                       {row.adjustmentPct > 0

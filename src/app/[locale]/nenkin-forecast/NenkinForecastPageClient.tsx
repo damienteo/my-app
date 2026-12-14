@@ -26,6 +26,7 @@ const DEFAULT_NENKIN_RESULT = calculateNenkinForecast({
 
 const NenkinForecastPageClient: React.FunctionComponent = () => {
   const [result, setResult] = useState<NenkinResult>(DEFAULT_NENKIN_RESULT)
+  const [claimingAge, setClaimingAge] = useState<number>(65)
   const resultsRef = useRef<HTMLDivElement>(null)
 
   const handleCalculate = () => {
@@ -44,10 +45,15 @@ const NenkinForecastPageClient: React.FunctionComponent = () => {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className="lg:sticky lg:top-20 lg:col-span-5">
-          <UserInput setResult={setResult} onCalculate={handleCalculate} />
+          <UserInput
+            setResult={setResult}
+            onCalculate={handleCalculate}
+            claimingAge={claimingAge}
+            setClaimingAge={setClaimingAge}
+          />
         </div>
         <div ref={resultsRef} className="scroll-mt-20 space-y-6 lg:col-span-7">
-          <Results result={result} />
+          <Results result={result} onSelectClaimingAge={setClaimingAge} />
         </div>
       </div>
     </PageContainer>

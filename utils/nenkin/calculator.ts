@@ -105,6 +105,8 @@ export interface NenkinResult {
   estimatedTotalContributions: number
   /** Weighted average monthly employee-side Nenkin contribution across all qualifying months. */
   avgMonthlyContribution: number
+  /** Approximate age when cumulative gross payouts surpass total employee-side contributions (null if ineligible or zero contributions). */
+  breakEvenAge: number | null
 }
 
 /**
@@ -326,13 +328,15 @@ export function estimateNetPension(
     Math.round(nhiIncomeBase * 0.109 + nhiFlatBase)
   )
 
-  // Tokyo 23-ward Category 1 Nursing Care Insurance stepped estimate (age 65+; Stage 1 reduced for <= ¥800k gross pension)
+  // Tokyo 23-ward Category 1 Nursing Care Insurance stepped estimate (age 65+)
   let nursingCareInsurance = 0
   if (claimingAge >= 65) {
     if (pensionIncome <= 450_000 && grossAnnual <= 800_000)
-      nursingCareInsurance = 24_000
-    else if (pensionIncome <= 800_000) nursingCareInsurance = 45_000
-    else if (pensionIncome <= 1_200_000) nursingCareInsurance = 68_000
+      nursingCareInsurance = 24_000 // Stage 1 (non-taxable, <= ¥800k pension)
+    else if (pensionIncome <= 450_000)
+      nursingCareInsurance = 45_000 // Stages 2–3 (resident-tax exempt)
+    else if (pensionIncome <= 1_200_000)
+      nursingCareInsurance = 68_000 // Stage 6 (resident-tax payer, low bracket)
     else if (pensionIncome <= 2_100_000) nursingCareInsurance = 92_000
     else if (pensionIncome <= 3_200_000) nursingCareInsurance = 112_000
     else nursingCareInsurance = 135_000
@@ -615,6 +619,13 @@ export function calculateNenkinForecast(rawInput: NenkinInput): NenkinResult {
 
   const netTakeHome = estimateNetPension(adjustedTotalAnnual, claimingAge)
 
+  const breakEvenAge =
+    isEligible && adjustedTotalAnnual > 0 && estimatedTotalContributions > 0
+      ? Math.round(
+          (claimingAge + estimatedTotalContributions / adjustedTotalAnnual) * 10
+        ) / 10
+      : null
+
   const claimingComparison: NenkinClaimingOption[] = [60, 65, 70, 75].map(
     (age) => {
       const opt = getClaimingAdjustmentFactor(age)
@@ -664,6 +675,7 @@ export function calculateNenkinForecast(rawInput: NenkinInput): NenkinResult {
     estimatedFutureContributions,
     estimatedTotalContributions,
     avgMonthlyContribution,
+    breakEvenAge,
   }
 }
 

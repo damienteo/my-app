@@ -277,6 +277,36 @@ describe('calculateNenkinForecast', () => {
     expect(res.estimatedPastContributions).toBe(1_098_000)
     expect(res.estimatedTotalContributions).toBe(3_843_000)
     expect(res.avgMonthlyContribution).toBe(45_750)
+    // 7 yrs total (< 10 yrs) -> ineligible, so breakEvenAge is null
+    expect(res.breakEvenAge).toBeNull()
+  })
+
+  it('computes break-even age and aligns ¥150k/mo net pension with Tokyo resident-tax-payer Nursing Care tier', () => {
+    const res = calculateNenkinForecast({
+      currentAge: 38,
+      retirementAge: 48,
+      pastKokuminOnlyMonths: 0,
+      pastKoseiMonths: 0,
+      pastAvgAnnualSalary: 0,
+      futureEnrollment: 'kosei',
+      futureAnnualSalary: 7_000_000,
+      claimingAge: 65,
+    })
+    // ¥6,405,000 paid / ¥581,299/yr = 11.0 yrs -> Age 76.0
+    expect(res.breakEvenAge).toBe(76)
+
+    // ¥150k/mo (¥1.8M/yr) -> Stage 6 Nursing Care (¥68k/yr), net ~¥137.6k/mo (91.7%)
+    const midNet = calculateNenkinForecast({
+      currentAge: 25,
+      retirementAge: 65,
+      pastKokuminOnlyMonths: 0,
+      pastKoseiMonths: 0,
+      pastAvgAnnualSalary: 0,
+      futureEnrollment: 'kosei',
+      futureAnnualSalary: 4_500_000,
+      claimingAge: 65,
+    })
+    expect(midNet.netTakeHome.nursingCareInsurance).toBe(68_000)
   })
 })
 
