@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useRef, useState } from 'react'
+import React, { useState } from 'react'
 
 import PageContainer from '../components/layout/PageContainer'
 import Intro from '../components/views/nenkinForecast/Intro'
@@ -27,13 +27,6 @@ const DEFAULT_NENKIN_RESULT = calculateNenkinForecast({
 const NenkinForecastPageClient: React.FunctionComponent = () => {
   const [result, setResult] = useState<NenkinResult>(DEFAULT_NENKIN_RESULT)
   const [claimingAge, setClaimingAge] = useState<number>(65)
-  const resultsRef = useRef<HTMLDivElement>(null)
-
-  const handleCalculate = () => {
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }
 
   return (
     <PageContainer>
@@ -47,12 +40,11 @@ const NenkinForecastPageClient: React.FunctionComponent = () => {
         <div className="lg:sticky lg:top-20 lg:col-span-5">
           <UserInput
             setResult={setResult}
-            onCalculate={handleCalculate}
             claimingAge={claimingAge}
             setClaimingAge={setClaimingAge}
           />
         </div>
-        <div ref={resultsRef} className="scroll-mt-20 space-y-6 lg:col-span-7">
+        <div className="space-y-6 lg:col-span-7">
           <Results result={result} onSelectClaimingAge={setClaimingAge} />
         </div>
       </div>
