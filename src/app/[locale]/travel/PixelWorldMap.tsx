@@ -24,9 +24,14 @@ import {
   drawPixelWave,
 } from '../../../lib/travel/pixelSprites'
 import { JAPAN_BOUNDS, WORLD_BOUNDS } from '../../../lib/travel/projection'
+import {
+  buildTravelImageUrl,
+  buildTravelVideoPosterUrl,
+} from '../../../lib/travel/cloudinary'
 import type {
   JapanRegion,
   MapViewMode,
+  TravelCityPreviewMedia,
   TravelPinDisplay,
 } from '../../../lib/travel/types'
 
@@ -43,8 +48,32 @@ interface PixelWorldMapProps {
   visitedCountries: Set<string>
   visitedJapanRegions: Set<JapanRegion>
   selectedPinKey: string | null
+  cloudinaryCloudName?: string | null
   onSelectPin: (pin: TravelPinDisplay) => void
   onFocusModeChange?: (mode: MapViewMode) => void
+}
+
+function getPreviewThumbUrl(
+  media: TravelCityPreviewMedia,
+  cloudName: string
+): string {
+  if (media.mediaType === 'video') {
+    return buildTravelVideoPosterUrl(
+      media.cloudinaryPublicId,
+      cloudName,
+      400,
+      'auto'
+    )
+  }
+  return buildTravelImageUrl(media.cloudinaryPublicId, cloudName, 400)
+}
+
+function formatYearSpan(startIso: string, endIso: string): string | null {
+  const startYr = new Date(startIso).getUTCFullYear()
+  const endYr = new Date(endIso).getUTCFullYear()
+  if (!Number.isFinite(startYr)) return null
+  if (!Number.isFinite(endYr) || startYr === endYr) return String(startYr)
+  return `${startYr}–${endYr}`
 }
 
 const GRID_W = 240
@@ -52,7 +81,7 @@ const GRID_H = 128
 const PIXEL_SCALE = 3
 
 const MIN_ZOOM = 1
-const MAX_ZOOM = 250
+const MAX_ZOOM = 400
 
 const WORLD_PRESET: CameraState = {
   centerLon: (DISPLAY_WORLD_BOUNDS.minLon + DISPLAY_WORLD_BOUNDS.maxLon) / 2,
@@ -257,6 +286,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
   visitedCountries,
   visitedJapanRegions,
   selectedPinKey,
+  cloudinaryCloudName,
   onSelectPin,
   onFocusModeChange,
 }) => {
@@ -1032,7 +1062,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       ...entry,
       showLabel: placedLabelKeys.has(entry.pin.key),
     }))
-  }, [pins, viewport, showCityLabels, stageSize])
+  }, [pinsWithGeo, viewport, showCityLabels, stageSize])
 
   const approxScaleKm = useMemo(() => {
     const midLatRad =
@@ -1220,28 +1250,178 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
                 </span>
               </button>
 
-              {(isHovered || isSelected || showLabel) && (
-                <button
-                  type="button"
-                  onClick={() => onSelectPin(pin)}
-                  onMouseEnter={() => setHoveredPinKey(pin.key)}
-                  onMouseLeave={() => setHoveredPinKey(null)}
-                  aria-label={t('pinAria', {
-                    city: pin.city,
-                    count: pin.storyCount,
-                  })}
-                  className={`absolute bottom-full left-1/2 z-30 mb-1 -translate-x-1/2 cursor-pointer whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-medium shadow-lg backdrop-blur-sm transition hover:border-blue-400/80 hover:bg-[#0b1222]/95 hover:text-white sm:px-2 sm:text-[11px] ${focusRing} ${
-                    isHovered || isSelected
-                      ? 'border-blue-400/60 bg-[#0b1222]/95 text-white'
-                      : 'border-white/20 bg-[#070b14]/80 text-blue-50'
-                  }`}
-                >
-                  <span className="font-semibold">{pin.city}</span>
-                  <span className="ml-1 font-mono text-[10px] text-blue-300">
-                    {pin.storyCount}
-                  </span>
-                </button>
-              )}
+              {(() => {
+                const previews =
+                  isHovered && cloudinaryCloudName && pin.previewMedia?.length
+                    ? pin.previewMedia.slice(0, 3).map((m) => ({
+                        url: getPreviewThumbUrl(m, cloudinaryCloudName),
+                        isVideo: m.mediaType === 'video',
+                      }))
+                    : []
+                const showPostcard = isHovered && previews.length > 0
+
+                if (showPostcard) {
+                  const placeBelow = top < 42
+                  const horizontalAlign =
+                    left < 22
+                      ? 'left-0'
+                      : left > 78
+                        ? 'right-0'
+                        : 'left-1/2 -translate-x-1/2'
+                  const yearSpan = formatYearSpan(pin.startDate, pin.endDate)
+                  const hasRelatedBlog = Boolean(
+                    pin.relatedPostSlug &&
+                    !pin.relatedPostSlug.startsWith('animals:')
+                  )
+                  const hasRelatedAnimals = Boolean(
+                    pin.relatedPostSlug?.startsWith('animals:')
+                  )
+
+                  const cardWidthClass =
+                    previews.length >= 3
+                      ? 'w-60'
+                      : previews.length === 2
+                        ? 'w-48'
+                        : 'w-40'
+                  const gridColsClass =
+                    previews.length >= 3
+                      ? 'grid-cols-3'
+                      : previews.length === 2
+                        ? 'grid-cols-2'
+                        : 'grid-cols-1'
+
+                  return (
+                    <>
+                      {/* Desktop / tablet hover Travel Postcard (reuses TripDrawer w_400 URLs) */}
+                      <div
+                        onMouseEnter={() => setHoveredPinKey(pin.key)}
+                        onMouseLeave={() => setHoveredPinKey(null)}
+                        className={`hidden sm:block absolute z-40 ${
+                          placeBelow ? 'top-full pt-2' : 'bottom-full pb-2'
+                        } ${horizontalAlign}`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onSelectPin(pin)}
+                          aria-label={t('pinAria', {
+                            city: pin.city,
+                            count: pin.storyCount,
+                          })}
+                          className={`group/card block ${cardWidthClass} overflow-hidden rounded-lg border border-blue-400/75 bg-[#091020]/95 text-left shadow-[0_14px_34px_rgba(0,0,0,0.85)] backdrop-blur-md transition hover:border-blue-300 ${focusRing}`}
+                        >
+                          <div
+                            className={`grid ${gridColsClass} gap-1 bg-[#070b14] p-1.5`}
+                          >
+                            {previews.map((item, idx) => (
+                              <div
+                                key={idx}
+                                className={`relative min-h-0 w-full overflow-hidden rounded bg-[#0b1222] ${
+                                  previews.length === 1
+                                    ? 'aspect-[4/5]'
+                                    : 'aspect-[2/3]'
+                                }`}
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={item.url}
+                                  alt={idx === 0 ? pin.city : ''}
+                                  loading="eager"
+                                  decoding="async"
+                                  className="h-full w-full object-cover transition duration-300 group-hover/card:scale-105"
+                                />
+                                {item.isVideo && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute bottom-1 right-1 rounded bg-black/75 px-1 py-0.5 font-mono text-[8px] leading-none text-white"
+                                  >
+                                    ▶
+                                  </span>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="px-2.5 py-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <PinIcon category={pin.category} size={12} />
+                                <span className="truncate text-xs font-semibold text-white">
+                                  {pin.city}
+                                </span>
+                              </div>
+                              <span className="shrink-0 font-mono text-[10px] text-blue-300">
+                                {pin.storyCount}
+                                {pin.videoCount && pin.videoCount > 0
+                                  ? ` · ▶${pin.videoCount}`
+                                  : ''}
+                              </span>
+                            </div>
+                            <div className="mt-0.5 flex items-center justify-between gap-2">
+                              <span className="truncate text-[10px] text-blue-200/75">
+                                {pin.country}
+                                {yearSpan ? ` · ${yearSpan}` : ''}
+                              </span>
+                              {hasRelatedBlog && (
+                                <span className="shrink-0 rounded bg-blue-500/20 px-1.5 py-0.5 text-[9px] font-medium text-blue-200">
+                                  Blog
+                                </span>
+                              )}
+                              {hasRelatedAnimals && (
+                                <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-medium text-emerald-200">
+                                  Animals
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      </div>
+
+                      {/* Compact fallback label on narrow mobile screens */}
+                      <button
+                        type="button"
+                        onClick={() => onSelectPin(pin)}
+                        aria-label={t('pinAria', {
+                          city: pin.city,
+                          count: pin.storyCount,
+                        })}
+                        className={`sm:hidden absolute bottom-full left-1/2 z-30 mb-1 -translate-x-1/2 cursor-pointer whitespace-nowrap rounded-md border border-blue-400/60 bg-[#0b1222]/95 px-1.5 py-0.5 text-[10px] font-medium text-white shadow-lg backdrop-blur-sm ${focusRing}`}
+                      >
+                        <span className="font-semibold">{pin.city}</span>
+                        <span className="ml-1 font-mono text-[10px] text-blue-300">
+                          {pin.storyCount}
+                        </span>
+                      </button>
+                    </>
+                  )
+                }
+
+                if (isHovered || isSelected || showLabel) {
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => onSelectPin(pin)}
+                      onMouseEnter={() => setHoveredPinKey(pin.key)}
+                      onMouseLeave={() => setHoveredPinKey(null)}
+                      aria-label={t('pinAria', {
+                        city: pin.city,
+                        count: pin.storyCount,
+                      })}
+                      className={`absolute bottom-full left-1/2 z-30 mb-1 -translate-x-1/2 cursor-pointer whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-medium shadow-lg backdrop-blur-sm transition hover:border-blue-400/80 hover:bg-[#0b1222]/95 hover:text-white sm:px-2 sm:text-[11px] ${focusRing} ${
+                        isHovered || isSelected
+                          ? 'border-blue-400/60 bg-[#0b1222]/95 text-white'
+                          : 'border-white/20 bg-[#070b14]/80 text-blue-50'
+                      }`}
+                    >
+                      <span className="font-semibold">{pin.city}</span>
+                      <span className="ml-1 font-mono text-[10px] text-blue-300">
+                        {pin.storyCount}
+                      </span>
+                    </button>
+                  )
+                }
+
+                return null
+              })()}
             </div>
           )
         })}

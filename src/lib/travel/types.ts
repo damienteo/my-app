@@ -75,6 +75,11 @@ export interface TravelCityFilterBucket {
   count: number
 }
 
+export interface TravelCityPreviewMedia {
+  cloudinaryPublicId: string
+  mediaType: TravelMediaType
+}
+
 /**
  * Lightweight per-city summary sent in the initial page payload (~18 KB total
  * for 90+ cities instead of serializing 2,384+ full media rows upfront).
@@ -95,6 +100,10 @@ export interface TravelCitySummary {
   relatedPostSlug: string | null
   /** Exact per-(year, tagSet) counts for instant client-side filtering. */
   buckets: TravelCityFilterBucket[]
+  /** Up to 3 representative cover thumbnails (reusing TripDrawer's w_400 URLs). */
+  previewMedia?: TravelCityPreviewMedia[]
+  /** Number of video clips in this stop. */
+  videoCount?: number
 }
 
 export interface TravelPinDisplay {
@@ -113,6 +122,8 @@ export interface TravelPinDisplay {
   relatedPostSlug: string | null
   storyCount: number
   category: TravelPinCategory
+  previewMedia?: TravelCityPreviewMedia[]
+  videoCount?: number
 }
 
 export interface TravelSummaryPayload {

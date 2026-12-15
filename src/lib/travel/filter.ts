@@ -1,7 +1,9 @@
+import { TRAVEL_COVER_OVERRIDES } from './coverOverrides'
 import type {
   JapanRegion,
   MapViewMode,
   TravelCityFilterBucket,
+  TravelCityPreviewMedia,
   TravelCitySummary,
   TravelMediaItem,
   TravelPinCategory,
@@ -132,6 +134,47 @@ export function summarizeTravelCities(
       }
     }
 
+    const validMedia = group.items.filter((i) => Boolean(i.cloudinaryPublicId))
+    const imageCandidates = validMedia.filter((i) => i.mediaType === 'image')
+    const videoCandidates = validMedia.filter((i) => i.mediaType === 'video')
+
+    // Prefer hand-picked focus photo override if configured; otherwise spread
+    // picks across scenic photos so trip-start airport/ticket shots aren't #1.
+    const overrideId = TRAVEL_COVER_OVERRIDES[group.key]
+    const overrideItem = overrideId
+      ? validMedia.find((i) => i.cloudinaryPublicId === overrideId)
+      : undefined
+
+    const orderedImages =
+      imageCandidates.length >= 4
+        ? [
+            imageCandidates[Math.floor(imageCandidates.length / 2)],
+            imageCandidates[Math.floor(imageCandidates.length / 4)],
+            imageCandidates[Math.floor((imageCandidates.length * 3) / 4)],
+            ...imageCandidates,
+          ]
+        : imageCandidates
+
+    const picked: TravelMediaItem[] = []
+    const seenIds = new Set<string>()
+    const addCandidate = (item: TravelMediaItem | undefined) => {
+      if (!item || seenIds.has(item.cloudinaryPublicId) || picked.length >= 3) {
+        return
+      }
+      seenIds.add(item.cloudinaryPublicId)
+      picked.push(item)
+    }
+
+    addCandidate(overrideItem)
+    for (const img of orderedImages) addCandidate(img)
+    for (const vid of videoCandidates) addCandidate(vid)
+
+    const previewMedia: TravelCityPreviewMedia[] = picked.map((i) => ({
+      cloudinaryPublicId: i.cloudinaryPublicId,
+      mediaType: i.mediaType,
+    }))
+    const videoCount = videoCandidates.length
+
     return {
       key: group.key,
       country: group.country,
@@ -147,6 +190,8 @@ export function summarizeTravelCities(
       notes: group.notes,
       relatedPostSlug: group.relatedPostSlug,
       buckets: Array.from(bucketMap.values()),
+      previewMedia,
+      videoCount,
     }
   })
 }
@@ -233,6 +278,8 @@ export function filterCitySummaries(
         relatedPostSlug: city.relatedPostSlug,
         storyCount,
         category: resolvePinCategory(tagCounts, storyCount, options.tag),
+        previewMedia: city.previewMedia,
+        videoCount: city.videoCount,
       })
     }
   }
