@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useMemo, useState } from 'react'
+import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 
 import { ExternalLink, InfoPopup, Paragraph } from '../../../common'
@@ -236,6 +237,50 @@ const PayoutAgeInfo: React.FunctionComponent<PayoutAgeInfoProps> = (props) => {
                 })}
               </p>
             ) : null}
+
+            {lifeEstimate.principalBreakEvenAge !== null &&
+              lifeEstimate.escalatingCrossoverAge !== null && (
+                <div className="pt-2">
+                  <dl className="grid grid-cols-1 gap-x-6 gap-y-2 rounded-xl bg-surface/80 p-3 text-xs ring-1 ring-raised sm:grid-cols-2">
+                    <div>
+                      <dt className="text-muted">
+                        {t('life.principalBreakEvenLabel')}
+                      </dt>
+                      <dd className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-ink">
+                        {t('life.ageApprox', {
+                          age: Math.round(lifeEstimate.principalBreakEvenAge),
+                        })}
+                      </dd>
+                      <p className="mt-0.5 text-[11px] text-muted">
+                        {t('life.principalBreakEvenHint')}
+                      </p>
+                    </div>
+                    <div>
+                      <dt className="text-muted">
+                        {t('life.escalatingCrossoverLabel')}
+                      </dt>
+                      <dd className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-accent-text">
+                        {t('life.ageApprox', {
+                          age: Math.round(lifeEstimate.escalatingCrossoverAge),
+                        })}
+                      </dd>
+                      <p className="mt-0.5 text-[11px] text-muted">
+                        {t('life.escalatingCrossoverHint')}
+                      </p>
+                    </div>
+                  </dl>
+                  <p className="mt-2 text-xs text-muted">
+                    <Link
+                      href={`/${locale}/sg-life-expectancy`}
+                      className={`font-medium text-accent-text underline-offset-2 hover:underline ${focusRing}`}
+                    >
+                      {t('life.lifeExpectancyLink', {
+                        age: Math.round(lifeEstimate.escalatingCrossoverAge),
+                      })}
+                    </Link>
+                  </p>
+                </div>
+              )}
           </div>
         )}
 

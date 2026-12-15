@@ -24,13 +24,12 @@ const DEFERRAL_RATE_PER_YEAR = 0.07
 const ESCALATING_ANNUAL_GROWTH = 0.02
 
 /**
- * Compounds a 2026 age-55 Retirement Sum over 10 years (age 55 to 65) at 4%
- * base + extra interest (2% on first $30k, 1% on next $30k) to obtain its
- * age-65 RA equivalent for calibrating the 2026 payout curve.
+ * Compounds a Retirement Account balance for `years` at 4% base + extra
+ * interest (2% on first $30k, 1% on next $30k).
  */
-function compoundRa55To65(raAt55: number): number {
-  let balance = raAt55
-  for (let year = 0; year < 10; year += 1) {
+function compoundRa(initialBalance: number, years: number): number {
+  let balance = initialBalance
+  for (let year = 0; year < years; year += 1) {
     const baseInterest = balance * 0.04
     const highExtra = Math.min(balance, 30_000) * 0.02
     const lowExtra = Math.min(Math.max(0, balance - 30_000), 30_000) * 0.01
@@ -39,9 +38,9 @@ function compoundRa55To65(raAt55: number): number {
   return balance
 }
 
-const ANCHOR_BRS_RA65 = compoundRa55To65(110_200)
-const ANCHOR_FRS_RA65 = compoundRa55To65(220_400)
-const ANCHOR_ERS_RA65 = compoundRa55To65(440_800)
+const ANCHOR_BRS_RA65 = compoundRa(110_200, 10)
+const ANCHOR_FRS_RA65 = compoundRa(220_400, 10)
+const ANCHOR_ERS_RA65 = compoundRa(440_800, 10)
 
 const ANCHOR_POINTS: ReadonlyArray<{ ra65: number; payout: number }> = [
   { ra65: 0, payout: 0 },
@@ -97,10 +96,62 @@ export interface CpfLifeEstimate {
   nominal: PayoutRange
   todayDollars: PayoutRange
   yearsToStartAge: number
+  /** Approximate age when cumulative payouts surpass the RA principal at payout start. */
+  principalBreakEvenAge: number | null
+  /** Approximate age when Escalating Plan cumulative payouts overtake Standard Plan. */
+  escalatingCrossoverAge: number | null
   escalatingMilestones?: {
     at75: PayoutRange
     at85: PayoutRange
   }
+}
+
+function computePrincipalBreakEvenAge(
+  raAtStart: number,
+  monthlyMidpoint: number,
+  plan: CpfLifePlan,
+  startAge: number
+): number | null {
+  if (raAtStart <= 0 || monthlyMidpoint <= 0) return null
+  let cumulative = 0
+  for (let year = 0; year < 60; year += 1) {
+    const annualPayout =
+      plan === 'escalating'
+        ? monthlyMidpoint * 12 * Math.pow(1 + ESCALATING_ANNUAL_GROWTH, year)
+        : monthlyMidpoint * 12
+    if (cumulative + annualPayout >= raAtStart) {
+      const frac =
+        annualPayout > 0 ? (raAtStart - cumulative) / annualPayout : 0
+      return Math.round((startAge + year + frac) * 10) / 10
+    }
+    cumulative += annualPayout
+  }
+  return null
+}
+
+function computeEscalatingCrossoverAge(
+  standardMonthlyMidpoint: number,
+  startAge: number
+): number | null {
+  if (standardMonthlyMidpoint <= 0) return null
+  const escMonthlyStart = standardMonthlyMidpoint * PLAN_MULTIPLIER.escalating
+  let cumStd = 0
+  let cumEsc = 0
+  for (let year = 0; year < 60; year += 1) {
+    const stdAnnual = standardMonthlyMidpoint * 12
+    const escAnnual =
+      escMonthlyStart * 12 * Math.pow(1 + ESCALATING_ANNUAL_GROWTH, year)
+    const prevDiff = cumStd - cumEsc
+    const nextDiff = cumStd + stdAnnual - (cumEsc + escAnnual)
+    if (year > 0 && nextDiff <= 0) {
+      const span = prevDiff - nextDiff
+      const frac = span > 0 ? prevDiff / span : 0
+      return Math.round((startAge + year + frac) * 10) / 10
+    }
+    cumStd += stdAnnual
+    cumEsc += escAnnual
+  }
+  return null
 }
 
 export function estimateCpfLifePayout({
@@ -120,7 +171,15 @@ export function estimateCpfLifePayout({
   const baseAt65 = interpolateBasePayoutAt65(safeRa)
 
   const deferralFactor = 1 + deferredYears * DEFERRAL_RATE_PER_YEAR
+  const standardMidpoint = baseAt65 * PLAN_MULTIPLIER.standard * deferralFactor
   const midpoint = baseAt65 * PLAN_MULTIPLIER[plan] * deferralFactor
+  const raAtStartAge = compoundRa(safeRa, deferredYears)
+  const principalBreakEvenAge = belowAutoEnrolThreshold
+    ? null
+    : computePrincipalBreakEvenAge(raAtStartAge, midpoint, plan, startAge)
+  const escalatingCrossoverAge = belowAutoEnrolThreshold
+    ? null
+    : computeEscalatingCrossoverAge(standardMidpoint, startAge)
 
   const nominalLow = roundToTen(midpoint * (1 - BAND_HALF_WIDTH))
   const nominalHigh = roundToTen(midpoint * (1 + BAND_HALF_WIDTH))
@@ -152,6 +211,8 @@ export function estimateCpfLifePayout({
     nominal: { low: nominalLow, high: nominalHigh },
     todayDollars: { low: realLow, high: realHigh },
     yearsToStartAge: totalYearsToStart,
+    principalBreakEvenAge,
+    escalatingCrossoverAge,
     ...(escalatingMilestones ? { escalatingMilestones } : {}),
   }
 }
