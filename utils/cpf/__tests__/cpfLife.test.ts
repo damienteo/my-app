@@ -71,5 +71,40 @@ describe('estimateCpfLifePayout', () => {
     })
 
     expect(result.belowAutoEnrolThreshold).toBe(true)
+    expect(result.principalBreakEvenAge).toBeNull()
+    expect(result.escalatingCrossoverAge).toBeNull()
+  })
+
+  it('computes principal break-even (~Age 81) and Escalating vs Standard crossover (~Age 88)', () => {
+    const std65 = estimateCpfLifePayout({
+      raAt65: 338_400,
+      plan: 'standard',
+      startAge: 65,
+      yearsToAge65: 10,
+    })
+    const esc65 = estimateCpfLifePayout({
+      raAt65: 338_400,
+      plan: 'escalating',
+      startAge: 65,
+      yearsToAge65: 10,
+    })
+    const std70 = estimateCpfLifePayout({
+      raAt65: 338_400,
+      plan: 'standard',
+      startAge: 70,
+      yearsToAge65: 10,
+    })
+
+    expect(std65.principalBreakEvenAge).toBeGreaterThanOrEqual(80)
+    expect(std65.principalBreakEvenAge).toBeLessThanOrEqual(82)
+    expect(esc65.principalBreakEvenAge).toBeGreaterThan(
+      std65.principalBreakEvenAge!
+    )
+    expect(std65.escalatingCrossoverAge).toBeGreaterThanOrEqual(87)
+    expect(std65.escalatingCrossoverAge).toBeLessThanOrEqual(89)
+    expect(std70.escalatingCrossoverAge).toBeCloseTo(
+      std65.escalatingCrossoverAge! + 5,
+      1
+    )
   })
 })

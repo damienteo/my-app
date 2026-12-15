@@ -499,6 +499,12 @@
           "nominalContext": "Estimated in {year} dollars (payout starting at age {age}, {plan} Plan).",
           "todayDollars": "≈ {low} – {high} / month in today's dollars (assuming 2.5% annual inflation).",
           "escalatingMilestones": "At age 75: ~{low75} – {high75}/mo · At age 85: ~{low85} – {high85}/mo",
+          "principalBreakEvenLabel": "Principal Break-Even",
+          "principalBreakEvenHint": "Cumulative payouts surpass RA principal at payout start",
+          "escalatingCrossoverLabel": "Escalating vs. Standard Crossover",
+          "escalatingCrossoverHint": "When Escalating cumulative payouts overtake Standard",
+          "ageApprox": "~Age {age}",
+          "lifeExpectancyLink": "Check your Singapore probability of outliving Age {age} →",
           "belowThreshold": "Your projected Retirement Account at 65 ({amount}) is below $60,000, so CPF LIFE is not automatically started — you may opt in or receive payouts under the Retirement Sum Scheme instead.",
           "disclaimer": "Illustrative range calibrated to CPF Board's 2026 CPF LIFE reference payouts and your projected future Retirement Account. Actual payouts depend on gender, birth month, and future interest or mortality revisions; use the",
           "officialEstimator": "official CPF LIFE Estimator"
