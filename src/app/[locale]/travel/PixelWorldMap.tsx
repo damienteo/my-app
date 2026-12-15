@@ -1277,6 +1277,19 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
                     pin.relatedPostSlug?.startsWith('animals:')
                   )
 
+                  const cardWidthClass =
+                    previews.length >= 3
+                      ? 'w-60'
+                      : previews.length === 2
+                        ? 'w-48'
+                        : 'w-40'
+                  const gridColsClass =
+                    previews.length >= 3
+                      ? 'grid-cols-3'
+                      : previews.length === 2
+                        ? 'grid-cols-2'
+                        : 'grid-cols-1'
+
                   return (
                     <>
                       {/* Desktop / tablet hover Travel Postcard (reuses TripDrawer w_400 URLs) */}
@@ -1294,125 +1307,48 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
                             city: pin.city,
                             count: pin.storyCount,
                           })}
-                          className={`group/card block w-56 overflow-hidden rounded-lg border border-blue-400/75 bg-[#091020]/95 text-left shadow-[0_14px_34px_rgba(0,0,0,0.85)] backdrop-blur-md transition hover:border-blue-300 ${focusRing}`}
+                          className={`group/card block ${cardWidthClass} overflow-hidden rounded-lg border border-blue-400/75 bg-[#091020]/95 text-left shadow-[0_14px_34px_rgba(0,0,0,0.85)] backdrop-blur-md transition hover:border-blue-300 ${focusRing}`}
                         >
-                          <div className="relative h-28 w-full overflow-hidden bg-[#070b14]">
-                            {previews.length >= 3 ? (
-                              <div className="grid h-full w-full grid-cols-[2fr_1fr] gap-0.5">
-                                <div className="relative h-full w-full overflow-hidden">
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={previews[0].url}
-                                    alt={pin.city}
-                                    loading="eager"
-                                    decoding="async"
-                                    className="h-full w-full object-cover transition duration-300 group-hover/card:scale-105"
-                                  />
-                                  {previews[0].isVideo && (
-                                    <span
-                                      aria-hidden="true"
-                                      className="absolute bottom-1 left-1 rounded bg-black/75 px-1 py-0.5 font-mono text-[9px] text-white"
-                                    >
-                                      ▶
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="grid h-full grid-rows-2 gap-0.5">
-                                  {previews.slice(1, 3).map((item, idx) => (
-                                    <div
-                                      key={idx}
-                                      className="relative h-full w-full overflow-hidden"
-                                    >
-                                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                                      <img
-                                        src={item.url}
-                                        alt=""
-                                        loading="eager"
-                                        decoding="async"
-                                        className="h-full w-full object-cover"
-                                      />
-                                      {item.isVideo && (
-                                        <span
-                                          aria-hidden="true"
-                                          className="absolute bottom-0.5 right-0.5 rounded bg-black/75 px-1 text-[8px] text-white"
-                                        >
-                                          ▶
-                                        </span>
-                                      )}
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            ) : previews.length === 2 ? (
-                              <div className="grid h-full w-full grid-cols-2 gap-0.5">
-                                {previews.map((item, idx) => (
-                                  <div
-                                    key={idx}
-                                    className="relative h-full w-full overflow-hidden"
-                                  >
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img
-                                      src={item.url}
-                                      alt={idx === 0 ? pin.city : ''}
-                                      loading="eager"
-                                      decoding="async"
-                                      className="h-full w-full object-cover"
-                                    />
-                                    {item.isVideo && (
-                                      <span
-                                        aria-hidden="true"
-                                        className="absolute bottom-1 left-1 rounded bg-black/75 px-1 py-0.5 font-mono text-[9px] text-white"
-                                      >
-                                        ▶
-                                      </span>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <div className="relative h-full w-full overflow-hidden">
+                          <div
+                            className={`grid ${gridColsClass} gap-1 bg-[#070b14] p-1.5`}
+                          >
+                            {previews.map((item, idx) => (
+                              <div
+                                key={idx}
+                                className={`relative min-h-0 w-full overflow-hidden rounded bg-[#0b1222] ${
+                                  previews.length === 1
+                                    ? 'aspect-[4/5]'
+                                    : 'aspect-[2/3]'
+                                }`}
+                              >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
-                                  src={previews[0].url}
-                                  alt={pin.city}
+                                  src={item.url}
+                                  alt={idx === 0 ? pin.city : ''}
                                   loading="eager"
                                   decoding="async"
                                   className="h-full w-full object-cover transition duration-300 group-hover/card:scale-105"
                                 />
-                                {previews[0].isVideo && (
+                                {item.isVideo && (
                                   <span
                                     aria-hidden="true"
-                                    className="absolute bottom-1 left-1 rounded bg-black/75 px-1 py-0.5 font-mono text-[9px] text-white"
+                                    className="absolute bottom-1 right-1 rounded bg-black/75 px-1 py-0.5 font-mono text-[8px] leading-none text-white"
                                   >
                                     ▶
                                   </span>
                                 )}
                               </div>
-                            )}
-
-                            {/* Top scrim + year stamp + category icon */}
-                            <div
-                              aria-hidden="true"
-                              className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/65 to-transparent px-1.5 py-1"
-                            >
-                              {yearSpan ? (
-                                <span className="rounded bg-[#070b14]/80 px-1.5 py-0.5 font-mono text-[9px] font-medium text-blue-100">
-                                  {yearSpan}
-                                </span>
-                              ) : (
-                                <span />
-                              )}
-                              <span className="flex h-5 w-5 items-center justify-center rounded bg-[#070b14]/80">
-                                <PinIcon category={pin.category} size={12} />
-                              </span>
-                            </div>
+                            ))}
                           </div>
 
                           <div className="px-2.5 py-2">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="truncate text-xs font-semibold text-white">
-                                {pin.city}
-                              </span>
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <PinIcon category={pin.category} size={12} />
+                                <span className="truncate text-xs font-semibold text-white">
+                                  {pin.city}
+                                </span>
+                              </div>
                               <span className="shrink-0 font-mono text-[10px] text-blue-300">
                                 {pin.storyCount}
                                 {pin.videoCount && pin.videoCount > 0
@@ -1423,6 +1359,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
                             <div className="mt-0.5 flex items-center justify-between gap-2">
                               <span className="truncate text-[10px] text-blue-200/75">
                                 {pin.country}
+                                {yearSpan ? ` · ${yearSpan}` : ''}
                               </span>
                               {hasRelatedBlog && (
                                 <span className="shrink-0 rounded bg-blue-500/20 px-1.5 py-0.5 text-[9px] font-medium text-blue-200">
