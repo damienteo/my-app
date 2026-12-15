@@ -1,5 +1,6 @@
 import {
   calculateSgLifeExpectancy,
+  classifySgBmi,
   type SgLifeExpectancyInput,
 } from '../calculator'
 import { SINGSTAT_HISTORY } from '../singstatData'
@@ -125,5 +126,19 @@ describe('calculateSgLifeExpectancy', () => {
     expect(SINGSTAT_HISTORY.length).toBeGreaterThanOrEqual(50)
     expect(SINGSTAT_HISTORY[0].year).toBe(1957)
     expect(SINGSTAT_HISTORY[SINGSTAT_HISTORY.length - 1].year).toBe(2025)
+  })
+
+  it('classifies BMI using Singapore HPB Asian thresholds (18.5 / 23.0 / 27.5)', () => {
+    expect(classifySgBmi(170, 50)).toEqual({
+      bmi: 17.3,
+      category: 'underweight',
+    })
+    expect(classifySgBmi(170, 63)).toEqual({ bmi: 21.8, category: 'normal' })
+    expect(classifySgBmi(170, 72)).toEqual({
+      bmi: 24.9,
+      category: 'overweight',
+    })
+    expect(classifySgBmi(170, 82)).toEqual({ bmi: 28.4, category: 'obese' })
+    expect(classifySgBmi(0, 70)).toBeNull()
   })
 })

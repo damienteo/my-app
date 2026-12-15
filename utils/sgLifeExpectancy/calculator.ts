@@ -102,6 +102,38 @@ function round1(val: number): number {
   return Math.round(val * 10) / 10
 }
 
+/**
+ * Computes BMI and classifies it using Singapore Health Promotion Board (HPB)
+ * Asian BMI risk thresholds:
+ * - Underweight: < 18.5
+ * - Normal (Low Risk): 18.5 – 22.9
+ * - Overweight (Moderate Risk): 23.0 – 27.4
+ * - Obese (High Risk): >= 27.5
+ */
+export function classifySgBmi(
+  heightCm: number,
+  weightKg: number
+): { bmi: number; category: BmiCategory } | null {
+  if (
+    !Number.isFinite(heightCm) ||
+    !Number.isFinite(weightKg) ||
+    heightCm < 80 ||
+    heightCm > 250 ||
+    weightKg < 20 ||
+    weightKg > 300
+  ) {
+    return null
+  }
+  const heightM = heightCm / 100
+  const bmi = round1(weightKg / (heightM * heightM))
+  let category: BmiCategory = 'normal'
+  if (bmi < 18.5) category = 'underweight'
+  else if (bmi < 23.0) category = 'normal'
+  else if (bmi < 27.5) category = 'overweight'
+  else category = 'obese'
+  return { bmi, category }
+}
+
 export function computeHazardRatio(input: SgLifeExpectancyInput): number {
   if (!input.useLifestyleModifiers) return 1
   let hr =

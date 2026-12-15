@@ -12,6 +12,7 @@ import {
 } from '../../common/classes'
 import {
   calculateSgLifeExpectancy,
+  classifySgBmi,
   type BmiCategory,
   type ExerciseLevel,
   type SgLifeExpectancyInput,
@@ -81,8 +82,27 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({ setResult }) => {
 
   const [input, setInput] = useState<SgLifeExpectancyInput>(DEFAULT_INPUT)
   const [ageStr, setAgeStr] = useState<string>(String(DEFAULT_INPUT.currentAge))
+  const [heightCmStr, setHeightCmStr] = useState<string>('')
+  const [weightKgStr, setWeightKgStr] = useState<string>('')
   const [error, setError] = useState<string | null>(null)
   const hasLoadedStorage = useRef(false)
+
+  const computedBmi = classifySgBmi(
+    Number.parseFloat(heightCmStr),
+    Number.parseFloat(weightKgStr)
+  )
+
+  const handleHeightWeightChange = (nextHeight: string, nextWeight: string) => {
+    setHeightCmStr(nextHeight)
+    setWeightKgStr(nextWeight)
+    const res = classifySgBmi(
+      Number.parseFloat(nextHeight),
+      Number.parseFloat(nextWeight)
+    )
+    if (res) {
+      setInput((prev) => ({ ...prev, bmi: res.category }))
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -320,19 +340,36 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({ setResult }) => {
                       onClick={() =>
                         setInput((prev) => ({ ...prev, exercise: ex }))
                       }
-                      className={`min-h-10 rounded-lg px-2 py-1.5 text-xs font-medium transition sm:min-h-0 ${
+                      className={`min-h-11 rounded-lg px-2 py-1.5 text-center transition sm:min-h-0 ${
                         input.exercise === ex ? periodPillOn : periodPillOff
                       } ${focusRing}`}
                     >
-                      {t(`exercise_${ex}`)}
+                      <span className="block text-xs font-medium">
+                        {t(`exercise_${ex}`)}
+                      </span>
+                      <span className="mt-0.5 block font-mono text-[10px] opacity-80">
+                        {t(`exercise_${ex}_sub`)}
+                      </span>
                     </button>
                   )
                 )}
               </div>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+                {t('exerciseHint')}
+              </p>
             </div>
 
             <div>
-              <p className={fieldLabel}>{t('bmiLabel')}</p>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <p className="text-sm font-medium text-gray-300">
+                  {t('bmiLabel')}
+                </p>
+                {computedBmi && (
+                  <span className="rounded bg-accent/15 px-1.5 py-0.5 font-mono text-[11px] text-accent-text">
+                    BMI {computedBmi.bmi.toFixed(1)}
+                  </span>
+                )}
+              </div>
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-2">
                 {(
                   [
@@ -346,15 +383,67 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({ setResult }) => {
                     key={b}
                     type="button"
                     aria-pressed={input.bmi === b}
-                    onClick={() => setInput((prev) => ({ ...prev, bmi: b }))}
-                    className={`min-h-10 rounded-lg px-2 py-1.5 text-xs font-medium transition sm:min-h-0 ${
+                    onClick={() => {
+                      setHeightCmStr('')
+                      setWeightKgStr('')
+                      setInput((prev) => ({ ...prev, bmi: b }))
+                    }}
+                    className={`min-h-11 rounded-lg px-2 py-1.5 text-center transition sm:min-h-0 ${
                       input.bmi === b ? periodPillOn : periodPillOff
                     } ${focusRing}`}
                   >
-                    {t(`bmi_${b}`)}
+                    <span className="block text-xs font-medium">
+                      {t(`bmi_${b}`)}
+                    </span>
+                    <span className="mt-0.5 block font-mono text-[10px] opacity-80">
+                      {t(`bmi_${b}_range`)}
+                    </span>
                   </button>
                 ))}
               </div>
+              <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-lg bg-canvas/50 p-2.5 ring-1 ring-raised">
+                <div>
+                  <label
+                    htmlFor="sg-le-height"
+                    className="mb-1 block text-[11px] text-muted"
+                  >
+                    {t('heightLabel')}
+                  </label>
+                  <input
+                    id="sg-le-height"
+                    type="number"
+                    min={80}
+                    max={250}
+                    placeholder="170"
+                    value={heightCmStr}
+                    onChange={(e) =>
+                      handleHeightWeightChange(e.target.value, weightKgStr)
+                    }
+                    className={`${fieldClass} py-1.5 font-mono text-xs tabular-nums`}
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="sg-le-weight"
+                    className="mb-1 block text-[11px] text-muted"
+                  >
+                    {t('weightLabel')}
+                  </label>
+                  <input
+                    id="sg-le-weight"
+                    type="number"
+                    min={20}
+                    max={300}
+                    placeholder="65"
+                    value={weightKgStr}
+                    onChange={(e) =>
+                      handleHeightWeightChange(heightCmStr, e.target.value)
+                    }
+                    className={`${fieldClass} py-1.5 font-mono text-xs tabular-nums`}
+                  />
+                </div>
+              </div>
+              <p className="mt-1 text-[11px] text-muted">{t('bmiHpbNote')}</p>
             </div>
 
             <div>
