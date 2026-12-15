@@ -1247,7 +1247,27 @@
       "historyAt65": "Remaining at 65",
       "seriesFemale": "Female",
       "seriesMale": "Male",
-      "seriesOverall": "All Residents"
+      "seriesOverall": "All Residents",
+      "causesTitle": "Leading Causes of Death in Singapore (2025)",
+      "causesSubtitle": "Share of 26,499 registered deaths (MOH & SingStat Table M810131).",
+      "cause_cancer": "Cancer (Malignant Neoplasms)",
+      "cause_pneumonia": "Pneumonia",
+      "cause_ischaemicHeart": "Ischaemic Heart Diseases",
+      "cause_stroke": "Cerebrovascular Diseases (Stroke)",
+      "cause_otherHeartHypertensive": "Other Heart & Hypertensive Diseases",
+      "cause_kidney": "Kidney Diseases (Nephritis)",
+      "cause_other": "All Other Causes",
+      "causesNote": "Cancer, pneumonia, and ischaemic heart disease account for ~71% of all deaths in Singapore—highlighting why non-smoking, cardio fitness, vaccinations, and Healthier SG screenings have the biggest longevity impact.",
+      "peersTitle": "Singapore vs. Global Longevity Peers",
+      "peersSubtitle": "Life expectancy at birth (latest national & WHO statistics).",
+      "peer_JP": "Japan",
+      "peer_CH": "Switzerland",
+      "peer_SG": "Singapore (2025)",
+      "peer_KR": "South Korea",
+      "peer_AU": "Australia",
+      "peer_UK": "United Kingdom",
+      "peer_US": "United States",
+      "yrsShort": "yrs"
     }
   }
 }

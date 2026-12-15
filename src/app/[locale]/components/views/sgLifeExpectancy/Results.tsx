@@ -23,7 +23,11 @@ import {
   surfaceCard,
 } from '../../common/classes'
 import type { SgLifeExpectancyResult } from '@/utils/sgLifeExpectancy/calculator'
-import { SINGSTAT_HISTORY } from '@/utils/sgLifeExpectancy/singstatData'
+import {
+  GLOBAL_LONGEVITY_PEERS,
+  SG_LEADING_CAUSES_2025,
+  SINGSTAT_HISTORY,
+} from '@/utils/sgLifeExpectancy/singstatData'
 
 interface ResultsProps {
   result: SgLifeExpectancyResult
@@ -461,6 +465,87 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
             <span className="h-0.5 w-4 border-t border-dashed border-slate-400" />
             {t('seriesOverall')}
           </span>
+        </div>
+      </section>
+
+      {/* Card 5: Leading Causes of Death in Singapore (2025) */}
+      <section className={`${surfaceCard} p-5 text-gray-300 sm:p-6`}>
+        <h2 className="text-lg font-semibold text-ink">{t('causesTitle')}</h2>
+        <p className="mt-0.5 text-xs text-muted">{t('causesSubtitle')}</p>
+
+        <div className="mt-4 space-y-2.5">
+          {SG_LEADING_CAUSES_2025.map((item) => (
+            <div key={item.id}>
+              <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
+                <span className="font-medium text-gray-200">
+                  {t(`cause_${item.id}`)}
+                </span>
+                <span className="font-mono tabular-nums text-muted">
+                  {item.pct.toFixed(1)}%
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-canvas ring-1 ring-raised/70">
+                <div
+                  style={{ width: `${Math.min(100, (item.pct / 30) * 100)}%` }}
+                  className={`h-full rounded-full ${
+                    item.id === 'other' ? 'bg-slate-500/70' : 'bg-blue-500/80'
+                  }`}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <p className="mt-3.5 rounded-lg bg-canvas/70 px-3 py-2 text-xs leading-relaxed text-muted ring-1 ring-raised">
+          {t('causesNote')}
+        </p>
+      </section>
+
+      {/* Card 6: Singapore vs. Global Longevity Peers */}
+      <section className={`${surfaceCard} p-5 text-gray-300 sm:p-6`}>
+        <h2 className="text-lg font-semibold text-ink">{t('peersTitle')}</h2>
+        <p className="mt-0.5 text-xs text-muted">{t('peersSubtitle')}</p>
+
+        <div className="mt-4 space-y-2.5">
+          {GLOBAL_LONGEVITY_PEERS.map((peer) => {
+            // Scale bars visually from 72..86 so differences are clear without distortion
+            const pct = Math.max(
+              8,
+              Math.min(100, ((peer.years - 72) / (86 - 72)) * 100)
+            )
+            return (
+              <div key={peer.code}>
+                <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
+                  <span
+                    className={
+                      peer.isSingapore
+                        ? 'font-semibold text-accent-text'
+                        : 'font-medium text-gray-200'
+                    }
+                  >
+                    {t(`peer_${peer.code}`)}
+                  </span>
+                  <span
+                    className={`font-mono tabular-nums ${
+                      peer.isSingapore
+                        ? 'font-semibold text-accent-text'
+                        : 'text-muted'
+                    }`}
+                  >
+                    {peer.years.toFixed(1)} {t('yrsShort')}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-canvas ring-1 ring-raised/70">
+                  <div
+                    style={{ width: `${pct}%` }}
+                    className={`h-full rounded-full ${
+                      peer.isSingapore ? 'bg-accent' : 'bg-slate-500/80'
+                    }`}
+                  />
+                </div>
+              </div>
+            )
+          })}
         </div>
       </section>
     </div>

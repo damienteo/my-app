@@ -563,3 +563,47 @@ export const SG_HALE_RATIO: Record<'total' | 'male' | 'female', number> = {
   male: 0.898,
   female: 0.878,
 } as const
+
+export interface LeadingCauseItem {
+  id:
+    | 'cancer'
+    | 'pneumonia'
+    | 'ischaemicHeart'
+    | 'stroke'
+    | 'otherHeartHypertensive'
+    | 'kidney'
+    | 'other'
+  pct: number
+}
+
+/**
+ * Official MOH Singapore / SingStat M810131 Principal Causes of Death (2025, 26,499 deaths).
+ */
+export const SG_LEADING_CAUSES_2025: readonly LeadingCauseItem[] = [
+  { id: 'cancer', pct: 26.6 },
+  { id: 'pneumonia', pct: 22.9 },
+  { id: 'ischaemicHeart', pct: 21.2 },
+  { id: 'stroke', pct: 5.6 },
+  { id: 'otherHeartHypertensive', pct: 4.4 },
+  { id: 'kidney', pct: 3.3 },
+  { id: 'other', pct: 16.0 },
+] as const
+
+export interface GlobalPeerItem {
+  code: 'JP' | 'CH' | 'SG' | 'KR' | 'AU' | 'UK' | 'US'
+  years: number
+  isSingapore?: boolean
+}
+
+/**
+ * Life expectancy at birth across global longevity peers (latest national / WHO figures).
+ */
+export const GLOBAL_LONGEVITY_PEERS: readonly GlobalPeerItem[] = [
+  { code: 'JP', years: 84.5 },
+  { code: 'CH', years: 84.0 },
+  { code: 'SG', years: 83.9, isSingapore: true },
+  { code: 'KR', years: 83.5 },
+  { code: 'AU', years: 83.2 },
+  { code: 'UK', years: 81.3 },
+  { code: 'US', years: 78.4 },
+] as const

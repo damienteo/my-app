@@ -1247,7 +1247,27 @@
       "historyAt65": "65歳時余命",
       "seriesFemale": "女性",
       "seriesMale": "男性",
-      "seriesOverall": "居住者全体"
+      "seriesOverall": "居住者全体",
+      "causesTitle": "シンガポールの主な死因（2025年）",
+      "causesSubtitle": "総死亡数26,499人に占める割合（MOH・SingStat 表M810131）。",
+      "cause_cancer": "悪性新生物（がん）",
+      "cause_pneumonia": "肺炎",
+      "cause_ischaemicHeart": "虚血性心疾患",
+      "cause_stroke": "脳血管疾患（脳卒中）",
+      "cause_otherHeartHypertensive": "その他の心疾患・高血圧性疾患",
+      "cause_kidney": "腎疾患（腎炎等）",
+      "cause_other": "その他の死因",
+      "causesNote": "がん・肺炎・虚血性心疾患の上位3つが全死亡の約71%を占めています。禁煙・有酸素運動・予防接種・Healthier SGの定期検診が寿命延伸に大きく寄与します。",
+      "peersTitle": "シンガポールと世界の長寿国比較",
+      "peersSubtitle": "出生時平均寿命の国際比較（各国統計・WHO最新データ）。",
+      "peer_JP": "日本",
+      "peer_CH": "スイス",
+      "peer_SG": "シンガポール（2025年）",
+      "peer_KR": "韓国",
+      "peer_AU": "オーストラリア",
+      "peer_UK": "イギリス",
+      "peer_US": "アメリカ",
+      "yrsShort": "歳"
     }
   }
 }
