@@ -81,7 +81,9 @@ const GRID_H = 128
 const PIXEL_SCALE = 3
 
 const MIN_ZOOM = 1
-const MAX_ZOOM = 250
+const MAX_ZOOM = 400
+const PHOTO_PIN_ZOOM_THRESHOLD = 80
+const MAX_VISIBLE_PHOTO_PINS = 8
 
 const WORLD_PRESET: CameraState = {
   centerLon: (DISPLAY_WORLD_BOUNDS.minLon + DISPLAY_WORLD_BOUNDS.maxLon) / 2,
@@ -978,17 +980,20 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       )
 
     const placedLabelKeys = new Set<string>()
-    if (showCityLabels) {
+    const placedPhotoKeys = new Set<string>()
+    const showPhotoPins =
+      camera.zoom >= PHOTO_PIN_ZOOM_THRESHOLD && Boolean(cloudinaryCloudName)
+
+    if (showCityLabels || showPhotoPins) {
       const { width: stageW, height: stageH } = stageSize
       const isCompact = stageW < 560
       const charPx = isCompact ? 6.1 : 6.7
       const padPx = isCompact ? 26 : 32
       const labelH = isCompact ? 20 : 23
-      const pinClearanceY = 18
       const marginX = 6
       const marginY = 4
 
-      // Keep labels clear of the floating top-right zoom control & bottom-right scale bar
+      // Keep labels & photo pins clear of top-right zoom controls & bottom-right scale bar
       const placedBoxes: Array<{
         minX: number
         maxX: number
@@ -1014,46 +1019,97 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
       const sorted = [...visible].sort(
         (a, b) => b.pin.storyCount - a.pin.storyCount
       )
-      for (const { pin, left, top } of sorted) {
-        const px = (left / 100) * stageW
-        const py = (top / 100) * stageH
-        const textLen = pin.city.length + String(pin.storyCount).length
-        const halfW = (textLen * charPx + padPx) / 2
-        const box = {
-          minX: px - halfW,
-          maxX: px + halfW,
-          minY: py - pinClearanceY - labelH,
-          maxY: py - pinClearanceY,
-        }
 
-        // Skip labels that would clip off the map viewport edges
-        if (
-          box.minX < 4 ||
-          box.maxX > stageW - 4 ||
-          box.minY < 4 ||
-          box.maxY > stageH - 4
-        ) {
-          continue
+      // 1. Place compact 1-photo mini-frame pins first at high zoom (>= 80x)
+      if (showPhotoPins) {
+        const frameW = isCompact ? 42 : 50
+        const frameH = isCompact ? 54 : 64
+        for (const { pin, left, top } of sorted) {
+          if (placedPhotoKeys.size >= MAX_VISIBLE_PHOTO_PINS) break
+          if (!pin.previewMedia?.length) continue
+          const px = (left / 100) * stageW
+          const py = (top / 100) * stageH
+          const box = {
+            minX: px - frameW / 2,
+            maxX: px + frameW / 2,
+            minY: py - frameH - 4,
+            maxY: py + 4,
+          }
+          if (
+            box.minX < 6 ||
+            box.maxX > stageW - 6 ||
+            box.minY < 6 ||
+            box.maxY > stageH - 6
+          ) {
+            continue
+          }
+          const overlapsPlaced = placedBoxes.some(
+            (b) =>
+              box.minX - marginX < b.maxX &&
+              box.maxX + marginX > b.minX &&
+              box.minY - marginY < b.maxY &&
+              box.maxY + marginY > b.minY
+          )
+          const overlapsOtherPin = pinBoxes.some(
+            (p) =>
+              p.key !== pin.key &&
+              box.minX - 2 < p.maxX &&
+              box.maxX + 2 > p.minX &&
+              box.minY - 2 < p.maxY &&
+              box.maxY + 2 > p.minY
+          )
+          if (!overlapsPlaced && !overlapsOtherPin) {
+            placedBoxes.push(box)
+            placedPhotoKeys.add(pin.key)
+          }
         }
+      }
 
-        const overlapsPlaced = placedBoxes.some(
-          (b) =>
-            box.minX - marginX < b.maxX &&
-            box.maxX + marginX > b.minX &&
-            box.minY - marginY < b.maxY &&
-            box.maxY + marginY > b.minY
-        )
-        const overlapsOtherPin = pinBoxes.some(
-          (p) =>
-            p.key !== pin.key &&
-            box.minX - 2 < p.maxX &&
-            box.maxX + 2 > p.minX &&
-            box.minY - 2 < p.maxY &&
-            box.maxY + 2 > p.minY
-        )
-        if (!overlapsPlaced && !overlapsOtherPin) {
-          placedBoxes.push(box)
-          placedLabelKeys.add(pin.key)
+      // 2. Place text labels for remaining pins (or below mini-frame pins)
+      if (showCityLabels) {
+        for (const { pin, left, top } of sorted) {
+          const px = (left / 100) * stageW
+          const py = (top / 100) * stageH
+          const isPhotoPin = placedPhotoKeys.has(pin.key)
+          const textLen = pin.city.length + String(pin.storyCount).length
+          const halfW = (textLen * charPx + padPx) / 2
+          const pinClearanceY = isPhotoPin ? (isCompact ? 58 : 68) : 18
+          const box = {
+            minX: px - halfW,
+            maxX: px + halfW,
+            minY: py - pinClearanceY - labelH,
+            maxY: py - pinClearanceY,
+          }
+
+          // Skip labels that would clip off the map viewport edges
+          if (
+            box.minX < 4 ||
+            box.maxX > stageW - 4 ||
+            box.minY < 4 ||
+            box.maxY > stageH - 4
+          ) {
+            continue
+          }
+
+          const overlapsPlaced = placedBoxes.some(
+            (b) =>
+              box.minX - marginX < b.maxX &&
+              box.maxX + marginX > b.minX &&
+              box.minY - marginY < b.maxY &&
+              box.maxY + marginY > b.minY
+          )
+          const overlapsOtherPin = pinBoxes.some(
+            (p) =>
+              p.key !== pin.key &&
+              box.minX - 2 < p.maxX &&
+              box.maxX + 2 > p.minX &&
+              box.minY - 2 < p.maxY &&
+              box.maxY + 2 > p.minY
+          )
+          if (!overlapsPlaced && !overlapsOtherPin) {
+            placedBoxes.push(box)
+            placedLabelKeys.add(pin.key)
+          }
         }
       }
     }
@@ -1061,8 +1117,16 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
     return visible.map((entry) => ({
       ...entry,
       showLabel: placedLabelKeys.has(entry.pin.key),
+      showPhotoPin: placedPhotoKeys.has(entry.pin.key),
     }))
-  }, [pins, viewport, showCityLabels, stageSize])
+  }, [
+    pinsWithGeo,
+    viewport,
+    showCityLabels,
+    stageSize,
+    camera.zoom,
+    cloudinaryCloudName,
+  ])
 
   const approxScaleKm = useMemo(() => {
     const midLatRad =
@@ -1194,16 +1258,21 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
         </div>
 
         {/* Clickable pixel-art pin markers */}
-        {projectedPins.map(({ pin, left, top, showLabel }) => {
+        {projectedPins.map(({ pin, left, top, showLabel, showPhotoPin }) => {
           const isSelected = selectedPinKey === pin.key
           const isHovered = hoveredPinKey === pin.key
+          const coverMedia = pin.previewMedia?.[0]
+          const coverThumbUrl =
+            showPhotoPin && cloudinaryCloudName && coverMedia
+              ? getPreviewThumbUrl(coverMedia, cloudinaryCloudName)
+              : null
 
           return (
             <div
               key={pin.key}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 ${
-                isHovered || isSelected ? 'z-30' : 'z-20'
-              }`}
+              className={`absolute -translate-x-1/2 ${
+                coverThumbUrl ? '-translate-y-full' : '-translate-y-1/2'
+              } ${isHovered || isSelected ? 'z-30' : 'z-20'}`}
               style={{ left: `${left}%`, top: `${top}%` }}
             >
               <button
@@ -1217,37 +1286,78 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
                   city: pin.city,
                   count: pin.storyCount,
                 })}
-                className={`group relative flex h-8 w-8 items-center justify-center rounded-sm transition-transform hover:scale-110 ${focusRing}`}
+                className={`group relative flex items-center justify-center rounded-sm transition-transform hover:scale-105 ${
+                  coverThumbUrl ? 'pb-1' : 'h-8 w-8 hover:scale-110'
+                } ${focusRing}`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`absolute h-6 w-6 rounded-md ${
-                    isSelected
-                      ? 'animate-ping bg-amber-300/75'
-                      : PIN_CATEGORY_GLOW[pin.category]
-                  }`}
-                />
-                <span
-                  aria-hidden="true"
-                  className={`relative flex h-6 w-6 items-center justify-center rounded-md border-[1.5px] bg-[#0b1222]/95 shadow-[0_3px_8px_rgba(0,0,0,0.85)] ${
-                    isSelected
-                      ? 'scale-110 border-amber-300 ring-2 ring-amber-300/50'
-                      : `${PIN_CATEGORY_BORDER[pin.category]} group-hover:border-white`
-                  }`}
-                >
-                  <PinIcon
-                    category={pin.category}
-                    size={15}
-                    selected={isSelected}
-                  />
+                {coverThumbUrl ? (
                   <span
-                    className={`absolute -bottom-[4px] left-1/2 h-1.5 w-1.5 -translate-x-1/2 rotate-45 border-b-[1.5px] border-r-[1.5px] bg-[#0b1222] ${
+                    className={`relative block h-12 w-9 rounded-md border-[1.5px] bg-[#0b1222] p-0.5 shadow-[0_6px_16px_rgba(0,0,0,0.85)] sm:h-14 sm:w-11 ${
                       isSelected
-                        ? 'border-amber-300'
-                        : PIN_CATEGORY_BORDER[pin.category]
+                        ? 'scale-105 border-amber-300 ring-2 ring-amber-300/50'
+                        : `${PIN_CATEGORY_BORDER[pin.category]} group-hover:border-white`
                     }`}
-                  />
-                </span>
+                  >
+                    <span className="relative block h-full w-full overflow-hidden rounded-[3px]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={coverThumbUrl}
+                        alt={pin.city}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover"
+                      />
+                      {coverMedia?.mediaType === 'video' && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute bottom-0.5 right-0.5 rounded bg-black/75 px-0.5 font-mono text-[7px] leading-none text-white"
+                        >
+                          ▶
+                        </span>
+                      )}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`absolute -bottom-[5px] left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-b-[1.5px] border-r-[1.5px] bg-[#0b1222] ${
+                        isSelected
+                          ? 'border-amber-300'
+                          : PIN_CATEGORY_BORDER[pin.category]
+                      }`}
+                    />
+                  </span>
+                ) : (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className={`absolute h-6 w-6 rounded-md ${
+                        isSelected
+                          ? 'animate-ping bg-amber-300/75'
+                          : PIN_CATEGORY_GLOW[pin.category]
+                      }`}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className={`relative flex h-6 w-6 items-center justify-center rounded-md border-[1.5px] bg-[#0b1222]/95 shadow-[0_3px_8px_rgba(0,0,0,0.85)] ${
+                        isSelected
+                          ? 'scale-110 border-amber-300 ring-2 ring-amber-300/50'
+                          : `${PIN_CATEGORY_BORDER[pin.category]} group-hover:border-white`
+                      }`}
+                    >
+                      <PinIcon
+                        category={pin.category}
+                        size={15}
+                        selected={isSelected}
+                      />
+                      <span
+                        className={`absolute -bottom-[4px] left-1/2 h-1.5 w-1.5 -translate-x-1/2 rotate-45 border-b-[1.5px] border-r-[1.5px] bg-[#0b1222] ${
+                          isSelected
+                            ? 'border-amber-300'
+                            : PIN_CATEGORY_BORDER[pin.category]
+                        }`}
+                      />
+                    </span>
+                  </>
+                )}
               </button>
 
               {(() => {
