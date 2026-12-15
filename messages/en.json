@@ -1220,6 +1220,7 @@
       "remainingNote": "{years} yrs left · Median Age {median}",
       "healthyYearsLabel": "Expected Healthy Years (HALE)",
       "lateLifeNote": "~{years} yrs late-life health planning window",
+      "haleExplainer": "Health-Adjusted Life Expectancy — years expected in good health without major illness or disability.",
       "barAriaLabel": "Stacked bar showing years lived, expected healthy years, and late-life planning window",
       "barLived": "Lived: {age} yrs",
       "barHealthy": "Healthy through Age {age}",

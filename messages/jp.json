@@ -1220,6 +1220,7 @@
       "remainingNote": "残り {years}年 · 中央値 {median}歳",
       "healthyYearsLabel": "健康寿命の目安（HALE）",
       "lateLifeNote": "老後ケア想定期間：約{years}年",
+      "haleExplainer": "健康調整平均寿命（Health-Adjusted Life Expectancy）— 大きな病気や介護なしで自立して過ごせる年数の目安です。",
       "barAriaLabel": "これまでの年齢、健康寿命、老後ケア期間を示すバー",
       "barLived": "これまで：{age}年",
       "barHealthy": "健康寿命目安：{age}歳まで",

@@ -114,6 +114,9 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
                 years: active.lateLifeCareYears.toFixed(1),
               })}
             </p>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-muted/90">
+              {t('haleExplainer')}
+            </p>
           </div>
         </div>
 
