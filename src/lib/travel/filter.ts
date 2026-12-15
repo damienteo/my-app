@@ -2,6 +2,7 @@ import type {
   JapanRegion,
   MapViewMode,
   TravelCityFilterBucket,
+  TravelCityPreviewMedia,
   TravelCitySummary,
   TravelMediaItem,
   TravelPinCategory,
@@ -132,6 +133,20 @@ export function summarizeTravelCities(
       }
     }
 
+    const validMedia = group.items.filter((i) => Boolean(i.cloudinaryPublicId))
+    const imageCandidates = validMedia.filter((i) => i.mediaType === 'image')
+    const videoCandidates = validMedia.filter((i) => i.mediaType === 'video')
+    const previewMedia: TravelCityPreviewMedia[] = [
+      ...imageCandidates.slice(0, 3),
+      ...videoCandidates.slice(0, Math.max(0, 3 - imageCandidates.length)),
+    ]
+      .slice(0, 3)
+      .map((i) => ({
+        cloudinaryPublicId: i.cloudinaryPublicId,
+        mediaType: i.mediaType,
+      }))
+    const videoCount = videoCandidates.length
+
     return {
       key: group.key,
       country: group.country,
@@ -147,6 +162,8 @@ export function summarizeTravelCities(
       notes: group.notes,
       relatedPostSlug: group.relatedPostSlug,
       buckets: Array.from(bucketMap.values()),
+      previewMedia,
+      videoCount,
     }
   })
 }
@@ -233,6 +250,8 @@ export function filterCitySummaries(
         relatedPostSlug: city.relatedPostSlug,
         storyCount,
         category: resolvePinCategory(tagCounts, storyCount, options.tag),
+        previewMedia: city.previewMedia,
+        videoCount: city.videoCount,
       })
     }
   }

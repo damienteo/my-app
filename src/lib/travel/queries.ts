@@ -129,7 +129,7 @@ export async function getTravelSummary(): Promise<TravelSummaryPayload> {
   try {
     const PAGE_SIZE = 1000
     const SUMMARY_COLUMNS =
-      'captured_at, country, country_code, region, city, tags, pin_x, pin_y, japan_pin_x, japan_pin_y, notes, related_post_slug'
+      'cloudinary_public_id, media_type, captured_at, country, country_code, region, city, tags, pin_x, pin_y, japan_pin_x, japan_pin_y, notes, related_post_slug'
 
     // Fetch first 3 pages (up to 3,000 rows) in parallel to avoid 3 sequential round-trips.
     const initialPages = await Promise.all(
@@ -174,8 +174,6 @@ export async function getTravelSummary(): Promise<TravelSummaryPayload> {
       mapRowToItem({
         ...row,
         id: '',
-        cloudinary_public_id: '',
-        media_type: 'image',
         landmark: '',
         story_title: null,
       })

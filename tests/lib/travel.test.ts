@@ -233,10 +233,26 @@ describe('travel filtering, grouping, and pixel map generation', () => {
     expect(visitedRegions.has('kanto')).toBe(true)
 
     const summaries = summarizeTravelCities(SAMPLE_ITEMS)
+    const kyotoSummary = summaries.find((s) => s.city === 'Kyoto')
+    expect(kyotoSummary?.previewMedia).toEqual([
+      {
+        cloudinaryPublicId: 'travel/202510/kyoto/kiyomizu_01',
+        mediaType: 'image',
+      },
+      {
+        cloudinaryPublicId: 'travel/202510/kyoto/nara_01',
+        mediaType: 'video',
+      },
+    ])
+    expect(kyotoSummary?.videoCount).toBe(1)
+
     const filteredAll = filterCitySummaries(summaries, {
       tag: 'all',
       year: 'all',
     })
+    expect(filteredAll.find((p) => p.city === 'Kyoto')?.previewMedia).toEqual(
+      kyotoSummary?.previewMedia
+    )
     expect(filteredAll.reduce((sum, p) => sum + p.storyCount, 0)).toBe(
       SAMPLE_ITEMS.length
     )

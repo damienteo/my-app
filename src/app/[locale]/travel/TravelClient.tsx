@@ -303,6 +303,7 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
           visitedCountries={visitedCountries}
           visitedJapanRegions={visitedJapanRegions}
           selectedPinKey={selectedPinKey}
+          cloudinaryCloudName={cloudinaryCloudName}
           onSelectPin={handleSelectPin}
           onFocusModeChange={setActiveFocus}
         />
