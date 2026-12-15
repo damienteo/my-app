@@ -1185,6 +1185,7 @@
       "smoking_never": "Never",
       "smoking_former": "Former",
       "smoking_current": "Current",
+      "smokingNphs": "MOH NPHS: <9% of Singapore residents smoke daily (historic low).",
       "exerciseLabel": "Weekly Exercise",
       "exercise_sedentary": "Sedentary",
       "exercise_sedentary_sub": "< 75 min/wk",
@@ -1192,7 +1193,7 @@
       "exercise_moderate_sub": "150–300 min/wk",
       "exercise_active": "Active",
       "exercise_active_sub": "300+ min/wk",
-      "exerciseHint": "Singapore HPB guideline: 150–300 min/wk of moderate cardio (brisk walking, cycling) or 75–150 min/wk vigorous (running, swimming).",
+      "exerciseHint": "HPB guideline: 150–300 min/wk moderate cardio (or 75–150 min vigorous). MOH NPHS 2024: 84.7% of SG residents meet total activity targets.",
       "bmiLabel": "BMI Band (HPB Asian Scale)",
       "bmi_underweight": "Underweight",
       "bmi_underweight_range": "< 18.5",
@@ -1208,6 +1209,7 @@
       "conditionsLabel": "Chronic Conditions (Optional)",
       "hypertension": "Hypertension",
       "diabetes": "Diabetes",
+      "conditionsNphs": "MOH NPHS: ~1 in 3 Singapore residents have hypertension; ~8.5% have diabetes.",
       "longevityTrendLabel": "Include historical longevity trend",
       "longevityTrendHint": "Applies a conservative 1%/yr future mortality decline (capped at 30 yrs) to reflect ongoing medical advances."
     },
@@ -1258,16 +1260,15 @@
       "cause_kidney": "Kidney Diseases (Nephritis)",
       "cause_other": "All Other Causes",
       "causesNote": "Cancer, pneumonia, and ischaemic heart disease account for ~71% of all deaths in Singapore—highlighting why non-smoking, cardio fitness, vaccinations, and Healthier SG screenings have the biggest longevity impact.",
-      "peersTitle": "Singapore vs. Global Longevity Peers",
-      "peersSubtitle": "Life expectancy at birth (latest national & WHO statistics).",
-      "peer_JP": "Japan",
-      "peer_CH": "Switzerland",
-      "peer_SG": "Singapore (2025)",
-      "peer_KR": "South Korea",
-      "peer_AU": "Australia",
-      "peer_UK": "United Kingdom",
-      "peer_US": "United States",
-      "yrsShort": "yrs"
+      "ageingTitle": "Singapore Ageing Snapshot",
+      "ageingSubtitle": "Official SingStat Table M810611 — Key Indicators On The Elderly (2025–2026).",
+      "ageingShareLabel": "Residents Aged 65+",
+      "ageingShareSub": "2026 · {y65}% aged 65–74, {y75}% aged 75+",
+      "ageingWorkLabel": "Seniors in Workforce",
+      "ageingWorkSub": "2025 · Residents aged 65+ still working",
+      "ageingAloneLabel": "Living Alone (65+)",
+      "ageingAloneSub": "2025 · One-person senior households",
+      "ageingNote": "With nearly 1 in 5 Singapore residents now 65+ and over 88,000 seniors living alone, planning for healthy independence (HALE) and late-life healthcare funding is increasingly important."
     }
   }
 }

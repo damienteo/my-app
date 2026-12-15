@@ -24,7 +24,7 @@ import {
 } from '../../common/classes'
 import type { SgLifeExpectancyResult } from '@/utils/sgLifeExpectancy/calculator'
 import {
-  GLOBAL_LONGEVITY_PEERS,
+  SG_ELDERLY_INDICATORS,
   SG_LEADING_CAUSES_2025,
   SINGSTAT_HISTORY,
 } from '@/utils/sgLifeExpectancy/singstatData'
@@ -501,52 +501,55 @@ const Results: React.FunctionComponent<ResultsProps> = ({ result }) => {
         </p>
       </section>
 
-      {/* Card 6: Singapore vs. Global Longevity Peers */}
+      {/* Card 6: Singapore Ageing Snapshot (SingStat M810611) */}
       <section className={`${surfaceCard} p-5 text-gray-300 sm:p-6`}>
-        <h2 className="text-lg font-semibold text-ink">{t('peersTitle')}</h2>
-        <p className="mt-0.5 text-xs text-muted">{t('peersSubtitle')}</p>
+        <h2 className="text-lg font-semibold text-ink">{t('ageingTitle')}</h2>
+        <p className="mt-0.5 text-xs text-muted">{t('ageingSubtitle')}</p>
 
-        <div className="mt-4 space-y-2.5">
-          {GLOBAL_LONGEVITY_PEERS.map((peer) => {
-            // Scale bars visually from 72..86 so differences are clear without distortion
-            const pct = Math.max(
-              8,
-              Math.min(100, ((peer.years - 72) / (86 - 72)) * 100)
-            )
-            return (
-              <div key={peer.code}>
-                <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
-                  <span
-                    className={
-                      peer.isSingapore
-                        ? 'font-semibold text-accent-text'
-                        : 'font-medium text-gray-200'
-                    }
-                  >
-                    {t(`peer_${peer.code}`)}
-                  </span>
-                  <span
-                    className={`font-mono tabular-nums ${
-                      peer.isSingapore
-                        ? 'font-semibold text-accent-text'
-                        : 'text-muted'
-                    }`}
-                  >
-                    {peer.years.toFixed(1)} {t('yrsShort')}
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-canvas ring-1 ring-raised/70">
-                  <div
-                    style={{ width: `${pct}%` }}
-                    className={`h-full rounded-full ${
-                      peer.isSingapore ? 'bg-accent' : 'bg-slate-500/80'
-                    }`}
-                  />
-                </div>
-              </div>
-            )
-          })}
-        </div>
+        <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-xl bg-canvas/70 p-3.5 ring-1 ring-raised">
+            <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+              {t('ageingShareLabel')}
+            </dt>
+            <dd className="mt-1 font-mono text-2xl font-semibold tabular-nums text-accent-text">
+              {SG_ELDERLY_INDICATORS.elderlySharePct2026}%
+            </dd>
+            <p className="mt-0.5 text-[11px] text-muted">
+              {t('ageingShareSub', {
+                y65: SG_ELDERLY_INDICATORS.age65to74Pct2026,
+                y75: SG_ELDERLY_INDICATORS.age75PlusPct2026,
+              })}
+            </p>
+          </div>
+          <div className="rounded-xl bg-canvas/70 p-3.5 ring-1 ring-raised">
+            <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+              {t('ageingWorkLabel')}
+            </dt>
+            <dd className="mt-1 font-mono text-2xl font-semibold tabular-nums text-ink">
+              {SG_ELDERLY_INDICATORS.labourForcePct2025}%
+            </dd>
+            <p className="mt-0.5 text-[11px] text-muted">
+              {t('ageingWorkSub')}
+            </p>
+          </div>
+          <div className="rounded-xl bg-canvas/70 p-3.5 ring-1 ring-raised">
+            <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+              {t('ageingAloneLabel')}
+            </dt>
+            <dd className="mt-1 font-mono text-2xl font-semibold tabular-nums text-ink">
+              {SG_ELDERLY_INDICATORS.livingAloneCount2025.toLocaleString(
+                'en-US'
+              )}
+            </dd>
+            <p className="mt-0.5 text-[11px] text-muted">
+              {t('ageingAloneSub')}
+            </p>
+          </div>
+        </dl>
+
+        <p className="mt-3.5 rounded-lg bg-canvas/70 px-3 py-2 text-xs leading-relaxed text-muted ring-1 ring-raised">
+          {t('ageingNote')}
+        </p>
       </section>
     </div>
   )

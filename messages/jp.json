@@ -1185,6 +1185,7 @@
       "smoking_never": "非喫煙",
       "smoking_former": "禁煙済み",
       "smoking_current": "喫煙中",
+      "smokingNphs": "MOH NPHS：シンガポール居住者の毎日喫煙率は9%未満（過去最低水準）。",
       "exerciseLabel": "週間運動量",
       "exercise_sedentary": "少なめ",
       "exercise_sedentary_sub": "週75分未満",
@@ -1192,7 +1193,7 @@
       "exercise_moderate_sub": "週150〜300分",
       "exercise_active": "活発",
       "exercise_active_sub": "週300分以上",
-      "exerciseHint": "シンガポールHPB基準：中強度の有酸素運動（早歩き・自転車）を週150〜300分、または高強度（ランニング等）を週75〜150分が目安です。",
+      "exerciseHint": "HPB基準：中強度有酸素を週150〜300分（または高強度75〜150分）。MOH NPHS 2024では居住者の84.7%が基準を達成。",
       "bmiLabel": "BMI区分（シンガポールHPB基準）",
       "bmi_underweight": "低体重",
       "bmi_underweight_range": "18.5未満",
@@ -1208,6 +1209,7 @@
       "conditionsLabel": "既往歴・持病（任意）",
       "hypertension": "高血圧",
       "diabetes": "糖尿病",
+      "conditionsNphs": "MOH NPHS：居住者の約3人に1人が高血圧、約8.5%が糖尿病を有しています。",
       "longevityTrendLabel": "今後の長寿化トレンドを含める",
       "longevityTrendHint": "医療の進歩を反映し、年1%の死亡率低下（上限30年）を保守的に織り込みます。"
     },
@@ -1258,16 +1260,15 @@
       "cause_kidney": "腎疾患（腎炎等）",
       "cause_other": "その他の死因",
       "causesNote": "がん・肺炎・虚血性心疾患の上位3つが全死亡の約71%を占めています。禁煙・有酸素運動・予防接種・Healthier SGの定期検診が寿命延伸に大きく寄与します。",
-      "peersTitle": "シンガポールと世界の長寿国比較",
-      "peersSubtitle": "出生時平均寿命の国際比較（各国統計・WHO最新データ）。",
-      "peer_JP": "日本",
-      "peer_CH": "スイス",
-      "peer_SG": "シンガポール（2025年）",
-      "peer_KR": "韓国",
-      "peer_AU": "オーストラリア",
-      "peer_UK": "イギリス",
-      "peer_US": "アメリカ",
-      "yrsShort": "歳"
+      "ageingTitle": "シンガポール高齢化スナップショット",
+      "ageingSubtitle": "SingStat 表M810611 — 高齢者主要指標（2025〜2026年公式データ）。",
+      "ageingShareLabel": "65歳以上の割合",
+      "ageingShareSub": "2026年 · 65–74歳 {y65}%・75歳以上 {y75}%",
+      "ageingWorkLabel": "65歳以上の労働参加率",
+      "ageingWorkSub": "2025年 · 就労を続ける高齢者",
+      "ageingAloneLabel": "単身高齢者世帯（65歳+）",
+      "ageingAloneSub": "2025年 · 一人暮らしの高齢者数",
+      "ageingNote": "シンガポール居住者の約5人に1人が65歳以上となり、88,000人以上が一人暮らしをしています。健康寿命の維持と老後医療費への備えがますます重要になっています。"
     }
   }
 }

@@ -326,6 +326,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({ setResult }) => {
                   )
                 )}
               </div>
+              <p className="mt-1 text-[11px] text-muted">{t('smokingNphs')}</p>
             </div>
 
             <div>
@@ -478,6 +479,9 @@ const UserInput: React.FunctionComponent<UserInputProps> = ({ setResult }) => {
                   {t('diabetes')}
                 </label>
               </div>
+              <p className="mt-1.5 text-[11px] text-muted">
+                {t('conditionsNphs')}
+              </p>
             </div>
           </div>
         )}

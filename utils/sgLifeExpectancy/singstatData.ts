@@ -589,21 +589,14 @@ export const SG_LEADING_CAUSES_2025: readonly LeadingCauseItem[] = [
   { id: 'other', pct: 16.0 },
 ] as const
 
-export interface GlobalPeerItem {
-  code: 'JP' | 'CH' | 'SG' | 'KR' | 'AU' | 'UK' | 'US'
-  years: number
-  isSingapore?: boolean
-}
-
 /**
- * Life expectancy at birth across global longevity peers (latest national / WHO figures).
+ * Official SingStat Table M810611 — Key Indicators On The Elderly (2025–2026).
+ * https://tablebuilder.singstat.gov.sg/table/TS/M810611
  */
-export const GLOBAL_LONGEVITY_PEERS: readonly GlobalPeerItem[] = [
-  { code: 'JP', years: 84.5 },
-  { code: 'CH', years: 84.0 },
-  { code: 'SG', years: 83.9, isSingapore: true },
-  { code: 'KR', years: 83.5 },
-  { code: 'AU', years: 83.2 },
-  { code: 'UK', years: 81.3 },
-  { code: 'US', years: 78.4 },
-] as const
+export const SG_ELDERLY_INDICATORS = {
+  elderlySharePct2026: 19.5,
+  age65to74Pct2026: 11.9,
+  age75PlusPct2026: 7.6,
+  labourForcePct2025: 32.3,
+  livingAloneCount2025: 88_400,
+} as const
