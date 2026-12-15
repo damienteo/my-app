@@ -29,9 +29,10 @@ describe('navLinks configuration', () => {
     ).toEqual(['blog', 'daily-checks', 'portfolio', 'animals'])
   })
 
-  it('groups CPF Forecast, Japan Tax, Nenkin Forecast, and Transcribe in order under Tools', () => {
+  it('groups CPF Forecast, SG Life Expectancy, Japan Tax, Nenkin Forecast, and Transcribe in order under Tools', () => {
     expect(toolsNavLinks.map((item) => item.url)).toEqual([
       'cpf-forecast',
+      'sg-life-expectancy',
       'japan-tax',
       'nenkin-forecast',
       'transcribe',
@@ -45,7 +46,13 @@ describe('navLinks configuration', () => {
       toolsEntry && isNavGroup(toolsEntry)
         ? toolsEntry.items.map((item) => item.url)
         : []
-    ).toEqual(['cpf-forecast', 'japan-tax', 'nenkin-forecast', 'transcribe'])
+    ).toEqual([
+      'cpf-forecast',
+      'sg-life-expectancy',
+      'japan-tax',
+      'nenkin-forecast',
+      'transcribe',
+    ])
   })
 
   it('orders desktop top-level entries cleanly without duplicates', () => {

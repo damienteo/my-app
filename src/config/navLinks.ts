@@ -22,6 +22,7 @@ export const personalNavLinks: NavLinkItem[] = [
 
 export const toolsNavLinks: NavLinkItem[] = [
   { url: 'cpf-forecast', text: 'cpf forecast' },
+  { url: 'sg-life-expectancy', text: 'sg life expectancy' },
   { url: 'japan-tax', text: 'japan tax' },
   { url: 'nenkin-forecast', text: 'nenkin forecast' },
   { url: 'transcribe', text: 'transcribe' },
