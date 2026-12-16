@@ -4,7 +4,7 @@ import { mapYahooChartQuotesToHistorical } from '@/utils/yahoo/toIsoDay'
 
 // Route-level caching: cache the entire response for 5 minutes
 // S&P 500 data doesn't need to update every minute
-export const revalidate = 300
+export const revalidate = 1800
 
 // Create Yahoo Finance instance (suppress survey notice)
 const yahooFinance = new YahooFinance({
@@ -51,7 +51,7 @@ async function fetchSP500FromFRED(): Promise<{
     const url = `${FRED_BASE_URL}/series/observations?series_id=${FRED_SERIES_ID}&api_key=${apiKey}&file_type=json&sort_order=desc&limit=2`
     const response = await fetch(url, {
       signal: AbortSignal.timeout(8000),
-      next: { revalidate: 300 }, // Cache for 5 minutes
+      next: { revalidate: 1800 }, // Cache for 30 minutes
     })
 
     if (!response.ok) {
@@ -127,7 +127,7 @@ async function fetchSP500HistoricalFromFRED(
     const url = `${FRED_BASE_URL}/series/observations?series_id=${FRED_SERIES_ID}&api_key=${apiKey}&file_type=json&observation_start=${startDateStr}&observation_end=${endDateStr}&sort_order=asc`
     const response = await fetch(url, {
       signal: AbortSignal.timeout(8000),
-      next: { revalidate: 300 }, // Cache for 5 minutes
+      next: { revalidate: 1800 }, // Cache for 30 minutes
     })
 
     if (!response.ok) {
@@ -173,7 +173,7 @@ async function fetchSP500HistoricalFromFRED(
 
 const SP500_CACHE_HEADERS = {
   'Cache-Control':
-    'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
+    'public, max-age=300, s-maxage=1800, stale-while-revalidate=1800',
 }
 
 async function fetchYahooChart(

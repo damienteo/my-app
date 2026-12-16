@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 // Route-level caching: cache the entire response for 1 hour
 // Each period (1week, 1month, 3months, 6months, 1year) counts as one request
 // With 5 periods and 10 requests/hour limit, we cache each period for 1 hour
-export const revalidate = 300
+export const revalidate = 1800
 
 // Gold API (gold-api.com) - Free tier: unlimited real-time requests, 10 historical/hour
 // Base URL: https://api.gold-api.com
@@ -41,7 +41,7 @@ async function fetchGoldFromAPI(): Promise<{
     const res = await fetch(url, {
       headers,
       signal: AbortSignal.timeout(8000),
-      next: { revalidate: 300 }, // Cache current price for 5 minutes
+      next: { revalidate: 1800 }, // Cache current price for 30 minutes
     })
 
     if (res.ok) {
@@ -92,7 +92,7 @@ async function fetchGoldFromAPI(): Promise<{
   try {
     const res = await fetch(`${FREE_GOLD_PRICE_API}?currency=USD`, {
       signal: AbortSignal.timeout(8000),
-      next: { revalidate: 300 }, // Cache for 5 minutes
+      next: { revalidate: 1800 }, // Cache for 30 minutes
     })
     if (res.ok) {
       const data = await res.json()
@@ -337,7 +337,7 @@ export async function GET(request: Request) {
       {
         headers: {
           'Cache-Control':
-            'public, max-age=60, s-maxage=300, stale-while-revalidate=300',
+            'public, max-age=300, s-maxage=1800, stale-while-revalidate=1800',
         },
       }
     )
