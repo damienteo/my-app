@@ -6,7 +6,7 @@ import { getCloudinaryCloudName } from '../../../lib/travel/cloudinary'
 import { getTravelSummary } from '../../../lib/travel/queries'
 import TravelClient from './TravelClient'
 
-export const revalidate = 300
+export const revalidate = 86400
 
 export async function generateMetadata({
   params,

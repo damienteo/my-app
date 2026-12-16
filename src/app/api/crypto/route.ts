@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 
-export const revalidate = 300 // Cache for 5 minutes
+export const revalidate = 1800 // Cache for 30 minutes
 
 const COINGECKO_BASE = 'https://api.coingecko.com/api/v3'
 const COINCAP_BASE = 'https://api.coincap.io/v2'
@@ -33,7 +33,7 @@ async function fetchCryptoFromCoinGecko(cryptoId: CryptoId): Promise<{
     const url = `${COINGECKO_BASE}/simple/price?ids=${cryptoId}&vs_currencies=usd&include_24hr_change=true`
     const res = await fetch(url, {
       signal: AbortSignal.timeout(8000),
-      next: { revalidate: 300 },
+      next: { revalidate: 1800 },
     })
 
     if (res.ok) {
@@ -66,7 +66,7 @@ async function fetchCryptoFromCoinCap(cryptoId: CryptoId): Promise<{
     const url = `${COINCAP_BASE}/assets/${coinCapId}`
     const res = await fetch(url, {
       signal: AbortSignal.timeout(8000),
-      next: { revalidate: 300 },
+      next: { revalidate: 1800 },
     })
 
     if (res.ok) {
@@ -109,7 +109,7 @@ async function fetchHistoricalFromCoinGecko(
     const url = `${COINGECKO_BASE}/coins/${cryptoId}/market_chart?vs_currency=usd&days=${days}&interval=daily`
     const res = await fetch(url, {
       signal: AbortSignal.timeout(8000),
-      next: { revalidate: 300 },
+      next: { revalidate: 1800 },
     })
 
     if (res.ok) {
@@ -150,7 +150,7 @@ async function fetchHistoricalFromCoinCap(
     const url = `${COINCAP_BASE}/assets/${coinCapId}/history?interval=d1&start=${startDate.getTime()}&end=${endDate.getTime()}`
     const res = await fetch(url, {
       signal: AbortSignal.timeout(8000),
-      next: { revalidate: 300 },
+      next: { revalidate: 1800 },
     })
 
     if (res.ok) {
@@ -223,7 +223,7 @@ export async function GET(request: Request) {
       {
         headers: {
           'Cache-Control':
-            'public, max-age=60, s-maxage=300, stale-while-revalidate=300',
+            'public, max-age=300, s-maxage=1800, stale-while-revalidate=1800',
         },
       }
     )

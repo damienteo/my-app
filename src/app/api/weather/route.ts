@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { summarizeNext12hRain } from '@/utils/weather/rainAlert'
 
-export const revalidate = 600 // Revalidate every 10 minutes
+export const revalidate = 1800 // Revalidate every 30 minutes
 
 const OPENWEATHER_API_KEY = process.env.OPENWEATHER_API_KEY
 const SHINJUKU_LAT = 35.6938
@@ -25,11 +25,11 @@ export async function GET() {
     const [currentRes, forecastRes] = await Promise.all([
       fetch(currentUrl, {
         signal: AbortSignal.timeout(8000),
-        next: { revalidate: 600 },
+        next: { revalidate: 1800 },
       }),
       fetch(forecastUrl, {
         signal: AbortSignal.timeout(8000),
-        next: { revalidate: 600 },
+        next: { revalidate: 1800 },
       }),
     ])
 
@@ -190,7 +190,7 @@ export async function GET() {
       {
         headers: {
           'Cache-Control':
-            'public, max-age=300, s-maxage=600, stale-while-revalidate=1200',
+            'public, max-age=300, s-maxage=1800, stale-while-revalidate=3600',
         },
       }
     )
