@@ -52,7 +52,8 @@ export async function POST(request: Request) {
     )
   }
 
-  const mimeType = audio.type || 'audio/wav'
+  const rawMimeType = audio.type || 'audio/wav'
+  const mimeType = rawMimeType.split(';')[0].trim().toLowerCase() || 'audio/wav'
   if (!mimeType.startsWith('audio/')) {
     return NextResponse.json(
       { error: 'Invalid audio MIME type' },
