@@ -21,8 +21,11 @@ import type {
   VocabItem,
 } from '@/src/lib/transcribe/types'
 import {
+  audioExtensionForMime,
+  encodeSpeechAudioBlob,
+} from '@/src/lib/transcribe/encodeAudio'
+import {
   VAD_SAMPLE_RATE,
-  encodeWavBlob,
   splitAudioForMaxDuration,
 } from '@/src/lib/transcribe/wav'
 import {
@@ -244,7 +247,8 @@ export default function TranscribeClient() {
       signal?: AbortSignal
     ): Promise<boolean> => {
       const formData = new FormData()
-      formData.append('audio', audioBlob, 'speech.wav')
+      const ext = audioExtensionForMime(audioBlob.type || 'audio/wav')
+      formData.append('audio', audioBlob, `speech.${ext}`)
       if (recentContext.length > 0) {
         formData.append('recentContext', JSON.stringify(recentContext))
       }
@@ -331,23 +335,29 @@ export default function TranscribeClient() {
         .filter(Boolean)
         .slice(-3)
 
-      const newEntries: FeedEntry[] = chunks.map((chunk) => ({
-        id: createId(),
-        status: 'pending',
-        durationSec: Math.max(0.1, chunk.length / VAD_SAMPLE_RATE),
-        timestamp: new Date().toISOString(),
-        lines: [],
-        audioBlob: encodeWavBlob(chunk, VAD_SAMPLE_RATE),
-        recentContext,
-      }))
+      void (async () => {
+        const encodedBlobs = await Promise.all(
+          chunks.map((chunk) => encodeSpeechAudioBlob(chunk, VAD_SAMPLE_RATE))
+        )
 
-      setEntries((prev) => [...prev, ...newEntries])
+        const newEntries: FeedEntry[] = chunks.map((chunk, idx) => ({
+          id: createId(),
+          status: 'pending',
+          durationSec: Math.max(0.1, chunk.length / VAD_SAMPLE_RATE),
+          timestamp: new Date().toISOString(),
+          lines: [],
+          audioBlob: encodedBlobs[idx],
+          recentContext,
+        }))
 
-      for (const entry of newEntries) {
-        if (entry.audioBlob) {
-          void uploadSegment(entry.id, entry.audioBlob, recentContext)
+        setEntries((prev) => [...prev, ...newEntries])
+
+        for (const entry of newEntries) {
+          if (entry.audioBlob) {
+            void uploadSegment(entry.id, entry.audioBlob, recentContext)
+          }
         }
-      }
+      })()
     },
     [uploadSegment]
   )
@@ -570,7 +580,10 @@ export default function TranscribeClient() {
 
         const segment = segments[i]
         const entryId = createId()
-        const audioBlob = encodeWavBlob(segment.samples, VAD_SAMPLE_RATE)
+        const audioBlob = await encodeSpeechAudioBlob(
+          segment.samples,
+          VAD_SAMPLE_RATE
+        )
 
         const newEntry: FeedEntry = {
           id: entryId,

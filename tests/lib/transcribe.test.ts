@@ -39,6 +39,12 @@ import {
   encodeWavBuffer,
   splitAudioForMaxDuration,
 } from '../../src/lib/transcribe/wav'
+import {
+  audioExtensionForMime,
+  encodeSpeechAudioBlob,
+  muxOggOpus,
+  oggCrc32,
+} from '../../src/lib/transcribe/encodeAudio'
 
 describe('sanitizeNextPath', () => {
   it('allows safe relative paths', () => {
@@ -90,6 +96,146 @@ describe('WAV encoder and clip splitting', () => {
     expect(chunks).toHaveLength(2)
     expect(chunks[0].length).toBe(16_000 * 20)
     expect(chunks[1].length).toBe(16_000 * 15)
+  })
+})
+
+describe('Compressed speech audio encoding (Ogg Opus + fallback)', () => {
+  it('maps audio MIME types to file extensions cleanly', () => {
+    expect(audioExtensionForMime('audio/ogg')).toBe('ogg')
+    expect(audioExtensionForMime('audio/ogg; codecs=opus')).toBe('ogg')
+    expect(audioExtensionForMime('audio/aac')).toBe('aac')
+    expect(audioExtensionForMime('audio/mp4')).toBe('m4a')
+    expect(audioExtensionForMime('audio/wav')).toBe('wav')
+    expect(audioExtensionForMime('')).toBe('wav')
+  })
+
+  it('computes RFC 3533 Ogg CRC-32 deterministically', () => {
+    const ascii = new TextEncoder().encode('OggS')
+    expect(oggCrc32(ascii)).toBeGreaterThan(0)
+    expect(oggCrc32(new Uint8Array(0))).toBe(0)
+  })
+
+  it('muxes Opus packets into a valid Ogg Opus stream with BOS, OpusHead, OpusTags, and EOS', () => {
+    const packets = [
+      { data: new Uint8Array([0xf8, 0xff, 0xfe]), durationUs: 20_000 },
+      { data: new Uint8Array(300).fill(0x42), durationUs: 20_000 },
+    ]
+    const ogg = muxOggOpus(packets, 16_000, 0x12345678)
+    const view = new DataView(ogg.buffer, ogg.byteOffset, ogg.byteLength)
+
+    // Page 0: OggS capture pattern + BOS flag (0x02) + OpusHead payload
+    expect(String.fromCharCode(ogg[0], ogg[1], ogg[2], ogg[3])).toBe('OggS')
+    expect(ogg[5]).toBe(0x02)
+    expect(view.getUint32(14, true)).toBe(0x12345678)
+    const opusHeadStart = 27 + ogg[26]
+    expect(
+      new TextDecoder().decode(ogg.slice(opusHeadStart, opusHeadStart + 8))
+    ).toBe('OpusHead')
+    // Input sample rate at OpusHead offset 12
+    expect(view.getUint32(opusHeadStart + 12, true)).toBe(16_000)
+
+    // Locate all OggS page boundaries
+    const pageOffsets: number[] = []
+    for (let i = 0; i <= ogg.length - 4; i += 1) {
+      if (
+        ogg[i] === 0x4f &&
+        ogg[i + 1] === 0x67 &&
+        ogg[i + 2] === 0x67 &&
+        ogg[i + 3] === 0x53
+      ) {
+        pageOffsets.push(i)
+      }
+    }
+    expect(pageOffsets.length).toBe(3)
+
+    // Page 1 contains OpusTags
+    const page1 = pageOffsets[1]
+    const opusTagsStart = page1 + 27 + ogg[page1 + 26]
+    expect(
+      new TextDecoder().decode(ogg.slice(opusTagsStart, opusTagsStart + 8))
+    ).toBe('OpusTags')
+
+    // Page 2 has EOS flag (0x04) and updated granule position (312 + 2 * 960 = 2232)
+    const page2 = pageOffsets[2]
+    expect(ogg[page2 + 5]).toBe(0x04)
+    expect(view.getUint32(page2 + 6, true)).toBe(312 + 960 * 2)
+  })
+
+  it('falls back to WAV when WebCodecs AudioEncoder is unavailable', async () => {
+    const samples = new Float32Array(1600) // 0.1s
+    const blob = await encodeSpeechAudioBlob(samples, VAD_SAMPLE_RATE)
+    expect(blob.type).toBe('audio/wav')
+    expect(blob.size).toBe(44 + samples.length * 2)
+  })
+
+  it('uses WebCodecs Opus -> Ogg Opus when available and smaller than WAV', async () => {
+    const globalObj = globalThis as unknown as {
+      AudioEncoder?: unknown
+      AudioData?: unknown
+    }
+    const prevEncoder = globalObj.AudioEncoder
+    const prevAudioData = globalObj.AudioData
+
+    const mockClose = jest.fn()
+    class MockAudioData {
+      close = mockClose
+      constructor(public readonly init: unknown) {}
+    }
+
+    class MockAudioEncoder {
+      state = 'unconfigured'
+      static isConfigSupported = jest
+        .fn()
+        .mockResolvedValue({ supported: true })
+
+      constructor(
+        private readonly init: {
+          output: (chunk: {
+            byteLength: number
+            duration: number
+            copyTo: (dest: Uint8Array) => void
+          }) => void
+        }
+      ) {}
+
+      configure() {
+        this.state = 'configured'
+      }
+
+      encode() {
+        // Emit 5 small Opus frames (~60 bytes each vs 32,044 bytes for 1s WAV)
+        for (let i = 0; i < 5; i += 1) {
+          const payload = new Uint8Array(60).fill(i + 1)
+          this.init.output({
+            byteLength: payload.byteLength,
+            duration: 20_000,
+            copyTo: (dest: Uint8Array) => dest.set(payload),
+          })
+        }
+      }
+
+      async flush() {
+        return
+      }
+
+      close() {
+        this.state = 'closed'
+      }
+    }
+
+    globalObj.AudioEncoder = MockAudioEncoder
+    globalObj.AudioData = MockAudioData
+
+    try {
+      const samples = new Float32Array(16_000) // 1s = 32,044 B as WAV
+      const blob = await encodeSpeechAudioBlob(samples, VAD_SAMPLE_RATE)
+      expect(blob.type).toBe('audio/ogg')
+      expect(blob.size).toBeLessThan(1000) // >30x smaller in mock, ~10x in real Opus
+      expect(mockClose).toHaveBeenCalledTimes(1)
+    } finally {
+      globalObj.AudioEncoder = prevEncoder
+      globalObj.AudioData = prevAudioData
+    }
   })
 })
 
