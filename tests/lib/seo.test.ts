@@ -82,12 +82,13 @@ describe('language helpers', () => {
 })
 
 describe('sitemapEntries', () => {
-  it('includes both locales for every live page and skips dead routes', () => {
+  it('includes both locales for every canonical live page and skips duplicate/dead routes', () => {
     const urls = sitemapEntries().map((entry) => entry.url)
     expect(urls).toContain(`${SITE_URL}/en`)
     expect(urls).toContain(`${SITE_URL}/jp`)
-    expect(urls).toContain(`${SITE_URL}/en/about`)
     expect(urls).toContain(`${SITE_URL}/jp/portfolio`)
+    expect(urls).not.toContain(`${SITE_URL}/en/about`)
+    expect(urls).not.toContain(`${SITE_URL}/jp/about`)
     expect(urls).not.toContain(`${SITE_URL}/en/markets`)
     expect(urls).not.toContain(`${SITE_URL}/en/stocks-watch`)
   })

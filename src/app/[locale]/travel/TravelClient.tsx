@@ -22,8 +22,18 @@ import {
   type TravelPinDisplay,
   type TravelTag,
 } from '../../../lib/travel/types'
-import PixelWorldMap from './PixelWorldMap'
-
+const PixelWorldMap = dynamic(() => import('./PixelWorldMap'), {
+  ssr: false,
+  loading: () => (
+    <div
+      aria-hidden="true"
+      className="relative overflow-hidden rounded-2xl border border-raised bg-[#070b14]"
+    >
+      <div className="aspect-[4/3] w-full animate-pulse bg-[#0b1222]/80 sm:aspect-[240/128]" />
+      <div className="h-10 border-t border-raised bg-surface/95" />
+    </div>
+  ),
+})
 const TripDrawer = dynamic(() => import('./TripDrawer'), { ssr: false })
 const StoryViewer = dynamic(() => import('./StoryViewer'), { ssr: false })
 

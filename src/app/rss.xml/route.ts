@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { createSupabasePublicClient } from '@/src/lib/supabase/server'
 import { SITE_URL } from '@/src/lib/seo'
 
-export const revalidate = 3600
+export const revalidate = false
 
 interface RssPostRow {
   slug: string
@@ -88,7 +88,7 @@ export async function GET() {
   return new NextResponse(xml, {
     headers: {
       'content-type': 'application/rss+xml; charset=utf-8',
-      'cache-control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+      'cache-control': 'public, s-maxage=86400, stale-while-revalidate=604800',
     },
   })
 }

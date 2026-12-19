@@ -87,7 +87,14 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
       const idx = (currentIndex + offset + items.length) % items.length
       const neighbor = items[idx]
       if (!neighbor) continue
-      const neighborUrls = resolveTravelMediaUrls(neighbor, cloudinaryCloudName)
+      const neighborUrls = resolveTravelMediaUrls(
+        neighbor,
+        cloudinaryCloudName,
+        {
+          posterWidth: 400,
+          posterAutoFormat: true,
+        }
+      )
       const preloadSrc =
         neighbor.mediaType === 'video'
           ? neighborUrls.posterUrl
@@ -146,7 +153,12 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
   }, [playingItemId, currentIndex])
 
   const item = isOpen ? (items[currentIndex] ?? items[0]) : null
-  const urls = item ? resolveTravelMediaUrls(item, cloudinaryCloudName) : null
+  const urls = item
+    ? resolveTravelMediaUrls(item, cloudinaryCloudName, {
+        posterWidth: 400,
+        posterAutoFormat: true,
+      })
+    : null
   const thumbUrls = item
     ? resolveTravelMediaUrls(item, cloudinaryCloudName, {
         imageWidth: 400,

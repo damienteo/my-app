@@ -221,7 +221,11 @@ const NavBar: React.FunctionComponent = () => {
       <Link
         key={url}
         href={`/${locale}/${url}`}
-        prefetch={url === 'transcribe' ? false : undefined}
+        prefetch={
+          url === 'transcribe' || url === 'blog' || url === 'travel'
+            ? false
+            : undefined
+        }
         aria-current={active ? 'page' : undefined}
         onClick={() => {
           setMenuOpen(false)
@@ -300,7 +304,11 @@ const NavBar: React.FunctionComponent = () => {
                           role="menuitem"
                           href={`/${locale}/${item.url}`}
                           prefetch={
-                            item.url === 'transcribe' ? false : undefined
+                            item.url === 'transcribe' ||
+                            item.url === 'blog' ||
+                            item.url === 'travel'
+                              ? false
+                              : undefined
                           }
                           aria-current={active ? 'page' : undefined}
                           onClick={() => setOpenGroup(null)}

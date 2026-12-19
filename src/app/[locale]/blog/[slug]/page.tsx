@@ -13,7 +13,7 @@ import { pageAlternates } from '@/src/lib/seo'
 import PageContainer from '../../components/layout/PageContainer'
 import { focusRing, surfaceCard } from '../../components/common/classes'
 
-export const revalidate = 86400
+export const revalidate = false
 
 export async function generateStaticParams() {
   const supabase = createSupabasePublicClient()
@@ -98,9 +98,7 @@ export default async function BlogArticlePage({
               fill
               sizes="(min-width: 768px) 720px, 95vw"
               preload
-              unoptimized={
-                !post.cover_image_url.startsWith('https://res.cloudinary.com/')
-              }
+              unoptimized
               className="object-cover"
             />
           </div>
