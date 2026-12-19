@@ -88,6 +88,7 @@ const BlogListClient: React.FC<BlogListClientProps> = ({
           {isSignedIn && (
             <Link
               href="/blog/editor"
+              prefetch={false}
               className={`inline-flex min-h-11 w-fit shrink-0 items-center rounded-lg bg-surface px-3.5 py-2 text-xs font-medium text-ink ring-1 ring-raised transition hover:ring-accent sm:min-h-8 ${focusRing}`}
             >
               {t('writePost')}
@@ -143,6 +144,7 @@ const BlogListClient: React.FC<BlogListClientProps> = ({
               <Link
                 key={post.id}
                 href={`/blog/${post.slug}`}
+                prefetch={false}
                 className={`group flex flex-col overflow-hidden ${surfaceCard} transition hover:bg-raised/60 hover:ring-accent ${focusRing}`}
               >
                 {post.cover_image_url ? (
@@ -153,11 +155,7 @@ const BlogListClient: React.FC<BlogListClientProps> = ({
                       fill
                       sizes="(min-width: 768px) 480px, 95vw"
                       preload={index === 0}
-                      unoptimized={
-                        !post.cover_image_url.startsWith(
-                          'https://res.cloudinary.com/'
-                        )
-                      }
+                      unoptimized
                       className="object-cover transition duration-300 group-hover:scale-[1.02]"
                     />
                   </div>

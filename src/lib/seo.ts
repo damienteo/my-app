@@ -20,10 +20,9 @@ export const PAGE_PATHS = {
 
 export type PageKey = keyof typeof PAGE_PATHS
 
-/** Live, indexable routes. */
+/** Live, canonical indexable routes (`/about` canonicalizes to `/`). */
 const SITEMAP_PATHS = [
   PAGE_PATHS.home,
-  PAGE_PATHS.about,
   PAGE_PATHS.portfolio,
   PAGE_PATHS.blog,
   PAGE_PATHS.dailyChecks,

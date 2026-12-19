@@ -7,7 +7,7 @@ import type { BlogListItem } from '@/src/lib/blog/types'
 import PageContainer from '../components/layout/PageContainer'
 import BlogListClient from './BlogListClient'
 
-export const revalidate = 86400
+export const revalidate = false
 
 const BLOG_LIST_COLUMNS =
   'id, slug, cover_image_url, tags, reading_time_minutes, title_en, excerpt_en, title_jp, excerpt_jp, published_at, created_at'

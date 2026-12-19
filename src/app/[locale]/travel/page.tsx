@@ -6,7 +6,8 @@ import { getCloudinaryCloudName } from '../../../lib/travel/cloudinary'
 import { getTravelSummary } from '../../../lib/travel/queries'
 import TravelClient from './TravelClient'
 
-export const revalidate = 86400
+// No on-demand revalidation endpoint for travel trips; refresh weekly instead of daily.
+export const revalidate = 604800
 
 export async function generateMetadata({
   params,
