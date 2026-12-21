@@ -401,10 +401,13 @@ describe('Gemini transcription and Paid-to-Free fallback', () => {
     expect(cooldownDurationForStatus(429)).toBe(RATE_LIMIT_COOLDOWN_MS)
   })
 
-  it('parses Mandarin Chinese (Hanyu Pinyin) and English-only lines', () => {
+  it('parses Mandarin Chinese (Hanyu Pinyin) and English lines with Japanese translation + romaji', () => {
     const prompt = buildTranscribePrompt(['こんにちは'])
     expect(prompt).toContain('Hanyu Pinyin')
-    expect(prompt).toContain('do NOT translate English')
+    expect(prompt).toContain('Natural Japanese translation (kanji + kana)')
+    expect(prompt).toContain(
+      'Spaced Hepburn romaji of the Japanese translation'
+    )
 
     const parsed = parseTranscribeJson(
       JSON.stringify({
@@ -417,8 +420,8 @@ describe('Gemini transcription and Paid-to-Free fallback', () => {
           },
           {
             language: 'en',
-            japanese: '',
-            romaji: '',
+            japanese: '三時に会いましょう。',
+            romaji: 'Sanji ni aimashou.',
             english: 'Let us meet at three.',
           },
         ],
@@ -434,8 +437,8 @@ describe('Gemini transcription and Paid-to-Free fallback', () => {
       },
       {
         language: 'en',
-        japanese: '',
-        romaji: '',
+        japanese: '三時に会いましょう。',
+        romaji: 'Sanji ni aimashou.',
         english: 'Let us meet at three.',
       },
     ])
