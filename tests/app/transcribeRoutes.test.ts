@@ -5,6 +5,7 @@ jest.mock('../../src/lib/supabase/requireMfa', () => ({
 import { requireMfa } from '../../src/lib/supabase/requireMfa'
 import { POST as transcribePost } from '../../src/app/api/transcribe/route'
 import { POST as vocabPost } from '../../src/app/api/transcribe/vocab/route'
+import { POST as meetingSummaryPost } from '../../src/app/api/transcribe/meeting-summary/route'
 import {
   GET as sessionsGet,
   POST as sessionsPost,
@@ -157,5 +158,31 @@ describe('Protected API routes auth enforcement', () => {
       { params: Promise.resolve({ id: 'not-a-uuid' }) }
     )
     expect(delRes.status).toBe(400)
+  })
+
+  it('enforces auth and validates newLines on POST /api/transcribe/meeting-summary', async () => {
+    const unauthRes = await meetingSummaryPost(
+      new Request('http://localhost/api/transcribe/meeting-summary', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ newLines: ['Hello'] }),
+      })
+    )
+    expect(unauthRes.status).toBe(401)
+
+    mockRequireMfa.mockResolvedValue({
+      ok: true,
+      user: { id: 'user-1' } as never,
+      supabase: {} as never,
+    })
+
+    const emptyRes = await meetingSummaryPost(
+      new Request('http://localhost/api/transcribe/meeting-summary', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ newLines: [] }),
+      })
+    )
+    expect(emptyRes.status).toBe(400)
   })
 })

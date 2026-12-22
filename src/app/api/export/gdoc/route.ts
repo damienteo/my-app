@@ -8,6 +8,7 @@ import {
   GdocExportError,
   exportToGoogleDoc,
 } from '@/src/lib/transcribe/gdocExport'
+import { sanitizeMeetingSummary } from '@/src/lib/transcribe/meetingSummary'
 import type { ExportGdocLine, VocabItem } from '@/src/lib/transcribe/types'
 
 const NO_STORE_HEADERS = { 'cache-control': 'no-store' }
@@ -42,13 +43,18 @@ export async function POST(request: Request) {
     createdAt?: unknown
     lines?: unknown
     vocabItems?: unknown
+    meetingSummary?: unknown
     docId?: unknown
   } | null
 
   const rawLines = Array.isArray(body?.lines) ? body.lines : []
   const rawVocab = Array.isArray(body?.vocabItems) ? body.vocabItems : []
+  const meetingSummary = sanitizeMeetingSummary(body?.meetingSummary)
 
-  if (!body || (rawLines.length === 0 && rawVocab.length === 0)) {
+  if (
+    !body ||
+    (rawLines.length === 0 && rawVocab.length === 0 && !meetingSummary)
+  ) {
     return NextResponse.json(
       { error: 'At least one transcript line or vocab item is required' },
       { status: 400, headers: NO_STORE_HEADERS }
@@ -102,6 +108,36 @@ export async function POST(request: Request) {
         japanese: level ? `[Vocab · ${level}] ${term}` : `[Vocab] ${term}`,
         romaji: reading,
         english: [meaning, exampleSentence, note].filter(Boolean).join(' — '),
+      })
+    }
+  }
+
+  if (meetingSummary) {
+    if (meetingSummary.currentIssue) {
+      lines.push({
+        japanese: '[Meeting Summary · Current Issue]',
+        romaji: '',
+        english: meetingSummary.currentIssue,
+      })
+    }
+    if (meetingSummary.keyPoints.length > 0) {
+      lines.push({
+        japanese: '[Meeting Summary · Key Points]',
+        romaji: '',
+        english: meetingSummary.keyPoints
+          .map((point) => `• ${point}`)
+          .join('\n'),
+      })
+    }
+    if (meetingSummary.nextSteps.length > 0) {
+      lines.push({
+        japanese: '[Meeting Summary · Next Steps]',
+        romaji: '',
+        english: meetingSummary.nextSteps
+          .map((step) =>
+            step.owner ? `• [${step.owner}] ${step.action}` : `• ${step.action}`
+          )
+          .join('\n'),
       })
     }
   }

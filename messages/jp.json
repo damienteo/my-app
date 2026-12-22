@@ -755,6 +755,23 @@
       "empty": "語彙や文法項目が見つかりませんでした。",
       "extractedToast": "{count}件の語彙・文法を抽出しました。"
     },
+    "meeting": {
+      "toggle": "ミーティングモード",
+      "title": "ミーティング要約",
+      "subtitle": "発話に合わせて自動更新",
+      "updating": "更新中...",
+      "synced": "同期済み・{count}行",
+      "currentIssue": "現在の議題",
+      "keyPoints": "主なポイント",
+      "nextSteps": "ネクストステップ",
+      "noNextSteps": "アクション項目はまだありません。",
+      "empty": "会話が始まると、議題の要約とネクストステップが自動で表示されます。",
+      "copy": "コピー",
+      "copiedToast": "ミーティング要約をコピーしました。",
+      "tabTranscript": "文字起こし",
+      "tabSummary": "要約",
+      "errorFallback": "要約の更新に失敗しました。次の発話で再試行します。"
+    },
     "history": {
       "title": "保存済みセッション",
       "searchPlaceholder": "タイトルや会話内容で検索...",

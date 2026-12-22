@@ -755,6 +755,23 @@
       "empty": "No vocabulary items were extracted.",
       "extractedToast": "Extracted {count} vocab & grammar items."
     },
+    "meeting": {
+      "toggle": "Meeting Mode",
+      "title": "Meeting Summary",
+      "subtitle": "Auto-updates as new lines arrive",
+      "updating": "Updating...",
+      "synced": "Synced · {count} lines",
+      "currentIssue": "Current Issue",
+      "keyPoints": "Key Points",
+      "nextSteps": "Next Steps",
+      "noNextSteps": "No action items mentioned yet.",
+      "empty": "Summary and next steps will appear automatically once discussion begins.",
+      "copy": "Copy",
+      "copiedToast": "Copied meeting summary to clipboard.",
+      "tabTranscript": "Transcript",
+      "tabSummary": "Summary",
+      "errorFallback": "Could not refresh summary — will retry on next lines."
+    },
     "history": {
       "title": "Saved Sessions",
       "searchPlaceholder": "Search title or transcript...",

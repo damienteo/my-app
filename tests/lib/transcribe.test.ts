@@ -18,6 +18,11 @@ import {
   parseVocabJson,
 } from '../../src/lib/transcribe/extractVocab'
 import {
+  buildMeetingSummaryPrompt,
+  parseMeetingSummaryJson,
+  summarizeMeetingWithFallback,
+} from '../../src/lib/transcribe/meetingSummary'
+import {
   GdocExportError,
   exportToGoogleDoc,
 } from '../../src/lib/transcribe/gdocExport'
@@ -676,5 +681,91 @@ describe('Vocabulary extraction, Anki CSV, and vocab notes formatting', () => {
     expect(result.items).toHaveLength(1)
     expect(result.items[0].term).toBe('せっかく')
     expect(parseVocabJson('{"items":[{"term":"","meaning":"x"}]}')).toEqual([])
+  })
+})
+
+describe('Meeting Mode rolling summary and English-primary notes export', () => {
+  it('builds a rolling prompt with previous summary and only new lines', () => {
+    const prompt = buildMeetingSummaryPrompt(
+      ['Let us ship the API fix by Friday.', 'Ken will update the dashboard.'],
+      {
+        currentIssue: 'Investigating high Vercel origin transfer.',
+        keyPoints: ['WAV uploads account for 4 GB.'],
+        nextSteps: [{ action: 'Compress audio uploads', owner: 'Damien' }],
+      }
+    )
+
+    expect(prompt).toContain('Previous rolling summary (JSON):')
+    expect(prompt).toContain('Investigating high Vercel origin transfer.')
+    expect(prompt).toContain(
+      'Let us ship the API fix by Friday. Ken will update the dashboard.'
+    )
+  })
+
+  it('parses meeting summary JSON and falls back to free key on 429', async () => {
+    const generateFn = jest
+      .fn()
+      .mockRejectedValueOnce(
+        new ApiError({ message: 'Rate limit', status: 429 })
+      )
+      .mockResolvedValueOnce(
+        JSON.stringify({
+          currentIssue: 'Planning Q1 launch timeline.',
+          keyPoints: ['Beta starts Jan 15', 'Docs need Japanese review'],
+          nextSteps: [
+            { action: 'Finalize launch checklist', owner: 'Yuki' },
+            { action: 'Send invite to partners', owner: '' },
+          ],
+        })
+      )
+
+    const result = await summarizeMeetingWithFallback(
+      {
+        newLines: ['Let us aim for Jan 15 beta.'],
+        paidApiKey: 'paid-key',
+        freeApiKey: 'free-key',
+      },
+      generateFn
+    )
+
+    expect(result.usedFreeTier).toBe(true)
+    expect(result.summary.currentIssue).toBe('Planning Q1 launch timeline.')
+    expect(result.summary.keyPoints).toHaveLength(2)
+    expect(result.summary.nextSteps).toEqual([
+      { action: 'Finalize launch checklist', owner: 'Yuki' },
+      { action: 'Send invite to partners' },
+    ])
+    expect(
+      parseMeetingSummaryJson(
+        '{"currentIssue":"","keyPoints":[],"nextSteps":[]}'
+      )
+    ).toEqual({ currentIssue: '', keyPoints: [], nextSteps: [] })
+  })
+
+  it('orders English first for en lines and includes Meeting Summary in notes export', () => {
+    const notes = formatLinesForNotes(
+      'Sync Call',
+      [
+        {
+          language: 'en',
+          japanese: '金曜日にリリースしましょう。',
+          romaji: 'Kinyoubi ni ririisu shimashou.',
+          english: 'Let us release on Friday.',
+        },
+      ],
+      undefined,
+      {
+        currentIssue: 'Release scheduling.',
+        keyPoints: ['QA finishes Thursday.'],
+        nextSteps: [{ action: 'Cut release tag', owner: 'Damien' }],
+      }
+    )
+
+    expect(notes).toContain('Meeting Summary')
+    expect(notes).toContain('Current Issue: Release scheduling.')
+    expect(notes).toContain('• [Damien] Cut release tag')
+    expect(notes.indexOf('Let us release on Friday.')).toBeLessThan(
+      notes.indexOf('金曜日にリリースしましょう。')
+    )
   })
 })

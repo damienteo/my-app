@@ -28,6 +28,23 @@ export interface ExtractVocabResponse {
   model: string
 }
 
+export interface MeetingNextStep {
+  action: string
+  owner?: string
+}
+
+export interface MeetingSummary {
+  currentIssue: string
+  keyPoints: string[]
+  nextSteps: MeetingNextStep[]
+}
+
+export interface MeetingSummaryResponse {
+  summary: MeetingSummary
+  usedFreeTier: boolean
+  model: string
+}
+
 export interface PersistedTranscriptEntry {
   id: string
   timestamp: string
@@ -57,6 +74,7 @@ export interface ExportGdocRequest {
   createdAt: string
   lines: ExportGdocLine[]
   vocabItems?: VocabItem[]
+  meetingSummary?: MeetingSummary | null
   docId?: string | null
   folderName?: string
 }
