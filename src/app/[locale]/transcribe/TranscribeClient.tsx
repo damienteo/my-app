@@ -14,6 +14,8 @@ import { formatLinesForNotes } from '@/src/lib/transcribe/formatNotes'
 import type {
   ExportGdocResponse,
   ExtractVocabResponse,
+  MeetingSummary,
+  MeetingSummaryResponse,
   PersistedTranscriptEntry,
   TranscribeResponse,
   TranscribeSessionRecord,
@@ -62,6 +64,9 @@ interface PersistedSession {
   docUrl: string | null
   lastExportedCount: number
   vocabItems?: VocabItem[]
+  meetingMode?: boolean
+  meetingSummary?: MeetingSummary | null
+  summarizedLineCount?: number
   entries: PersistedTranscriptEntry[]
 }
 
@@ -101,6 +106,17 @@ export default function TranscribeClient() {
   const [includeVocabInGdoc, setIncludeVocabInGdoc] = useState(true)
   const [vocabExported, setVocabExported] = useState(false)
   const [extractingVocab, setExtractingVocab] = useState(false)
+  const [meetingMode, setMeetingMode] = useState(false)
+  const [meetingSummary, setMeetingSummary] = useState<MeetingSummary | null>(
+    null
+  )
+  const [summarizedLineCount, setSummarizedLineCount] = useState(0)
+  const [summarizingMeeting, setSummarizingMeeting] = useState(false)
+  const [meetingError, setMeetingError] = useState<string | null>(null)
+  const [meetingSummaryExported, setMeetingSummaryExported] = useState(false)
+  const [mobileMeetingTab, setMobileMeetingTab] = useState<
+    'transcript' | 'summary'
+  >('transcript')
   const [decodingUpload, setDecodingUpload] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<{
     current: number
@@ -130,6 +146,8 @@ export default function TranscribeClient() {
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const activeObjectUrlRef = useRef<string | null>(null)
   const autoPausedVadRef = useRef(false)
+  const meetingAbortRef = useRef<AbortController | null>(null)
+  const failedSummaryCountRef = useRef<number | null>(null)
 
   useEffect(() => {
     entriesRef.current = entries
@@ -151,6 +169,13 @@ export default function TranscribeClient() {
             setLastExportedCount(parsed.lastExportedCount ?? 0)
             setVocabItems(
               Array.isArray(parsed.vocabItems) ? parsed.vocabItems : []
+            )
+            setMeetingMode(Boolean(parsed.meetingMode))
+            setMeetingSummary(parsed.meetingSummary ?? null)
+            setSummarizedLineCount(
+              typeof parsed.summarizedLineCount === 'number'
+                ? parsed.summarizedLineCount
+                : 0
             )
             setEntries(
               parsed.entries.map((item) => ({
@@ -190,6 +215,9 @@ export default function TranscribeClient() {
       docUrl,
       lastExportedCount,
       ...(vocabItems.length > 0 ? { vocabItems } : {}),
+      ...(meetingMode ? { meetingMode: true } : {}),
+      ...(meetingSummary ? { meetingSummary } : {}),
+      ...(summarizedLineCount > 0 ? { summarizedLineCount } : {}),
       entries: entries
         .filter((e) => e.status === 'done' && e.lines.length > 0)
         .map((e) => ({
@@ -213,8 +241,11 @@ export default function TranscribeClient() {
     entries,
     hydrated,
     lastExportedCount,
+    meetingMode,
+    meetingSummary,
     savedSessionId,
     sessionTitle,
+    summarizedLineCount,
     vocabItems,
   ])
 
@@ -412,6 +443,100 @@ export default function TranscribeClient() {
         ),
     [entries]
   )
+
+  const englishLines = useMemo(
+    () =>
+      finalizedLines
+        .map((line) => line.english.trim())
+        .filter((text) => text.length > 0),
+    [finalizedLines]
+  )
+
+  const effectiveSummarizedCount = Math.min(
+    summarizedLineCount,
+    englishLines.length
+  )
+
+  // Rolling auto-update for Meeting Mode: sends only new English lines since
+  // the last update plus the previous rolling summary so long discussions stay
+  // coherent without re-sending the entire transcript.
+  useEffect(() => {
+    if (!meetingMode) return
+    if (summarizingMeeting) return
+
+    const pendingCount = englishLines.length - effectiveSummarizedCount
+    if (pendingCount <= 0) return
+    if (failedSummaryCountRef.current === englishLines.length) return
+
+    // Fast 2.5s debounce once 4+ new lines arrive; 25s quiet timer for 1–3 lines
+    // so slow discussions still auto-refresh without waiting forever.
+    const delayMs = pendingCount >= 4 ? 2_500 : 25_000
+    const targetCount = englishLines.length
+    const newLines = englishLines.slice(effectiveSummarizedCount, targetCount)
+
+    const timerId = window.setTimeout(() => {
+      const controller = new AbortController()
+      meetingAbortRef.current?.abort()
+      meetingAbortRef.current = controller
+      setSummarizingMeeting(true)
+      setMeetingError(null)
+
+      void (async () => {
+        try {
+          const res = await fetch('/api/transcribe/meeting-summary', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              newLines,
+              previousSummary: meetingSummary,
+            }),
+            signal: controller.signal,
+          })
+
+          const data = (await res.json().catch(() => null)) as
+            MeetingSummaryResponse | { error?: string } | null
+
+          if (!res.ok || !data || !('summary' in data)) {
+            throw new Error(
+              (data && 'error' in data && data.error) ||
+                t('meeting.errorFallback')
+            )
+          }
+
+          failedSummaryCountRef.current = null
+          setMeetingSummary(data.summary)
+          setSummarizedLineCount(targetCount)
+          setMeetingSummaryExported(false)
+        } catch (err) {
+          if (err instanceof Error && err.name === 'AbortError') return
+          failedSummaryCountRef.current = targetCount
+          setMeetingError(
+            err instanceof Error ? err.message : t('meeting.errorFallback')
+          )
+        } finally {
+          setSummarizingMeeting(false)
+          if (meetingAbortRef.current === controller) {
+            meetingAbortRef.current = null
+          }
+        }
+      })()
+    }, delayMs)
+
+    return () => window.clearTimeout(timerId)
+  }, [
+    effectiveSummarizedCount,
+    englishLines,
+    meetingMode,
+    meetingSummary,
+    summarizingMeeting,
+    t,
+  ])
+
+  useEffect(() => {
+    return () => {
+      meetingAbortRef.current?.abort()
+    }
+  }, [])
 
   const anyPending = entries.some((e) => e.status === 'pending')
   const usedFreeTierAny = entries.some((e) => e.usedFreeTier)
@@ -759,6 +884,12 @@ export default function TranscribeClient() {
     setDocUrl(session.docUrl)
     setLastExportedCount(0)
     setVocabItems(session.vocabItems ?? [])
+    meetingAbortRef.current?.abort()
+    failedSummaryCountRef.current = null
+    setMeetingSummary(null)
+    setSummarizedLineCount(0)
+    setMeetingError(null)
+    setMeetingSummaryExported(false)
     setEntries(
       session.entries.map((item) => ({
         id: item.id,
@@ -814,6 +945,12 @@ export default function TranscribeClient() {
     setEntries([])
     setVocabItems([])
     setVocabExported(false)
+    meetingAbortRef.current?.abort()
+    failedSummaryCountRef.current = null
+    setMeetingSummary(null)
+    setSummarizedLineCount(0)
+    setMeetingError(null)
+    setMeetingSummaryExported(false)
     setSessionTitle(makeDefaultSessionTitle())
     setCreatedAt(new Date().toISOString())
     setDocId(null)
@@ -837,7 +974,10 @@ export default function TranscribeClient() {
         ? vocabItems
         : undefined
 
-    if (docId && linesToSend.length === 0 && !vocabToSend) {
+    const summaryToSend =
+      meetingSummary && !meetingSummaryExported ? meetingSummary : undefined
+
+    if (docId && linesToSend.length === 0 && !vocabToSend && !summaryToSend) {
       showToast(t('gdocNothingNew'), 'ok')
       return
     }
@@ -852,6 +992,7 @@ export default function TranscribeClient() {
           createdAt,
           lines: linesToSend,
           vocabItems: vocabToSend,
+          meetingSummary: summaryToSend,
           docId,
         }),
       })
@@ -874,6 +1015,9 @@ export default function TranscribeClient() {
       if (vocabToSend) {
         setVocabExported(true)
       }
+      if (summaryToSend) {
+        setMeetingSummaryExported(true)
+      }
       showToast(data.appended ? t('appendedGdoc') : t('savedGdoc'), 'ok')
     } catch (err) {
       showToast(
@@ -886,11 +1030,12 @@ export default function TranscribeClient() {
   }
 
   const handleShareNotes = async () => {
-    if (finalizedLines.length === 0) return
+    if (finalizedLines.length === 0 && !meetingSummary) return
     const text = formatLinesForNotes(
       sessionTitle,
       finalizedLines,
-      includeVocabInGdoc ? vocabItems : undefined
+      includeVocabInGdoc ? vocabItems : undefined,
+      meetingSummary
     )
 
     if (typeof navigator !== 'undefined' && 'share' in navigator) {
@@ -942,8 +1087,28 @@ export default function TranscribeClient() {
   const isListeningOrSpeaking = status === 'listening' || status === 'speaking'
   const isUploadingFile = decodingUpload || uploadProgress !== null
 
+  const handleCopyMeetingSummary = async () => {
+    if (!meetingSummary) return
+    const text = formatLinesForNotes(
+      sessionTitle,
+      [],
+      undefined,
+      meetingSummary
+    )
+    try {
+      await navigator.clipboard.writeText(text)
+      showToast(t('meeting.copiedToast'), 'ok')
+    } catch {
+      showToast(t('errors.gdocFailed'), 'err')
+    }
+  }
+
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))]">
+    <div
+      className={`mx-auto flex w-full flex-col gap-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] transition-[max-width] duration-200 ${
+        meetingMode ? 'max-w-6xl' : 'max-w-2xl'
+      }`}
+    >
       <header className={`${surfaceCard} p-4 sm:p-5`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -961,6 +1126,19 @@ export default function TranscribeClient() {
                 {t('freeTierBadge')}
               </span>
             ) : null}
+            <button
+              type="button"
+              aria-pressed={meetingMode}
+              onClick={() => {
+                failedSummaryCountRef.current = null
+                setMeetingMode((prev) => !prev)
+              }}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${focusRing} ${
+                meetingMode ? periodPillOn : periodPillOff
+              }`}
+            >
+              {t('meeting.toggle')}
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -1160,140 +1338,325 @@ export default function TranscribeClient() {
         </div>
       ) : null}
 
-      <section aria-live="polite" className="flex flex-col gap-3">
-        {entries.length === 0 ? (
-          <div className={`${surfaceCard} p-6 text-center`}>
-            <p className="text-base font-medium text-ink">{t('emptyTitle')}</p>
-            <p className="mt-1.5 text-sm text-muted">{t('emptyBody')}</p>
-          </div>
-        ) : (
-          entries.map((entry) => {
-            if (entry.status === 'pending') {
-              return (
-                <div
-                  key={entry.id}
-                  className={`${surfaceCard} flex items-center justify-between gap-3 p-4`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-accent" />
-                    <span className="text-sm text-muted">
-                      {t('pendingLabel')}
+      {meetingMode ? (
+        <div
+          role="tablist"
+          aria-label={t('meeting.toggle')}
+          className="inline-flex w-full rounded-xl bg-raised p-1 ring-1 ring-raised lg:hidden"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileMeetingTab === 'transcript'}
+            onClick={() => setMobileMeetingTab('transcript')}
+            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition ${focusRing} ${
+              mobileMeetingTab === 'transcript'
+                ? 'bg-accent text-white'
+                : 'text-muted hover:text-ink'
+            }`}
+          >
+            {t('meeting.tabTranscript')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileMeetingTab === 'summary'}
+            onClick={() => setMobileMeetingTab('summary')}
+            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition ${focusRing} ${
+              mobileMeetingTab === 'summary'
+                ? 'bg-accent text-white'
+                : 'text-muted hover:text-ink'
+            }`}
+          >
+            {t('meeting.tabSummary')}
+            {summarizingMeeting ? ' · …' : ''}
+          </button>
+        </div>
+      ) : null}
+
+      <div
+        className={
+          meetingMode
+            ? 'grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-5'
+            : undefined
+        }
+      >
+        <section
+          aria-live="polite"
+          className={`flex flex-col gap-3 ${
+            meetingMode && mobileMeetingTab !== 'transcript'
+              ? 'hidden lg:flex'
+              : ''
+          }`}
+        >
+          {entries.length === 0 ? (
+            <div className={`${surfaceCard} p-6 text-center`}>
+              <p className="text-base font-medium text-ink">
+                {t('emptyTitle')}
+              </p>
+              <p className="mt-1.5 text-sm text-muted">{t('emptyBody')}</p>
+            </div>
+          ) : (
+            entries.map((entry) => {
+              if (entry.status === 'pending') {
+                return (
+                  <div
+                    key={entry.id}
+                    className={`${surfaceCard} flex items-center justify-between gap-3 p-4`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-accent" />
+                      <span className="text-sm text-muted">
+                        {t('pendingLabel')}
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs text-muted">
+                      {entry.durationSec.toFixed(1)}s
                     </span>
                   </div>
-                  <span className="font-mono text-xs text-muted">
-                    {entry.durationSec.toFixed(1)}s
-                  </span>
-                </div>
-              )
-            }
+                )
+              }
 
-            if (entry.status === 'error') {
-              return (
-                <div
-                  key={entry.id}
-                  className="rounded-2xl bg-red-500/10 p-4 ring-1 ring-red-500/30"
-                >
-                  <p className="text-sm text-down">
-                    {entry.error || t('errors.transcribeFailed')}
-                  </p>
-                  <div className="mt-3 flex items-center gap-2">
-                    {entry.audioBlob ? (
-                      <button
-                        type="button"
-                        onClick={() => handleRetry(entry)}
-                        className={`rounded-full px-3.5 py-1.5 text-xs font-medium ${blueButton} ${focusRing}`}
-                      >
-                        {t('controls.retry')}
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() => handleDismiss(entry.id)}
-                      className={`rounded-full bg-raised px-3.5 py-1.5 text-xs text-muted hover:text-ink ${focusRing}`}
-                    >
-                      {t('controls.dismiss')}
-                    </button>
-                  </div>
-                </div>
-              )
-            }
-
-            return (
-              <div key={entry.id} className={`${surfaceCard} space-y-3 p-4`}>
-                {entry.lines.map((line, idx) => {
-                  const hasPrimaryScript = Boolean(line.japanese)
-                  return (
-                    <div
-                      key={`${entry.id}-${idx}`}
-                      className={
-                        idx > 0 ? 'border-t border-raised pt-3' : undefined
-                      }
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="min-w-0 flex-1 text-lg leading-snug font-medium text-ink">
-                          {hasPrimaryScript ? line.japanese : line.english}
-                        </p>
+              if (entry.status === 'error') {
+                return (
+                  <div
+                    key={entry.id}
+                    className="rounded-2xl bg-red-500/10 p-4 ring-1 ring-red-500/30"
+                  >
+                    <p className="text-sm text-down">
+                      {entry.error || t('errors.transcribeFailed')}
+                    </p>
+                    <div className="mt-3 flex items-center gap-2">
+                      {entry.audioBlob ? (
                         <button
                           type="button"
-                          aria-label={t('controls.deleteLine')}
-                          onClick={() => handleDeleteLine(entry.id, idx)}
-                          className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md px-2 py-1 text-xs text-muted hover:bg-raised hover:text-ink sm:min-h-0 sm:min-w-0 ${focusRing}`}
+                          onClick={() => handleRetry(entry)}
+                          className={`rounded-full px-3.5 py-1.5 text-xs font-medium ${blueButton} ${focusRing}`}
                         >
-                          ×
+                          {t('controls.retry')}
                         </button>
-                      </div>
-                      {line.romaji ? (
-                        <p className="mt-1 text-sm text-accent-text">
-                          {line.romaji}
-                        </p>
                       ) : null}
-                      {hasPrimaryScript && line.english ? (
-                        <p className="mt-1 text-sm text-muted">
-                          {line.english}
-                        </p>
-                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => handleDismiss(entry.id)}
+                        className={`rounded-full bg-raised px-3.5 py-1.5 text-xs text-muted hover:text-ink ${focusRing}`}
+                      >
+                        {t('controls.dismiss')}
+                      </button>
                     </div>
-                  )
-                })}
-                {entry.hasAudio ? (
-                  <div className="flex items-center pt-1">
-                    <button
-                      type="button"
-                      aria-pressed={playingEntryId === entry.id}
-                      aria-label={
-                        playingEntryId === entry.id
-                          ? t('controls.stopAudio')
-                          : t('controls.playAudio')
-                      }
-                      onClick={() => {
-                        void handleTogglePlay(entry.id)
-                      }}
-                      className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition sm:min-h-0 sm:px-3 sm:py-1 ${
-                        playingEntryId === entry.id
-                          ? 'bg-accent text-white'
-                          : 'bg-raised text-muted ring-1 ring-raised hover:text-ink'
-                      } ${focusRing}`}
-                    >
-                      <span aria-hidden="true">
-                        {playingEntryId === entry.id ? '■' : '▶'}
-                      </span>
-                      <span>
-                        {playingEntryId === entry.id
-                          ? t('controls.stopAudio')
-                          : `${t('controls.playAudio')} (${entry.durationSec.toFixed(1)}s)`}
-                      </span>
-                    </button>
+                  </div>
+                )
+              }
+
+              return (
+                <div key={entry.id} className={`${surfaceCard} space-y-3 p-4`}>
+                  {entry.lines.map((line, idx) => {
+                    const isEnglishPrimary =
+                      line.language === 'en' && Boolean(line.english)
+                    const hasJapanese = Boolean(line.japanese)
+                    const primaryText = isEnglishPrimary
+                      ? line.english
+                      : line.japanese || line.english
+                    return (
+                      <div
+                        key={`${entry.id}-${idx}`}
+                        className={
+                          idx > 0 ? 'border-t border-raised pt-3' : undefined
+                        }
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="min-w-0 flex-1 text-lg leading-snug font-medium text-ink">
+                            {primaryText}
+                          </p>
+                          <button
+                            type="button"
+                            aria-label={t('controls.deleteLine')}
+                            onClick={() => handleDeleteLine(entry.id, idx)}
+                            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md px-2 py-1 text-xs text-muted hover:bg-raised hover:text-ink sm:min-h-0 sm:min-w-0 ${focusRing}`}
+                          >
+                            ×
+                          </button>
+                        </div>
+                        {isEnglishPrimary ? (
+                          <>
+                            {hasJapanese ? (
+                              <p className="mt-1 text-sm text-muted">
+                                {line.japanese}
+                              </p>
+                            ) : null}
+                            {line.romaji ? (
+                              <p className="mt-1 text-xs text-accent-text">
+                                {line.romaji}
+                              </p>
+                            ) : null}
+                          </>
+                        ) : (
+                          <>
+                            {line.romaji ? (
+                              <p className="mt-1 text-sm text-accent-text">
+                                {line.romaji}
+                              </p>
+                            ) : null}
+                            {hasJapanese && line.english ? (
+                              <p className="mt-1 text-sm text-muted">
+                                {line.english}
+                              </p>
+                            ) : null}
+                          </>
+                        )}
+                      </div>
+                    )
+                  })}
+                  {entry.hasAudio ? (
+                    <div className="flex items-center pt-1">
+                      <button
+                        type="button"
+                        aria-pressed={playingEntryId === entry.id}
+                        aria-label={
+                          playingEntryId === entry.id
+                            ? t('controls.stopAudio')
+                            : t('controls.playAudio')
+                        }
+                        onClick={() => {
+                          void handleTogglePlay(entry.id)
+                        }}
+                        className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition sm:min-h-0 sm:px-3 sm:py-1 ${
+                          playingEntryId === entry.id
+                            ? 'bg-accent text-white'
+                            : 'bg-raised text-muted ring-1 ring-raised hover:text-ink'
+                        } ${focusRing}`}
+                      >
+                        <span aria-hidden="true">
+                          {playingEntryId === entry.id ? '■' : '▶'}
+                        </span>
+                        <span>
+                          {playingEntryId === entry.id
+                            ? t('controls.stopAudio')
+                            : `${t('controls.playAudio')} (${entry.durationSec.toFixed(1)}s)`}
+                        </span>
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              )
+            })
+          )}
+          <div
+            ref={feedEndRef}
+            className="scroll-mb-[calc(6.5rem+env(safe-area-inset-bottom))]"
+          />
+        </section>
+
+        {meetingMode ? (
+          <aside
+            aria-label={t('meeting.title')}
+            className={`${surfaceCard} flex flex-col gap-4 p-4 sm:p-5 lg:sticky lg:top-4 ${
+              mobileMeetingTab !== 'summary' ? 'hidden lg:flex' : ''
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-ink">
+                  {t('meeting.title')}
+                </h2>
+                <p className="mt-0.5 text-xs text-muted">
+                  {summarizingMeeting
+                    ? t('meeting.updating')
+                    : effectiveSummarizedCount > 0
+                      ? t('meeting.synced', { count: effectiveSummarizedCount })
+                      : t('meeting.subtitle')}
+                </p>
+              </div>
+              {meetingSummary ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleCopyMeetingSummary()
+                  }}
+                  className={`${chip} shrink-0 text-xs`}
+                >
+                  {t('meeting.copy')}
+                </button>
+              ) : null}
+            </div>
+
+            {meetingError ? (
+              <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-down ring-1 ring-red-500/30">
+                {meetingError}
+              </p>
+            ) : null}
+
+            {!meetingSummary ? (
+              <div className="rounded-xl bg-raised/60 p-4 text-xs leading-relaxed text-muted">
+                {summarizingMeeting ? (
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-accent" />
+                    <span>{t('meeting.updating')}</span>
+                  </div>
+                ) : (
+                  t('meeting.empty')
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-4">
+                <div>
+                  <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
+                    {t('meeting.currentIssue')}
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-ink">
+                    {meetingSummary.currentIssue}
+                  </p>
+                </div>
+
+                {meetingSummary.keyPoints.length > 0 ? (
+                  <div className="border-t border-raised pt-3">
+                    <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
+                      {t('meeting.keyPoints')}
+                    </h3>
+                    <ul className="mt-1.5 space-y-1.5 text-sm leading-snug text-ink">
+                      {meetingSummary.keyPoints.map((point, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                          <span>{point}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 ) : null}
+
+                <div className="border-t border-raised pt-3">
+                  <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
+                    {t('meeting.nextSteps')}
+                  </h3>
+                  {meetingSummary.nextSteps.length > 0 ? (
+                    <ul className="mt-1.5 space-y-2 text-sm leading-snug text-ink">
+                      {meetingSummary.nextSteps.map((step, idx) => (
+                        <li
+                          key={idx}
+                          className="rounded-lg bg-raised/60 px-3 py-2"
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {step.owner ? (
+                              <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-medium text-accent-text">
+                                {step.owner}
+                              </span>
+                            ) : null}
+                            <span>{step.action}</span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-1.5 text-xs text-muted">
+                      {t('meeting.noNextSteps')}
+                    </p>
+                  )}
+                </div>
               </div>
-            )
-          })
-        )}
-        <div
-          ref={feedEndRef}
-          className="scroll-mb-[calc(6.5rem+env(safe-area-inset-bottom))]"
-        />
-      </section>
+            )}
+          </aside>
+        ) : null}
+      </div>
 
       {vocabItems.length > 0 ? (
         <section
