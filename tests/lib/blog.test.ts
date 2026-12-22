@@ -1,6 +1,7 @@
 import {
   estimateReadingTime,
   extractCloudinaryPublicIds,
+  extractR2ObjectKeys,
   resolveLocalizedPost,
   resolveLocalizedSummary,
   slugify,
@@ -87,6 +88,39 @@ describe('extractCloudinaryPublicIds', () => {
 
   it('returns an empty array when no Cloudinary URLs match', () => {
     expect(extractCloudinaryPublicIds([null, '<p>No images</p>'])).toEqual([])
+  })
+})
+
+describe('extractR2ObjectKeys', () => {
+  it('extracts deduplicated R2 keys scoped to the user prefix', () => {
+    const base = 'https://media.damienteo.com'
+    const cover = `${base}/portfolio-blog/user-1/1700000-abc.webp`
+    const inline = `${base}/portfolio-blog/user-1/1700001-def.webp`
+    const otherUser = `${base}/portfolio-blog/user-2/1700002-ghi.webp`
+
+    expect(
+      extractR2ObjectKeys(
+        [
+          cover,
+          `<p>Hi</p><img src="${inline}" /><img src="${otherUser}" />`,
+          `<p>こんにちは</p><img src="${inline}" />`,
+        ],
+        base,
+        'portfolio-blog/user-1/'
+      )
+    ).toEqual([
+      'portfolio-blog/user-1/1700000-abc.webp',
+      'portfolio-blog/user-1/1700001-def.webp',
+    ])
+  })
+
+  it('returns an empty array when no R2 URLs match', () => {
+    expect(
+      extractR2ObjectKeys(
+        [null, '<p>No images</p>'],
+        'https://media.damienteo.com'
+      )
+    ).toEqual([])
   })
 })
 

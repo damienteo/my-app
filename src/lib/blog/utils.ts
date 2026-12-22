@@ -109,3 +109,39 @@ export function extractCloudinaryPublicIds(
 
   return Array.from(ids)
 }
+
+/**
+ * Extract deduplicated Cloudflare R2 object keys (`portfolio-blog/...`) from
+ * post cover URLs and HTML content, scoped to a required prefix.
+ */
+export function extractR2ObjectKeys(
+  sources: Array<string | null | undefined>,
+  publicBaseUrl: string,
+  requiredPrefix = 'portfolio-blog/'
+): string[] {
+  const base = publicBaseUrl.replace(/\/+$/, '')
+  if (!base) return []
+
+  const escapedBase = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const regex = new RegExp(`${escapedBase}/(portfolio-blog/[^\\s"'<>?#]+)`, 'g')
+  const keys = new Set<string>()
+
+  for (const source of sources) {
+    if (!source) continue
+    for (const match of source.matchAll(regex)) {
+      const rawKey = match[1]
+      if (!rawKey) continue
+      let decoded = rawKey
+      try {
+        decoded = decodeURIComponent(rawKey)
+      } catch {
+        // Keep raw value if percent-decoding fails
+      }
+      if (decoded.startsWith(requiredPrefix)) {
+        keys.add(decoded)
+      }
+    }
+  }
+
+  return Array.from(keys)
+}

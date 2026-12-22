@@ -2,7 +2,7 @@ import React from 'react'
 
 import { generatePageMetadata } from '../../../lib/pageMetadata'
 import ScopedIntlProvider from '../../../i18n/ScopedIntlProvider'
-import { getCloudinaryCloudName } from '../../../lib/travel/cloudinary'
+import { getTravelMediaBaseUrl } from '../../../lib/travel/cloudinary'
 import { getTravelSummary } from '../../../lib/travel/queries'
 import TravelClient from './TravelClient'
 
@@ -19,7 +19,7 @@ export async function generateMetadata({
 
 export default async function TravelPage() {
   const { cities, years } = await getTravelSummary()
-  const cloudinaryCloudName = getCloudinaryCloudName()
+  const cloudinaryCloudName = getTravelMediaBaseUrl()
 
   return (
     <ScopedIntlProvider namespaces={['TravelPage']}>

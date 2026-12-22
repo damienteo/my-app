@@ -194,6 +194,22 @@ describe('travel Cloudinary URL builders', () => {
       'https://res.cloudinary.com/demo-cloud/video/upload/so_0,f_jpg,q_auto,w_720/travel/202510/kyoto/nara_01.jpg'
     )
   })
+
+  it('builds static Cloudflare R2 image, video, and poster URLs when an https base URL is supplied', () => {
+    const r2 = 'https://media.damienteo.com'
+    expect(buildTravelImageUrl('travel/202510/kyoto/kiyomizu', r2, 400)).toBe(
+      'https://media.damienteo.com/travel/202510/kyoto/kiyomizu__w400.webp'
+    )
+    expect(buildTravelImageUrl('travel/202510/kyoto/kiyomizu', r2, 1080)).toBe(
+      'https://media.damienteo.com/travel/202510/kyoto/kiyomizu__w1080.webp'
+    )
+    expect(buildTravelVideoUrl('travel/202510/kyoto/clip', r2)).toBe(
+      'https://media.damienteo.com/travel/202510/kyoto/clip.mp4'
+    )
+    expect(buildTravelVideoPosterUrl('travel/202510/kyoto/clip', r2, 400)).toBe(
+      'https://media.damienteo.com/travel/202510/kyoto/clip__poster.webp'
+    )
+  })
 })
 
 describe('travel filtering, grouping, and pixel map generation', () => {

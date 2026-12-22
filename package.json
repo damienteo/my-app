@@ -18,6 +18,7 @@
     "prettier-format": "prettier --config .prettierrc '*/**/*.{ts,tsx}' --write"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1195.0",
     "@google/genai": "^3.6.1",
     "@next/third-parties": "^16.4.6",
     "@ricky0123/vad-web": "^0.0.31",
