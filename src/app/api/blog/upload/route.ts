@@ -1,27 +1,23 @@
 import crypto from 'crypto'
+import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/src/lib/supabase/server'
-import { extractCloudinaryPublicIds } from '@/src/lib/blog/utils'
+import { extractR2ObjectKeys } from '@/src/lib/blog/utils'
+import { createR2Client, getR2Config } from '@/src/lib/r2/client'
 
-function getCloudinaryConfig() {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME
-  const apiKey = process.env.CLOUDINARY_API_KEY
-  const apiSecret = process.env.CLOUDINARY_API_SECRET
-  if (!cloudName || !apiKey || !apiSecret) {
-    return null
-  }
-  return { cloudName, apiKey, apiSecret }
+const MIME_EXTENSIONS: Record<string, string> = {
+  'image/webp': 'webp',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/gif': 'gif',
+  'image/avif': 'avif',
 }
 
-function signCloudinaryParams(
-  params: Record<string, string>,
-  apiSecret: string
-): string {
-  const toSign = Object.keys(params)
-    .sort()
-    .map((key) => `${key}=${params[key]}`)
-    .join('&')
-  return crypto.createHash('sha1').update(`${toSign}${apiSecret}`).digest('hex')
+function resolveExtension(file: File): string {
+  const fromMime = MIME_EXTENSIONS[file.type.toLowerCase()]
+  if (fromMime) return fromMime
+  const match = /\.([a-zA-Z0-9]{2,5})$/.exec(file.name)
+  return match ? match[1].toLowerCase() : 'webp'
 }
 
 export async function POST(request: Request) {
@@ -40,10 +36,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const config = getCloudinaryConfig()
+  const config = getR2Config()
   if (!config) {
     return NextResponse.json(
-      { error: 'Cloudinary is not configured' },
+      { error: 'Cloudflare R2 is not configured' },
       { status: 503 }
     )
   }
@@ -57,37 +53,30 @@ export async function POST(request: Request) {
     )
   }
 
-  const timestamp = String(Math.floor(Date.now() / 1000))
-  const folder = `portfolio-blog/${user.id}`
-  const signature = signCloudinaryParams(
-    { folder, timestamp },
-    config.apiSecret
-  )
+  const ext = resolveExtension(file)
+  const uniqueId = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`
+  const key = `portfolio-blog/${user.id}/${uniqueId}.${ext}`
+  const buffer = Buffer.from(await file.arrayBuffer())
 
-  const formData = new FormData()
-  formData.append('file', file)
-  formData.append('api_key', config.apiKey)
-  formData.append('timestamp', timestamp)
-  formData.append('folder', folder)
-  formData.append('signature', signature)
-
-  const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${config.cloudName}/image/upload`,
-    { method: 'POST', body: formData }
-  )
-  const data = (await res.json().catch(() => null)) as {
-    secure_url?: string
-    error?: { message?: string }
-  } | null
-
-  if (!res.ok || !data?.secure_url) {
+  try {
+    const s3 = createR2Client(config)
+    await s3.send(
+      new PutObjectCommand({
+        Bucket: config.bucketName,
+        Key: key,
+        Body: buffer,
+        ContentType: file.type || 'image/webp',
+        CacheControl: 'public, max-age=31536000, immutable',
+      })
+    )
+  } catch {
     return NextResponse.json(
-      { error: data?.error?.message ?? 'Cloudinary upload failed' },
+      { error: 'Cloudflare R2 upload failed' },
       { status: 502 }
     )
   }
 
-  return NextResponse.json({ url: data.secure_url })
+  return NextResponse.json({ url: `${config.publicUrl}/${key}` })
 }
 
 export async function DELETE(request: Request) {
@@ -106,10 +95,10 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const config = getCloudinaryConfig()
+  const config = getR2Config()
   if (!config) {
     return NextResponse.json(
-      { error: 'Cloudinary is not configured' },
+      { error: 'Cloudflare R2 is not configured' },
       { status: 503 }
     )
   }
@@ -117,34 +106,27 @@ export async function DELETE(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     sources?: Array<string | null | undefined>
   } | null
-  const publicIds = extractCloudinaryPublicIds(
+  const keys = extractR2ObjectKeys(
     body?.sources ?? [],
+    config.publicUrl,
     `portfolio-blog/${user.id}/`
   )
 
-  if (publicIds.length === 0) {
+  if (keys.length === 0) {
     return NextResponse.json({ deleted: 0 })
   }
 
+  const s3 = createR2Client(config)
   await Promise.all(
-    publicIds.map(async (publicId) => {
-      const timestamp = String(Math.floor(Date.now() / 1000))
-      const signature = signCloudinaryParams(
-        { public_id: publicId, timestamp },
-        config.apiSecret
+    keys.map((key) =>
+      s3.send(
+        new DeleteObjectCommand({
+          Bucket: config.bucketName,
+          Key: key,
+        })
       )
-      const formData = new FormData()
-      formData.append('public_id', publicId)
-      formData.append('api_key', config.apiKey)
-      formData.append('timestamp', timestamp)
-      formData.append('signature', signature)
-
-      await fetch(
-        `https://api.cloudinary.com/v1_1/${config.cloudName}/image/destroy`,
-        { method: 'POST', body: formData }
-      )
-    })
+    )
   )
 
-  return NextResponse.json({ deleted: publicIds.length })
+  return NextResponse.json({ deleted: keys.length })
 }

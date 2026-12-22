@@ -67,9 +67,13 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
   const inFlightRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
-    if (cloudinaryCloudName) {
-      preconnect('https://res.cloudinary.com', { crossOrigin: '' })
-    }
+    if (!cloudinaryCloudName) return
+    const origin =
+      cloudinaryCloudName.startsWith('https://') ||
+      cloudinaryCloudName.startsWith('http://')
+        ? new URL(cloudinaryCloudName).origin
+        : 'https://res.cloudinary.com'
+    preconnect(origin, { crossOrigin: '' })
   }, [cloudinaryCloudName])
 
   const [viewerState, setViewerState] = useState<{
