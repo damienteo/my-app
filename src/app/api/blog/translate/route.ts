@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server'
-import { GoogleGenAI } from '@google/genai'
+import { GoogleGenAI, ThinkingLevel } from '@google/genai'
 import { createSupabaseServerClient } from '@/src/lib/supabase/server'
+
+// Allow longer Gemini translations on Vercel instead of the 15s default timeout.
+export const maxDuration = 60
 
 interface TranslateRequest {
   title?: string
@@ -14,7 +17,8 @@ const FALLBACK_MODELS = [
   'gemini-2.5-flash',
 ]
 const MODEL_CACHE_TTL_MS = 24 * 60 * 60 * 1000
-const MODEL_TIMEOUT_MS = 20_000
+const MODEL_DISCOVERY_TIMEOUT_MS = 3_000
+const MODEL_TIMEOUT_MS = 25_000
 
 let cachedModels: { expiresAt: number; models: string[] } | null = null
 
@@ -30,7 +34,9 @@ async function discoverFlashModels(ai: GoogleGenAI): Promise<string[]> {
   }
 
   try {
-    const pager = await ai.models.list()
+    const pager = await ai.models.list({
+      config: { abortSignal: AbortSignal.timeout(MODEL_DISCOVERY_TIMEOUT_MS) },
+    })
     const found: Array<{ id: string; version: [number, number] }> = []
 
     for await (const model of pager) {
@@ -79,7 +85,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const apiKey = process.env.GEMINI_API_KEY
+  const apiKey =
+    process.env.GEMINI_API_KEY ??
+    process.env.GEMINI_PAID_API_KEY ??
+    process.env.GEMINI_FREE_API_KEY
   if (!apiKey) {
     return NextResponse.json(
       { error: 'GEMINI_API_KEY is not configured' },
@@ -121,11 +130,16 @@ export async function POST(request: Request) {
     let rawText: string | undefined
     for (const model of candidates) {
       try {
+        const thinkingConfig = model.startsWith('gemini-2')
+          ? { thinkingBudget: 0 }
+          : { thinkingLevel: ThinkingLevel.MINIMAL }
+
         const response = await ai.models.generateContent({
           model,
           contents: prompt,
           config: {
             responseMimeType: 'application/json',
+            thinkingConfig,
             abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
           },
         })
