@@ -87,7 +87,6 @@ const AboutPage = () => {
         </h2>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-base leading-relaxed text-ink marker:text-accent-text md:text-lg">
           <li>{t('todos.jlptN1')}</li>
-          <li>{t('todos.feExam')}</li>
           <li>{t('todos.mtFuji')}</li>
         </ul>
       </section>

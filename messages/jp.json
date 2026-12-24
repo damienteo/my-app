@@ -118,12 +118,11 @@
     "tagline": "東京で働きながら、小さなツールを実験・開発しています。",
     "github": "GitHub",
     "stackTitle": "このサイトの作り方",
-    "stackBody": "Next.js、TypeScript、Tailwind CSS で構築し、バックエンドに Supabase、Cloudflare R2、Gemini を採用。テストには Jest を使用しています。",
+    "stackBody": "Next.js、TypeScript、Tailwind CSS で構築し、バックエンドに Supabase と Cloudflare R2 を採用。テストには Jest を使用しています。",
     "previously": "以前",
     "todosTitle": "TODO",
     "todos": {
       "jlptN1": "2026年12月のJLPT N1の結果を待つ",
-      "feExam": "12月に基本情報技術者試験（FE）に合格する",
       "mtFuji": "2027年に富士山に登る"
     }
   },
