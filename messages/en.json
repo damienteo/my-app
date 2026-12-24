@@ -118,12 +118,11 @@
     "tagline": "Working in Tokyo. Experimenting and building small tools.",
     "github": "GitHub",
     "stackTitle": "How this site is built",
-    "stackBody": "Built with Next.js, TypeScript, and Tailwind CSS, backed by Supabase, Cloudflare R2, and Gemini — tested with Jest.",
+    "stackBody": "Built with Next.js, TypeScript, and Tailwind CSS, backed by Supabase and Cloudflare R2 — tested with Jest.",
     "previously": "previously",
     "todosTitle": "TODOs",
     "todos": {
       "jlptN1": "Await results of the December 2026 JLPT N1",
-      "feExam": "Pass the Fundamental Information Technology Engineer Examination (FE) in December",
       "mtFuji": "Climb Mt. Fuji in 2027"
     }
   },
