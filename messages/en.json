@@ -5,11 +5,11 @@
     "defaultTitle": "Damien Teo",
     "home": {
       "title": "Damien Teo",
-      "description": "A personal corner of the web where I experiment, build small tools, and document parts of my life."
+      "description": "Working in Tokyo. Experimenting and building small tools."
     },
     "about": {
       "title": "About",
-      "description": "A personal corner of the web where I experiment, build small tools, and document parts of my life."
+      "description": "Working in Tokyo. Experimenting and building small tools."
     },
     "portfolio": {
       "title": "Portfolio",
@@ -115,10 +115,10 @@
   },
   "AboutPage": {
     "name": "Damien Teo",
-    "tagline": "A personal corner of the web where I experiment, build small tools, and document parts of my life.",
+    "tagline": "Working in Tokyo. Experimenting and building small tools.",
     "github": "GitHub",
     "stackTitle": "How this site is built",
-    "stackBody": "This site was created with a mixture of React.js, Next.js, and Tailwind CSS (previously Material UI). Essentially, it's just Javascript (with Typescript), HTML, and CSS. Testing is done with Jest.",
+    "stackBody": "Built with Next.js, TypeScript, and Tailwind CSS, backed by Supabase, Cloudflare R2, and Gemini — tested with Jest.",
     "previously": "previously",
     "todosTitle": "TODOs",
     "todos": {
