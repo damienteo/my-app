@@ -5,11 +5,11 @@
     "defaultTitle": "ダミアン・テオ",
     "home": {
       "title": "ダミアン・テオ",
-      "description": "実験したり、小さなツールを作ったり、日々の出来事を記録している個人サイトです。"
+      "description": "東京で働きながら、小さなツールを実験・開発しています。"
     },
     "about": {
       "title": "アバウト",
-      "description": "実験したり、小さなツールを作ったり、日々の出来事を記録している個人サイトです。"
+      "description": "東京で働きながら、小さなツールを実験・開発しています。"
     },
     "portfolio": {
       "title": "ポートフォリオ",
@@ -115,10 +115,10 @@
   },
   "AboutPage": {
     "name": "ダミアン・テオ",
-    "tagline": "実験したり、小さなツールを作ったり、日々の出来事を記録している個人サイトです。",
+    "tagline": "東京で働きながら、小さなツールを実験・開発しています。",
     "github": "GitHub",
     "stackTitle": "このサイトの作り方",
-    "stackBody": "このサイトは React.js、Next.js、Tailwind CSS（以前は Material UI）を組み合わせて作りました。基本的には Javascript（Typescript を含む）、HTML、CSS です。テストは Jest で行っています。",
+    "stackBody": "Next.js、TypeScript、Tailwind CSS で構築し、バックエンドに Supabase、Cloudflare R2、Gemini を採用。テストには Jest を使用しています。",
     "previously": "以前",
     "todosTitle": "TODO",
     "todos": {
