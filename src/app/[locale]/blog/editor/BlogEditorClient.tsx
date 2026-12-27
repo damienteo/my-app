@@ -229,6 +229,10 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
         .map((tag) => tag.trim())
         .filter(Boolean)
 
+      const existingPost = editingId
+        ? posts.find((p) => p.id === editingId)
+        : undefined
+
       const payload = {
         author_id: userId,
         slug: finalSlug,
@@ -243,13 +247,13 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
         excerpt_jp: excerptJp.trim() || null,
         content_jp: contentJp.trim() === '<p></p>' ? null : contentJp,
         published_at:
-          nextStatus === 'published' ? new Date().toISOString() : null,
+          nextStatus === 'published'
+            ? (existingPost?.published_at ?? new Date().toISOString())
+            : (existingPost?.published_at ?? null),
       }
 
       let savedSlug = finalSlug
-      const previousSlug = editingId
-        ? posts.find((p) => p.id === editingId)?.slug
-        : undefined
+      const previousSlug = existingPost?.slug
 
       if (editingId) {
         const { data, error } = await supabase

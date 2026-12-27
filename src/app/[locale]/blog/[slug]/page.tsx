@@ -78,6 +78,18 @@ export default async function BlogArticlePage({
   const safeHtml = enhancePublishedBlogHtml(sanitizeBlogHtml(localized.content))
   const dateLocale = locale === 'jp' ? 'ja-JP' : 'en-US'
   const dateStr = post.published_at ?? post.created_at
+  const formatDate = (iso: string) =>
+    new Date(iso).toLocaleDateString(dateLocale, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    })
+  const formattedPublished = formatDate(dateStr)
+  const formattedUpdated = post.updated_at ? formatDate(post.updated_at) : null
+  const showUpdated =
+    Boolean(post.updated_at) &&
+    formattedUpdated !== formattedPublished &&
+    new Date(post.updated_at).getTime() > new Date(dateStr).getTime()
 
   return (
     <PageContainer width="prose">
@@ -107,13 +119,15 @@ export default async function BlogArticlePage({
 
         <header className="border-b border-raised pb-5">
           <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted">
-            <time dateTime={dateStr}>
-              {new Date(dateStr).toLocaleDateString(dateLocale, {
-                year: 'numeric',
-                month: 'short',
-                day: 'numeric',
-              })}
-            </time>
+            <time dateTime={dateStr}>{formattedPublished}</time>
+            {showUpdated && formattedUpdated ? (
+              <>
+                <span>•</span>
+                <time dateTime={post.updated_at}>
+                  {t('updatedAt', { date: formattedUpdated })}
+                </time>
+              </>
+            ) : null}
             <span>•</span>
             <span>
               {t('readingTime', { minutes: post.reading_time_minutes })}

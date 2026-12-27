@@ -427,6 +427,18 @@ dialog.animal-lightbox::backdrop {
   color: #fbbf24;
 }
 
+html[lang='ja'] .blog-prose .blog-callout-note::before {
+  content: 'メモ';
+}
+
+html[lang='ja'] .blog-prose .blog-callout-tip::before {
+  content: 'ヒント';
+}
+
+html[lang='ja'] .blog-prose .blog-callout-warning::before {
+  content: '注意';
+}
+
 /* Responsive Tables */
 .blog-prose .blog-table-wrap,
 .blog-prose .tableWrapper {
