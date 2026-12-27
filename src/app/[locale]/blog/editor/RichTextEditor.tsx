@@ -1,14 +1,46 @@
 'use client'
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
+import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import Highlight from '@tiptap/extension-highlight'
-import Image from '@tiptap/extension-image'
 import Link from '@tiptap/extension-link'
 import Placeholder from '@tiptap/extension-placeholder'
+import Subscript from '@tiptap/extension-subscript'
+import Superscript from '@tiptap/extension-superscript'
+import { TableKit } from '@tiptap/extension-table'
+import TaskItem from '@tiptap/extension-task-item'
+import TaskList from '@tiptap/extension-task-list'
 import TextAlign from '@tiptap/extension-text-align'
+import { common, createLowlight } from 'lowlight'
+
+import { parsePastedTableToHtml } from '@/src/lib/blog/tablePaste'
+import {
+  BlogImage,
+  Callout,
+  type BlogImageSize,
+  type CalloutVariant,
+} from '@/src/lib/blog/tiptapExtensions'
 import { focusRing } from '../../components/common/classes'
+
+const lowlight = createLowlight(common)
+
+const CODE_LANGUAGES: ReadonlyArray<{ value: string; label: string }> = [
+  { value: '', label: 'Plain text' },
+  { value: 'typescript', label: 'TypeScript' },
+  { value: 'javascript', label: 'JavaScript' },
+  { value: 'python', label: 'Python' },
+  { value: 'sql', label: 'SQL' },
+  { value: 'bash', label: 'Bash' },
+  { value: 'json', label: 'JSON' },
+  { value: 'xml', label: 'HTML' },
+  { value: 'css', label: 'CSS' },
+  { value: 'yaml', label: 'YAML' },
+  { value: 'go', label: 'Go' },
+  { value: 'rust', label: 'Rust' },
+  { value: 'markdown', label: 'Markdown' },
+]
 
 interface RichTextEditorProps {
   value: string
@@ -19,8 +51,28 @@ interface RichTextEditorProps {
   placeholder?: string
 }
 
-const toolbarBtn = `rounded-md px-2.5 py-1 text-xs font-medium transition disabled:opacity-40 ${focusRing}`
+const toolbarBtn = `rounded-md px-2 py-1 text-xs font-medium transition disabled:opacity-40 ${focusRing}`
 const toolbarDivider = 'mx-0.5 h-4 w-px bg-raised'
+const subBarClass =
+  'flex flex-wrap items-center gap-1.5 border-b border-raised bg-canvas/80 px-2.5 py-1.5 text-xs'
+
+function computeTextStats(text: string): {
+  words: number
+  chars: number
+  minutes: number
+} {
+  const trimmed = text.trim()
+  if (!trimmed) return { words: 0, chars: 0, minutes: 1 }
+  // Count Latin words + CJK characters so Japanese posts get accurate counts too
+  const cjkChars = (trimmed.match(/[\u3040-\u30ff\u3400-\u9fff]/g) ?? []).length
+  const nonCjkWords = trimmed
+    .replace(/[\u3040-\u30ff\u3400-\u9fff]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean).length
+  const words = nonCjkWords + Math.round(cjkChars / 2)
+  const minutes = Math.max(1, Math.ceil(words / 200))
+  return { words, chars: trimmed.length, minutes }
+}
 
 const RichTextEditor: React.FC<RichTextEditorProps> = ({
   value,
@@ -31,9 +83,15 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   placeholder = 'Write your post...',
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const linkInputRef = useRef<HTMLInputElement>(null)
   const lastEmittedHtmlRef = useRef<string>(value)
   const uploadHandlerRef = useRef(onUploadImage)
+
   const [uploading, setUploading] = useState(false)
+  const [linkPopoverOpen, setLinkPopoverOpen] = useState(false)
+  const [linkUrl, setLinkUrl] = useState('')
+  const [captionDraft, setCaptionDraft] = useState('')
+  const [selectionTick, setSelectionTick] = useState(0)
 
   useEffect(() => {
     uploadHandlerRef.current = onUploadImage
@@ -42,27 +100,54 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit,
+      StarterKit.configure({
+        codeBlock: false,
+      }),
+      CodeBlockLowlight.configure({ lowlight }),
       Highlight,
+      Subscript,
+      Superscript,
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
-      Image.configure({ inline: false }),
+      BlogImage.configure({ inline: false }),
       Link.configure({ openOnClick: false }),
       Placeholder.configure({ placeholder }),
+      TableKit.configure({
+        table: { resizable: true },
+      }),
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      Callout,
     ],
     content: value,
     editorProps: {
       attributes: {
         class:
-          'min-h-[320px] p-4 text-sm leading-relaxed text-ink focus:outline-none [&_a]:text-accent-text [&_a]:underline [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-accent [&_blockquote]:pl-3 [&_blockquote]:text-muted [&_code]:rounded [&_code]:bg-canvas [&_code]:px-1 [&_h2]:mt-5 [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:mt-4 [&_h3]:text-lg [&_h3]:font-semibold [&_hr]:my-4 [&_hr]:border-raised [&_img]:my-4 [&_img]:max-w-full [&_img]:rounded-lg [&_mark]:rounded [&_mark]:bg-accent/25 [&_mark]:px-1 [&_mark]:text-ink [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_p]:text-justify [&_pre]:my-3 [&_pre]:rounded-lg [&_pre]:bg-canvas [&_pre]:p-3 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5',
+          'blog-prose min-h-[340px] p-4 text-sm leading-relaxed text-ink focus:outline-none',
       },
       handlePaste: (_view, event) => {
         const files = Array.from(event.clipboardData?.files ?? []).filter((f) =>
           f.type.startsWith('image/')
         )
-        if (files.length === 0) return false
-        event.preventDefault()
-        void insertImageFiles(files)
-        return true
+        if (files.length > 0) {
+          event.preventDefault()
+          void insertImageFiles(files)
+          return true
+        }
+
+        // Convert pasted Markdown / ASCII pipe tables when clipboard doesn't
+        // already provide an HTML <table>
+        const htmlClip = event.clipboardData?.getData('text/html') ?? ''
+        const plainClip = event.clipboardData?.getData('text/plain') ?? ''
+        if (plainClip && !/<table[\s>]/i.test(htmlClip)) {
+          const tableHtml = parsePastedTableToHtml(plainClip)
+          if (tableHtml && editorRef.current) {
+            event.preventDefault()
+            editorRef.current.chain().focus().insertContent(tableHtml).run()
+            return true
+          }
+        }
+
+        return false
       },
       handleDrop: (_view, event) => {
         const files = Array.from(event.dataTransfer?.files ?? []).filter((f) =>
@@ -78,17 +163,31 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
       const html = current.getHTML()
       lastEmittedHtmlRef.current = html
       onChange(html)
+      setSelectionTick((n) => n + 1)
+    },
+    onSelectionUpdate: ({ editor: current }) => {
+      setSelectionTick((n) => n + 1)
+      if (current.isActive('image')) {
+        const cap = (current.getAttributes('image').caption as string) ?? ''
+        setCaptionDraft(cap)
+      }
     },
   })
 
+  const editorRef = useRef(editor)
+  useEffect(() => {
+    editorRef.current = editor
+  }, [editor])
+
   const insertImageFiles = async (files: File[]) => {
-    if (!editor || files.length === 0) return
+    const current = editorRef.current
+    if (!current || files.length === 0) return
     setUploading(true)
     try {
       for (const file of files) {
         const url = await uploadHandlerRef.current(file)
         if (url) {
-          editor.chain().focus().setImage({ src: url, alt: file.name }).run()
+          current.chain().focus().setImage({ src: url, alt: file.name }).run()
         }
       }
     } finally {
@@ -103,6 +202,20 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
       editor.commands.setContent(value || '', { emitUpdate: false })
     }
   }, [editor, value])
+
+  useEffect(() => {
+    if (linkPopoverOpen) {
+      linkInputRef.current?.focus()
+      linkInputRef.current?.select()
+    }
+  }, [linkPopoverOpen])
+
+  const stats = useMemo(() => {
+    if (!editor) return { words: 0, chars: 0, minutes: 1 }
+    // Depend on selectionTick so counts update live as the user types
+    void selectionTick
+    return computeTextStats(editor.getText())
+  }, [editor, selectionTick])
 
   if (!editor) {
     return (
@@ -119,15 +232,38 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
     await insertImageFiles([file])
   }
 
-  const handleSetLink = () => {
-    const prev = editor.getAttributes('link').href as string | undefined
-    const url = window.prompt('URL', prev ?? 'https://')
-    if (url === null) return
-    if (url === '') {
+  const openLinkPopover = () => {
+    const prev = (editor.getAttributes('link').href as string | undefined) ?? ''
+    setLinkUrl(prev || 'https://')
+    setLinkPopoverOpen(true)
+  }
+
+  const applyLink = () => {
+    const trimmed = linkUrl.trim()
+    if (!trimmed || trimmed === 'https://') {
       editor.chain().focus().unsetLink().run()
-      return
+    } else {
+      editor.chain().focus().setLink({ href: trimmed }).run()
     }
-    editor.chain().focus().setLink({ href: url }).run()
+    setLinkPopoverOpen(false)
+  }
+
+  const removeLink = () => {
+    editor.chain().focus().unsetLink().run()
+    setLinkPopoverOpen(false)
+  }
+
+  const setImageSize = (size: BlogImageSize) => {
+    editor.chain().focus().updateAttributes('image', { size }).run()
+  }
+
+  const applyImageCaption = () => {
+    const trimmed = captionDraft.trim()
+    editor
+      .chain()
+      .focus()
+      .updateAttributes('image', { caption: trimmed || null })
+      .run()
   }
 
   const btnStyle = (active: boolean) =>
@@ -135,8 +271,20 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
       active ? 'bg-accent text-white' : 'bg-raised/70 text-muted hover:text-ink'
     }`
 
+  const inTable = editor.isActive('table')
+  const inCallout = editor.isActive('callout')
+  const inCodeBlock = editor.isActive('codeBlock')
+  const inImage = editor.isActive('image')
+  const activeCalloutVariant = (editor.getAttributes('callout').variant ??
+    'note') as CalloutVariant
+  const activeCodeLang =
+    (editor.getAttributes('codeBlock').language as string | undefined) ?? ''
+  const activeImageSize = (editor.getAttributes('image').size ??
+    'full') as BlogImageSize
+
   return (
     <div className="overflow-hidden rounded-xl border border-raised bg-canvas">
+      {/* Main Toolbar */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-raised bg-surface/60 p-2">
         <button
           type="button"
@@ -186,6 +334,22 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
         >
           Mark
         </button>
+        <button
+          type="button"
+          title="Subscript"
+          onClick={() => editor.chain().focus().toggleSubscript().run()}
+          className={btnStyle(editor.isActive('subscript'))}
+        >
+          X<sub>2</sub>
+        </button>
+        <button
+          type="button"
+          title="Superscript"
+          onClick={() => editor.chain().focus().toggleSuperscript().run()}
+          className={btnStyle(editor.isActive('superscript'))}
+        >
+          X<sup>2</sup>
+        </button>
 
         <span aria-hidden="true" className={toolbarDivider} />
 
@@ -227,6 +391,14 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
         </button>
         <button
           type="button"
+          title="Task checklist"
+          onClick={() => editor.chain().focus().toggleTaskList().run()}
+          className={btnStyle(editor.isActive('taskList'))}
+        >
+          ☑ Tasks
+        </button>
+        <button
+          type="button"
           title="Blockquote"
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
           className={btnStyle(editor.isActive('blockquote'))}
@@ -235,11 +407,33 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
         </button>
         <button
           type="button"
-          title="Code block"
-          onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-          className={btnStyle(editor.isActive('codeBlock'))}
+          title="Callout box (Note / Tip / Warning)"
+          onClick={() => editor.chain().focus().toggleCallout('note').run()}
+          className={btnStyle(inCallout)}
         >
-          Code Block
+          Callout
+        </button>
+        <button
+          type="button"
+          title="Syntax-highlighted code block"
+          onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+          className={btnStyle(inCodeBlock)}
+        >
+          Code
+        </button>
+        <button
+          type="button"
+          title="Insert 3×3 table"
+          onClick={() =>
+            editor
+              .chain()
+              .focus()
+              .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+              .run()
+          }
+          className={btnStyle(inTable)}
+        >
+          Table
         </button>
         <button
           type="button"
@@ -289,9 +483,9 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
 
         <button
           type="button"
-          title="Link"
-          onClick={handleSetLink}
-          className={btnStyle(editor.isActive('link'))}
+          title="Insert or edit link"
+          onClick={openLinkPopover}
+          className={btnStyle(editor.isActive('link') || linkPopoverOpen)}
         >
           Link
         </button>
@@ -336,7 +530,254 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
         </button>
       </div>
 
+      {/* Contextual: Inline Link Popover */}
+      {linkPopoverOpen ? (
+        <div className={subBarClass}>
+          <span className="font-medium text-muted">Link URL:</span>
+          <input
+            ref={linkInputRef}
+            type="url"
+            value={linkUrl}
+            onChange={(e) => setLinkUrl(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                applyLink()
+              } else if (e.key === 'Escape') {
+                e.preventDefault()
+                setLinkPopoverOpen(false)
+              }
+            }}
+            placeholder="https://example.com"
+            className="min-w-[200px] flex-1 rounded-md border border-raised bg-surface px-2.5 py-1 text-xs text-ink focus:border-accent focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={applyLink}
+            className={`${toolbarBtn} bg-accent text-white`}
+          >
+            Apply
+          </button>
+          {editor.isActive('link') ? (
+            <button
+              type="button"
+              onClick={removeLink}
+              className={`${toolbarBtn} bg-raised/70 text-down hover:text-ink`}
+            >
+              Unlink
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setLinkPopoverOpen(false)}
+            className={`${toolbarBtn} bg-raised/70 text-muted hover:text-ink`}
+          >
+            Cancel
+          </button>
+        </div>
+      ) : null}
+
+      {/* Contextual: Table Controls */}
+      {inTable ? (
+        <div className={subBarClass}>
+          <span className="font-medium text-muted">Table:</span>
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().addRowBefore().run()}
+            className={btnStyle(false)}
+          >
+            +Row ↑
+          </button>
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().addRowAfter().run()}
+            className={btnStyle(false)}
+          >
+            +Row ↓
+          </button>
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().deleteRow().run()}
+            className={btnStyle(false)}
+          >
+            −Row
+          </button>
+          <span aria-hidden="true" className={toolbarDivider} />
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().addColumnBefore().run()}
+            className={btnStyle(false)}
+          >
+            +Col ←
+          </button>
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().addColumnAfter().run()}
+            className={btnStyle(false)}
+          >
+            +Col →
+          </button>
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().deleteColumn().run()}
+            className={btnStyle(false)}
+          >
+            −Col
+          </button>
+          <span aria-hidden="true" className={toolbarDivider} />
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().toggleHeaderRow().run()}
+            className={btnStyle(false)}
+          >
+            Header
+          </button>
+          <button
+            type="button"
+            disabled={!editor.can().mergeCells()}
+            onClick={() => editor.chain().focus().mergeCells().run()}
+            className={btnStyle(false)}
+          >
+            Merge
+          </button>
+          <button
+            type="button"
+            disabled={!editor.can().splitCell()}
+            onClick={() => editor.chain().focus().splitCell().run()}
+            className={btnStyle(false)}
+          >
+            Split
+          </button>
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().deleteTable().run()}
+            className={`${toolbarBtn} bg-raised/70 text-down hover:text-ink`}
+          >
+            Delete Table
+          </button>
+        </div>
+      ) : null}
+
+      {/* Contextual: Callout Variant */}
+      {inCallout ? (
+        <div className={subBarClass}>
+          <span className="font-medium text-muted">Callout:</span>
+          {(['note', 'tip', 'warning'] as const).map((variant) => (
+            <button
+              key={variant}
+              type="button"
+              onClick={() =>
+                editor.chain().focus().setCalloutVariant(variant).run()
+              }
+              className={btnStyle(activeCalloutVariant === variant)}
+            >
+              {variant.charAt(0).toUpperCase() + variant.slice(1)}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              editor.chain().focus().toggleCallout(activeCalloutVariant).run()
+            }
+            className={`${toolbarBtn} bg-raised/70 text-down hover:text-ink`}
+          >
+            Remove
+          </button>
+        </div>
+      ) : null}
+
+      {/* Contextual: Code Block Language */}
+      {inCodeBlock ? (
+        <div className={subBarClass}>
+          <label htmlFor="code-block-lang" className="font-medium text-muted">
+            Language:
+          </label>
+          <select
+            id="code-block-lang"
+            value={activeCodeLang}
+            onChange={(e) =>
+              editor
+                .chain()
+                .focus()
+                .updateAttributes('codeBlock', {
+                  language: e.target.value || null,
+                })
+                .run()
+            }
+            className="rounded-md border border-raised bg-surface px-2 py-1 text-xs text-ink focus:border-accent focus:outline-none"
+          >
+            {CODE_LANGUAGES.map((lang) => (
+              <option key={lang.value || 'plain'} value={lang.value}>
+                {lang.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+
+      {/* Contextual: Image Size & Caption */}
+      {inImage ? (
+        <div className={subBarClass}>
+          <span className="font-medium text-muted">Image:</span>
+          {(
+            [
+              { id: 'sm', label: 'Small' },
+              { id: 'md', label: 'Medium' },
+              { id: 'full', label: 'Full' },
+            ] as const
+          ).map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => setImageSize(preset.id)}
+              className={btnStyle(activeImageSize === preset.id)}
+            >
+              {preset.label}
+            </button>
+          ))}
+          <span aria-hidden="true" className={toolbarDivider} />
+          <input
+            type="text"
+            value={captionDraft}
+            onChange={(e) => setCaptionDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                applyImageCaption()
+              }
+            }}
+            placeholder="Optional image caption..."
+            className="min-w-[160px] flex-1 rounded-md border border-raised bg-surface px-2.5 py-1 text-xs text-ink focus:border-accent focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={applyImageCaption}
+            className={`${toolbarBtn} bg-accent text-white`}
+          >
+            Set Caption
+          </button>
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().deleteSelection().run()}
+            className={`${toolbarBtn} bg-raised/70 text-down hover:text-ink`}
+          >
+            Delete
+          </button>
+        </div>
+      ) : null}
+
       <EditorContent editor={editor} />
+
+      {/* Live Stats Footer */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-raised bg-surface/40 px-3 py-1.5 text-[11px] text-muted">
+        <span>
+          {stats.words.toLocaleString()} words · {stats.chars.toLocaleString()}{' '}
+          chars · ~{stats.minutes} min read
+        </span>
+        <span className="hidden sm:inline">
+          Paste Markdown/ASCII tables or images directly
+        </span>
+      </div>
     </div>
   )
 }

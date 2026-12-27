@@ -1,3 +1,5 @@
+import { enhancePublishedBlogHtml } from '../../src/lib/blog/render'
+import { parsePastedTableToHtml } from '../../src/lib/blog/tablePaste'
 import {
   estimateReadingTime,
   extractCloudinaryPublicIds,
@@ -151,5 +153,71 @@ describe('resolveLocalizedSummary', () => {
       excerpt: 'English Excerpt',
       isFallback: true,
     })
+  })
+})
+
+describe('parsePastedTableToHtml', () => {
+  it('converts a standard Markdown pipe table with column alignments', () => {
+    const md = [
+      '| Site | Visits | Trend |',
+      '| :--- | ---: | :---: |',
+      '| example.com | 100K | Up |',
+    ].join('\n')
+
+    const html = parsePastedTableToHtml(md)
+    expect(html).not.toBeNull()
+    expect(html).toContain(
+      '<thead><tr><th style="text-align: left"><p>Site</p></th><th style="text-align: right"><p>Visits</p></th><th style="text-align: center"><p>Trend</p></th></tr></thead>'
+    )
+    expect(html).toContain(
+      '<tbody><tr><td style="text-align: left"><p>example.com</p></td><td style="text-align: right"><p>100K</p></td><td style="text-align: center"><p>Up</p></td></tr></tbody>'
+    )
+  })
+
+  it('converts multi-line ASCII grid tables with intro prose into paragraph + table', () => {
+    const ascii = [
+      'An AI-assisted study shows that:',
+      'Site                | Nov 2026 Est.     | Historical Peak   | vs. Peak',
+      '--------------------+-------------------+-------------------+-------------',
+      'artofmanliness.com  | 1.76M-2.1M visits | 15M-18M pageviews | Down 65-75%',
+      '                    | (~4.8M-5.2M views)| (2013-2015)       | (web only)',
+      '--------------------+-------------------+-------------------+-------------',
+      'mrmoneymustache.com | ~284K visits      | 7M pageviews      | Down 80-90%',
+    ].join('\n')
+
+    const html = parsePastedTableToHtml(ascii)
+    expect(html).not.toBeNull()
+    expect(html).toContain('<p>An AI-assisted study shows that:</p><table>')
+    expect(html).toContain('<th><p>Nov 2026 Est.</p></th>')
+    expect(html).toContain('1.76M-2.1M visits (~4.8M-5.2M views)')
+    expect(html).toContain('mrmoneymustache.com')
+  })
+
+  it('returns null for normal prose and escapes HTML inside cells', () => {
+    expect(parsePastedTableToHtml('Just a regular paragraph.')).toBeNull()
+    const xss =
+      '| Col A | Col B |\n|---|---|\n| <script>alert(1)</script> | ok |'
+    const html = parsePastedTableToHtml(xss)
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(html).not.toContain('<script>')
+  })
+})
+
+describe('enhancePublishedBlogHtml', () => {
+  it('wraps tables in .blog-table-wrap and syntax-highlights language code blocks', () => {
+    const html = [
+      '<table><thead><tr><th>Metric</th></tr></thead><tbody><tr><td>100</td></tr></tbody></table>',
+      '<pre><code class="language-typescript">const x: number = 42</code></pre>',
+      '<pre><code class="language-unknownlang">plain text</code></pre>',
+    ].join('')
+
+    const enhanced = enhancePublishedBlogHtml(html)
+    expect(enhanced).toContain('<div class="blog-table-wrap"><table>')
+    expect(enhanced).toContain('</table></div>')
+    expect(enhanced).toContain('hljs-keyword')
+    expect(enhanced).toContain('hljs-number')
+    expect(enhanced).toContain(
+      '<pre><code class="language-unknownlang">plain text</code></pre>'
+    )
   })
 })
