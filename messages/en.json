@@ -117,9 +117,30 @@
     "name": "Damien Teo",
     "tagline": "Working in Tokyo. Experimenting and building small tools.",
     "github": "GitHub",
+    "email": "Email",
+    "emailCopied": "Email copied!",
+    "rss": "RSS",
+    "highlightsTitle": "Featured Highlights",
+    "explore": "Explore",
+    "highlights": {
+      "travel": {
+        "badge": "Map",
+        "title": "Travel Map",
+        "description": "Interactive 16-bit pixel world & Japan map with travel photos and video clips."
+      },
+      "mashiko": {
+        "badge": "Case Study",
+        "title": "Mashiko Pottery",
+        "description": "Bilingual Next.js storefront prototype inspired by ceramics from Mashiko, Tochigi."
+      },
+      "typingGame": {
+        "badge": "Game",
+        "title": "Night of the Typing Dead",
+        "description": "16-bit typing game supporting English, Japanese Romaji, and IT exam vocabulary."
+      }
+    },
     "stackTitle": "How this site is built",
     "stackBody": "Built with Next.js, TypeScript, and Tailwind CSS, backed by Supabase and Cloudflare R2 — tested with Jest.",
-    "previously": "previously",
     "todosTitle": "TODOs",
     "todos": {
       "jlptN1": "Await results of the December 2026 JLPT N1",
