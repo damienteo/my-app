@@ -45,7 +45,7 @@ export const portfolioProjects: readonly PortfolioProject[] = [
     id: 'mashikoPottery',
     year: 2026,
     image: {
-      src: '/mashiko-pottery.png',
+      src: '/mashiko-pottery.webp',
       width: 1024,
       height: 640,
       sizes: PORTFOLIO_IMAGE_SIZES,
@@ -67,7 +67,7 @@ export const portfolioProjects: readonly PortfolioProject[] = [
     id: 'paymentsAgreement',
     year: 2023,
     image: {
-      src: '/payments-agreement.png',
+      src: '/payments-agreement.webp',
       width: 2850,
       height: 1536,
       sizes: PORTFOLIO_IMAGE_SIZES,
@@ -106,7 +106,7 @@ export const portfolioProjects: readonly PortfolioProject[] = [
     id: 'thunderdome',
     year: 2022,
     image: {
-      src: '/thunderdome.png',
+      src: '/thunderdome.webp',
       width: 2872,
       height: 1586,
       sizes: PORTFOLIO_IMAGE_SIZES,
@@ -182,7 +182,7 @@ export const portfolioProjects: readonly PortfolioProject[] = [
     id: 'fireman',
     year: 2018,
     image: {
-      src: '/fireman-game.png',
+      src: '/fireman-game.webp',
       width: 1976,
       height: 1032,
       sizes: PORTFOLIO_IMAGE_SIZES,

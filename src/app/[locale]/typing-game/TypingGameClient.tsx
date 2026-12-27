@@ -11,6 +11,7 @@ import {
   getActiveTargetDisplay,
   getHudSnapshot,
   handleKeyChar,
+  loadWordBank,
   startNewGame,
   stepGame,
   unlockTarget,
@@ -80,11 +81,12 @@ const TypingGameClient: React.FC = () => {
     }
   }, [syncHud])
 
-  // Initialize sound engine once and dispose cleanly on unmount
+  // Initialize sound engine once and preload word bank after hydration
   useEffect(() => {
     const sound = new RetroSoundEngine()
     sound.setMuted(true)
     soundRef.current = sound
+    void loadWordBank()
     return () => {
       sound.dispose()
       soundRef.current = null
@@ -106,10 +108,12 @@ const TypingGameClient: React.FC = () => {
 
   const handleStart = useCallback(
     (selectedMode: GameMode = mode) => {
-      stateRef.current = startNewGame(selectedMode)
-      soundRef.current?.playWaveStart(false)
-      syncHud()
-      focusMobileInput()
+      void loadWordBank().then(() => {
+        stateRef.current = startNewGame(selectedMode)
+        soundRef.current?.playWaveStart(false)
+        syncHud()
+        focusMobileInput()
+      })
     },
     [focusMobileInput, mode, syncHud]
   )

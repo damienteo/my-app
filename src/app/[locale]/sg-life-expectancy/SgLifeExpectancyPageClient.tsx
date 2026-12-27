@@ -1,16 +1,26 @@
 'use client'
 
 import React, { useState } from 'react'
+import dynamic from 'next/dynamic'
 
 import PageContainer from '../components/layout/PageContainer'
 import Intro from '../components/views/sgLifeExpectancy/Intro'
 import RulesNote from '../components/views/sgLifeExpectancy/RulesNote'
 import UserInput from '../components/views/sgLifeExpectancy/UserInput'
-import Results from '../components/views/sgLifeExpectancy/Results'
 import {
   calculateSgLifeExpectancy,
   type SgLifeExpectancyResult,
 } from '@/utils/sgLifeExpectancy/calculator'
+
+const Results = dynamic(
+  () => import('../components/views/sgLifeExpectancy/Results'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="min-h-[420px] animate-pulse rounded-2xl bg-surface ring-1 ring-raised motion-reduce:animate-none" />
+    ),
+  }
+)
 
 const DEFAULT_RESULT = calculateSgLifeExpectancy({
   currentAge: 32,

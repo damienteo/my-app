@@ -3,6 +3,7 @@ import {
   getEnemyPromptDisplay,
   getHudSnapshot,
   handleKeyChar,
+  registerPromptPicker,
   spawnEnemy,
   startNewGame,
   stepGame,
@@ -29,8 +30,11 @@ import {
   JP_HARD,
   JP_MEDIUM,
   JP_PROJECTILE,
+  pickPromptsForEnemy,
   POWERUP_PROMPTS,
 } from '../../src/lib/typingGame/words'
+
+registerPromptPicker(pickPromptsForEnemy)
 
 function typeWord(
   state: ReturnType<typeof startNewGame>,

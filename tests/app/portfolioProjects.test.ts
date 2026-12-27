@@ -36,9 +36,9 @@ describe('portfolioProjects', () => {
 
   it('gives the first screenshot priority by putting Mashiko Pottery first', () => {
     expect(portfolioProjects[0].id).toBe('mashikoPottery')
-    expect(portfolioProjects[0].image.src).toBe('/mashiko-pottery.png')
+    expect(portfolioProjects[0].image.src).toBe('/mashiko-pottery.webp')
     expect(
-      fs.existsSync(path.join(__dirname, '../../public/mashiko-pottery.png'))
+      fs.existsSync(path.join(__dirname, '../../public/mashiko-pottery.webp'))
     ).toBe(true)
   })
 

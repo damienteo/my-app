@@ -34,10 +34,14 @@ export const animalClips: readonly AnimalClipSource[] = [
   { name: 'whale', width: 218, height: 388 },
 ]
 
+const R2_PUBLIC_URL = (
+  process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.trim() || 'https://media.damienteo.com'
+).replace(/\/+$/, '')
+
 export function animalSrc(name: string): string {
-  return `/animals/${name}.mp4`
+  return `${R2_PUBLIC_URL}/animals/${name}.mp4`
 }
 
 export function animalPoster(name: string): string {
-  return `/animals/${name}.jpg`
+  return `${R2_PUBLIC_URL}/animals/${name}.jpg`
 }
