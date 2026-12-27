@@ -111,7 +111,8 @@ export async function POST(request: Request) {
     const prompt = [
       'Translate the following English blog post into natural Japanese.',
       'Return a JSON object with keys "title_jp", "excerpt_jp", and "content_jp".',
-      'Preserve all HTML tags, attributes, links, code blocks, and <img src="..."> URLs in content_jp exactly.',
+      'Preserve all HTML tags, structure, attributes (including data-callout, data-type, data-checked, data-size, data-blog-figure, class="language-...", style="text-align: ...", colspan, rowspan), links, <img src="..."> URLs, tables, task lists, callouts, and figure captions in content_jp exactly.',
+      'Translate visible prose inside paragraphs, headings, table headers/cells, callouts, task items, and <figcaption>, but keep source code inside <pre><code> blocks untranslated.',
       '',
       `Title: ${body.title}`,
       `Excerpt: ${body.excerpt ?? ''}`,

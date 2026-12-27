@@ -645,6 +645,7 @@
     "notConfigured": "ブログのストレージがまだ設定されていません。",
     "readMore": "記事を読む",
     "readingTime": "約{minutes}分",
+    "updatedAt": "更新日: {date}",
     "backToBlog": "ブログ一覧に戻る",
     "jpFallbackNotice": "この記事の日本語訳はまだありません。英語版を表示しています。",
     "login": {

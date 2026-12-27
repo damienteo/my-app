@@ -184,3 +184,374 @@ dialog.animal-lightbox::backdrop {
     transition: none;
   }
 }
+
+/* Shared typography & rich-content styles for both the Tiptap blog editor
+   and published blog articles (`/[locale]/blog/[slug]`). */
+.blog-prose a {
+  color: var(--color-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.blog-prose h1 {
+  margin-top: 2rem;
+  font-size: 1.875rem;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.blog-prose h2 {
+  margin-top: 1.75rem;
+  font-size: 1.5rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.blog-prose h3 {
+  margin-top: 1.5rem;
+  font-size: 1.25rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.blog-prose p {
+  margin: 0.85rem 0;
+  text-align: justify;
+  hyphens: auto;
+}
+
+.blog-prose ul {
+  margin: 0.9rem 0;
+  padding-left: 1.5rem;
+  list-style-type: disc;
+}
+
+.blog-prose ol {
+  margin: 0.9rem 0;
+  padding-left: 1.5rem;
+  list-style-type: decimal;
+}
+
+.blog-prose li {
+  margin: 0.25rem 0;
+}
+
+.blog-prose li > p {
+  margin: 0.2rem 0;
+}
+
+.blog-prose blockquote {
+  margin: 1rem 0;
+  border-left: 2px solid var(--color-accent);
+  padding-left: 1rem;
+  color: var(--color-muted);
+  font-style: italic;
+}
+
+.blog-prose hr {
+  margin: 1.5rem 0;
+  border: 0;
+  border-top: 1px solid var(--color-raised);
+}
+
+.blog-prose mark {
+  border-radius: 0.25rem;
+  background-color: color-mix(in srgb, var(--color-accent) 28%, transparent);
+  padding: 0 0.25rem;
+  color: var(--color-ink);
+}
+
+.blog-prose sub,
+.blog-prose sup {
+  font-size: 0.75em;
+  line-height: 0;
+}
+
+.blog-prose code {
+  border-radius: 0.25rem;
+  background-color: var(--color-canvas);
+  padding: 0.125rem 0.375rem;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  white-space: nowrap;
+}
+
+.blog-prose pre {
+  margin: 1rem 0;
+  overflow-x: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-raised);
+  background-color: var(--color-canvas);
+  padding: 0.9rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.blog-prose pre code {
+  background-color: transparent;
+  padding: 0;
+  white-space: pre;
+  font-size: inherit;
+}
+
+/* Images & Figures with S / M / Full presets */
+.blog-prose img {
+  display: block;
+  margin: 1.25rem auto;
+  height: auto;
+  max-width: 100%;
+  border-radius: 0.75rem;
+}
+
+.blog-prose img[data-size='sm'],
+.blog-prose figure[data-size='sm'] {
+  max-width: min(100%, 20rem);
+}
+
+.blog-prose img[data-size='md'],
+.blog-prose figure[data-size='md'] {
+  max-width: min(100%, 34rem);
+}
+
+.blog-prose figure.blog-figure {
+  margin: 1.25rem auto;
+}
+
+.blog-prose figure.blog-figure img {
+  margin: 0 auto;
+  width: 100%;
+}
+
+.blog-prose figure.blog-figure figcaption {
+  margin-top: 0.5rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+.blog-prose .ProseMirror-selectednode {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Task Lists / Checklists */
+.blog-prose ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0;
+}
+
+.blog-prose ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.blog-prose ul[data-type='taskList'] li > label {
+  margin-top: 0.2rem;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.blog-prose ul[data-type='taskList'] li > label input[type='checkbox'] {
+  height: 0.95rem;
+  width: 0.95rem;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.blog-prose ul[data-type='taskList'] li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.blog-prose ul[data-type='taskList'] li[data-checked='true'] > div {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+
+/* Callout Boxes (Note / Tip / Warning) */
+.blog-prose .blog-callout {
+  margin: 1.1rem 0;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-raised);
+  border-left-width: 3px;
+  padding: 0.75rem 1rem;
+  background-color: color-mix(in srgb, var(--color-surface) 80%, transparent);
+}
+
+.blog-prose .blog-callout::before {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.blog-prose .blog-callout > p:first-child {
+  margin-top: 0;
+}
+
+.blog-prose .blog-callout > p:last-child {
+  margin-bottom: 0;
+}
+
+.blog-prose .blog-callout-note {
+  border-left-color: var(--color-accent);
+  background-color: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
+}
+
+.blog-prose .blog-callout-note::before {
+  content: 'Note';
+  color: var(--color-accent-text);
+}
+
+.blog-prose .blog-callout-tip {
+  border-left-color: var(--color-up);
+  background-color: color-mix(in srgb, var(--color-up) 9%, var(--color-surface));
+}
+
+.blog-prose .blog-callout-tip::before {
+  content: 'Tip';
+  color: var(--color-up);
+}
+
+.blog-prose .blog-callout-warning {
+  border-left-color: #f59e0b;
+  background-color: color-mix(in srgb, #f59e0b 10%, var(--color-surface));
+}
+
+.blog-prose .blog-callout-warning::before {
+  content: 'Warning';
+  color: #fbbf24;
+}
+
+html[lang='ja'] .blog-prose .blog-callout-note::before {
+  content: 'メモ';
+}
+
+html[lang='ja'] .blog-prose .blog-callout-tip::before {
+  content: 'ヒント';
+}
+
+html[lang='ja'] .blog-prose .blog-callout-warning::before {
+  content: '注意';
+}
+
+/* Responsive Tables */
+.blog-prose .blog-table-wrap,
+.blog-prose .tableWrapper {
+  margin: 1.25rem 0;
+  overflow-x: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-raised);
+}
+
+.blog-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.blog-prose th,
+.blog-prose td {
+  position: relative;
+  min-width: 5rem;
+  border-bottom: 1px solid var(--color-raised);
+  border-right: 1px solid var(--color-raised);
+  padding: 0.55rem 0.75rem;
+  vertical-align: top;
+}
+
+.blog-prose th:last-child,
+.blog-prose td:last-child {
+  border-right: 0;
+}
+
+.blog-prose tr:last-child td {
+  border-bottom: 0;
+}
+
+.blog-prose th {
+  background-color: var(--color-surface);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.blog-prose tbody tr:hover td {
+  background-color: color-mix(in srgb, var(--color-raised) 35%, transparent);
+}
+
+.blog-prose th p,
+.blog-prose td p {
+  margin: 0;
+  text-align: inherit;
+  hyphens: none;
+}
+
+.blog-prose .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  pointer-events: none;
+}
+
+.blog-prose .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  bottom: 0;
+  width: 4px;
+  background-color: var(--color-accent);
+  cursor: col-resize;
+}
+
+/* Lowlight / highlight.js dark syntax palette */
+.blog-prose .hljs-comment,
+.blog-prose .hljs-quote {
+  color: #71717a;
+  font-style: italic;
+}
+
+.blog-prose .hljs-keyword,
+.blog-prose .hljs-selector-tag,
+.blog-prose .hljs-subst {
+  color: #f472b6;
+}
+
+.blog-prose .hljs-string,
+.blog-prose .hljs-doctag,
+.blog-prose .hljs-regexp {
+  color: #86efac;
+}
+
+.blog-prose .hljs-number,
+.blog-prose .hljs-literal,
+.blog-prose .hljs-variable,
+.blog-prose .hljs-template-variable {
+  color: #fbbf24;
+}
+
+.blog-prose .hljs-title,
+.blog-prose .hljs-section,
+.blog-prose .hljs-selector-id {
+  color: #60a5fa;
+}
+
+.blog-prose .hljs-type,
+.blog-prose .hljs-class .hljs-title,
+.blog-prose .hljs-built_in,
+.blog-prose .hljs-attr,
+.blog-prose .hljs-attribute {
+  color: #38bdf8;
+}
+
+.blog-prose .hljs-meta,
+.blog-prose .hljs-symbol,
+.blog-prose .hljs-bullet {
+  color: #c084fc;
+}

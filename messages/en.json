@@ -645,6 +645,7 @@
     "notConfigured": "Blog storage is not configured yet.",
     "readMore": "Read article",
     "readingTime": "{minutes} min read",
+    "updatedAt": "Updated {date}",
     "backToBlog": "Back to blog",
     "jpFallbackNotice": "This post is not yet translated into Japanese. Showing the English version.",
     "login": {

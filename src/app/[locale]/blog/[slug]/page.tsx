@@ -9,6 +9,7 @@ import { createSupabasePublicClient } from '@/src/lib/supabase/server'
 import type { BlogPost } from '@/src/lib/blog/types'
 import { resolveLocalizedPost } from '@/src/lib/blog/utils'
 import { sanitizeBlogHtml } from '@/src/lib/blog/sanitize'
+import { enhancePublishedBlogHtml } from '@/src/lib/blog/render'
 import { pageAlternates } from '@/src/lib/seo'
 import PageContainer from '../../components/layout/PageContainer'
 import { focusRing, surfaceCard } from '../../components/common/classes'
@@ -74,9 +75,21 @@ export default async function BlogArticlePage({
 
   const t = await getTranslations('BlogPage')
   const localized = resolveLocalizedPost(post, locale)
-  const safeHtml = sanitizeBlogHtml(localized.content)
+  const safeHtml = enhancePublishedBlogHtml(sanitizeBlogHtml(localized.content))
   const dateLocale = locale === 'jp' ? 'ja-JP' : 'en-US'
   const dateStr = post.published_at ?? post.created_at
+  const formatDate = (iso: string) =>
+    new Date(iso).toLocaleDateString(dateLocale, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    })
+  const formattedPublished = formatDate(dateStr)
+  const formattedUpdated = post.updated_at ? formatDate(post.updated_at) : null
+  const showUpdated =
+    Boolean(post.updated_at) &&
+    formattedUpdated !== formattedPublished &&
+    new Date(post.updated_at).getTime() > new Date(dateStr).getTime()
 
   return (
     <PageContainer width="prose">
@@ -106,13 +119,15 @@ export default async function BlogArticlePage({
 
         <header className="border-b border-raised pb-5">
           <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted">
-            <time dateTime={dateStr}>
-              {new Date(dateStr).toLocaleDateString(dateLocale, {
-                year: 'numeric',
-                month: 'short',
-                day: 'numeric',
-              })}
-            </time>
+            <time dateTime={dateStr}>{formattedPublished}</time>
+            {showUpdated && formattedUpdated ? (
+              <>
+                <span>•</span>
+                <time dateTime={post.updated_at}>
+                  {t('updatedAt', { date: formattedUpdated })}
+                </time>
+              </>
+            ) : null}
             <span>•</span>
             <span>
               {t('readingTime', { minutes: post.reading_time_minutes })}
@@ -150,7 +165,7 @@ export default async function BlogArticlePage({
         </header>
 
         <div
-          className="mt-6 text-base leading-7 text-ink [&_a]:text-accent-text [&_a]:underline [&_blockquote]:my-4 [&_blockquote]:border-l-2 [&_blockquote]:border-accent [&_blockquote]:pl-4 [&_blockquote]:text-muted [&_blockquote]:italic [&_code]:whitespace-nowrap [&_code]:rounded [&_code]:bg-canvas [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-sm [&_h1]:mt-8 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mt-7 [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:mt-6 [&_h3]:text-xl [&_h3]:font-semibold [&_hr]:my-6 [&_hr]:border-raised [&_img]:my-6 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-xl [&_li]:my-1 [&_mark]:rounded [&_mark]:bg-accent/25 [&_mark]:px-1 [&_mark]:text-ink [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-4 [&_p]:text-justify [&_p]:hyphens-auto [&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-canvas [&_pre]:p-4 [&_pre_code]:whitespace-pre [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6"
+          className="blog-prose mt-6 text-base leading-7 text-ink"
           dangerouslySetInnerHTML={{ __html: safeHtml }}
         />
       </article>
