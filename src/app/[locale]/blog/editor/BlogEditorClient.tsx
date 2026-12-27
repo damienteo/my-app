@@ -15,6 +15,7 @@ import {
   focusRing,
   surfaceCard,
 } from '../../components/common/classes'
+import CommentModerationPanel from './CommentModerationPanel'
 
 const RichTextEditor = dynamic(() => import('./RichTextEditor'), {
   ssr: false,
@@ -182,6 +183,10 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
   const router = useRouter()
 
   const [posts, setPosts] = useState<BlogPost[]>(initialPosts)
+  const [section, setSection] = useState<'posts' | 'comments'>('posts')
+  const [pendingCommentsCount, setPendingCommentsCount] = useState<
+    number | null
+  >(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [activeLang, setActiveLang] = useState<'en' | 'jp'>('en')
   const [editorMode, setEditorMode] = useState<'write' | 'preview'>('write')
@@ -258,6 +263,24 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
     }
     return null
   }
+
+  // Check pending comments count once on mount for the badge
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/blog/comments/moderate')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { comments?: Array<{ status: string }> } | null) => {
+        if (!cancelled && Array.isArray(data?.comments)) {
+          setPendingCommentsCount(
+            data.comments.filter((c) => c.status === 'pending').length
+          )
+        }
+      })
+      .catch(() => null)
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   // Check for an unsaved 'new' draft once after client hydration
   useEffect(() => {
@@ -657,14 +680,45 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
           <h1 className="text-2xl font-bold text-ink">{t('title')}</h1>
           <p className="text-xs text-muted">{userEmail}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={resetForm}
-            className={`rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-ink ring-1 ring-raised hover:ring-accent ${focusRing}`}
-          >
-            + {t('newPost')}
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg bg-canvas p-1 text-xs ring-1 ring-raised">
+            <button
+              type="button"
+              onClick={() => setSection('posts')}
+              className={`rounded-md px-3 py-1 font-medium transition ${focusRing} ${
+                section === 'posts'
+                  ? 'bg-accent text-white'
+                  : 'text-muted hover:text-ink'
+              }`}
+            >
+              Posts ({posts.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection('comments')}
+              className={`rounded-md px-3 py-1 font-medium transition ${focusRing} ${
+                section === 'comments'
+                  ? 'bg-accent text-white'
+                  : 'text-muted hover:text-ink'
+              }`}
+            >
+              Comments
+              {pendingCommentsCount !== null && pendingCommentsCount > 0 ? (
+                <span className="ml-1.5 rounded-full bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                  {pendingCommentsCount}
+                </span>
+              ) : null}
+            </button>
+          </div>
+          {section === 'posts' ? (
+            <button
+              type="button"
+              onClick={resetForm}
+              className={`rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-ink ring-1 ring-raised hover:ring-accent ${focusRing}`}
+            >
+              + {t('newPost')}
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => {
@@ -677,456 +731,464 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
         </div>
       </header>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Posts Sidebar */}
-        <aside className={`${surfaceCard} h-fit space-y-3 p-4 lg:col-span-4`}>
-          <h2 className="text-sm font-semibold text-ink">{t('yourPosts')}</h2>
-          {posts.length === 0 ? (
-            <p className="text-xs text-muted">{t('noPosts')}</p>
-          ) : (
-            <ul className="space-y-2">
-              {posts.map((post) => (
-                <li
-                  key={post.id}
-                  className={`flex items-center justify-between gap-2 rounded-lg p-2.5 ring-1 transition ${
-                    editingId === post.id
-                      ? 'bg-raised ring-accent'
-                      : 'bg-canvas/50 ring-raised hover:bg-raised/60'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => loadPost(post)}
-                    className={`min-w-0 flex-1 text-left ${focusRing}`}
-                  >
-                    <p className="truncate text-sm font-medium text-ink">
-                      {post.title_en}
-                    </p>
-                    <span
-                      className={`text-[11px] font-medium ${
-                        post.status === 'published' ? 'text-up' : 'text-muted'
-                      }`}
-                    >
-                      {post.status === 'published'
-                        ? t('published')
-                        : t('draft')}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void handleDelete(post)
-                    }}
-                    className={`shrink-0 rounded px-2 py-1 text-xs text-down hover:bg-raised ${focusRing}`}
-                  >
-                    {t('delete')}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </aside>
-
-        {/* Editor Form */}
-        <div className={`${surfaceCard} space-y-4 p-5 lg:col-span-8`}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-lg bg-canvas p-1 text-xs ring-1 ring-raised">
-                {(['en', 'jp'] as const).map((lang) => (
-                  <button
-                    key={lang}
-                    type="button"
-                    onClick={() => setActiveLang(lang)}
-                    className={`rounded-md px-3 py-1 font-medium transition ${focusRing} ${
-                      activeLang === lang
-                        ? 'bg-accent text-white'
-                        : 'text-muted hover:text-ink'
+      {section === 'comments' ? (
+        <CommentModerationPanel
+          onPendingCountChange={setPendingCommentsCount}
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Posts Sidebar */}
+          <aside className={`${surfaceCard} h-fit space-y-3 p-4 lg:col-span-4`}>
+            <h2 className="text-sm font-semibold text-ink">{t('yourPosts')}</h2>
+            {posts.length === 0 ? (
+              <p className="text-xs text-muted">{t('noPosts')}</p>
+            ) : (
+              <ul className="space-y-2">
+                {posts.map((post) => (
+                  <li
+                    key={post.id}
+                    className={`flex items-center justify-between gap-2 rounded-lg p-2.5 ring-1 transition ${
+                      editingId === post.id
+                        ? 'bg-raised ring-accent'
+                        : 'bg-canvas/50 ring-raised hover:bg-raised/60'
                     }`}
                   >
-                    {lang === 'en' ? t('tabEn') : t('tabJp')}
-                  </button>
-                ))}
-              </div>
-
-              <div className="inline-flex rounded-lg bg-canvas p-1 text-xs ring-1 ring-raised">
-                {(['write', 'preview'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setEditorMode(mode)}
-                    className={`rounded-md px-3 py-1 font-medium transition ${focusRing} ${
-                      editorMode === mode
-                        ? 'bg-raised text-ink'
-                        : 'text-muted hover:text-ink'
-                    }`}
-                  >
-                    {mode === 'write' ? t('writeTab') : t('previewTab')}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={
-                  proofreading ||
-                  !(activeLang === 'jp'
-                    ? titleJp.trim() || contentJp.trim()
-                    : titleEn.trim() || contentEn.trim())
-                }
-                onClick={() => {
-                  void handleProofread()
-                }}
-                className={`rounded-lg bg-raised px-3 py-1.5 text-xs font-medium text-ink ring-1 ring-gray-600 transition hover:ring-accent disabled:opacity-50 ${focusRing}`}
-              >
-                {proofreading ? 'Checking...' : 'Check Grammar'}
-              </button>
-              <button
-                type="button"
-                disabled={translating || !titleEn.trim()}
-                onClick={() => {
-                  void handleTranslate()
-                }}
-                className={`rounded-lg bg-raised px-3 py-1.5 text-xs font-medium text-ink ring-1 ring-gray-600 transition hover:ring-accent disabled:opacity-50 ${focusRing}`}
-              >
-                {translating ? t('translating') : t('translateBtn')}
-              </button>
-            </div>
-          </div>
-
-          {proofreadResult ? (
-            <div className="space-y-3 rounded-xl border border-raised bg-canvas/80 p-3.5 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="font-semibold text-ink">
-                    Grammar & Spelling ({proofreadResult.lang.toUpperCase()})
-                  </span>
-                  <p className="mt-0.5 text-muted">
-                    {proofreadResult.data.summary}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {proofreadResult.data.issues.length > 0 ? (
                     <button
                       type="button"
-                      onClick={applyProofreadFixes}
-                      className={`rounded-md bg-accent px-3 py-1 font-medium text-white ${focusRing}`}
+                      onClick={() => loadPost(post)}
+                      className={`min-w-0 flex-1 text-left ${focusRing}`}
                     >
-                      Apply All Fixes
+                      <p className="truncate text-sm font-medium text-ink">
+                        {post.title_en}
+                      </p>
+                      <span
+                        className={`text-[11px] font-medium ${
+                          post.status === 'published' ? 'text-up' : 'text-muted'
+                        }`}
+                      >
+                        {post.status === 'published'
+                          ? t('published')
+                          : t('draft')}
+                      </span>
                     </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => setProofreadResult(null)}
-                    className={`rounded-md bg-raised px-2.5 py-1 text-muted hover:text-ink ${focusRing}`}
-                  >
-                    Dismiss
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void handleDelete(post)
+                      }}
+                      className={`shrink-0 rounded px-2 py-1 text-xs text-down hover:bg-raised ${focusRing}`}
+                    >
+                      {t('delete')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </aside>
+
+          {/* Editor Form */}
+          <div className={`${surfaceCard} space-y-4 p-5 lg:col-span-8`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-lg bg-canvas p-1 text-xs ring-1 ring-raised">
+                  {(['en', 'jp'] as const).map((lang) => (
+                    <button
+                      key={lang}
+                      type="button"
+                      onClick={() => setActiveLang(lang)}
+                      className={`rounded-md px-3 py-1 font-medium transition ${focusRing} ${
+                        activeLang === lang
+                          ? 'bg-accent text-white'
+                          : 'text-muted hover:text-ink'
+                      }`}
+                    >
+                      {lang === 'en' ? t('tabEn') : t('tabJp')}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="inline-flex rounded-lg bg-canvas p-1 text-xs ring-1 ring-raised">
+                  {(['write', 'preview'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setEditorMode(mode)}
+                      className={`rounded-md px-3 py-1 font-medium transition ${focusRing} ${
+                        editorMode === mode
+                          ? 'bg-raised text-ink'
+                          : 'text-muted hover:text-ink'
+                      }`}
+                    >
+                      {mode === 'write' ? t('writeTab') : t('previewTab')}
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              {proofreadResult.data.issues.length > 0 ? (
-                <ul className="max-h-56 space-y-2 overflow-y-auto pr-1">
-                  {proofreadResult.data.issues.map((issue, idx) => (
-                    <li
-                      key={`${issue.original}-${idx}`}
-                      className="rounded-lg border border-raised bg-surface/60 p-2.5"
-                    >
-                      <div className="mb-1 flex items-center gap-2">
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                            issue.type === 'spelling'
-                              ? 'bg-down/20 text-down'
-                              : issue.type === 'grammar'
-                                ? 'bg-amber-500/20 text-amber-300'
-                                : 'bg-accent/20 text-accent-text'
-                          }`}
-                        >
-                          {issue.type}
-                        </span>
-                        {issue.reason ? (
-                          <span className="text-muted">{issue.reason}</span>
-                        ) : null}
-                      </div>
-                      <p className="leading-relaxed">
-                        <span className="text-down line-through">
-                          {issue.original}
-                        </span>{' '}
-                        <span className="text-muted">→</span>{' '}
-                        <span className="font-medium text-up">
-                          {issue.suggestion}
-                        </span>
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={
+                    proofreading ||
+                    !(activeLang === 'jp'
+                      ? titleJp.trim() || contentJp.trim()
+                      : titleEn.trim() || contentEn.trim())
+                  }
+                  onClick={() => {
+                    void handleProofread()
+                  }}
+                  className={`rounded-lg bg-raised px-3 py-1.5 text-xs font-medium text-ink ring-1 ring-gray-600 transition hover:ring-accent disabled:opacity-50 ${focusRing}`}
+                >
+                  {proofreading ? 'Checking...' : 'Check Grammar'}
+                </button>
+                <button
+                  type="button"
+                  disabled={translating || !titleEn.trim()}
+                  onClick={() => {
+                    void handleTranslate()
+                  }}
+                  className={`rounded-lg bg-raised px-3 py-1.5 text-xs font-medium text-ink ring-1 ring-gray-600 transition hover:ring-accent disabled:opacity-50 ${focusRing}`}
+                >
+                  {translating ? t('translating') : t('translateBtn')}
+                </button>
+              </div>
             </div>
-          ) : null}
 
-          {editorMode === 'preview' ? (
-            <article className="rounded-xl border border-raised bg-canvas/50 p-5 sm:p-6">
-              {/^(https?:\/\/|\/)/.test(coverImageUrl.trim()) ? (
-                <div className="mb-5 overflow-hidden rounded-xl bg-canvas">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={coverImageUrl.trim()}
-                    alt={activeLang === 'jp' ? titleJp || titleEn : titleEn}
-                    className="aspect-[16/9] w-full object-cover"
-                  />
+            {proofreadResult ? (
+              <div className="space-y-3 rounded-xl border border-raised bg-canvas/80 p-3.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="font-semibold text-ink">
+                      Grammar & Spelling ({proofreadResult.lang.toUpperCase()})
+                    </span>
+                    <p className="mt-0.5 text-muted">
+                      {proofreadResult.data.summary}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {proofreadResult.data.issues.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={applyProofreadFixes}
+                        className={`rounded-md bg-accent px-3 py-1 font-medium text-white ${focusRing}`}
+                      >
+                        Apply All Fixes
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setProofreadResult(null)}
+                      className={`rounded-md bg-raised px-2.5 py-1 text-muted hover:text-ink ${focusRing}`}
+                    >
+                      Dismiss
+                    </button>
+                  </div>
                 </div>
-              ) : null}
 
-              <header className="border-b border-raised pb-4">
-                <p className="mb-2 text-xs text-muted">
-                  {estimateReadingTime(
-                    activeLang === 'jp' ? contentJp || contentEn : contentEn
-                  )}{' '}
-                  min read
-                </p>
-                <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-                  {(activeLang === 'jp' ? titleJp || titleEn : titleEn) ||
-                    t('previewEmptyTitle')}
-                </h2>
-                {(activeLang === 'jp' ? excerptJp || excerptEn : excerptEn) ? (
-                  <p className="mt-2 text-sm leading-relaxed text-muted">
-                    {activeLang === 'jp' ? excerptJp || excerptEn : excerptEn}
-                  </p>
+                {proofreadResult.data.issues.length > 0 ? (
+                  <ul className="max-h-56 space-y-2 overflow-y-auto pr-1">
+                    {proofreadResult.data.issues.map((issue, idx) => (
+                      <li
+                        key={`${issue.original}-${idx}`}
+                        className="rounded-lg border border-raised bg-surface/60 p-2.5"
+                      >
+                        <div className="mb-1 flex items-center gap-2">
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                              issue.type === 'spelling'
+                                ? 'bg-down/20 text-down'
+                                : issue.type === 'grammar'
+                                  ? 'bg-amber-500/20 text-amber-300'
+                                  : 'bg-accent/20 text-accent-text'
+                            }`}
+                          >
+                            {issue.type}
+                          </span>
+                          {issue.reason ? (
+                            <span className="text-muted">{issue.reason}</span>
+                          ) : null}
+                        </div>
+                        <p className="leading-relaxed">
+                          <span className="text-down line-through">
+                            {issue.original}
+                          </span>{' '}
+                          <span className="text-muted">→</span>{' '}
+                          <span className="font-medium text-up">
+                            {issue.suggestion}
+                          </span>
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
                 ) : null}
-                {tagsText.trim() ? (
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {tagsText
-                      .split(',')
-                      .map((tag) => tag.trim())
-                      .filter(Boolean)
-                      .map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded-md bg-raised px-2 py-0.5 text-xs text-muted"
-                        >
-                          #{tag}
-                        </span>
-                      ))}
+              </div>
+            ) : null}
+
+            {editorMode === 'preview' ? (
+              <article className="rounded-xl border border-raised bg-canvas/50 p-5 sm:p-6">
+                {/^(https?:\/\/|\/)/.test(coverImageUrl.trim()) ? (
+                  <div className="mb-5 overflow-hidden rounded-xl bg-canvas">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={coverImageUrl.trim()}
+                      alt={activeLang === 'jp' ? titleJp || titleEn : titleEn}
+                      className="aspect-[16/9] w-full object-cover"
+                    />
                   </div>
                 ) : null}
-              </header>
 
-              <div
-                className="blog-prose mt-5 text-base leading-relaxed text-ink"
-                dangerouslySetInnerHTML={{
-                  __html: enhancePublishedBlogHtml(
-                    sanitizeBlogHtml(
+                <header className="border-b border-raised pb-4">
+                  <p className="mb-2 text-xs text-muted">
+                    {estimateReadingTime(
                       activeLang === 'jp' ? contentJp || contentEn : contentEn
-                    )
-                  ),
-                }}
-              />
-            </article>
-          ) : activeLang === 'en' ? (
-            <div className="space-y-4">
-              <div>
-                <label className="mb-1 block text-xs text-muted">
-                  {t('titleLabel')}
-                </label>
-                <input
-                  type="text"
-                  value={titleEn}
-                  onChange={(e) => {
-                    const nextTitle = e.target.value
-                    setTitleEn(nextTitle)
-                    if (!editingId) setSlug(slugify(nextTitle))
-                  }}
-                  className={inputStyle}
-                />
-              </div>
+                    )}{' '}
+                    min read
+                  </p>
+                  <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+                    {(activeLang === 'jp' ? titleJp || titleEn : titleEn) ||
+                      t('previewEmptyTitle')}
+                  </h2>
+                  {(
+                    activeLang === 'jp' ? excerptJp || excerptEn : excerptEn
+                  ) ? (
+                    <p className="mt-2 text-sm leading-relaxed text-muted">
+                      {activeLang === 'jp' ? excerptJp || excerptEn : excerptEn}
+                    </p>
+                  ) : null}
+                  {tagsText.trim() ? (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {tagsText
+                        .split(',')
+                        .map((tag) => tag.trim())
+                        .filter(Boolean)
+                        .map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded-md bg-raised px-2 py-0.5 text-xs text-muted"
+                          >
+                            #{tag}
+                          </span>
+                        ))}
+                    </div>
+                  ) : null}
+                </header>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div
+                  className="blog-prose mt-5 text-base leading-relaxed text-ink"
+                  dangerouslySetInnerHTML={{
+                    __html: enhancePublishedBlogHtml(
+                      sanitizeBlogHtml(
+                        activeLang === 'jp' ? contentJp || contentEn : contentEn
+                      )
+                    ),
+                  }}
+                />
+              </article>
+            ) : activeLang === 'en' ? (
+              <div className="space-y-4">
                 <div>
                   <label className="mb-1 block text-xs text-muted">
-                    {t('slugLabel')}
+                    {t('titleLabel')}
                   </label>
                   <input
                     type="text"
-                    value={slug}
-                    onChange={(e) => setSlug(slugify(e.target.value))}
-                    className={`${inputStyle} font-mono`}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs text-muted">
-                    {t('tagsLabel')}
-                  </label>
-                  <input
-                    type="text"
-                    value={tagsText}
-                    onChange={(e) => setTagsText(e.target.value)}
-                    placeholder="nextjs, supabase, ai"
+                    value={titleEn}
+                    onChange={(e) => {
+                      const nextTitle = e.target.value
+                      setTitleEn(nextTitle)
+                      if (!editingId) setSlug(slugify(nextTitle))
+                    }}
                     className={inputStyle}
                   />
                 </div>
-              </div>
 
-              <div>
-                <label className="mb-1 block text-xs text-muted">
-                  {t('excerptLabel')}
-                </label>
-                <textarea
-                  rows={2}
-                  value={excerptEn}
-                  onChange={(e) => setExcerptEn(e.target.value)}
-                  className={inputStyle}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs text-muted">
+                      {t('slugLabel')}
+                    </label>
+                    <input
+                      type="text"
+                      value={slug}
+                      onChange={(e) => setSlug(slugify(e.target.value))}
+                      className={`${inputStyle} font-mono`}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-muted">
+                      {t('tagsLabel')}
+                    </label>
+                    <input
+                      type="text"
+                      value={tagsText}
+                      onChange={(e) => setTagsText(e.target.value)}
+                      placeholder="nextjs, supabase, ai"
+                      className={inputStyle}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs text-muted">
+                    {t('excerptLabel')}
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={excerptEn}
+                    onChange={(e) => setExcerptEn(e.target.value)}
+                    className={inputStyle}
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs text-muted">
+                    {t('coverLabel')}
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={coverImageUrl}
+                      onChange={(e) => setCoverImageUrl(e.target.value)}
+                      placeholder="https://..."
+                      className={`${inputStyle} flex-1`}
+                    />
+                    <label
+                      className={`cursor-pointer rounded-lg bg-raised px-3 py-2 text-xs font-medium text-ink ring-1 ring-gray-600 hover:ring-accent ${focusRing}`}
+                    >
+                      {uploadingCover ? t('uploading') : t('uploadCover')}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          void handleCoverUpload(e)
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <RichTextEditor
+                  value={contentEn}
+                  onChange={setContentEn}
+                  onUploadImage={uploadImage}
+                  insertImageLabel={t('uploadInline')}
+                  uploadingLabel={t('uploading')}
+                  lang="en"
                 />
               </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-muted">
-                  {t('coverLabel')}
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
+            ) : (
+              <div className="space-y-4">
+                <div>
+                  <label className="mb-1 block text-xs text-muted">
+                    {t('titleLabel')} (JP)
+                  </label>
                   <input
                     type="text"
-                    value={coverImageUrl}
-                    onChange={(e) => setCoverImageUrl(e.target.value)}
-                    placeholder="https://..."
-                    className={`${inputStyle} flex-1`}
+                    value={titleJp}
+                    onChange={(e) => setTitleJp(e.target.value)}
+                    className={inputStyle}
                   />
-                  <label
-                    className={`cursor-pointer rounded-lg bg-raised px-3 py-2 text-xs font-medium text-ink ring-1 ring-gray-600 hover:ring-accent ${focusRing}`}
-                  >
-                    {uploadingCover ? t('uploading') : t('uploadCover')}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => {
-                        void handleCoverUpload(e)
-                      }}
-                      className="hidden"
-                    />
-                  </label>
                 </div>
-              </div>
 
-              <RichTextEditor
-                value={contentEn}
-                onChange={setContentEn}
-                onUploadImage={uploadImage}
-                insertImageLabel={t('uploadInline')}
-                uploadingLabel={t('uploading')}
-                lang="en"
-              />
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div>
-                <label className="mb-1 block text-xs text-muted">
-                  {t('titleLabel')} (JP)
-                </label>
-                <input
-                  type="text"
-                  value={titleJp}
-                  onChange={(e) => setTitleJp(e.target.value)}
-                  className={inputStyle}
+                <div>
+                  <label className="mb-1 block text-xs text-muted">
+                    {t('excerptLabel')} (JP)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={excerptJp}
+                    onChange={(e) => setExcerptJp(e.target.value)}
+                    className={inputStyle}
+                  />
+                </div>
+
+                <RichTextEditor
+                  value={contentJp}
+                  onChange={setContentJp}
+                  onUploadImage={uploadImage}
+                  insertImageLabel={t('uploadInline')}
+                  uploadingLabel={t('uploading')}
+                  lang="ja"
                 />
               </div>
+            )}
 
-              <div>
-                <label className="mb-1 block text-xs text-muted">
-                  {t('excerptLabel')} (JP)
-                </label>
-                <textarea
-                  rows={2}
-                  value={excerptJp}
-                  onChange={(e) => setExcerptJp(e.target.value)}
-                  className={inputStyle}
-                />
-              </div>
-
-              <RichTextEditor
-                value={contentJp}
-                onChange={setContentJp}
-                onUploadImage={uploadImage}
-                insertImageLabel={t('uploadInline')}
-                uploadingLabel={t('uploading')}
-                lang="ja"
-              />
-            </div>
-          )}
-
-          {pendingRestore ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-xs text-ink">
-              <span>
-                Unsaved local draft found (
-                {new Date(pendingRestore.savedAt).toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  second: '2-digit',
-                })}
-                ).
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={applyRestoredDraft}
-                  className={`rounded-md bg-accent px-2.5 py-1 font-medium text-white ${focusRing}`}
-                >
-                  Restore
-                </button>
-                <button
-                  type="button"
-                  onClick={discardRestoredDraft}
-                  className={`rounded-md bg-raised px-2.5 py-1 text-muted hover:text-ink ${focusRing}`}
-                >
-                  Discard
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          {errorMessage ? (
-            <p className="text-xs text-down">{errorMessage}</p>
-          ) : null}
-          {statusMessage ? (
-            <p className="text-xs text-up">{statusMessage}</p>
-          ) : null}
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <span className="text-xs text-muted">
-              {lastAutoSavedAt
-                ? `Draft auto-saved locally at ${new Date(
-                    lastAutoSavedAt
-                  ).toLocaleTimeString([], {
+            {pendingRestore ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-xs text-ink">
+                <span>
+                  Unsaved local draft found (
+                  {new Date(pendingRestore.savedAt).toLocaleTimeString([], {
                     hour: '2-digit',
                     minute: '2-digit',
                     second: '2-digit',
-                  })}`
-                : ''}
-            </span>
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                disabled={saving || !titleEn.trim()}
-                onClick={() => {
-                  void handleSave('draft')
-                }}
-                className={`rounded-full bg-raised px-5 py-2 text-sm font-medium text-ink ring-1 ring-gray-600 transition hover:ring-accent disabled:opacity-50 ${focusRing}`}
-              >
-                {saving ? t('saving') : t('saveDraft')}
-              </button>
-              <button
-                type="button"
-                disabled={saving || !titleEn.trim()}
-                onClick={() => {
-                  void handleSave('published')
-                }}
-                className={`rounded-full px-6 py-2 text-sm font-medium transition disabled:opacity-50 ${blueButton} ${focusRing}`}
-              >
-                {saving ? t('saving') : t('publish')}
-              </button>
+                  })}
+                  ).
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={applyRestoredDraft}
+                    className={`rounded-md bg-accent px-2.5 py-1 font-medium text-white ${focusRing}`}
+                  >
+                    Restore
+                  </button>
+                  <button
+                    type="button"
+                    onClick={discardRestoredDraft}
+                    className={`rounded-md bg-raised px-2.5 py-1 text-muted hover:text-ink ${focusRing}`}
+                  >
+                    Discard
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {errorMessage ? (
+              <p className="text-xs text-down">{errorMessage}</p>
+            ) : null}
+            {statusMessage ? (
+              <p className="text-xs text-up">{statusMessage}</p>
+            ) : null}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <span className="text-xs text-muted">
+                {lastAutoSavedAt
+                  ? `Draft auto-saved locally at ${new Date(
+                      lastAutoSavedAt
+                    ).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      second: '2-digit',
+                    })}`
+                  : ''}
+              </span>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  disabled={saving || !titleEn.trim()}
+                  onClick={() => {
+                    void handleSave('draft')
+                  }}
+                  className={`rounded-full bg-raised px-5 py-2 text-sm font-medium text-ink ring-1 ring-gray-600 transition hover:ring-accent disabled:opacity-50 ${focusRing}`}
+                >
+                  {saving ? t('saving') : t('saveDraft')}
+                </button>
+                <button
+                  type="button"
+                  disabled={saving || !titleEn.trim()}
+                  onClick={() => {
+                    void handleSave('published')
+                  }}
+                  className={`rounded-full px-6 py-2 text-sm font-medium transition disabled:opacity-50 ${blueButton} ${focusRing}`}
+                >
+                  {saving ? t('saving') : t('publish')}
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

@@ -33,3 +33,24 @@ export type BlogListItem = Pick<
   | 'published_at'
   | 'created_at'
 >
+
+export type BlogCommentStatus = 'pending' | 'approved'
+
+export interface BlogComment {
+  id: string
+  post_id: string
+  parent_id: string | null
+  author_name: string
+  body: string
+  status: BlogCommentStatus
+  created_at: string
+}
+
+export interface BlogCommentNode extends BlogComment {
+  replies: BlogCommentNode[]
+}
+
+export interface AdminBlogComment extends BlogComment {
+  post_slug: string
+  post_title_en: string
+}

@@ -1,3 +1,8 @@
+import {
+  buildCommentTree,
+  isValidUuid,
+  validateCommentInput,
+} from '../../src/lib/blog/comments'
 import { enhancePublishedBlogHtml } from '../../src/lib/blog/render'
 import { parsePastedTableToHtml } from '../../src/lib/blog/tablePaste'
 import {
@@ -219,5 +224,54 @@ describe('enhancePublishedBlogHtml', () => {
     expect(enhanced).toContain(
       '<pre><code class="language-unknownlang">plain text</code></pre>'
     )
+  })
+})
+
+describe('blog comments helpers', () => {
+  it('validates author name, body length, and UUID format', () => {
+    expect(isValidUuid('3cf5c961-f228-408a-9916-c4d185118c2f')).toBe(true)
+    expect(isValidUuid('not-a-uuid')).toBe(false)
+
+    expect(
+      validateCommentInput({ authorName: '  Alice  ', body: '  Great post! ' })
+    ).toEqual({ ok: true, authorName: 'Alice', body: 'Great post!' })
+    expect(validateCommentInput({ authorName: '   ', body: 'Hi' }).ok).toBe(
+      false
+    )
+    expect(
+      validateCommentInput({ authorName: 'Bob', body: 'a'.repeat(2001) }).ok
+    ).toBe(false)
+  })
+
+  it('builds nested reply chains and promotes orphaned replies safely', () => {
+    const base = {
+      post_id: 'p1',
+      status: 'approved' as const,
+      created_at: '2026-12-27T00:00:00Z',
+    }
+    const tree = buildCommentTree([
+      { ...base, id: 'c1', parent_id: null, author_name: 'A', body: 'Root' },
+      { ...base, id: 'c2', parent_id: 'c1', author_name: 'B', body: 'Reply 1' },
+      {
+        ...base,
+        id: 'c3',
+        parent_id: 'c2',
+        author_name: 'C',
+        body: 'Nested reply',
+      },
+      {
+        ...base,
+        id: 'c4',
+        parent_id: 'missing-parent',
+        author_name: 'D',
+        body: 'Orphan promoted',
+      },
+    ])
+
+    expect(tree).toHaveLength(2)
+    expect(tree[0].id).toBe('c1')
+    expect(tree[0].replies[0].id).toBe('c2')
+    expect(tree[0].replies[0].replies[0].id).toBe('c3')
+    expect(tree[1].id).toBe('c4')
   })
 })

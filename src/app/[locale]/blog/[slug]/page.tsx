@@ -13,6 +13,7 @@ import { enhancePublishedBlogHtml } from '@/src/lib/blog/render'
 import { pageAlternates } from '@/src/lib/seo'
 import PageContainer from '../../components/layout/PageContainer'
 import { focusRing, surfaceCard } from '../../components/common/classes'
+import BlogComments from './BlogComments'
 
 export const revalidate = false
 
@@ -169,6 +170,8 @@ export default async function BlogArticlePage({
           dangerouslySetInnerHTML={{ __html: safeHtml }}
         />
       </article>
+
+      <BlogComments postId={post.id} locale={locale} />
     </PageContainer>
   )
 }
