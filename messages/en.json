@@ -682,7 +682,7 @@
       "titleLabel": "Title",
       "slugLabel": "URL Slug",
       "excerptLabel": "Excerpt",
-      "tagsLabel": "Tags (comma-separated)",
+      "tagsLabel": "Tags",
       "coverLabel": "Cover Image",
       "uploadCover": "Upload Cover",
       "uploadInline": "Insert Image",

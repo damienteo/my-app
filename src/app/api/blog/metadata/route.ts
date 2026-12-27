@@ -12,7 +12,6 @@ interface MetadataRequest {
 
 export interface GeneratedMetadataResponse {
   excerpt: string
-  tags: string[]
 }
 
 const FALLBACK_MODELS = [
@@ -120,10 +119,14 @@ export async function POST(request: Request) {
   try {
     const ai = new GoogleGenAI({ apiKey })
     const prompt = [
-      `Generate a concise SEO excerpt and 3 to 5 relevant tags for this ${langLabel} blog post.`,
-      'Return a JSON object with keys:',
-      `- "excerpt": 1–2 crisp sentences in ${langLabel} (under 160 characters for English, under 120 characters for Japanese), no quotes or markdown.`,
-      '- "tags": array of 3 to 5 short lowercase English topic tags (e.g. ["nextjs", "cloudflare", "japan"]), no "#" prefix.',
+      `Write a short, plain-spoken excerpt summarizing the actual content of this ${langLabel} blog post.`,
+      'Return a JSON object with a single key "excerpt".',
+      'Rules for "excerpt":',
+      `- 1 to 2 clear sentences in ${langLabel} (under 180 characters for English, under 120 characters for Japanese).`,
+      '- Focus strictly on the concrete points, facts, or personal reflections actually written in the post body.',
+      '- Match a calm, personal blog tone (first-person or neutral summary is fine).',
+      '- NEVER use clickbait, marketing, or SEO filler phrases such as "Discover...", "Explore...", "Learn how...", "Dive into...", "In this post...", or "In the age of...".',
+      '- No surrounding quotes or markdown.',
       '',
       `Title: ${body.title ?? ''}`,
       `Body:\n${plainContent}`,
@@ -166,34 +169,19 @@ export async function POST(request: Request) {
 
     if (!rawText) {
       return NextResponse.json(
-        { error: 'Failed to generate excerpt and tags' },
+        { error: 'Failed to generate excerpt' },
         { status: 502 }
       )
     }
 
     const parsed = JSON.parse(rawText) as Partial<GeneratedMetadataResponse>
-    const tags = Array.isArray(parsed.tags)
-      ? parsed.tags
-          .map((t) =>
-            String(t)
-              .trim()
-              .toLowerCase()
-              .replace(/^#+/, '')
-              .replace(/[^a-z0-9-]/g, '-')
-              .replace(/-+/g, '-')
-              .replace(/^-|-$/g, '')
-          )
-          .filter(Boolean)
-          .slice(0, 5)
-      : []
 
     return NextResponse.json({
       excerpt: typeof parsed.excerpt === 'string' ? parsed.excerpt.trim() : '',
-      tags,
     } satisfies GeneratedMetadataResponse)
   } catch {
     return NextResponse.json(
-      { error: 'Failed to generate excerpt and tags' },
+      { error: 'Failed to generate excerpt' },
       { status: 500 }
     )
   }
