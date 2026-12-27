@@ -10,7 +10,65 @@ declare module '@tiptap/core' {
       toggleCallout: (variant?: CalloutVariant) => ReturnType
       setCalloutVariant: (variant: CalloutVariant) => ReturnType
     }
+    accordion: {
+      insertAccordion: (summary?: string) => ReturnType
+    }
+    youtubeEmbed: {
+      setYouTubeEmbed: (url: string) => ReturnType
+    }
+    footnote: {
+      insertFootnote: (note: string) => ReturnType
+      updateFootnote: (note: string) => ReturnType
+    }
   }
+}
+
+export function extractYouTubeId(input: string): string | null {
+  const trimmed = input.trim()
+  if (!trimmed) return null
+
+  // Direct 11-char video ID
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
+    return trimmed
+  }
+
+  try {
+    const url = new URL(
+      trimmed.startsWith('http://') || trimmed.startsWith('https://')
+        ? trimmed
+        : `https://${trimmed}`
+    )
+    const host = url.hostname.replace(/^www\./, '').toLowerCase()
+
+    if (host === 'youtu.be') {
+      const id = url.pathname.split('/').filter(Boolean)[0]
+      return id && /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null
+    }
+
+    if (
+      host === 'youtube.com' ||
+      host === 'm.youtube.com' ||
+      host === 'youtube-nocookie.com'
+    ) {
+      const v = url.searchParams.get('v')
+      if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v
+
+      const parts = url.pathname.split('/').filter(Boolean)
+      if (
+        (parts[0] === 'embed' ||
+          parts[0] === 'shorts' ||
+          parts[0] === 'live') &&
+        parts[1] &&
+        /^[a-zA-Z0-9_-]{11}$/.test(parts[1])
+      ) {
+        return parts[1]
+      }
+    }
+  } catch {
+    return null
+  }
+
+  return null
 }
 
 export const Callout = Node.create({
@@ -68,6 +126,200 @@ export const Callout = Node.create({
         (variant: CalloutVariant) =>
         ({ commands }) =>
           commands.updateAttributes(this.name, { variant }),
+    }
+  },
+})
+
+export const AccordionSummary = Node.create({
+  name: 'accordionSummary',
+  content: 'inline*',
+  defining: true,
+
+  parseHTML() {
+    return [{ tag: 'summary' }]
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['summary', mergeAttributes(HTMLAttributes), 0]
+  },
+})
+
+export const AccordionContent = Node.create({
+  name: 'accordionContent',
+  content: 'block+',
+  defining: true,
+
+  parseHTML() {
+    return [{ tag: 'div[data-accordion-content]' }]
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      'div',
+      mergeAttributes(HTMLAttributes, {
+        'data-accordion-content': '',
+        class: 'blog-details-body',
+      }),
+      0,
+    ]
+  },
+})
+
+export const Accordion = Node.create({
+  name: 'accordion',
+  group: 'block',
+  content: 'accordionSummary accordionContent',
+  defining: true,
+
+  parseHTML() {
+    return [{ tag: 'details.blog-details' }, { tag: 'details' }]
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      'details',
+      mergeAttributes(HTMLAttributes, {
+        class: 'blog-details',
+        open: 'open',
+      }),
+      0,
+    ]
+  },
+
+  addCommands() {
+    return {
+      insertAccordion:
+        (summary = 'Click to expand') =>
+        ({ commands }) =>
+          commands.insertContent({
+            type: this.name,
+            content: [
+              {
+                type: 'accordionSummary',
+                content: [{ type: 'text', text: summary }],
+              },
+              {
+                type: 'accordionContent',
+                content: [{ type: 'paragraph' }],
+              },
+            ],
+          }),
+    }
+  },
+})
+
+export const YouTubeEmbed = Node.create({
+  name: 'youtubeEmbed',
+  group: 'block',
+  atom: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      videoId: {
+        default: null as string | null,
+        parseHTML: (element) => {
+          const direct = element.getAttribute('data-youtube-embed')
+          if (direct && /^[a-zA-Z0-9_-]{11}$/.test(direct)) return direct
+          const iframeSrc = element.querySelector('iframe')?.getAttribute('src')
+          return iframeSrc ? extractYouTubeId(iframeSrc) : null
+        },
+        renderHTML: (attributes) =>
+          attributes.videoId
+            ? { 'data-youtube-embed': attributes.videoId }
+            : {},
+      },
+    }
+  },
+
+  parseHTML() {
+    return [{ tag: 'div[data-youtube-embed]' }]
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    const videoId = HTMLAttributes['data-youtube-embed'] as string | undefined
+    if (!videoId) return ['div', { class: 'blog-youtube' }]
+    return [
+      'div',
+      mergeAttributes(HTMLAttributes, { class: 'blog-youtube' }),
+      [
+        'iframe',
+        {
+          src: `https://www.youtube-nocookie.com/embed/${videoId}`,
+          title: 'YouTube video',
+          frameborder: '0',
+          allow:
+            'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture',
+          allowfullscreen: 'true',
+          loading: 'lazy',
+        },
+      ],
+    ]
+  },
+
+  addCommands() {
+    return {
+      setYouTubeEmbed:
+        (url: string) =>
+        ({ commands }) => {
+          const videoId = extractYouTubeId(url)
+          if (!videoId) return false
+          return commands.insertContent({
+            type: this.name,
+            attrs: { videoId },
+          })
+        },
+    }
+  },
+})
+
+export const Footnote = Node.create({
+  name: 'footnote',
+  group: 'inline',
+  inline: true,
+  atom: true,
+
+  addAttributes() {
+    return {
+      note: {
+        default: '',
+        parseHTML: (element) => element.getAttribute('data-footnote') ?? '',
+        renderHTML: (attributes) => ({
+          'data-footnote': attributes.note ?? '',
+        }),
+      },
+    }
+  },
+
+  parseHTML() {
+    return [{ tag: 'sup[data-footnote]' }]
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    const note = (HTMLAttributes['data-footnote'] as string) ?? ''
+    return [
+      'sup',
+      mergeAttributes(HTMLAttributes, {
+        class: 'blog-footnote-ref',
+        title: note,
+      }),
+      '[fn]',
+    ]
+  },
+
+  addCommands() {
+    return {
+      insertFootnote:
+        (note: string) =>
+        ({ commands }) =>
+          commands.insertContent({
+            type: this.name,
+            attrs: { note: note.trim() },
+          }),
+      updateFootnote:
+        (note: string) =>
+        ({ commands }) =>
+          commands.updateAttributes(this.name, { note: note.trim() }),
     }
   },
 })

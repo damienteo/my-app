@@ -199,6 +199,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
   const [coverImageUrl, setCoverImageUrl] = useState('')
   const [saving, setSaving] = useState(false)
   const [translating, setTranslating] = useState(false)
+  const [generatingMeta, setGeneratingMeta] = useState(false)
   const [proofreading, setProofreading] = useState(false)
   const [proofreadResult, setProofreadResult] = useState<{
     lang: 'en' | 'jp'
@@ -503,6 +504,48 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
     setStatusMessage('Applied spelling & grammar fixes.')
   }
 
+  const handleGenerateMetadata = async () => {
+    setErrorMessage(null)
+    setStatusMessage(null)
+    setGeneratingMeta(true)
+    const targetLang = activeLang
+    try {
+      const res = await fetch('/api/blog/metadata', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          locale: targetLang,
+          title: targetLang === 'jp' ? titleJp || titleEn : titleEn,
+          content: targetLang === 'jp' ? contentJp || contentEn : contentEn,
+        }),
+      })
+      const body = (await res.json()) as {
+        excerpt?: string
+        tags?: string[]
+        error?: string
+      }
+      if (!res.ok) {
+        setErrorMessage(body.error ?? 'Failed to generate excerpt & tags')
+        return
+      }
+      if (targetLang === 'jp') {
+        if (body.excerpt) setExcerptJp(body.excerpt)
+      } else {
+        if (body.excerpt) setExcerptEn(body.excerpt)
+      }
+      if (Array.isArray(body.tags) && body.tags.length > 0) {
+        setTagsText(body.tags.join(', '))
+      }
+      setStatusMessage('Generated excerpt & tags.')
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Failed to generate excerpt & tags'
+      )
+    } finally {
+      setGeneratingMeta(false)
+    }
+  }
+
   const handleSave = async (nextStatus: BlogStatus) => {
     setErrorMessage(null)
     setStatusMessage(null)
@@ -767,6 +810,21 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={
+                  generatingMeta ||
+                  !(activeLang === 'jp'
+                    ? titleJp.trim() || contentJp.trim()
+                    : titleEn.trim() || contentEn.trim())
+                }
+                onClick={() => {
+                  void handleGenerateMetadata()
+                }}
+                className={`rounded-lg bg-raised px-3 py-1.5 text-xs font-medium text-ink ring-1 ring-gray-600 transition hover:ring-accent disabled:opacity-50 ${focusRing}`}
+              >
+                {generatingMeta ? 'Generating...' : 'Auto Excerpt & Tags'}
+              </button>
               <button
                 type="button"
                 disabled={

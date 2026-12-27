@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
+import { BubbleMenu } from '@tiptap/react/menus'
 import StarterKit from '@tiptap/starter-kit'
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import Highlight from '@tiptap/extension-highlight'
@@ -17,8 +18,14 @@ import { common, createLowlight } from 'lowlight'
 
 import { parsePastedTableToHtml } from '@/src/lib/blog/tablePaste'
 import {
+  Accordion,
+  AccordionContent,
+  AccordionSummary,
   BlogImage,
   Callout,
+  extractYouTubeId,
+  Footnote,
+  YouTubeEmbed,
   type BlogImageSize,
   type CalloutVariant,
 } from '@/src/lib/blog/tiptapExtensions'
@@ -40,6 +47,82 @@ const CODE_LANGUAGES: ReadonlyArray<{ value: string; label: string }> = [
   { value: 'go', label: 'Go' },
   { value: 'rust', label: 'Rust' },
   { value: 'markdown', label: 'Markdown' },
+]
+
+interface SlashCommandItem {
+  id: string
+  command: string
+  label: string
+  description: string
+}
+
+const SLASH_COMMANDS: readonly SlashCommandItem[] = [
+  {
+    id: 'h2',
+    command: '/h2',
+    label: 'Heading 2',
+    description: 'Section heading (added to Table of Contents)',
+  },
+  {
+    id: 'h3',
+    command: '/h3',
+    label: 'Heading 3',
+    description: 'Sub-section heading',
+  },
+  {
+    id: 'table',
+    command: '/table',
+    label: 'Table',
+    description: 'Insert a 3×3 table with header row',
+  },
+  {
+    id: 'callout',
+    command: '/callout',
+    label: 'Callout Box',
+    description: 'Highlighted Note / Tip / Warning box',
+  },
+  {
+    id: 'accordion',
+    command: '/details',
+    label: 'Collapsible Accordion',
+    description: 'Expandable "Show more" <details> block',
+  },
+  {
+    id: 'tasks',
+    command: '/tasks',
+    label: 'Task Checklist',
+    description: 'Interactive checklist items',
+  },
+  {
+    id: 'code',
+    command: '/code',
+    label: 'Code Block',
+    description: 'Syntax-highlighted code block',
+  },
+  {
+    id: 'quote',
+    command: '/quote',
+    label: 'Blockquote',
+    description: 'Styled quotation block',
+  },
+  {
+    id: 'youtube',
+    command: '/youtube',
+    label: 'YouTube Embed',
+    description: 'Embed a privacy-enhanced YouTube video',
+  },
+  {
+    id: 'footnote',
+    command: '/footnote',
+    label: 'Footnote',
+    description: 'Insert numbered inline reference note',
+  },
+  {
+    id: 'divider',
+    command: '/divider',
+    label: 'Horizontal Divider',
+    description: 'Insert a visual section divider',
+  },
 ]
 
 interface RichTextEditorProps {
@@ -64,7 +147,6 @@ function computeTextStats(text: string): {
 } {
   const trimmed = text.trim()
   if (!trimmed) return { words: 0, chars: 0, minutes: 1 }
-  // Count Latin words + CJK characters so Japanese posts get accurate counts too
   const cjkChars = (trimmed.match(/[\u3040-\u30ff\u3400-\u9fff]/g) ?? []).length
   const nonCjkWords = trimmed
     .replace(/[\u3040-\u30ff\u3400-\u9fff]/g, ' ')
@@ -81,23 +163,61 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   onUploadImage,
   insertImageLabel,
   uploadingLabel,
-  placeholder = 'Write your post...',
+  placeholder = 'Write your post... (type / for commands)',
   lang = 'en',
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const linkInputRef = useRef<HTMLInputElement>(null)
+  const youtubeInputRef = useRef<HTMLInputElement>(null)
+  const footnoteInputRef = useRef<HTMLInputElement>(null)
   const lastEmittedHtmlRef = useRef<string>(value)
   const uploadHandlerRef = useRef(onUploadImage)
 
   const [uploading, setUploading] = useState(false)
   const [linkPopoverOpen, setLinkPopoverOpen] = useState(false)
   const [linkUrl, setLinkUrl] = useState('')
+  const [youtubePopoverOpen, setYoutubePopoverOpen] = useState(false)
+  const [youtubeUrl, setYoutubeUrl] = useState('')
+  const [youtubeError, setYoutubeError] = useState<string | null>(null)
+  const [footnotePopoverOpen, setFootnotePopoverOpen] = useState(false)
+  const [footnoteDraft, setFootnoteDraft] = useState('')
   const [captionDraft, setCaptionDraft] = useState('')
   const [selectionTick, setSelectionTick] = useState(0)
+
+  // Slash command state
+  const [slashState, setSlashState] = useState<{
+    query: string
+    from: number
+    to: number
+  } | null>(null)
+  const [slashIndex, setSlashIndex] = useState(0)
+  const slashStateRef = useRef(slashState)
+  const slashIndexRef = useRef(slashIndex)
 
   useEffect(() => {
     uploadHandlerRef.current = onUploadImage
   }, [onUploadImage])
+
+  const filteredSlashCommands = useMemo(() => {
+    if (!slashState) return []
+    const q = slashState.query.toLowerCase()
+    return SLASH_COMMANDS.filter(
+      (item) =>
+        item.command.slice(1).includes(q) ||
+        item.label.toLowerCase().includes(q)
+    )
+  }, [slashState])
+
+  const filteredSlashRef = useRef(filteredSlashCommands)
+  useEffect(() => {
+    slashStateRef.current = slashState
+    slashIndexRef.current = slashIndex
+    filteredSlashRef.current = filteredSlashCommands
+  }, [slashState, slashIndex, filteredSlashCommands])
+
+  const executeSlashCommandRef = useRef<(item: SlashCommandItem) => void>(
+    () => {}
+  )
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -119,6 +239,11 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
       TaskList,
       TaskItem.configure({ nested: true }),
       Callout,
+      Accordion,
+      AccordionSummary,
+      AccordionContent,
+      YouTubeEmbed,
+      Footnote,
     ],
     content: value,
     editorProps: {
@@ -127,6 +252,34 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
           'blog-prose min-h-[340px] p-4 text-sm leading-relaxed text-ink focus:outline-none',
         spellcheck: 'true',
         lang,
+      },
+      handleKeyDown: (_view, event) => {
+        const activeSlash = slashStateRef.current
+        const items = filteredSlashRef.current
+        if (!activeSlash || items.length === 0) return false
+
+        if (event.key === 'ArrowDown') {
+          event.preventDefault()
+          setSlashIndex((i) => (i + 1) % items.length)
+          return true
+        }
+        if (event.key === 'ArrowUp') {
+          event.preventDefault()
+          setSlashIndex((i) => (i - 1 + items.length) % items.length)
+          return true
+        }
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          const chosen = items[slashIndexRef.current] ?? items[0]
+          if (chosen) executeSlashCommandRef.current(chosen)
+          return true
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          setSlashState(null)
+          return true
+        }
+        return false
       },
       handlePaste: (_view, event) => {
         const files = Array.from(event.clipboardData?.files ?? []).filter((f) =>
@@ -138,8 +291,6 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
           return true
         }
 
-        // Convert pasted Markdown / ASCII pipe tables when clipboard doesn't
-        // already provide an HTML <table>
         const htmlClip = event.clipboardData?.getData('text/html') ?? ''
         const plainClip = event.clipboardData?.getData('text/plain') ?? ''
         if (plainClip && !/<table[\s>]/i.test(htmlClip)) {
@@ -168,20 +319,111 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
       lastEmittedHtmlRef.current = html
       onChange(html)
       setSelectionTick((n) => n + 1)
+      detectSlashQuery(current)
     },
     onSelectionUpdate: ({ editor: current }) => {
       setSelectionTick((n) => n + 1)
+      detectSlashQuery(current)
       if (current.isActive('image')) {
         const cap = (current.getAttributes('image').caption as string) ?? ''
         setCaptionDraft(cap)
       }
+      if (current.isActive('footnote')) {
+        const note = (current.getAttributes('footnote').note as string) ?? ''
+        setFootnoteDraft(note)
+      }
     },
   })
+
+  const detectSlashQuery = (current: NonNullable<typeof editor>) => {
+    const { selection } = current.state
+    if (!selection.empty || current.isActive('codeBlock')) {
+      setSlashState(null)
+      return
+    }
+    const { $from } = selection
+    const textBefore = $from.parent.textBetween(
+      0,
+      $from.parentOffset,
+      undefined,
+      '\ufffc'
+    )
+    const match = /(?:^|\s)\/([a-z0-9]*)$/i.exec(textBefore)
+    if (!match) {
+      setSlashState(null)
+      return
+    }
+    const query = match[1]
+    const to = selection.from
+    const from = to - query.length - 1
+    setSlashState({ query, from, to })
+    setSlashIndex(0)
+  }
 
   const editorRef = useRef(editor)
   useEffect(() => {
     editorRef.current = editor
   }, [editor])
+
+  const executeSlashCommand = (item: SlashCommandItem) => {
+    const current = editorRef.current
+    const activeSlash = slashStateRef.current
+    if (!current || !activeSlash) return
+
+    current
+      .chain()
+      .focus()
+      .deleteRange({ from: activeSlash.from, to: activeSlash.to })
+      .run()
+    setSlashState(null)
+
+    switch (item.id) {
+      case 'h2':
+        current.chain().focus().toggleHeading({ level: 2 }).run()
+        break
+      case 'h3':
+        current.chain().focus().toggleHeading({ level: 3 }).run()
+        break
+      case 'table':
+        current
+          .chain()
+          .focus()
+          .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+          .run()
+        break
+      case 'callout':
+        current.chain().focus().toggleCallout('note').run()
+        break
+      case 'accordion':
+        current.chain().focus().insertAccordion('Click to expand').run()
+        break
+      case 'tasks':
+        current.chain().focus().toggleTaskList().run()
+        break
+      case 'code':
+        current.chain().focus().toggleCodeBlock().run()
+        break
+      case 'quote':
+        current.chain().focus().toggleBlockquote().run()
+        break
+      case 'youtube':
+        setYoutubeUrl('')
+        setYoutubeError(null)
+        setYoutubePopoverOpen(true)
+        break
+      case 'footnote':
+        setFootnoteDraft('')
+        setFootnotePopoverOpen(true)
+        break
+      case 'divider':
+        current.chain().focus().setHorizontalRule().run()
+        break
+    }
+  }
+
+  useEffect(() => {
+    executeSlashCommandRef.current = executeSlashCommand
+  })
 
   const insertImageFiles = async (files: File[]) => {
     const current = editorRef.current
@@ -214,9 +456,20 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
     }
   }, [linkPopoverOpen])
 
+  useEffect(() => {
+    if (youtubePopoverOpen) {
+      youtubeInputRef.current?.focus()
+    }
+  }, [youtubePopoverOpen])
+
+  useEffect(() => {
+    if (footnotePopoverOpen) {
+      footnoteInputRef.current?.focus()
+    }
+  }, [footnotePopoverOpen])
+
   const stats = useMemo(() => {
     if (!editor) return { words: 0, chars: 0, minutes: 1 }
-    // Depend on selectionTick so counts update live as the user types
     void selectionTick
     return computeTextStats(editor.getText())
   }, [editor, selectionTick])
@@ -257,6 +510,35 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
     setLinkPopoverOpen(false)
   }
 
+  const applyYouTube = () => {
+    const id = extractYouTubeId(youtubeUrl)
+    if (!id) {
+      setYoutubeError(
+        'Enter a valid YouTube URL (youtube.com/watch?v=... or youtu.be/...)'
+      )
+      return
+    }
+    editor.chain().focus().setYouTubeEmbed(youtubeUrl).run()
+    setYoutubeUrl('')
+    setYoutubeError(null)
+    setYoutubePopoverOpen(false)
+  }
+
+  const applyFootnote = () => {
+    const trimmed = footnoteDraft.trim()
+    if (!trimmed) {
+      setFootnotePopoverOpen(false)
+      return
+    }
+    if (editor.isActive('footnote')) {
+      editor.chain().focus().updateFootnote(trimmed).run()
+    } else {
+      editor.chain().focus().insertFootnote(trimmed).run()
+    }
+    setFootnoteDraft('')
+    setFootnotePopoverOpen(false)
+  }
+
   const setImageSize = (size: BlogImageSize) => {
     editor.chain().focus().updateAttributes('image', { size }).run()
   }
@@ -279,6 +561,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   const inCallout = editor.isActive('callout')
   const inCodeBlock = editor.isActive('codeBlock')
   const inImage = editor.isActive('image')
+  const inFootnote = editor.isActive('footnote')
   const activeCalloutVariant = (editor.getAttributes('callout').variant ??
     'note') as CalloutVariant
   const activeCodeLang =
@@ -419,6 +702,16 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
         </button>
         <button
           type="button"
+          title="Collapsible accordion (<details>)"
+          onClick={() =>
+            editor.chain().focus().insertAccordion('Click to expand').run()
+          }
+          className={btnStyle(editor.isActive('accordion'))}
+        >
+          Details
+        </button>
+        <button
+          type="button"
           title="Syntax-highlighted code block"
           onClick={() => editor.chain().focus().toggleCodeBlock().run()}
           className={btnStyle(inCodeBlock)}
@@ -493,6 +786,33 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
         >
           Link
         </button>
+        <button
+          type="button"
+          title="Insert footnote reference"
+          onClick={() => {
+            setFootnoteDraft(
+              inFootnote
+                ? ((editor.getAttributes('footnote').note as string) ?? '')
+                : ''
+            )
+            setFootnotePopoverOpen(true)
+          }}
+          className={btnStyle(inFootnote || footnotePopoverOpen)}
+        >
+          Footnote
+        </button>
+        <button
+          type="button"
+          title="Embed YouTube video"
+          onClick={() => {
+            setYoutubeUrl('')
+            setYoutubeError(null)
+            setYoutubePopoverOpen(true)
+          }}
+          className={btnStyle(youtubePopoverOpen)}
+        >
+          YouTube
+        </button>
 
         <input
           ref={fileInputRef}
@@ -533,6 +853,44 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
           ↷
         </button>
       </div>
+
+      {/* Contextual: Slash Commands Palette */}
+      {slashState && filteredSlashCommands.length > 0 ? (
+        <div className="border-b border-raised bg-surface/95 p-2 text-xs">
+          <div className="mb-1 flex items-center justify-between px-1 text-[11px] text-muted">
+            <span>
+              Slash commands (↑↓ to choose, Enter to insert, Esc to close)
+            </span>
+            <span className="font-mono">/{slashState.query}</span>
+          </div>
+          <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+            {filteredSlashCommands.map((item, idx) => (
+              <button
+                key={item.id}
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault()
+                  executeSlashCommand(item)
+                }}
+                className={`flex items-center justify-between rounded-md px-2.5 py-1.5 text-left transition ${
+                  idx === slashIndex
+                    ? 'bg-accent text-white'
+                    : 'bg-canvas/70 text-ink hover:bg-raised'
+                }`}
+              >
+                <span className="font-medium">{item.label}</span>
+                <span
+                  className={`font-mono text-[11px] ${
+                    idx === slashIndex ? 'text-white/85' : 'text-muted'
+                  }`}
+                >
+                  {item.command}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {/* Contextual: Inline Link Popover */}
       {linkPopoverOpen ? (
@@ -578,6 +936,102 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
           >
             Cancel
           </button>
+        </div>
+      ) : null}
+
+      {/* Contextual: YouTube Embed Popover */}
+      {youtubePopoverOpen ? (
+        <div className={subBarClass}>
+          <span className="font-medium text-muted">YouTube URL:</span>
+          <input
+            ref={youtubeInputRef}
+            type="url"
+            value={youtubeUrl}
+            onChange={(e) => {
+              setYoutubeUrl(e.target.value)
+              setYoutubeError(null)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                applyYouTube()
+              } else if (e.key === 'Escape') {
+                e.preventDefault()
+                setYoutubePopoverOpen(false)
+              }
+            }}
+            placeholder="https://www.youtube.com/watch?v=..."
+            className="min-w-[200px] flex-1 rounded-md border border-raised bg-surface px-2.5 py-1 text-xs text-ink focus:border-accent focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={applyYouTube}
+            className={`${toolbarBtn} bg-accent text-white`}
+          >
+            Embed
+          </button>
+          <button
+            type="button"
+            onClick={() => setYoutubePopoverOpen(false)}
+            className={`${toolbarBtn} bg-raised/70 text-muted hover:text-ink`}
+          >
+            Cancel
+          </button>
+          {youtubeError ? (
+            <span className="w-full text-[11px] text-down">{youtubeError}</span>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Contextual: Footnote Popover / Editor */}
+      {footnotePopoverOpen || inFootnote ? (
+        <div className={subBarClass}>
+          <span className="font-medium text-muted">Footnote:</span>
+          <input
+            ref={footnoteInputRef}
+            type="text"
+            value={footnoteDraft}
+            onChange={(e) => setFootnoteDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                applyFootnote()
+              } else if (e.key === 'Escape') {
+                e.preventDefault()
+                setFootnotePopoverOpen(false)
+              }
+            }}
+            placeholder="Source URL or side note..."
+            className="min-w-[200px] flex-1 rounded-md border border-raised bg-surface px-2.5 py-1 text-xs text-ink focus:border-accent focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={applyFootnote}
+            className={`${toolbarBtn} bg-accent text-white`}
+          >
+            {inFootnote ? 'Update' : 'Insert'}
+          </button>
+          {inFootnote ? (
+            <button
+              type="button"
+              onClick={() => {
+                editor.chain().focus().deleteSelection().run()
+                setFootnotePopoverOpen(false)
+              }}
+              className={`${toolbarBtn} bg-raised/70 text-down hover:text-ink`}
+            >
+              Delete
+            </button>
+          ) : null}
+          {footnotePopoverOpen ? (
+            <button
+              type="button"
+              onClick={() => setFootnotePopoverOpen(false)}
+              className={`${toolbarBtn} bg-raised/70 text-muted hover:text-ink`}
+            >
+              Cancel
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -710,9 +1164,12 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
             }
             className="rounded-md border border-raised bg-surface px-2 py-1 text-xs text-ink focus:border-accent focus:outline-none"
           >
-            {CODE_LANGUAGES.map((lang) => (
-              <option key={lang.value || 'plain'} value={lang.value}>
-                {lang.label}
+            {CODE_LANGUAGES.map((langOption) => (
+              <option
+                key={langOption.value || 'plain'}
+                value={langOption.value}
+              >
+                {langOption.label}
               </option>
             ))}
           </select>
@@ -770,6 +1227,68 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
         </div>
       ) : null}
 
+      {/* Floating Selection Bubble Menu */}
+      <BubbleMenu
+        editor={editor}
+        shouldShow={({ editor: current, state }) => {
+          if (state.selection.empty) return false
+          if (current.isActive('codeBlock') || current.isActive('image')) {
+            return false
+          }
+          return true
+        }}
+        className="flex items-center gap-1 rounded-lg border border-raised bg-surface/95 p-1 shadow-xl backdrop-blur"
+      >
+        <button
+          type="button"
+          title="Bold"
+          onClick={() => editor.chain().focus().toggleBold().run()}
+          className={btnStyle(editor.isActive('bold'))}
+        >
+          B
+        </button>
+        <button
+          type="button"
+          title="Italic"
+          onClick={() => editor.chain().focus().toggleItalic().run()}
+          className={btnStyle(editor.isActive('italic'))}
+        >
+          <span className="italic">I</span>
+        </button>
+        <button
+          type="button"
+          title="Underline"
+          onClick={() => editor.chain().focus().toggleUnderline().run()}
+          className={btnStyle(editor.isActive('underline'))}
+        >
+          <span className="underline">U</span>
+        </button>
+        <button
+          type="button"
+          title="Inline code"
+          onClick={() => editor.chain().focus().toggleCode().run()}
+          className={btnStyle(editor.isActive('code'))}
+        >
+          {'</>'}
+        </button>
+        <button
+          type="button"
+          title="Highlight"
+          onClick={() => editor.chain().focus().toggleHighlight().run()}
+          className={btnStyle(editor.isActive('highlight'))}
+        >
+          Mark
+        </button>
+        <button
+          type="button"
+          title="Link"
+          onClick={openLinkPopover}
+          className={btnStyle(editor.isActive('link'))}
+        >
+          Link
+        </button>
+      </BubbleMenu>
+
       <EditorContent editor={editor} />
 
       {/* Live Stats Footer */}
@@ -779,7 +1298,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
           chars · ~{stats.minutes} min read
         </span>
         <span className="hidden sm:inline">
-          Paste Markdown/ASCII tables or images directly
+          Type / for commands · Paste Markdown/ASCII tables or images
         </span>
       </div>
     </div>
