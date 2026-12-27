@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl'
 import { Link } from '@/src/i18n/navigation'
 import PageContainer from '../../layout/PageContainer'
 import CatMascot from '../../common/CatMascot'
+import CopyEmailButton from './CopyEmailButton'
 import { focusRing, surfaceCard } from '../../common/classes'
 
 const HIGHLIGHTS = [
@@ -52,6 +53,10 @@ const AboutPage = () => {
                 href="https://github.com/damienteo"
                 label={t('github')}
                 icon={<GitHubIcon />}
+              />
+              <CopyEmailButton
+                label={t('email')}
+                copiedLabel={t('emailCopied')}
               />
               <a
                 href="/rss.xml"
