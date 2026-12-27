@@ -682,7 +682,7 @@
       "titleLabel": "タイトル",
       "slugLabel": "URLスラッグ",
       "excerptLabel": "概要",
-      "tagsLabel": "タグ（カンマ区切り）",
+      "tagsLabel": "タグ",
       "coverLabel": "カバー画像",
       "uploadCover": "カバー画像をアップロード",
       "uploadInline": "画像を挿入",

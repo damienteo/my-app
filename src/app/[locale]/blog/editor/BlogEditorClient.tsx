@@ -33,6 +33,7 @@ interface BlogEditorClientProps {
 const MAX_IMAGE_WIDTH = 1600
 const IMAGE_WEBP_QUALITY = 0.82
 const AUTOSAVE_INTERVAL_MS = 5_000
+const BLOG_TAG_OPTIONS = ['coding', 'life'] as const
 
 interface LocalDraftSnapshot {
   titleEn: string
@@ -201,6 +202,18 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
   const [contentJp, setContentJp] = useState('<p></p>')
 
   const [tagsText, setTagsText] = useState('')
+  const selectedTags = tagsText
+    .split(',')
+    .map((tag) => tag.trim().toLowerCase())
+    .filter((tag): tag is (typeof BLOG_TAG_OPTIONS)[number] =>
+      (BLOG_TAG_OPTIONS as readonly string[]).includes(tag)
+    )
+  const toggleTag = (tag: (typeof BLOG_TAG_OPTIONS)[number]) => {
+    const next = selectedTags.includes(tag)
+      ? selectedTags.filter((item) => item !== tag)
+      : [...selectedTags, tag]
+    setTagsText(next.join(', '))
+  }
   const [coverImageUrl, setCoverImageUrl] = useState('')
   const [saving, setSaving] = useState(false)
   const [translating, setTranslating] = useState(false)
@@ -544,11 +557,10 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
       })
       const body = (await res.json()) as {
         excerpt?: string
-        tags?: string[]
         error?: string
       }
       if (!res.ok) {
-        setErrorMessage(body.error ?? 'Failed to generate excerpt & tags')
+        setErrorMessage(body.error ?? 'Failed to generate excerpt')
         return
       }
       if (targetLang === 'jp') {
@@ -556,13 +568,10 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
       } else {
         if (body.excerpt) setExcerptEn(body.excerpt)
       }
-      if (Array.isArray(body.tags) && body.tags.length > 0) {
-        setTagsText(body.tags.join(', '))
-      }
-      setStatusMessage('Generated excerpt & tags.')
+      setStatusMessage('Generated excerpt.')
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'Failed to generate excerpt & tags'
+        err instanceof Error ? err.message : 'Failed to generate excerpt'
       )
     } finally {
       setGeneratingMeta(false)
@@ -577,10 +586,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
     try {
       const supabase = createSupabaseBrowserClient()
       const finalSlug = slug.trim() || slugify(titleEn)
-      const tags = tagsText
-        .split(',')
-        .map((tag) => tag.trim())
-        .filter(Boolean)
+      const tags = selectedTags
 
       const existingPost = editingId
         ? posts.find((p) => p.id === editingId)
@@ -882,7 +888,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
                   }}
                   className={`rounded-lg bg-raised px-3 py-1.5 text-xs font-medium text-ink ring-1 ring-gray-600 transition hover:ring-accent disabled:opacity-50 ${focusRing}`}
                 >
-                  {generatingMeta ? 'Generating...' : 'Auto Excerpt & Tags'}
+                  {generatingMeta ? 'Generating...' : 'Generate Excerpt'}
                 </button>
                 <button
                   type="button"
@@ -1076,13 +1082,30 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
                     <label className="mb-1 block text-xs text-muted">
                       {t('tagsLabel')}
                     </label>
-                    <input
-                      type="text"
-                      value={tagsText}
-                      onChange={(e) => setTagsText(e.target.value)}
-                      placeholder="nextjs, supabase, ai"
-                      className={inputStyle}
-                    />
+                    <div
+                      role="group"
+                      aria-label={t('tagsLabel')}
+                      className="flex flex-wrap gap-2"
+                    >
+                      {BLOG_TAG_OPTIONS.map((tag) => {
+                        const active = selectedTags.includes(tag)
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => toggleTag(tag)}
+                            className={`min-h-11 rounded-lg px-3.5 py-2 text-sm font-medium transition sm:min-h-0 sm:py-1.5 ${focusRing} ${
+                              active
+                                ? 'bg-accent text-white'
+                                : 'bg-canvas text-muted ring-1 ring-raised hover:text-ink'
+                            }`}
+                          >
+                            #{tag}
+                          </button>
+                        )
+                      })}
+                    </div>
                   </div>
                 </div>
 
