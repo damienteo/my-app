@@ -1,11 +1,12 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useTranslations } from 'next-intl'
 import { useRouter } from '@/src/i18n/navigation'
 import { createSupabaseBrowserClient } from '@/src/lib/supabase/client'
 import type { BlogPost, BlogStatus } from '@/src/lib/blog/types'
+import { enhancePublishedBlogHtml } from '@/src/lib/blog/render'
 import { sanitizeBlogHtml } from '@/src/lib/blog/sanitize'
 import { estimateReadingTime, slugify } from '@/src/lib/blog/utils'
 import {
@@ -29,6 +30,100 @@ interface BlogEditorClientProps {
 
 const MAX_IMAGE_WIDTH = 1600
 const IMAGE_WEBP_QUALITY = 0.82
+const AUTOSAVE_INTERVAL_MS = 5_000
+
+interface LocalDraftSnapshot {
+  titleEn: string
+  slug: string
+  excerptEn: string
+  contentEn: string
+  titleJp: string
+  excerptJp: string
+  contentJp: string
+  tagsText: string
+  coverImageUrl: string
+}
+
+interface StoredLocalDraft extends LocalDraftSnapshot {
+  savedAt: string
+}
+
+function getDraftStorageKey(userId: string, postId: string | null): string {
+  return `blog-editor-autosave-v1:${userId}:${postId ?? 'new'}`
+}
+
+function serializeSnapshot(s: LocalDraftSnapshot): string {
+  return JSON.stringify(s)
+}
+
+function hasDraftContent(s: LocalDraftSnapshot): boolean {
+  const emptyHtml = (html: string) => !html.trim() || html.trim() === '<p></p>'
+  return Boolean(
+    s.titleEn.trim() ||
+    s.excerptEn.trim() ||
+    !emptyHtml(s.contentEn) ||
+    s.titleJp.trim() ||
+    s.excerptJp.trim() ||
+    !emptyHtml(s.contentJp) ||
+    s.tagsText.trim() ||
+    s.coverImageUrl.trim()
+  )
+}
+
+function readLocalDraft(key: string): StoredLocalDraft | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(key)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<StoredLocalDraft>
+    if (
+      !parsed ||
+      typeof parsed.savedAt !== 'string' ||
+      typeof parsed.titleEn !== 'string' ||
+      typeof parsed.contentEn !== 'string'
+    ) {
+      return null
+    }
+    return {
+      titleEn: parsed.titleEn,
+      slug: parsed.slug ?? '',
+      excerptEn: parsed.excerptEn ?? '',
+      contentEn: parsed.contentEn,
+      titleJp: parsed.titleJp ?? '',
+      excerptJp: parsed.excerptJp ?? '',
+      contentJp: parsed.contentJp ?? '<p></p>',
+      tagsText: parsed.tagsText ?? '',
+      coverImageUrl: parsed.coverImageUrl ?? '',
+      savedAt: parsed.savedAt,
+    }
+  } catch {
+    return null
+  }
+}
+
+function writeLocalDraft(
+  key: string,
+  snapshot: LocalDraftSnapshot
+): string | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const savedAt = new Date().toISOString()
+    const payload: StoredLocalDraft = { ...snapshot, savedAt }
+    window.localStorage.setItem(key, JSON.stringify(payload))
+    return savedAt
+  } catch {
+    return null
+  }
+}
+
+function removeLocalDraft(key: string): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.removeItem(key)
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 /**
  * Resize oversized raster images to MAX_IMAGE_WIDTH and re-encode as WebP
@@ -106,8 +201,115 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
   const [uploadingCover, setUploadingCover] = useState(false)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [lastAutoSavedAt, setLastAutoSavedAt] = useState<string | null>(null)
+  const [pendingRestore, setPendingRestore] = useState<StoredLocalDraft | null>(
+    null
+  )
+
+  const currentSnapshot: LocalDraftSnapshot = {
+    titleEn,
+    slug,
+    excerptEn,
+    contentEn,
+    titleJp,
+    excerptJp,
+    contentJp,
+    tagsText,
+    coverImageUrl,
+  }
+  const currentSnapshotRef = useRef<LocalDraftSnapshot>(currentSnapshot)
+  useEffect(() => {
+    currentSnapshotRef.current = currentSnapshot
+  })
+
+  const emptyBaseline: LocalDraftSnapshot = {
+    titleEn: '',
+    slug: '',
+    excerptEn: '',
+    contentEn: '<p></p>',
+    titleJp: '',
+    excerptJp: '',
+    contentJp: '<p></p>',
+    tagsText: '',
+    coverImageUrl: '',
+  }
+  const baselineSerializedRef = useRef<string>(serializeSnapshot(emptyBaseline))
+  const lastAutoSavedSerializedRef = useRef<string | null>(null)
+
+  const findPendingDraft = (
+    postId: string | null,
+    baselineSerialized: string
+  ): StoredLocalDraft | null => {
+    const stored = readLocalDraft(getDraftStorageKey(userId, postId))
+    if (!stored) return null
+    const { savedAt: _savedAt, ...storedSnapshot } = stored
+    void _savedAt
+    if (
+      hasDraftContent(storedSnapshot) &&
+      serializeSnapshot(storedSnapshot) !== baselineSerialized
+    ) {
+      return stored
+    }
+    return null
+  }
+
+  // Check for an unsaved 'new' draft once after client hydration
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setPendingRestore(findPendingDraft(null, baselineSerializedRef.current))
+    }, 0)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId])
+
+  // Auto-save to localStorage every 5 seconds only when dirty (changed)
+  useEffect(() => {
+    const key = getDraftStorageKey(userId, editingId)
+    const id = window.setInterval(() => {
+      const snap = currentSnapshotRef.current
+      if (!hasDraftContent(snap)) return
+      const serialized = serializeSnapshot(snap)
+      if (serialized === baselineSerializedRef.current) return
+      if (serialized === lastAutoSavedSerializedRef.current) return
+
+      const savedAt = writeLocalDraft(key, snap)
+      if (savedAt) {
+        lastAutoSavedSerializedRef.current = serialized
+        setLastAutoSavedAt(savedAt)
+      }
+    }, AUTOSAVE_INTERVAL_MS)
+
+    return () => window.clearInterval(id)
+  }, [userId, editingId])
+
+  const applyRestoredDraft = () => {
+    if (!pendingRestore) return
+    setTitleEn(pendingRestore.titleEn)
+    setSlug(pendingRestore.slug)
+    setExcerptEn(pendingRestore.excerptEn)
+    setContentEn(pendingRestore.contentEn)
+    setTitleJp(pendingRestore.titleJp)
+    setExcerptJp(pendingRestore.excerptJp)
+    setContentJp(pendingRestore.contentJp)
+    setTagsText(pendingRestore.tagsText)
+    setCoverImageUrl(pendingRestore.coverImageUrl)
+    const { savedAt, ...restoredSnapshot } = pendingRestore
+    lastAutoSavedSerializedRef.current = serializeSnapshot(restoredSnapshot)
+    setLastAutoSavedAt(savedAt)
+    setPendingRestore(null)
+  }
+
+  const discardRestoredDraft = () => {
+    removeLocalDraft(getDraftStorageKey(userId, editingId))
+    lastAutoSavedSerializedRef.current = null
+    setLastAutoSavedAt(null)
+    setPendingRestore(null)
+  }
 
   const resetForm = () => {
+    const nextBaseline = serializeSnapshot(emptyBaseline)
+    baselineSerializedRef.current = nextBaseline
+    lastAutoSavedSerializedRef.current = null
     setEditingId(null)
     setActiveLang('en')
     setTitleEn('')
@@ -121,21 +323,39 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
     setCoverImageUrl('')
     setStatusMessage(null)
     setErrorMessage(null)
+    setLastAutoSavedAt(null)
+    setPendingRestore(findPendingDraft(null, nextBaseline))
   }
 
   const loadPost = (post: BlogPost) => {
+    const loadedSnapshot: LocalDraftSnapshot = {
+      titleEn: post.title_en,
+      slug: post.slug,
+      excerptEn: post.excerpt_en ?? '',
+      contentEn: post.content_en,
+      titleJp: post.title_jp ?? '',
+      excerptJp: post.excerpt_jp ?? '',
+      contentJp: post.content_jp ?? '<p></p>',
+      tagsText: (post.tags ?? []).join(', '),
+      coverImageUrl: post.cover_image_url ?? '',
+    }
+    const nextBaseline = serializeSnapshot(loadedSnapshot)
+    baselineSerializedRef.current = nextBaseline
+    lastAutoSavedSerializedRef.current = null
     setEditingId(post.id)
-    setTitleEn(post.title_en)
-    setSlug(post.slug)
-    setExcerptEn(post.excerpt_en ?? '')
-    setContentEn(post.content_en)
-    setTitleJp(post.title_jp ?? '')
-    setExcerptJp(post.excerpt_jp ?? '')
-    setContentJp(post.content_jp ?? '<p></p>')
-    setTagsText((post.tags ?? []).join(', '))
-    setCoverImageUrl(post.cover_image_url ?? '')
+    setTitleEn(loadedSnapshot.titleEn)
+    setSlug(loadedSnapshot.slug)
+    setExcerptEn(loadedSnapshot.excerptEn)
+    setContentEn(loadedSnapshot.contentEn)
+    setTitleJp(loadedSnapshot.titleJp)
+    setExcerptJp(loadedSnapshot.excerptJp)
+    setContentJp(loadedSnapshot.contentJp)
+    setTagsText(loadedSnapshot.tagsText)
+    setCoverImageUrl(loadedSnapshot.coverImageUrl)
     setStatusMessage(null)
     setErrorMessage(null)
+    setLastAutoSavedAt(null)
+    setPendingRestore(findPendingDraft(post.id, nextBaseline))
   }
 
   const uploadImage = async (file: File): Promise<string | null> => {
@@ -299,6 +519,18 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
         body: JSON.stringify({ slugs: slugsToRevalidate }),
       }).catch(() => null)
 
+      removeLocalDraft(getDraftStorageKey(userId, editingId))
+      if (!editingId) {
+        removeLocalDraft(getDraftStorageKey(userId, null))
+      }
+      baselineSerializedRef.current = serializeSnapshot({
+        ...currentSnapshotRef.current,
+        slug: savedSlug,
+      })
+      lastAutoSavedSerializedRef.current = null
+      setLastAutoSavedAt(null)
+      setPendingRestore(null)
+
       setStatusMessage(t('saved'))
       router.refresh()
     } catch (err) {
@@ -336,6 +568,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ slugs: [post.slug] }),
     }).catch(() => null)
+    removeLocalDraft(getDraftStorageKey(userId, post.id))
     setPosts((prev) => prev.filter((p) => p.id !== post.id))
     if (editingId === post.id) {
       resetForm()
@@ -526,10 +759,12 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
               </header>
 
               <div
-                className="mt-5 text-base leading-relaxed text-ink [&_a]:text-accent-text [&_a]:underline [&_blockquote]:my-4 [&_blockquote]:border-l-2 [&_blockquote]:border-accent [&_blockquote]:pl-4 [&_blockquote]:text-muted [&_blockquote]:italic [&_code]:rounded [&_code]:bg-canvas [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-sm [&_h1]:mt-8 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mt-7 [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:mt-6 [&_h3]:text-xl [&_h3]:font-semibold [&_hr]:my-6 [&_hr]:border-raised [&_img]:my-6 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-xl [&_li]:my-1 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-4 [&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-canvas [&_pre]:p-4 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6"
+                className="blog-prose mt-5 text-base leading-relaxed text-ink"
                 dangerouslySetInnerHTML={{
-                  __html: sanitizeBlogHtml(
-                    activeLang === 'jp' ? contentJp || contentEn : contentEn
+                  __html: enhancePublishedBlogHtml(
+                    sanitizeBlogHtml(
+                      activeLang === 'jp' ? contentJp || contentEn : contentEn
+                    )
                   ),
                 }}
               />
@@ -662,6 +897,36 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
             </div>
           )}
 
+          {pendingRestore ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-xs text-ink">
+              <span>
+                Unsaved local draft found (
+                {new Date(pendingRestore.savedAt).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                })}
+                ).
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={applyRestoredDraft}
+                  className={`rounded-md bg-accent px-2.5 py-1 font-medium text-white ${focusRing}`}
+                >
+                  Restore
+                </button>
+                <button
+                  type="button"
+                  onClick={discardRestoredDraft}
+                  className={`rounded-md bg-raised px-2.5 py-1 text-muted hover:text-ink ${focusRing}`}
+                >
+                  Discard
+                </button>
+              </div>
+            </div>
+          ) : null}
+
           {errorMessage ? (
             <p className="text-xs text-down">{errorMessage}</p>
           ) : null}
@@ -669,27 +934,40 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
             <p className="text-xs text-up">{statusMessage}</p>
           ) : null}
 
-          <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-            <button
-              type="button"
-              disabled={saving || !titleEn.trim()}
-              onClick={() => {
-                void handleSave('draft')
-              }}
-              className={`rounded-full bg-raised px-5 py-2 text-sm font-medium text-ink ring-1 ring-gray-600 transition hover:ring-accent disabled:opacity-50 ${focusRing}`}
-            >
-              {saving ? t('saving') : t('saveDraft')}
-            </button>
-            <button
-              type="button"
-              disabled={saving || !titleEn.trim()}
-              onClick={() => {
-                void handleSave('published')
-              }}
-              className={`rounded-full px-6 py-2 text-sm font-medium transition disabled:opacity-50 ${blueButton} ${focusRing}`}
-            >
-              {saving ? t('saving') : t('publish')}
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <span className="text-xs text-muted">
+              {lastAutoSavedAt
+                ? `Draft auto-saved locally at ${new Date(
+                    lastAutoSavedAt
+                  ).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                  })}`
+                : ''}
+            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={saving || !titleEn.trim()}
+                onClick={() => {
+                  void handleSave('draft')
+                }}
+                className={`rounded-full bg-raised px-5 py-2 text-sm font-medium text-ink ring-1 ring-gray-600 transition hover:ring-accent disabled:opacity-50 ${focusRing}`}
+              >
+                {saving ? t('saving') : t('saveDraft')}
+              </button>
+              <button
+                type="button"
+                disabled={saving || !titleEn.trim()}
+                onClick={() => {
+                  void handleSave('published')
+                }}
+                className={`rounded-full px-6 py-2 text-sm font-medium transition disabled:opacity-50 ${blueButton} ${focusRing}`}
+              >
+                {saving ? t('saving') : t('publish')}
+              </button>
+            </div>
           </div>
         </div>
       </div>
