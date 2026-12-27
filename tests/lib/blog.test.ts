@@ -1,5 +1,9 @@
-import { enhancePublishedBlogHtml } from '../../src/lib/blog/render'
+import {
+  enhancePublishedBlogHtml,
+  extractTocAndEnhanceBlogHtml,
+} from '../../src/lib/blog/render'
 import { parsePastedTableToHtml } from '../../src/lib/blog/tablePaste'
+import { extractYouTubeId } from '../../src/lib/blog/tiptapExtensions'
 import {
   estimateReadingTime,
   extractCloudinaryPublicIds,
@@ -219,5 +223,47 @@ describe('enhancePublishedBlogHtml', () => {
     expect(enhanced).toContain(
       '<pre><code class="language-unknownlang">plain text</code></pre>'
     )
+  })
+
+  it('extracts deduplicated H2/H3 TOC entries and renders numbered footnotes', () => {
+    const raw = [
+      '<h2>Overview</h2>',
+      '<p>Fact one<sup data-footnote="First source" class="blog-footnote-ref">[fn]</sup>.</p>',
+      '<h3>Details</h3>',
+      '<h2>Overview</h2>',
+      '<p>Fact two<sup data-footnote="Second source" class="blog-footnote-ref">[fn]</sup>.</p>',
+    ].join('')
+
+    const { html, toc } = extractTocAndEnhanceBlogHtml(raw)
+    expect(toc).toEqual([
+      { id: 'overview', text: 'Overview', level: 2 },
+      { id: 'details', text: 'Details', level: 3 },
+      { id: 'overview-2', text: 'Overview', level: 2 },
+    ])
+    expect(html).toContain('<h2 id="overview">Overview</h2>')
+    expect(html).toContain('<h2 id="overview-2">Overview</h2>')
+    expect(html).toContain('href="#fn-1"')
+    expect(html).toContain('href="#fn-2"')
+    expect(html).toContain('<section class="blog-footnotes"><ol>')
+    expect(html).toContain('<li id="fn-1">First source')
+    expect(html).toContain('<li id="fn-2">Second source')
+  })
+})
+
+describe('extractYouTubeId', () => {
+  it('extracts 11-char IDs from standard, short, shorts, and embed URLs', () => {
+    expect(
+      extractYouTubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+    ).toBe('dQw4w9WgXcQ')
+    expect(extractYouTubeId('https://youtu.be/dQw4w9WgXcQ?t=42')).toBe(
+      'dQw4w9WgXcQ'
+    )
+    expect(extractYouTubeId('https://www.youtube.com/shorts/dQw4w9WgXcQ')).toBe(
+      'dQw4w9WgXcQ'
+    )
+    expect(
+      extractYouTubeId('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')
+    ).toBe('dQw4w9WgXcQ')
+    expect(extractYouTubeId('https://example.com/not-youtube')).toBeNull()
   })
 })
