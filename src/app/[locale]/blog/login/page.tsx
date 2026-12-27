@@ -1,12 +1,24 @@
-'use client'
-
 import React from 'react'
-import { useTranslations } from 'next-intl'
+import type { Metadata } from 'next'
+import { getTranslations } from 'next-intl/server'
 import MfaLoginForm from '../../components/auth/MfaLoginForm'
 
-export default function BlogLoginPage() {
-  const t = useTranslations('BlogPage.login')
-  const blogT = useTranslations('BlogPage')
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>
+}): Promise<Metadata> {
+  const { locale } = await params
+  const t = await getTranslations({ locale, namespace: 'BlogPage.login' })
+  return {
+    title: t('title'),
+    robots: { index: false, follow: false },
+  }
+}
+
+export default async function BlogLoginPage() {
+  const t = await getTranslations('BlogPage.login')
+  const blogT = await getTranslations('BlogPage')
 
   return (
     <MfaLoginForm

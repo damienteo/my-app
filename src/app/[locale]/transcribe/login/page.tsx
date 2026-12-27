@@ -61,7 +61,7 @@ export default async function TranscribeLoginPage() {
           </div>
         </section>
 
-        <div className="lg:col-span-5">
+        <div className="order-first mx-auto w-full max-w-md lg:order-none lg:col-span-5 lg:max-w-none">
           <MfaLoginForm
             embedded
             title={t('title')}

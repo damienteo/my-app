@@ -352,50 +352,57 @@ const NavBar: React.FunctionComponent = () => {
           aria-expanded={isMenuOpen}
           onClick={() => setMenuOpen((open) => !open)}
         >
-          {t('menu')}
+          {isMenuOpen ? t('closeMenu') : t('menu')}
         </button>
       </nav>
 
       {isMenuOpen && (
-        <div className="border-t border-raised bg-canvas px-4 py-2 lg:hidden">
-          <div className="flex flex-col gap-0.5">
-            {primaryNavLinks.map((item) => renderLink(item))}
-          </div>
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setMenuOpen(false)}
+            className="fixed inset-x-0 bottom-0 top-14 bg-black/55 backdrop-blur-[2px] lg:hidden"
+          />
+          <div className="relative max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-raised bg-canvas px-4 py-2 shadow-2xl lg:hidden">
+            <div className="flex flex-col gap-0.5">
+              {primaryNavLinks.map((item) => renderLink(item))}
+            </div>
 
-          <div className="mt-2 border-t border-raised pt-2.5">
-            <p className="pb-1 text-xs font-medium tracking-wider text-muted/80 uppercase">
-              {t('personal')}
-            </p>
-            <div className="ml-1 flex flex-col gap-0.5 border-l border-raised pl-3">
-              {personalNavLinks.map((item) => renderLink(item))}
+            <div className="mt-2 border-t border-raised pt-2.5">
+              <p className="pb-1 text-xs font-medium tracking-wider text-muted/80 uppercase">
+                {t('personal')}
+              </p>
+              <div className="ml-1 flex flex-col gap-0.5 border-l border-raised pl-3">
+                {personalNavLinks.map((item) => renderLink(item))}
+              </div>
+            </div>
+
+            <div className="mt-2 border-t border-raised pt-2.5">
+              <p className="pb-1 text-xs font-medium tracking-wider text-muted/80 uppercase">
+                {t('tools')}
+              </p>
+              <div className="ml-1 flex flex-col gap-0.5 border-l border-raised pl-3">
+                {toolsNavLinks.map((item) => renderLink(item))}
+              </div>
+            </div>
+
+            <div className="mt-2 flex items-center justify-between border-t border-raised pt-2">
+              <LocaleToggle locale={locale} toggleLocale={toggleLocale} />
+              {isSignedIn && (
+                <button
+                  type="button"
+                  disabled={isSigningOut}
+                  onClick={() => {
+                    void handleSignOut()
+                  }}
+                  className={`inline-flex min-h-11 cursor-pointer items-center rounded-sm px-2.5 text-sm text-muted hover:text-down disabled:opacity-50 ${focusRing}`}
+                >
+                  {t('signOut')}
+                </button>
+              )}
             </div>
           </div>
-
-          <div className="mt-2 border-t border-raised pt-2.5">
-            <p className="pb-1 text-xs font-medium tracking-wider text-muted/80 uppercase">
-              {t('tools')}
-            </p>
-            <div className="ml-1 flex flex-col gap-0.5 border-l border-raised pl-3">
-              {toolsNavLinks.map((item) => renderLink(item))}
-            </div>
-          </div>
-
-          <div className="mt-2 flex items-center justify-between border-t border-raised pt-2">
-            <LocaleToggle locale={locale} toggleLocale={toggleLocale} />
-            {isSignedIn && (
-              <button
-                type="button"
-                disabled={isSigningOut}
-                onClick={() => {
-                  void handleSignOut()
-                }}
-                className={`inline-flex min-h-11 cursor-pointer items-center rounded-sm px-2.5 text-sm text-muted hover:text-down disabled:opacity-50 ${focusRing}`}
-              >
-                {t('signOut')}
-              </button>
-            )}
-          </div>
-        </div>
+        </>
       )}
     </header>
   )

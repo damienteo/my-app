@@ -14,7 +14,7 @@ interface StoryViewerProps {
   onClose: () => void
 }
 
-const navButton = `flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white backdrop-blur-sm transition hover:border-blue-400 hover:bg-black/80 ${focusRing}`
+const navButton = `flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white backdrop-blur-sm transition hover:border-blue-400 hover:bg-black/80 ${focusRing}`
 
 const dateFormatterCache = new Map<string, Intl.DateTimeFormat>()
 
@@ -242,8 +242,7 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
                 {item.landmark}
               </p>
               <p className="truncate text-xs text-gray-300">
-                {item.city}, {item.country} ·{' '}
-                {formatDate(item.capturedAt, locale)}
+                {`${item.city === item.landmark ? item.country : `${item.city}, ${item.country}`} · ${formatDate(item.capturedAt, locale)}`}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -254,7 +253,7 @@ const StoryViewer: React.FunctionComponent<StoryViewerProps> = ({
                 type="button"
                 onClick={() => dialogRef.current?.close()}
                 aria-label={t('closeViewer')}
-                className={`flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/60 text-sm text-white transition hover:border-blue-400 ${focusRing}`}
+                className={`flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/60 text-sm text-white transition hover:border-blue-400 ${focusRing}`}
               >
                 ✕
               </button>

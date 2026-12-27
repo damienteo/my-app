@@ -258,6 +258,7 @@ const ForexSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
               <button
                 key={item}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setPeriod(item)}
                 className={`min-h-11 min-w-11 rounded-md px-3 py-1 transition sm:min-h-8 sm:min-w-0 ${focusRing} ${
                   active
@@ -386,7 +387,7 @@ const ForexSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
                     <button
                       type="button"
                       onClick={() => handleOpenTargetEditor(key, digits)}
-                      className={`text-left font-mono text-[11px] transition hover:text-ink ${
+                      className={`inline-flex min-h-10 items-center py-1 text-left font-mono text-xs transition hover:text-ink sm:min-h-0 sm:py-0 sm:text-[11px] ${
                         targetHit ? 'font-medium text-up' : 'text-muted'
                       } ${focusRing}`}
                     >

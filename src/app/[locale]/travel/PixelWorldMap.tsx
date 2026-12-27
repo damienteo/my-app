@@ -1100,7 +1100,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
           onClick={() => zoomBy(1 / 1.5)}
           disabled={camera.zoom <= MIN_ZOOM + 0.01}
           aria-label={t('zoomOut')}
-          className={`flex h-6 w-6 items-center justify-center rounded-md transition hover:bg-white/15 disabled:opacity-35 sm:h-7 sm:w-7 sm:rounded-lg ${focusRing}`}
+          className={`flex h-9 w-9 items-center justify-center rounded-md transition hover:bg-white/15 disabled:opacity-35 sm:h-7 sm:w-7 sm:rounded-lg ${focusRing}`}
         >
           −
         </button>
@@ -1117,7 +1117,7 @@ const PixelWorldMap: React.FunctionComponent<PixelWorldMapProps> = ({
           onClick={() => zoomBy(1.5)}
           disabled={camera.zoom >= MAX_ZOOM - 0.01}
           aria-label={t('zoomIn')}
-          className={`flex h-6 w-6 items-center justify-center rounded-md transition hover:bg-white/15 disabled:opacity-35 sm:h-7 sm:w-7 sm:rounded-lg ${focusRing}`}
+          className={`flex h-9 w-9 items-center justify-center rounded-md transition hover:bg-white/15 disabled:opacity-35 sm:h-7 sm:w-7 sm:rounded-lg ${focusRing}`}
         >
           +
         </button>

@@ -161,7 +161,7 @@ const TripDrawer: React.FunctionComponent<TripDrawerProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t('closeDrawer')}
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-raised bg-canvas text-muted transition hover:border-accent hover:text-ink ${focusRing}`}
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-raised bg-canvas text-muted transition hover:border-accent hover:text-ink ${focusRing}`}
           >
             ✕
           </button>

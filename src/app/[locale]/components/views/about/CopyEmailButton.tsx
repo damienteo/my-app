@@ -35,7 +35,7 @@ const CopyEmailButton: React.FC<CopyEmailButtonProps> = ({
         void handleClick()
       }}
       aria-live="polite"
-      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-raised px-4 py-2 text-sm font-medium text-ink ring-1 ring-raised transition hover:ring-accent ${focusRing}`}
+      className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-raised px-4 py-2 text-sm font-medium text-ink ring-1 ring-raised transition hover:ring-accent sm:min-h-0 ${focusRing}`}
     >
       <svg
         viewBox="0 0 24 24"
