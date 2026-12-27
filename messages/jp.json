@@ -117,9 +117,28 @@
     "name": "ダミアン・テオ",
     "tagline": "東京で働きながら、小さなツールを実験・開発しています。",
     "github": "GitHub",
+    "rss": "RSS",
+    "highlightsTitle": "ピックアップ",
+    "explore": "見てみる",
+    "highlights": {
+      "travel": {
+        "badge": "マップ",
+        "title": "トラベルマップ",
+        "description": "旅の写真と動画をたどれる、16ビット風の世界・日本ピクセルマップ。"
+      },
+      "mashiko": {
+        "badge": "制作事例",
+        "title": "益子焼ストアデモ",
+        "description": "栃木県益子町の陶器をテーマに制作した、多言語対応の Next.js EC プロトタイプ。"
+      },
+      "typingGame": {
+        "badge": "ゲーム",
+        "title": "Night of the Typing Dead",
+        "description": "英語・日本語ローマ字・IT試験用語に対応した16ビット風タイピングゲーム。"
+      }
+    },
     "stackTitle": "このサイトの作り方",
     "stackBody": "Next.js、TypeScript、Tailwind CSS で構築し、バックエンドに Supabase と Cloudflare R2 を採用。テストには Jest を使用しています。",
-    "previously": "以前",
     "todosTitle": "TODO",
     "todos": {
       "jlptN1": "2026年12月のJLPT N1の結果を待つ",
