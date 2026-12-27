@@ -9,10 +9,11 @@ import { createSupabasePublicClient } from '@/src/lib/supabase/server'
 import type { BlogPost } from '@/src/lib/blog/types'
 import { resolveLocalizedPost } from '@/src/lib/blog/utils'
 import { sanitizeBlogHtml } from '@/src/lib/blog/sanitize'
-import { enhancePublishedBlogHtml } from '@/src/lib/blog/render'
+import { extractTocAndEnhanceBlogHtml } from '@/src/lib/blog/render'
 import { pageAlternates } from '@/src/lib/seo'
 import PageContainer from '../../components/layout/PageContainer'
 import { focusRing, surfaceCard } from '../../components/common/classes'
+import BlogArticleEnhancements from './BlogArticleEnhancements'
 import BlogComments from './BlogComments'
 
 export const revalidate = false
@@ -76,7 +77,9 @@ export default async function BlogArticlePage({
 
   const t = await getTranslations('BlogPage')
   const localized = resolveLocalizedPost(post, locale)
-  const safeHtml = enhancePublishedBlogHtml(sanitizeBlogHtml(localized.content))
+  const { html: safeHtml, toc } = extractTocAndEnhanceBlogHtml(
+    sanitizeBlogHtml(localized.content)
+  )
   const dateLocale = locale === 'jp' ? 'ja-JP' : 'en-US'
   const dateStr = post.published_at ?? post.created_at
   const formatDate = (iso: string) =>
@@ -164,6 +167,8 @@ export default async function BlogArticlePage({
             </p>
           ) : null}
         </header>
+
+        <BlogArticleEnhancements toc={toc} locale={locale} />
 
         <div
           className="blog-prose mt-6 text-base leading-7 text-ink"
