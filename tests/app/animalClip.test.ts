@@ -1,9 +1,10 @@
-import fs from 'fs'
-import path from 'path'
-
 import en from '../../messages/en.json'
 import jp from '../../messages/jp.json'
-import { animalClips } from '../../src/app/[locale]/animals/clips'
+import {
+  animalClips,
+  animalPoster,
+  animalSrc,
+} from '../../src/app/[locale]/animals/clips'
 import {
   clipControlLabel,
   wrapClipIndex,
@@ -80,13 +81,15 @@ describe('animal clip names', () => {
     expect(en.AnimalsPage.counter).toBe('{current} / {total}')
   })
 
-  it('renames the misspelled dolphin files and drops the old slug', () => {
-    const dir = path.join(__dirname, '../../public/animals')
-    expect(fs.existsSync(path.join(dir, 'dolphin.mp4'))).toBe(true)
-    expect(fs.existsSync(path.join(dir, 'dolphin.jpg'))).toBe(true)
-    expect(fs.existsSync(path.join(dir, 'dolphine.mp4'))).toBe(false)
-    expect(fs.existsSync(path.join(dir, 'dolphine.jpg'))).toBe(false)
+  it('uses R2 media URLs and drops the old misspelled dolphin slug', () => {
+    expect(animalSrc('dolphin')).toMatch(
+      /^https:\/\/.+\/animals\/dolphin\.mp4$/
+    )
+    expect(animalPoster('dolphin')).toMatch(
+      /^https:\/\/.+\/animals\/dolphin\.jpg$/
+    )
     expect(animalClips.map((clip) => clip.name)).toContain('dolphin')
+    expect(animalClips.map((clip) => clip.name)).not.toContain('dolphine')
     expect('dolphine' in enNames).toBe(false)
     expect('dolphine' in jpNames).toBe(false)
   })

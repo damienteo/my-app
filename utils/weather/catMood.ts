@@ -15,6 +15,7 @@ export interface CatWeatherState {
 
 const COLD_TEMP_THRESHOLD_C = 19
 const CACHE_TTL_MS = 10 * 60 * 1000 // 10 minutes (matches /api/weather revalidate)
+const SESSION_STORAGE_KEY = 'cat-shinjuku-weather-v1'
 
 /**
  * Maps current Shinjuku OpenWeather data to a visual mood for the CatMascot.
@@ -113,14 +114,58 @@ const DEFAULT_STATE: CatWeatherState = {
 let cachedState: { value: CatWeatherState; fetchedAt: number } | null = null
 let inFlightPromise: Promise<CatWeatherState> | null = null
 
+function readSessionCache(
+  now: number
+): { value: CatWeatherState; fetchedAt: number } | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as {
+      value?: CatWeatherState
+      fetchedAt?: number
+    }
+    if (
+      parsed &&
+      typeof parsed.fetchedAt === 'number' &&
+      now - parsed.fetchedAt < CACHE_TTL_MS &&
+      parsed.value &&
+      typeof parsed.value.mood === 'string'
+    ) {
+      return { value: parsed.value, fetchedAt: parsed.fetchedAt }
+    }
+  } catch {
+    // Ignore storage errors (private mode / quota)
+  }
+  return null
+}
+
+function writeSessionCache(entry: {
+  value: CatWeatherState
+  fetchedAt: number
+}): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(entry))
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 /**
- * Fetches live Shinjuku weather once per 10 minutes and shares the result
- * across all mounted CatMascot instances (e.g. Navbar + AboutPage).
+ * Fetches live Shinjuku weather once per 10 minutes (persisted across reloads
+ * in sessionStorage) and shares the result across all mounted CatMascot
+ * instances (e.g. Navbar + AboutPage).
  */
 export function fetchSharedShinjukuWeather(): Promise<CatWeatherState> {
   const now = Date.now()
   if (cachedState && now - cachedState.fetchedAt < CACHE_TTL_MS) {
     return Promise.resolve(cachedState.value)
+  }
+  const sessionCached = readSessionCache(now)
+  if (sessionCached) {
+    cachedState = sessionCached
+    return Promise.resolve(sessionCached.value)
   }
   if (inFlightPromise) {
     return inFlightPromise
@@ -145,6 +190,7 @@ export function fetchSharedShinjukuWeather(): Promise<CatWeatherState> {
             : null,
       }
       cachedState = { value: next, fetchedAt: Date.now() }
+      writeSessionCache(cachedState)
       return next
     })
     .catch(() => DEFAULT_STATE)

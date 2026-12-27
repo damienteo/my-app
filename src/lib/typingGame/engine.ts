@@ -12,7 +12,34 @@ import type {
   PromptEntry,
   TypingGameState,
 } from './types'
-import { pickPromptsForEnemy } from './words'
+type PromptPicker = (
+  kind: EnemyKind,
+  mode: GameMode,
+  wave: number,
+  used: Set<string>,
+  avoidFirstChars: Set<string>
+) => PromptEntry[]
+
+let activePromptPicker: PromptPicker | null = null
+let wordBankPromise: Promise<void> | null = null
+
+export function registerPromptPicker(picker: PromptPicker): void {
+  activePromptPicker = picker
+}
+
+export function loadWordBank(): Promise<void> {
+  if (activePromptPicker) return Promise.resolve()
+  if (!wordBankPromise) {
+    wordBankPromise = import('./words')
+      .then((mod) => {
+        activePromptPicker = mod.pickPromptsForEnemy
+      })
+      .finally(() => {
+        wordBankPromise = null
+      })
+  }
+  return wordBankPromise
+}
 
 export const LOGICAL_W = 320
 export const LOGICAL_H = 180
@@ -255,7 +282,13 @@ export function spawnEnemy(
     state.usedPrompts.clear()
   }
 
-  const prompts = pickPromptsForEnemy(
+  if (!activePromptPicker) {
+    throw new Error(
+      'Typing game word bank not loaded. Call loadWordBank() or registerPromptPicker() before starting.'
+    )
+  }
+
+  const prompts = activePromptPicker(
     kind,
     state.mode,
     state.wave,

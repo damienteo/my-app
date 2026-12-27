@@ -70,8 +70,8 @@ function PortfolioEntry({
   return (
     <li>
       <article className={`${surfaceCard} p-4 sm:p-6`}>
-        <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 md:gap-6">
-          <div className="md:sticky md:top-20">
+        <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 md:grid-rows-[auto_1fr] md:gap-x-6 md:gap-y-4">
+          <div className="md:col-start-1 md:row-start-1">
             <div className="overflow-hidden rounded-xl bg-canvas/60 p-1.5 ring-1 ring-raised">
               <Image
                 src={project.image.src}
@@ -91,11 +91,8 @@ function PortfolioEntry({
                 }
               />
             </div>
-            <div className="mt-4 hidden md:block">
-              <ProjectLinks projectId={project.id} groups={linkGroups} />
-            </div>
           </div>
-          <div>
+          <div className="md:col-start-2 md:row-span-2 md:row-start-1">
             <header className="mb-4">
               <time
                 dateTime={String(project.year)}
@@ -130,7 +127,7 @@ function PortfolioEntry({
               ))}
             </dl>
           </div>
-          <div className="md:hidden">
+          <div className="md:col-start-1 md:row-start-2">
             <ProjectLinks projectId={project.id} groups={linkGroups} />
           </div>
         </div>
