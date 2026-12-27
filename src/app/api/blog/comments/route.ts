@@ -12,13 +12,29 @@ interface CreateCommentBody {
   website?: unknown // honeypot field
 }
 
+const TURNSTILE_EXPECTED_ACTION = 'blog_comment'
+const PROD_TURNSTILE_HOSTNAMES = new Set(['damienteo.com', 'www.damienteo.com'])
+
+function isAllowedTurnstileHostname(hostname: unknown): boolean {
+  if (typeof hostname !== 'string' || !hostname.trim()) return false
+  const normalized = hostname.trim().toLowerCase()
+  if (PROD_TURNSTILE_HOSTNAMES.has(normalized)) return true
+  if (
+    process.env.NODE_ENV !== 'production' &&
+    (normalized === 'localhost' || normalized === '127.0.0.1')
+  ) {
+    return true
+  }
+  return false
+}
+
 async function verifyTurnstile(
   token: string,
   remoteIp: string | null
 ): Promise<boolean> {
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim()
   if (!secret) return true
-  if (!token) return false
+  if (!token || token.length > 2048) return false
 
   try {
     const form = new URLSearchParams()
@@ -30,13 +46,21 @@ async function verifyTurnstile(
       'https://challenges.cloudflare.com/turnstile/v0/siteverify',
       {
         method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: form,
-        signal: AbortSignal.timeout(5_000),
+        signal: AbortSignal.timeout(10_000),
       }
     )
     if (!res.ok) return false
-    const data = (await res.json()) as { success?: boolean }
-    return data.success === true
+    const data = (await res.json()) as {
+      success?: boolean
+      action?: string
+      hostname?: string
+    }
+    if (data.success !== true) return false
+    if (data.action !== TURNSTILE_EXPECTED_ACTION) return false
+    if (!isAllowedTurnstileHostname(data.hostname)) return false
+    return true
   } catch {
     return false
   }

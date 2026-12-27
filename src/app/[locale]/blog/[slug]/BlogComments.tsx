@@ -16,6 +16,7 @@ declare global {
         container: HTMLElement,
         options: {
           sitekey: string
+          action?: string
           theme?: 'dark' | 'light' | 'auto'
           callback: (token: string) => void
           'expired-callback'?: () => void
@@ -71,6 +72,7 @@ const CommentForm: React.FC<CommentFormProps> = ({
       if (widgetIdRef.current) return
       widgetIdRef.current = window.turnstile.render(turnstileRef.current, {
         sitekey: TURNSTILE_SITE_KEY,
+        action: 'blog_comment',
         theme: 'dark',
         callback: (token) => setTurnstileToken(token),
         'expired-callback': () => setTurnstileToken(''),
