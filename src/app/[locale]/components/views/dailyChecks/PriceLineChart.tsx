@@ -36,7 +36,7 @@ const PriceLineChart: React.FunctionComponent<PriceLineChartProps> = ({
 
   return (
     <ResponsiveContainer width="100%" height={300}>
-      <AreaChart data={data}>
+      <AreaChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 4 }}>
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={stroke} stopOpacity={0.22} />
@@ -54,6 +54,7 @@ const PriceLineChart: React.FunctionComponent<PriceLineChartProps> = ({
           height={80}
         />
         <YAxis
+          width={84}
           stroke="var(--color-muted)"
           style={{ fontSize: '12px' }}
           tickFormatter={(value) => formatValue(value)}

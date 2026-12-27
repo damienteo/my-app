@@ -349,7 +349,7 @@ const TypingGameClient: React.FC = () => {
             <button
               type="button"
               onClick={handleTogglePause}
-              className={`rounded-md border border-raised bg-canvas px-2.5 py-1 text-xs font-medium text-ink transition hover:border-accent ${focusRing}`}
+              className={`min-h-10 rounded-md border border-raised bg-canvas px-3 py-1.5 text-xs font-medium text-ink transition hover:border-accent sm:min-h-0 sm:px-2.5 sm:py-1 ${focusRing}`}
             >
               {hud.status === 'paused' ? t('resume') : t('pause')}
             </button>
@@ -359,7 +359,7 @@ const TypingGameClient: React.FC = () => {
             type="button"
             onClick={toggleMute}
             aria-pressed={!muted}
-            className={`rounded-md border border-raised bg-canvas px-2.5 py-1 text-xs font-medium transition ${focusRing} ${
+            className={`min-h-10 rounded-md border border-raised bg-canvas px-3 py-1.5 text-xs font-medium transition sm:min-h-0 sm:px-2.5 sm:py-1 ${focusRing} ${
               muted
                 ? 'text-muted hover:text-ink'
                 : 'border-accent/60 text-blue-300'
@@ -413,7 +413,7 @@ const TypingGameClient: React.FC = () => {
                 type="button"
                 onClick={() => handleSelectMode('en')}
                 aria-pressed={mode === 'en'}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:text-sm ${focusRing} ${
+                className={`min-h-10 rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:min-h-0 sm:px-4 sm:text-sm ${focusRing} ${
                   mode === 'en'
                     ? 'bg-[#1761FF] text-white shadow'
                     : 'text-muted hover:text-ink'
@@ -425,7 +425,7 @@ const TypingGameClient: React.FC = () => {
                 type="button"
                 onClick={() => handleSelectMode('jp')}
                 aria-pressed={mode === 'jp'}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:text-sm ${focusRing} ${
+                className={`min-h-10 rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:min-h-0 sm:px-4 sm:text-sm ${focusRing} ${
                   mode === 'jp'
                     ? 'bg-[#1761FF] text-white shadow'
                     : 'text-muted hover:text-ink'
@@ -437,7 +437,7 @@ const TypingGameClient: React.FC = () => {
                 type="button"
                 onClick={() => handleSelectMode('fe')}
                 aria-pressed={mode === 'fe'}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:text-sm ${focusRing} ${
+                className={`min-h-10 rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:min-h-0 sm:px-4 sm:text-sm ${focusRing} ${
                   mode === 'fe'
                     ? 'bg-[#1761FF] text-white shadow'
                     : 'text-muted hover:text-ink'
