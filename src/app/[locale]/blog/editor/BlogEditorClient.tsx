@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import { useRouter } from '@/src/i18n/navigation'
 import { createSupabaseBrowserClient } from '@/src/lib/supabase/client'
 import type { BlogPost, BlogStatus } from '@/src/lib/blog/types'
+import type { ProofreadResponse } from '@/src/app/api/blog/proofread/route'
 import { enhancePublishedBlogHtml } from '@/src/lib/blog/render'
 import { sanitizeBlogHtml } from '@/src/lib/blog/sanitize'
 import { estimateReadingTime, slugify } from '@/src/lib/blog/utils'
@@ -198,6 +199,11 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
   const [coverImageUrl, setCoverImageUrl] = useState('')
   const [saving, setSaving] = useState(false)
   const [translating, setTranslating] = useState(false)
+  const [proofreading, setProofreading] = useState(false)
+  const [proofreadResult, setProofreadResult] = useState<{
+    lang: 'en' | 'jp'
+    data: ProofreadResponse
+  } | null>(null)
   const [uploadingCover, setUploadingCover] = useState(false)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -323,6 +329,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
     setCoverImageUrl('')
     setStatusMessage(null)
     setErrorMessage(null)
+    setProofreadResult(null)
     setLastAutoSavedAt(null)
     setPendingRestore(findPendingDraft(null, nextBaseline))
   }
@@ -354,6 +361,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
     setCoverImageUrl(loadedSnapshot.coverImageUrl)
     setStatusMessage(null)
     setErrorMessage(null)
+    setProofreadResult(null)
     setLastAutoSavedAt(null)
     setPendingRestore(findPendingDraft(post.id, nextBaseline))
   }
@@ -434,6 +442,65 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
     } finally {
       setTranslating(false)
     }
+  }
+
+  const handleProofread = async () => {
+    setErrorMessage(null)
+    setStatusMessage(null)
+    setProofreading(true)
+    const targetLang = activeLang
+    try {
+      const res = await fetch('/api/blog/proofread', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          locale: targetLang,
+          title: targetLang === 'jp' ? titleJp : titleEn,
+          excerpt: targetLang === 'jp' ? excerptJp : excerptEn,
+          content: targetLang === 'jp' ? contentJp : contentEn,
+        }),
+      })
+      const body = (await res.json()) as Partial<ProofreadResponse> & {
+        error?: string
+      }
+      if (!res.ok) {
+        setErrorMessage(body.error ?? 'Grammar check failed')
+        return
+      }
+      setProofreadResult({
+        lang: targetLang,
+        data: {
+          summary: body.summary ?? '',
+          issues: body.issues ?? [],
+          corrected_title: body.corrected_title ?? '',
+          corrected_excerpt: body.corrected_excerpt ?? '',
+          corrected_content: body.corrected_content ?? '',
+        },
+      })
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Grammar check failed'
+      )
+    } finally {
+      setProofreading(false)
+    }
+  }
+
+  const applyProofreadFixes = () => {
+    if (!proofreadResult) return
+    const { lang, data } = proofreadResult
+    if (lang === 'jp') {
+      if (data.corrected_title) setTitleJp(data.corrected_title)
+      setExcerptJp(data.corrected_excerpt)
+      if (data.corrected_content) setContentJp(data.corrected_content)
+    } else {
+      if (data.corrected_title) setTitleEn(data.corrected_title)
+      setExcerptEn(data.corrected_excerpt)
+      if (data.corrected_content) setContentEn(data.corrected_content)
+    }
+    setActiveLang(lang)
+    setProofreadResult(null)
+    setStatusMessage('Applied spelling & grammar fixes.')
   }
 
   const handleSave = async (nextStatus: BlogStatus) => {
@@ -699,17 +766,104 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled={translating || !titleEn.trim()}
-              onClick={() => {
-                void handleTranslate()
-              }}
-              className={`rounded-lg bg-raised px-3 py-1.5 text-xs font-medium text-ink ring-1 ring-gray-600 transition hover:ring-accent disabled:opacity-50 ${focusRing}`}
-            >
-              {translating ? t('translating') : t('translateBtn')}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={
+                  proofreading ||
+                  !(activeLang === 'jp'
+                    ? titleJp.trim() || contentJp.trim()
+                    : titleEn.trim() || contentEn.trim())
+                }
+                onClick={() => {
+                  void handleProofread()
+                }}
+                className={`rounded-lg bg-raised px-3 py-1.5 text-xs font-medium text-ink ring-1 ring-gray-600 transition hover:ring-accent disabled:opacity-50 ${focusRing}`}
+              >
+                {proofreading ? 'Checking...' : 'Check Grammar'}
+              </button>
+              <button
+                type="button"
+                disabled={translating || !titleEn.trim()}
+                onClick={() => {
+                  void handleTranslate()
+                }}
+                className={`rounded-lg bg-raised px-3 py-1.5 text-xs font-medium text-ink ring-1 ring-gray-600 transition hover:ring-accent disabled:opacity-50 ${focusRing}`}
+              >
+                {translating ? t('translating') : t('translateBtn')}
+              </button>
+            </div>
           </div>
+
+          {proofreadResult ? (
+            <div className="space-y-3 rounded-xl border border-raised bg-canvas/80 p-3.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="font-semibold text-ink">
+                    Grammar & Spelling ({proofreadResult.lang.toUpperCase()})
+                  </span>
+                  <p className="mt-0.5 text-muted">
+                    {proofreadResult.data.summary}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {proofreadResult.data.issues.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={applyProofreadFixes}
+                      className={`rounded-md bg-accent px-3 py-1 font-medium text-white ${focusRing}`}
+                    >
+                      Apply All Fixes
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setProofreadResult(null)}
+                    className={`rounded-md bg-raised px-2.5 py-1 text-muted hover:text-ink ${focusRing}`}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+
+              {proofreadResult.data.issues.length > 0 ? (
+                <ul className="max-h-56 space-y-2 overflow-y-auto pr-1">
+                  {proofreadResult.data.issues.map((issue, idx) => (
+                    <li
+                      key={`${issue.original}-${idx}`}
+                      className="rounded-lg border border-raised bg-surface/60 p-2.5"
+                    >
+                      <div className="mb-1 flex items-center gap-2">
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                            issue.type === 'spelling'
+                              ? 'bg-down/20 text-down'
+                              : issue.type === 'grammar'
+                                ? 'bg-amber-500/20 text-amber-300'
+                                : 'bg-accent/20 text-accent-text'
+                          }`}
+                        >
+                          {issue.type}
+                        </span>
+                        {issue.reason ? (
+                          <span className="text-muted">{issue.reason}</span>
+                        ) : null}
+                      </div>
+                      <p className="leading-relaxed">
+                        <span className="text-down line-through">
+                          {issue.original}
+                        </span>{' '}
+                        <span className="text-muted">→</span>{' '}
+                        <span className="font-medium text-up">
+                          {issue.suggestion}
+                        </span>
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
 
           {editorMode === 'preview' ? (
             <article className="rounded-xl border border-raised bg-canvas/50 p-5 sm:p-6">
@@ -859,6 +1013,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
                 onUploadImage={uploadImage}
                 insertImageLabel={t('uploadInline')}
                 uploadingLabel={t('uploading')}
+                lang="en"
               />
             </div>
           ) : (
@@ -893,6 +1048,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
                 onUploadImage={uploadImage}
                 insertImageLabel={t('uploadInline')}
                 uploadingLabel={t('uploading')}
+                lang="ja"
               />
             </div>
           )}

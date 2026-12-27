@@ -49,6 +49,7 @@ interface RichTextEditorProps {
   insertImageLabel: string
   uploadingLabel: string
   placeholder?: string
+  lang?: 'en' | 'ja'
 }
 
 const toolbarBtn = `rounded-md px-2 py-1 text-xs font-medium transition disabled:opacity-40 ${focusRing}`
@@ -81,6 +82,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   insertImageLabel,
   uploadingLabel,
   placeholder = 'Write your post...',
+  lang = 'en',
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const linkInputRef = useRef<HTMLInputElement>(null)
@@ -123,6 +125,8 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
       attributes: {
         class:
           'blog-prose min-h-[340px] p-4 text-sm leading-relaxed text-ink focus:outline-none',
+        spellcheck: 'true',
+        lang,
       },
       handlePaste: (_view, event) => {
         const files = Array.from(event.clipboardData?.files ?? []).filter((f) =>
