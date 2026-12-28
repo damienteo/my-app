@@ -430,11 +430,24 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
     if (!current || files.length === 0) return
     setUploading(true)
     try {
+      const uploaded: Array<{ src: string; alt: string }> = []
       for (const file of files) {
         const url = await uploadHandlerRef.current(file)
         if (url) {
-          current.chain().focus().setImage({ src: url, alt: file.name }).run()
+          uploaded.push({ src: url, alt: file.name })
         }
+      }
+      if (uploaded.length > 0) {
+        current
+          .chain()
+          .focus()
+          .insertContent(
+            uploaded.flatMap((img) => [
+              { type: 'image', attrs: { src: img.src, alt: img.alt } },
+              { type: 'paragraph' },
+            ])
+          )
+          .run()
       }
     } finally {
       setUploading(false)
@@ -483,10 +496,10 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   }
 
   const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+    const files = Array.from(e.target.files ?? [])
     e.target.value = ''
-    if (!file) return
-    await insertImageFiles([file])
+    if (files.length === 0) return
+    await insertImageFiles(files)
   }
 
   const openLinkPopover = () => {
@@ -818,6 +831,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
           ref={fileInputRef}
           type="file"
           accept="image/*"
+          multiple
           onChange={(e) => {
             void handleImagePick(e)
           }}
