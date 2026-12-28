@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { GoogleGenAI, ThinkingLevel } from '@google/genai'
+import { localizeInternalHtmlLinks } from '@/src/lib/blog/utils'
 import { createSupabaseServerClient } from '@/src/lib/supabase/server'
 
 // Allow longer Gemini translations on Vercel instead of the 15s default timeout.
@@ -170,7 +171,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       title_jp: translated.title_jp ?? '',
       excerpt_jp: translated.excerpt_jp ?? '',
-      content_jp: translated.content_jp ?? '',
+      content_jp: localizeInternalHtmlLinks(translated.content_jp ?? '', 'jp'),
     })
   } catch {
     return NextResponse.json(

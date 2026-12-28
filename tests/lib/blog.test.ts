@@ -14,6 +14,7 @@ import {
   extractCloudinaryPublicIds,
   extractR2ObjectKeys,
   getPublishWarnings,
+  localizeInternalHtmlLinks,
   resolveLocalizedPost,
   resolveLocalizedSummary,
   slugify,
@@ -354,5 +355,29 @@ describe('getPublishWarnings', () => {
       'jpTranslation',
     ])
     expect(warnings[3].message).toContain('missing excerpt, body')
+  })
+})
+
+describe('localizeInternalHtmlLinks', () => {
+  it('rewrites internal damienteo.com and relative /en/ links to /jp/ while leaving external links untouched', () => {
+    const html = [
+      '<p><a href="https://www.damienteo.com/en/travel?city=Minami-Alps&amp;year=2026">Shirane Sanzan</a></p>',
+      '<p><a href="https://damienteo.com/en/blog/first-post">First Post</a></p>',
+      '<p><a href="/en/travel?city=Mt%20Kumotori">Mt Kumotori</a></p>',
+      '<p><a href="/en">Home</a></p>',
+      '<p><a href="https://example.com/en/docs">External Docs</a></p>',
+      '<p><a href="/english-notes">Non-locale path</a></p>',
+    ].join('')
+
+    const result = localizeInternalHtmlLinks(html, 'jp')
+
+    expect(result).toContain(
+      'href="https://www.damienteo.com/jp/travel?city=Minami-Alps&amp;year=2026"'
+    )
+    expect(result).toContain('href="https://damienteo.com/jp/blog/first-post"')
+    expect(result).toContain('href="/jp/travel?city=Mt%20Kumotori"')
+    expect(result).toContain('href="/jp"')
+    expect(result).toContain('href="https://example.com/en/docs"')
+    expect(result).toContain('href="/english-notes"')
   })
 })

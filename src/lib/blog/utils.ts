@@ -214,3 +214,20 @@ export function getPublishWarnings(input: {
 
   return warnings
 }
+
+/**
+ * Rewrites internal site links inside HTML `href` attributes to the target
+ * locale (e.g. `https://www.damienteo.com/en/travel?...` or `/en/travel?...`
+ * -> `/jp/travel?...`) while leaving external domains untouched.
+ */
+export function localizeInternalHtmlLinks(
+  html: string,
+  targetLocale: 'jp' | 'en' = 'jp'
+): string {
+  const sourceLocale = targetLocale === 'jp' ? 'en' : 'jp'
+  const pattern = new RegExp(
+    `(\\bhref=(["']))((?:https?:\\/\\/(?:www\\.)?damienteo\\.com)?)\\/${sourceLocale}(?=[/?#]|\\2)`,
+    'gi'
+  )
+  return html.replace(pattern, `$1$3/${targetLocale}`)
+}
