@@ -13,8 +13,10 @@ import {
   estimateReadingTime,
   extractCloudinaryPublicIds,
   extractR2ObjectKeys,
+  getAdjacentPosts,
   getPublishWarnings,
   localizeInternalHtmlLinks,
+  resolveLocalizedNavTitle,
   resolveLocalizedPost,
   resolveLocalizedSummary,
   slugify,
@@ -379,5 +381,38 @@ describe('localizeInternalHtmlLinks', () => {
     expect(result).toContain('href="/jp"')
     expect(result).toContain('href="https://example.com/en/docs"')
     expect(result).toContain('href="/english-notes"')
+  })
+})
+
+describe('getAdjacentPosts', () => {
+  const posts = [
+    { slug: 'newest', title_en: 'Newest', title_jp: '最新' },
+    { slug: 'middle', title_en: 'Middle', title_jp: null },
+    { slug: 'oldest', title_en: 'Oldest', title_jp: '最古' },
+  ]
+
+  it('returns older post as previous and newer post as next', () => {
+    expect(getAdjacentPosts(posts, 'middle')).toEqual({
+      previous: posts[2],
+      next: posts[0],
+    })
+    expect(getAdjacentPosts(posts, 'newest')).toEqual({
+      previous: posts[1],
+      next: null,
+    })
+    expect(getAdjacentPosts(posts, 'oldest')).toEqual({
+      previous: null,
+      next: posts[1],
+    })
+    expect(getAdjacentPosts(posts, 'unknown')).toEqual({
+      previous: null,
+      next: null,
+    })
+  })
+
+  it('resolves localized navigation titles with English fallback', () => {
+    expect(resolveLocalizedNavTitle(posts[0], 'jp')).toBe('最新')
+    expect(resolveLocalizedNavTitle(posts[1], 'jp')).toBe('Middle')
+    expect(resolveLocalizedNavTitle(posts[0], 'en')).toBe('Newest')
   })
 })

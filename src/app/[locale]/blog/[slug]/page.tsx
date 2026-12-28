@@ -7,7 +7,12 @@ import { Link } from '@/src/i18n/navigation'
 import { routing } from '@/src/i18n/routing'
 import { createSupabasePublicClient } from '@/src/lib/supabase/server'
 import type { BlogPost } from '@/src/lib/blog/types'
-import { resolveLocalizedPost } from '@/src/lib/blog/utils'
+import {
+  getAdjacentPosts,
+  resolveLocalizedNavTitle,
+  resolveLocalizedPost,
+  type BlogNavItem,
+} from '@/src/lib/blog/utils'
 import { sanitizeBlogHtml } from '@/src/lib/blog/sanitize'
 import { extractTocAndEnhanceBlogHtml } from '@/src/lib/blog/render'
 import { pageAlternates } from '@/src/lib/seo'
@@ -49,6 +54,20 @@ const getPublishedPost = cache(
   }
 )
 
+const getPublishedNavList = cache(async (): Promise<BlogNavItem[]> => {
+  const supabase = createSupabasePublicClient()
+  if (!supabase) return []
+
+  const { data } = await supabase
+    .from('blog_posts')
+    .select('slug, title_en, title_jp')
+    .eq('status', 'published')
+    .order('published_at', { ascending: false })
+    .order('created_at', { ascending: false })
+
+  return Array.isArray(data) ? data : []
+})
+
 export async function generateMetadata({
   params,
 }: {
@@ -72,8 +91,13 @@ export default async function BlogArticlePage({
   params: Promise<{ locale: string; slug: string }>
 }) {
   const { locale, slug } = await params
-  const post = await getPublishedPost(slug)
+  const [post, navList] = await Promise.all([
+    getPublishedPost(slug),
+    getPublishedNavList(),
+  ])
   if (!post) notFound()
+
+  const { previous, next } = getAdjacentPosts(navList, slug)
 
   const t = await getTranslations('BlogPage')
   const localized = resolveLocalizedPost(post, locale)
@@ -175,6 +199,41 @@ export default async function BlogArticlePage({
           dangerouslySetInnerHTML={{ __html: safeHtml }}
         />
       </article>
+
+      {previous || next ? (
+        <nav
+          aria-label={t('postNavigation')}
+          className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2"
+        >
+          {previous ? (
+            <Link
+              href={`/blog/${previous.slug}`}
+              className={`${surfaceCard} group flex flex-col justify-between gap-1.5 p-4 transition hover:border-accent ${focusRing}`}
+            >
+              <span className="text-xs font-medium text-muted">
+                ← {t('previousPost')}
+              </span>
+              <span className="line-clamp-2 text-sm font-semibold text-ink transition group-hover:text-accent">
+                {resolveLocalizedNavTitle(previous, locale)}
+              </span>
+            </Link>
+          ) : null}
+
+          {next ? (
+            <Link
+              href={`/blog/${next.slug}`}
+              className={`${surfaceCard} group flex flex-col justify-between gap-1.5 p-4 transition hover:border-accent sm:col-start-2 sm:items-end sm:text-right ${focusRing}`}
+            >
+              <span className="text-xs font-medium text-muted">
+                {t('nextPost')} →
+              </span>
+              <span className="line-clamp-2 text-sm font-semibold text-ink transition group-hover:text-accent">
+                {resolveLocalizedNavTitle(next, locale)}
+              </span>
+            </Link>
+          ) : null}
+        </nav>
+      ) : null}
 
       <BlogComments postId={post.id} locale={locale} />
     </PageContainer>
