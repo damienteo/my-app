@@ -102,10 +102,11 @@ export default async function RootLayout({
   // The URL locale is "jp", which is not a BCP 47 language tag. Hyphenation
   // and justification follow the html lang: English is "en", Japanese is "ja".
   const htmlLang = locale === 'jp' ? 'ja' : locale
-  const gaId =
-    process.env.VERCEL_ENV === 'production'
-      ? process.env.NEXT_PUBLIC_GA_TRACKING_ID
-      : undefined
+  const isProd = process.env.VERCEL_ENV === 'production'
+  const gaId = isProd ? process.env.NEXT_PUBLIC_GA_TRACKING_ID : undefined
+  const cfBeaconToken = isProd
+    ? process.env.NEXT_PUBLIC_CF_BEACON_TOKEN
+    : undefined
   const allMessages = (await getMessages()) as Record<string, unknown>
 
   return (
@@ -126,7 +127,9 @@ export default async function RootLayout({
           </main>
         </NextIntlClientProvider>
 
-        {gaId ? <AnalyticsGate gaId={gaId} /> : null}
+        {gaId || cfBeaconToken ? (
+          <AnalyticsGate gaId={gaId} cfBeaconToken={cfBeaconToken} />
+        ) : null}
         <SpeedInsights />
       </body>
     </html>
