@@ -11,8 +11,10 @@ import { focusRing } from '../components/common/classes'
 import PinIcon from './PinIcon'
 import PageContainer from '../components/layout/PageContainer'
 import {
+  buildTravelSearchParams,
   filterCitySummaries,
   filterTravelMedia,
+  parseTravelSearchParams,
 } from '../../../lib/travel/filter'
 import {
   TRAVEL_TAGS,
@@ -66,6 +68,7 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
   const cityItemsRef = useRef<Record<string, TravelMediaItem[]>>({})
   const [loadingCityKey, setLoadingCityKey] = useState<string | null>(null)
   const inFlightRef = useRef<Set<string>>(new Set())
+  const hasHydratedUrlRef = useRef(false)
 
   useEffect(() => {
     if (!cloudinaryCloudName) return
@@ -198,6 +201,62 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
       year: selectedYear,
     })
   }, [activePin, cityItemsByKey, selectedTag, selectedYear])
+
+  // Hydrate filters, map view, and open city drawer from URL query params on mount
+  // (e.g. `/en/travel?city=Minami-Alps&year=2026`).
+  useEffect(() => {
+    if (typeof window === 'undefined' || hasHydratedUrlRef.current) return
+    const search = window.location.search
+    let cancelled = false
+
+    queueMicrotask(() => {
+      if (cancelled) return
+      const parsed = parseTravelSearchParams(search, cities, years)
+
+      if (parsed.view) {
+        setActiveFocus(parsed.view)
+        setCameraPreset((prev) => ({ mode: parsed.view!, seq: prev.seq + 1 }))
+      }
+      if (parsed.year !== 'all') {
+        setSelectedYear(parsed.year)
+      }
+      if (parsed.tag !== 'all') {
+        setSelectedTag(parsed.tag)
+      }
+      if (parsed.pinKey) {
+        const matchedPin = filterCitySummaries(cities, {
+          year: parsed.year,
+          tag: parsed.tag,
+        }).find((pin) => pin.key === parsed.pinKey)
+
+        if (matchedPin) {
+          setSelectedPinKey(matchedPin.key)
+          fetchCityItems(matchedPin, true)
+        }
+      }
+
+      hasHydratedUrlRef.current = true
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [cities, years, fetchCityItems])
+
+  // Keep the browser address bar in sync so any pin or filter state can be copied as a deep link.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !hasHydratedUrlRef.current) return
+    const nextSearch = buildTravelSearchParams({
+      view: activeFocus,
+      year: selectedYear,
+      tag: selectedTag,
+      city: activePin?.city ?? null,
+    })
+    if (window.location.search !== nextSearch) {
+      const nextUrl = `${window.location.pathname}${nextSearch}${window.location.hash}`
+      window.history.replaceState(null, '', nextUrl)
+    }
+  }, [activeFocus, selectedYear, selectedTag, activePin])
 
   return (
     <PageContainer title={t('header')}>

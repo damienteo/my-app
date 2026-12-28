@@ -5,12 +5,14 @@ import {
   resolveTravelMediaUrls,
 } from '../../src/lib/travel/cloudinary'
 import {
+  buildTravelSearchParams,
   extractAvailableYears,
   filterCitySummaries,
   filterTravelMedia,
   getVisitedCountryCodes,
   getVisitedJapanRegions,
   groupMediaIntoPins,
+  parseTravelSearchParams,
   resolvePinCategory,
   summarizeTravelCities,
 } from '../../src/lib/travel/filter'
@@ -364,5 +366,68 @@ describe('travel filtering, grouping, and pixel map generation', () => {
     expect(regional.cells).toContain('kansai')
     expect(regional.cells).toContain('shikoku')
     expect(regional.cells).not.toContain('JP')
+  })
+
+  it('parses deep-link query params for city, year, tag, and view', () => {
+    const cities = summarizeTravelCities(SAMPLE_ITEMS)
+    const years = extractAvailableYears(SAMPLE_ITEMS)
+
+    const parsed = parseTravelSearchParams(
+      '?city=Kyoto&year=2025&tag=mountain',
+      cities,
+      years
+    )
+    expect(parsed).toEqual({
+      view: 'japan',
+      year: 2025,
+      tag: 'mountain',
+      pinKey: 'JP:kyoto',
+    })
+
+    // Case-insensitive match and explicit view override
+    const explicitView = parseTravelSearchParams(
+      '?city=taipei&view=world',
+      cities,
+      years
+    )
+    expect(explicitView).toEqual({
+      view: 'world',
+      year: 'all',
+      tag: 'all',
+      pinKey: 'TW:taipei',
+    })
+
+    // Invalid params or city not present in filtered year are ignored safely
+    const invalid = parseTravelSearchParams(
+      '?city=Kyoto&year=2026&tag=invalid&view=mars',
+      cities,
+      years
+    )
+    expect(invalid).toEqual({
+      view: null,
+      year: 2026,
+      tag: 'all',
+      pinKey: null,
+    })
+  })
+
+  it('builds clean query strings omitting default values', () => {
+    expect(
+      buildTravelSearchParams({
+        view: 'asia',
+        year: 'all',
+        tag: 'all',
+        city: null,
+      })
+    ).toBe('')
+
+    expect(
+      buildTravelSearchParams({
+        view: 'japan',
+        year: 2026,
+        tag: 'mountain',
+        city: 'Minami-Alps',
+      })
+    ).toBe('?view=japan&year=2026&tag=mountain&city=Minami-Alps')
   })
 })

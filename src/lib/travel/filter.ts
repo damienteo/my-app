@@ -1,15 +1,16 @@
 import { TRAVEL_COVER_OVERRIDES } from './coverOverrides'
-import type {
-  JapanRegion,
-  MapViewMode,
-  TravelCityFilterBucket,
-  TravelCityPreviewMedia,
-  TravelCitySummary,
-  TravelMediaItem,
-  TravelPinCategory,
-  TravelPinDisplay,
-  TravelPinGroup,
-  TravelTag,
+import {
+  TRAVEL_TAGS,
+  type JapanRegion,
+  type MapViewMode,
+  type TravelCityFilterBucket,
+  type TravelCityPreviewMedia,
+  type TravelCitySummary,
+  type TravelMediaItem,
+  type TravelPinCategory,
+  type TravelPinDisplay,
+  type TravelPinGroup,
+  type TravelTag,
 } from './types'
 
 export function extractAvailableYears(items: TravelMediaItem[]): number[] {
@@ -285,4 +286,97 @@ export function filterCitySummaries(
   }
 
   return result
+}
+
+const VALID_VIEW_MODES = new Set<MapViewMode>(['world', 'asia', 'japan'])
+const VALID_TRAVEL_TAGS = new Set<string>(TRAVEL_TAGS)
+
+export interface ParsedTravelQuery {
+  view: MapViewMode | null
+  year: number | 'all'
+  tag: TravelTag | 'all'
+  pinKey: string | null
+}
+
+/**
+ * Parses `/travel` URL query parameters (`?city=...&year=...&tag=...&view=...`)
+ * into validated client state so blog posts and bookmarks can deep-link directly
+ * to a specific city drawer or filtered map view.
+ */
+export function parseTravelSearchParams(
+  search: string,
+  cities: TravelCitySummary[],
+  availableYears: number[]
+): ParsedTravelQuery {
+  const params = new URLSearchParams(search)
+
+  const rawView = params.get('view')?.trim().toLowerCase() ?? ''
+  let view: MapViewMode | null = VALID_VIEW_MODES.has(rawView as MapViewMode)
+    ? (rawView as MapViewMode)
+    : null
+
+  const rawYear = params.get('year')?.trim() ?? ''
+  const parsedYear = Number(rawYear)
+  const year: number | 'all' =
+    rawYear !== '' &&
+    Number.isInteger(parsedYear) &&
+    availableYears.includes(parsedYear)
+      ? parsedYear
+      : 'all'
+
+  const rawTag = params.get('tag')?.trim().toLowerCase() ?? ''
+  const tag: TravelTag | 'all' = VALID_TRAVEL_TAGS.has(rawTag)
+    ? (rawTag as TravelTag)
+    : 'all'
+
+  const rawCity = params.get('city')?.trim().toLowerCase() ?? ''
+  const rawCountry = params.get('country')?.trim().toUpperCase() ?? ''
+  let pinKey: string | null = null
+
+  if (rawCity) {
+    const filteredPins = filterCitySummaries(cities, { year, tag })
+    const match =
+      filteredPins.find(
+        (pin) =>
+          pin.key.toLowerCase() === rawCity ||
+          (pin.city.toLowerCase() === rawCity &&
+            (!rawCountry || pin.countryCode.toUpperCase() === rawCountry))
+      ) ?? null
+
+    if (match) {
+      pinKey = match.key
+      if (!view && match.countryCode === 'JP') {
+        view = 'japan'
+      }
+    }
+  }
+
+  return { view, year, tag, pinKey }
+}
+
+/**
+ * Serializes non-default travel map state into a URL query string
+ * (e.g. `"?view=japan&year=2026&city=Minami-Alps"` or `""`).
+ */
+export function buildTravelSearchParams(state: {
+  view: MapViewMode
+  year: number | 'all'
+  tag: TravelTag | 'all'
+  city: string | null
+}): string {
+  const params = new URLSearchParams()
+  if (state.view !== 'asia') {
+    params.set('view', state.view)
+  }
+  if (state.year !== 'all') {
+    params.set('year', String(state.year))
+  }
+  if (state.tag !== 'all') {
+    params.set('tag', state.tag)
+  }
+  if (state.city) {
+    params.set('city', state.city)
+  }
+  const qs = params.toString()
+  return qs ? `?${qs}` : ''
 }
