@@ -231,3 +231,40 @@ export function localizeInternalHtmlLinks(
   )
   return html.replace(pattern, `$1$3/${targetLocale}`)
 }
+
+export interface BlogNavItem {
+  slug: string
+  title_en: string
+  title_jp: string | null
+}
+
+/**
+ * Given published posts ordered newest-first (`published_at DESC`), returns the
+ * chronologically previous (older) and next (newer) post relative to `currentSlug`.
+ */
+export function getAdjacentPosts(
+  orderedPostsNewestFirst: BlogNavItem[],
+  currentSlug: string
+): { previous: BlogNavItem | null; next: BlogNavItem | null } {
+  const index = orderedPostsNewestFirst.findIndex(
+    (post) => post.slug === currentSlug
+  )
+  if (index === -1) {
+    return { previous: null, next: null }
+  }
+
+  return {
+    previous: orderedPostsNewestFirst[index + 1] ?? null,
+    next: orderedPostsNewestFirst[index - 1] ?? null,
+  }
+}
+
+export function resolveLocalizedNavTitle(
+  item: BlogNavItem,
+  locale: string
+): string {
+  if (locale === 'jp' && item.title_jp?.trim()) {
+    return item.title_jp.trim()
+  }
+  return item.title_en
+}

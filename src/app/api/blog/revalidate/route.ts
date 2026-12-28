@@ -37,6 +37,8 @@ export async function POST(request: Request) {
       revalidatePath(`/${locale}/blog/${slug}`)
     }
   }
+  // Keep previous/next post navigation links fresh on neighboring articles.
+  revalidatePath('/[locale]/blog/[slug]', 'page')
   revalidatePath('/rss.xml')
 
   return NextResponse.json({ revalidated: true, slugs })

@@ -647,6 +647,9 @@
     "readingTime": "約{minutes}分",
     "updatedAt": "更新日: {date}",
     "backToBlog": "ブログ一覧に戻る",
+    "previousPost": "前の記事",
+    "nextPost": "次の記事",
+    "postNavigation": "記事ナビゲーション",
     "jpFallbackNotice": "この記事の日本語訳はまだありません。英語版を表示しています。",
     "login": {
       "title": "著者サインイン",
