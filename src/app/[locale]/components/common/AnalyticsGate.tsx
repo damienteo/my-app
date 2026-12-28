@@ -1,27 +1,38 @@
 'use client'
 
-import React from 'react'
+import React, { useSyncExternalStore } from 'react'
 import { usePathname } from 'next/navigation'
 import Script from 'next/script'
 import { GoogleAnalytics } from '@next/third-parties/google'
-import { isAnalyticsExcludedPath } from '@/lib/gtag'
+import { isAnalyticsExcludedPath, isOwnerAnalyticsOptedOut } from '@/lib/gtag'
 
 interface AnalyticsGateProps {
   gaId?: string
   cfBeaconToken?: string
 }
 
+const subscribeNoop = () => () => {}
+const getShouldTrackSnapshot = () => !isOwnerAnalyticsOptedOut()
+const getServerSnapshot = () => false
+
 /**
- * Renders Google Analytics and Cloudflare Web Analytics only on public routes —
- * skips private/author pages (`/blog/editor`, `/blog/login`, `/transcribe`) so
- * author sessions do not pollute site analytics.
+ * Renders Google Analytics and Cloudflare Web Analytics only for public
+ * visitor sessions — skips private/author pages (`/blog/editor`,
+ * `/blog/login`, `/transcribe`), signed-in Supabase author sessions, and
+ * browsers opted out via `localStorage.setItem('ignore_analytics', '1')`.
  */
 const AnalyticsGate: React.FC<AnalyticsGateProps> = ({
   gaId,
   cfBeaconToken,
 }) => {
   const pathname = usePathname()
-  if (isAnalyticsExcludedPath(pathname)) {
+  const shouldTrack = useSyncExternalStore(
+    subscribeNoop,
+    getShouldTrackSnapshot,
+    getServerSnapshot
+  )
+
+  if (!shouldTrack || isAnalyticsExcludedPath(pathname)) {
     return null
   }
   return (
