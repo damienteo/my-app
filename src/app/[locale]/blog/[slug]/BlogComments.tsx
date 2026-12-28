@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { trackEvent } from '@/lib/gtag'
 import { buildCommentTree } from '@/src/lib/blog/comments'
 import type { BlogComment, BlogCommentNode } from '@/src/lib/blog/types'
 import {
@@ -145,6 +146,10 @@ const CommentForm: React.FC<CommentFormProps> = ({
       setAuthorName('')
       setBody('')
       setWebsite('')
+      trackEvent('blog_comment_submit', {
+        is_reply: Boolean(parentId),
+        locale,
+      })
       onSubmitted()
     } catch {
       setError(

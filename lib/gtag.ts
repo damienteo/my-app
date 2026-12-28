@@ -1,19 +1,30 @@
-// Otherwise, you'll get "gtag is not defined errors" during dev and build (not an issue in production because the analytics script is loaded)
-declare global {
-  interface Window {
-    gtag: any
-  }
+import { sendGAEvent } from '@next/third-parties/google'
+
+const EXCLUDED_PATH_RE =
+  /^\/(?:(?:en|jp)\/)?(?:blog\/(?:editor|login)|transcribe)(?:\/|$)/i
+
+/**
+ * Returns true for private/author routes that should never be tracked in GA4.
+ */
+export function isAnalyticsExcludedPath(
+  pathname: string | null | undefined
+): boolean {
+  if (!pathname) return false
+  return EXCLUDED_PATH_RE.test(pathname)
 }
 
-type Event = { action: string; category: string; label: string; value?: string }
-// https://developers.google.com/analytics/devguides/collection/gtagjs/events
-export const event = ({ action, category, label, value }: Event) => {
-  if (typeof window === 'undefined' || typeof window.gtag !== 'function') {
-    return
-  }
-  window.gtag('event', action, {
-    event_category: category,
-    event_label: label,
-    value: value,
-  })
+export type GAEventParams = Record<string, string | number | boolean>
+
+/**
+ * Sends a clean GA4 custom event via `@next/third-parties/google`.
+ * No-ops safely during SSR, on excluded private routes, or whenever GA4
+ * was not loaded (e.g. localhost and Vercel preview deployments).
+ */
+export function trackEvent(name: string, params?: GAEventParams): void {
+  if (typeof window === 'undefined') return
+  if (isAnalyticsExcludedPath(window.location.pathname)) return
+  const w = window as Window & { dataLayer?: unknown[] }
+  if (!Array.isArray(w.dataLayer)) return
+
+  sendGAEvent('event', name, params ?? {})
 }
