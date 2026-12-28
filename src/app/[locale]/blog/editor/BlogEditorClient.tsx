@@ -33,7 +33,7 @@ interface BlogEditorClientProps {
 const MAX_IMAGE_WIDTH = 1600
 const IMAGE_WEBP_QUALITY = 0.82
 const AUTOSAVE_INTERVAL_MS = 5_000
-const BLOG_TAG_OPTIONS = ['coding', 'life'] as const
+const BLOG_TAG_OPTIONS = ['tech', 'life', 'travel', 'mountains'] as const
 
 interface LocalDraftSnapshot {
   titleEn: string
