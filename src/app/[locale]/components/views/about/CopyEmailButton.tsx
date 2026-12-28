@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
+import { trackEvent } from '@/lib/gtag'
 import { focusRing } from '../../common/classes'
 
 const EMAIL_USER = 'contact.site'
@@ -21,6 +22,7 @@ const CopyEmailButton: React.FC<CopyEmailButtonProps> = ({
     const address = `${EMAIL_USER}@${EMAIL_DOMAIN}`
     try {
       await navigator.clipboard.writeText(address)
+      trackEvent('email_copy')
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2500)
     } catch {

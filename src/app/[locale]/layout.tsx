@@ -6,13 +6,13 @@ import { Geist, Geist_Mono, Space_Grotesk } from 'next/font/google'
 import { NextIntlClientProvider, hasLocale } from 'next-intl'
 import { getMessages, getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
-import { GoogleAnalytics } from '@next/third-parties/google'
 import { SpeedInsights } from '@vercel/speed-insights/next'
 
 import { pickMessages } from '../../i18n/ScopedIntlProvider'
 import { routing } from '../../i18n/routing'
 import { SITE_URL, ogLocale, otherLocale } from '../../lib/seo'
 
+import AnalyticsGate from './components/common/AnalyticsGate'
 import NavBar from './components/layout/Navbar'
 
 const geist = Geist({
@@ -102,7 +102,10 @@ export default async function RootLayout({
   // The URL locale is "jp", which is not a BCP 47 language tag. Hyphenation
   // and justification follow the html lang: English is "en", Japanese is "ja".
   const htmlLang = locale === 'jp' ? 'ja' : locale
-  const gaId = process.env.NEXT_PUBLIC_GA_TRACKING_ID
+  const gaId =
+    process.env.VERCEL_ENV === 'production'
+      ? process.env.NEXT_PUBLIC_GA_TRACKING_ID
+      : undefined
   const allMessages = (await getMessages()) as Record<string, unknown>
 
   return (
@@ -123,7 +126,7 @@ export default async function RootLayout({
           </main>
         </NextIntlClientProvider>
 
-        {gaId ? <GoogleAnalytics gaId={gaId} /> : null}
+        {gaId ? <AnalyticsGate gaId={gaId} /> : null}
         <SpeedInsights />
       </body>
     </html>

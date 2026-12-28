@@ -14,7 +14,7 @@ import {
   FutureValues,
 } from '../../../../../../utils/cpf/types'
 import { cpfAccounts, withdrawalAge } from '../../../../../../constants'
-import * as gtag from '../../../../../../lib/gtag'
+import { trackEvent } from '../../../../../../lib/gtag'
 
 interface UserInputProps {
   setCalculating: (isCalculating: boolean) => void
@@ -216,11 +216,7 @@ const UserInput: React.FunctionComponent<UserInputProps> = (props) => {
   const handleSubmit = () => {
     const nextErrors = validateValues()
 
-    gtag.event({
-      action: 'submit_form',
-      category: 'CPF-Forecast',
-      label: 'submission',
-    })
+    trackEvent('tool_use', { tool: 'cpf_forecast' })
 
     const isCorrectInput = Object.values(nextErrors).every(
       (el) => el === undefined

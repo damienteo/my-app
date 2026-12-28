@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect } from 'react'
+import { trackEvent } from '@/lib/gtag'
 import type { TocItem } from '@/src/lib/blog/render'
 
 interface BlogArticleEnhancementsProps {
@@ -40,6 +41,7 @@ const BlogArticleEnhancements: React.FC<BlogArticleEnhancementsProps> = ({
         const codeText =
           pre.querySelector('code')?.textContent ?? pre.textContent ?? ''
         void navigator.clipboard?.writeText(codeText).then(() => {
+          trackEvent('blog_code_copy', { locale })
           btn.textContent = isJp ? 'コピー済み' : 'Copied!'
           btn.dataset.copied = 'true'
           if (timer) window.clearTimeout(timer)

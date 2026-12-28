@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { trackEvent } from '@/lib/gtag'
 import dynamic from 'next/dynamic'
 import { preconnect } from 'react-dom'
 import { useTranslations } from 'next-intl'
@@ -178,6 +179,10 @@ const TravelClient: React.FunctionComponent<TravelClientProps> = ({
 
   const handleSelectPin = useCallback(
     (pin: TravelPinDisplay) => {
+      trackEvent('travel_city_open', {
+        city: pin.city,
+        country: pin.country,
+      })
       setSelectedPinKey(pin.key)
       fetchCityItems(pin, true)
     },

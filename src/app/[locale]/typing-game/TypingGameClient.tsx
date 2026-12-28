@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
+import { trackEvent } from '@/lib/gtag'
 
 import { Paragraph } from '../components/common'
 import { focusRing, surfaceCard } from '../components/common/classes'
@@ -109,6 +110,7 @@ const TypingGameClient: React.FC = () => {
   const handleStart = useCallback(
     (selectedMode: GameMode = mode) => {
       void loadWordBank().then(() => {
+        trackEvent('typing_game_start', { mode: selectedMode })
         stateRef.current = startNewGame(selectedMode)
         soundRef.current?.playWaveStart(false)
         syncHud()
