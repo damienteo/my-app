@@ -9,7 +9,12 @@ import type { BlogPost, BlogStatus } from '@/src/lib/blog/types'
 import type { ProofreadResponse } from '@/src/app/api/blog/proofread/route'
 import { enhancePublishedBlogHtml } from '@/src/lib/blog/render'
 import { sanitizeBlogHtml } from '@/src/lib/blog/sanitize'
-import { estimateReadingTime, slugify } from '@/src/lib/blog/utils'
+import {
+  estimateReadingTime,
+  getPublishWarnings,
+  slugify,
+  type PublishWarning,
+} from '@/src/lib/blog/utils'
 import {
   blueButton,
   focusRing,
@@ -226,6 +231,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
   const [uploadingCover, setUploadingCover] = useState(false)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [publishWarnings, setPublishWarnings] = useState<PublishWarning[]>([])
   const [lastAutoSavedAt, setLastAutoSavedAt] = useState<string | null>(null)
   const [pendingRestore, setPendingRestore] = useState<StoredLocalDraft | null>(
     null
@@ -366,6 +372,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
     setCoverImageUrl('')
     setStatusMessage(null)
     setErrorMessage(null)
+    setPublishWarnings([])
     setProofreadResult(null)
     setLastAutoSavedAt(null)
     setPendingRestore(findPendingDraft(null, nextBaseline))
@@ -398,6 +405,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
     setCoverImageUrl(loadedSnapshot.coverImageUrl)
     setStatusMessage(null)
     setErrorMessage(null)
+    setPublishWarnings([])
     setProofreadResult(null)
     setLastAutoSavedAt(null)
     setPendingRestore(findPendingDraft(post.id, nextBaseline))
@@ -473,6 +481,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
       setExcerptJp(body.excerpt_jp ?? '')
       setContentJp(body.content_jp || '<p></p>')
       setActiveLang('jp')
+      setPublishWarnings([])
       setStatusMessage(t('translated'))
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Translation failed')
@@ -568,6 +577,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
       } else {
         if (body.excerpt) setExcerptEn(body.excerpt)
       }
+      setPublishWarnings([])
       setStatusMessage('Generated excerpt.')
     } catch (err) {
       setErrorMessage(
@@ -578,9 +588,27 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
     }
   }
 
+  const handlePublishClick = () => {
+    const warnings = getPublishWarnings({
+      contentEn,
+      excerptEn,
+      tags: selectedTags,
+      titleJp,
+      excerptJp,
+      contentJp,
+    })
+    if (warnings.length > 0) {
+      setPublishWarnings(warnings)
+      return
+    }
+    setPublishWarnings([])
+    void handleSave('published')
+  }
+
   const handleSave = async (nextStatus: BlogStatus) => {
     setErrorMessage(null)
     setStatusMessage(null)
+    setPublishWarnings([])
     setSaving(true)
 
     try {
@@ -1225,6 +1253,65 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
               </div>
             ) : null}
 
+            {publishWarnings.length > 0 ? (
+              <div className="space-y-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-ink">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-amber-300">
+                    Before publishing — a few items are missing:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPublishWarnings([])}
+                    className="text-muted hover:text-ink"
+                  >
+                    Cancel
+                  </button>
+                </div>
+                <ul className="list-disc space-y-1 pl-4 text-ink/90">
+                  {publishWarnings.map((w) => (
+                    <li key={w.key}>{w.message}</li>
+                  ))}
+                </ul>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {publishWarnings.some((w) => w.key === 'excerptEn') ? (
+                    <button
+                      type="button"
+                      disabled={generatingMeta}
+                      onClick={() => {
+                        setActiveLang('en')
+                        void handleGenerateMetadata()
+                      }}
+                      className={`rounded-md bg-raised px-2.5 py-1 font-medium text-ink ring-1 ring-gray-600 hover:ring-accent disabled:opacity-50 ${focusRing}`}
+                    >
+                      {generatingMeta ? 'Generating...' : 'Generate Excerpt'}
+                    </button>
+                  ) : null}
+                  {publishWarnings.some((w) => w.key === 'jpTranslation') ? (
+                    <button
+                      type="button"
+                      disabled={translating || !titleEn.trim()}
+                      onClick={() => {
+                        void handleTranslate()
+                      }}
+                      className={`rounded-md bg-raised px-2.5 py-1 font-medium text-ink ring-1 ring-gray-600 hover:ring-accent disabled:opacity-50 ${focusRing}`}
+                    >
+                      {translating ? t('translating') : t('translateBtn')}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => {
+                      void handleSave('published')
+                    }}
+                    className={`rounded-md bg-accent px-3 py-1 font-medium text-white disabled:opacity-50 ${focusRing}`}
+                  >
+                    {saving ? t('saving') : 'Publish anyway'}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
             {errorMessage ? (
               <p className="text-xs text-down">{errorMessage}</p>
             ) : null}
@@ -1258,9 +1345,7 @@ const BlogEditorClient: React.FC<BlogEditorClientProps> = ({
                 <button
                   type="button"
                   disabled={saving || !titleEn.trim()}
-                  onClick={() => {
-                    void handleSave('published')
-                  }}
+                  onClick={handlePublishClick}
                   className={`rounded-full px-6 py-2 text-sm font-medium transition disabled:opacity-50 ${blueButton} ${focusRing}`}
                 >
                   {saving ? t('saving') : t('publish')}

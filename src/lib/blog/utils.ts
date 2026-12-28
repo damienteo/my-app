@@ -145,3 +145,72 @@ export function extractR2ObjectKeys(
 
   return Array.from(keys)
 }
+
+export type PublishWarningKey =
+  'contentEn' | 'excerptEn' | 'tags' | 'jpTranslation'
+
+export interface PublishWarning {
+  key: PublishWarningKey
+  message: string
+}
+
+function hasVisibleHtmlText(html: string | null | undefined): boolean {
+  if (!html) return false
+  const text = html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return text.length > 0
+}
+
+/**
+ * Returns soft pre-publish warnings for missing excerpts, tags, body text, or
+ * Japanese translations so the author can catch omissions before going live.
+ */
+export function getPublishWarnings(input: {
+  contentEn: string
+  excerptEn: string
+  tags: readonly string[]
+  titleJp: string
+  excerptJp: string
+  contentJp: string
+}): PublishWarning[] {
+  const warnings: PublishWarning[] = []
+
+  if (!hasVisibleHtmlText(input.contentEn)) {
+    warnings.push({
+      key: 'contentEn',
+      message: 'English article body is empty.',
+    })
+  }
+
+  if (!input.excerptEn.trim()) {
+    warnings.push({
+      key: 'excerptEn',
+      message: 'English excerpt is missing (used for cards and SEO previews).',
+    })
+  }
+
+  if (input.tags.length === 0) {
+    warnings.push({
+      key: 'tags',
+      message:
+        'No tag selected (choose at least one: #tech, #life, #travel, #mountains).',
+    })
+  }
+
+  const missingJpParts: string[] = []
+  if (!input.titleJp.trim()) missingJpParts.push('title')
+  if (!input.excerptJp.trim()) missingJpParts.push('excerpt')
+  if (!hasVisibleHtmlText(input.contentJp)) missingJpParts.push('body')
+
+  if (missingJpParts.length > 0) {
+    warnings.push({
+      key: 'jpTranslation',
+      message: `Japanese translation is incomplete (missing ${missingJpParts.join(', ')}).`,
+    })
+  }
+
+  return warnings
+}

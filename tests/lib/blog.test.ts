@@ -13,6 +13,7 @@ import {
   estimateReadingTime,
   extractCloudinaryPublicIds,
   extractR2ObjectKeys,
+  getPublishWarnings,
   resolveLocalizedPost,
   resolveLocalizedSummary,
   slugify,
@@ -319,5 +320,39 @@ describe('blog comments helpers', () => {
     expect(tree[0].replies[0].id).toBe('c2')
     expect(tree[0].replies[0].replies[0].id).toBe('c3')
     expect(tree[1].id).toBe('c4')
+  })
+})
+
+describe('getPublishWarnings', () => {
+  it('returns no warnings when EN content, excerpt, tag, and JP translation are filled', () => {
+    expect(
+      getPublishWarnings({
+        contentEn: '<p>Hello world</p>',
+        excerptEn: 'A short summary.',
+        tags: ['tech'],
+        titleJp: 'こんにちは',
+        excerptJp: '短い要約。',
+        contentJp: '<p>本文です。</p>',
+      })
+    ).toEqual([])
+  })
+
+  it('flags missing excerpt, tags, body, and incomplete JP translation', () => {
+    const warnings = getPublishWarnings({
+      contentEn: '<p></p>',
+      excerptEn: '   ',
+      tags: [],
+      titleJp: 'タイトルのみ',
+      excerptJp: '',
+      contentJp: '<p></p>',
+    })
+
+    expect(warnings.map((w) => w.key)).toEqual([
+      'contentEn',
+      'excerptEn',
+      'tags',
+      'jpTranslation',
+    ])
+    expect(warnings[3].message).toContain('missing excerpt, body')
   })
 })
