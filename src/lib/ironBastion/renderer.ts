@@ -219,7 +219,7 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
       }
     }
 
-    // Mission 6 bonus: Flaming orbital drop-pods streaking diagonally down from the sky rift!
+    // Mission 6 bonus: Flaming orbital drop-pods + intermittent distant AA flak bursts!
     if (lvl === 6) {
       for (let i = 0; i < 3; i++) {
         const cycle = (t * (0.34 + i * 0.11) + i * 0.42) % 1
@@ -235,11 +235,62 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
           ctx.fillRect(dx, dy, 3, 3)
         }
       }
+      // Subtle low-contrast distant flak bursts in the upper sky
+      for (let i = 0; i < 3; i++) {
+        const cycle = (t * (0.48 + i * 0.19) + i * 0.37) % 1
+        if (cycle < 0.28) {
+          const p = cycle / 0.28
+          const fx = Math.floor(
+            (((75 + i * 145 - cam * 0.12) % (VIEW_W - 40)) + (VIEW_W - 40)) %
+              (VIEW_W - 40) +
+              20
+          )
+          const fy = 44 + ((i * 23) % 42)
+          const r = 3 + Math.floor(p * 7)
+          ctx.fillStyle =
+            p < 0.35
+              ? `rgba(253, 224, 71, ${(0.55 - p).toFixed(2)})`
+              : `rgba(120, 113, 108, ${((1 - p) * 0.38).toFixed(2)})`
+          ctx.fillRect(fx - r, fy - Math.floor(r * 0.7), r * 2, Math.max(3, Math.floor(r * 1.4)))
+        }
+      }
     }
   }
 
-  // 2. Mission 1 (Overgrown Jungle Ruins): Drifting canopy light shafts + alien violet/lime spores & falling leaves
+  // 2. Mission 1 (Overgrown Jungle Ruins): Subtle god-ray shimmer, low mist bands & drifting alien spores
   if (lvl === 1) {
+    // Gentle diagonal sunbeam shimmer (very low opacity)
+    ctx.save()
+    ctx.globalAlpha = 0.045 + Math.sin(t * 0.9) * 0.015
+    ctx.fillStyle = '#fef3c7'
+    for (let i = 0; i < 2; i++) {
+      const bx = Math.floor(
+        (((110 + i * 210 - cam * 0.16) % (VIEW_W + 120)) + (VIEW_W + 120)) %
+          (VIEW_W + 120) -
+          60
+      )
+      ctx.beginPath()
+      ctx.moveTo(bx, 30)
+      ctx.lineTo(bx + 36, 30)
+      ctx.lineTo(bx + 92, GROUND_Y)
+      ctx.lineTo(bx + 42, GROUND_Y)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.restore()
+
+    // Slow-drifting low-opacity jungle mist bands near the ruin floor
+    for (let i = 0; i < 5; i++) {
+      const mx = Math.floor(
+        ((((i * 120 + t * 9 - cam * 0.28) % (VIEW_W + 100)) + (VIEW_W + 100)) %
+          (VIEW_W + 100)) -
+          50
+      )
+      const my = GROUND_Y - 18 - (i % 2) * 10
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.09)'
+      ctx.fillRect(mx, my, 64, 12)
+    }
+
     for (let i = 0; i < 22; i++) {
       const depth = i % 2 === 0 ? 0.25 : 0.42
       const sx =
@@ -261,15 +312,20 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
     return
   }
 
-  // 3. Mission 3 (Void Barge Spaceship): Arcane cyan/magenta warp-lightning arcs + drifting star/rune motes
+  // 3. Mission 3 (Void Barge Spaceship): Brief window lightning illumination wash + pulsing rune glow + dust motes
   if (lvl === 3) {
-    if (Math.sin(t * 3.1) * Math.sin(t * 7.3) > 0.72) {
+    const boltPulse = Math.sin(t * 2.9) * Math.sin(t * 7.1)
+    if (boltPulse > 0.78) {
+      // Soft window illumination flash behind the arched hull (no hard distracting foreground clutter)
+      const alpha = Math.min(0.16, (boltPulse - 0.78) * 0.7)
+      ctx.fillStyle = `rgba(192, 132, 252, ${alpha.toFixed(3)})`
+      ctx.fillRect(0, 30, VIEW_W, GROUND_Y - 30)
       let lx = Math.floor(((120 + Math.floor(t * 3) * 97) % (VIEW_W - 80)) + 40)
-      for (let y = 30; y < 120; y += 4) {
+      for (let y = 34; y < 126; y += 4) {
         lx += ((y + Math.floor(t * 20)) % 3 - 1) * 4
-        ctx.fillStyle = '#e879f9'
+        ctx.fillStyle = 'rgba(232, 121, 249, 0.55)'
         ctx.fillRect(lx - 1, y, 3, 4)
-        ctx.fillStyle = '#38bdf8'
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.75)'
         ctx.fillRect(lx, y, 1, 4)
       }
     }
