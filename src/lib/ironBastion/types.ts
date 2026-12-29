@@ -146,6 +146,8 @@ export interface TankState {
   treadPhase: number
   hitFlash: number
   destroyed: boolean
+  /** Brief vertical suspension squash timer on landing */
+  landSquash?: number
 }
 
 export interface EnemyState {
@@ -296,6 +298,8 @@ export interface ComradeState {
   saluteTimer: number
   gone: boolean
   dropType: DropType
+  vy?: number
+  grounded?: boolean
 }
 
 export interface CrateState {

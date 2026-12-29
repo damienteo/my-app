@@ -321,4 +321,23 @@ describe('Iron Bastion game engine', () => {
     const flankBrute = l1.enemies.find((e) => e.alive && e.type === 'brute' && e.x > 2200)
     expect(flankBrute).toBeDefined()
   })
+
+  it('applies gravity to freed POWs rescued on elevated platforms so they drop to ground instead of running on air', () => {
+    const l2 = createInitialState('playing', 2)
+    // M2 has a comrade on the y=128 elevated platform (x=2620)
+    const highPow = l2.comrades.find((c) => c.y < GROUND_Y - 40)!
+    expect(highPow).toBeDefined()
+    l2.cameraX = highPow.x - 200
+    l2.player.x = highPow.x
+    l2.player.y = highPow.y
+    stepGame(l2, EMPTY_INPUT, FIXED_DT)
+    expect(highPow.freed).toBe(true)
+
+    // Fast-forward past saluteTimer so the comrade sprints off the platform edge and drops to GROUND_Y
+    highPow.saluteTimer = 0
+    for (let i = 0; i < 120 && !highPow.gone; i++) {
+      stepGame(l2, EMPTY_INPUT, FIXED_DT)
+    }
+    expect(highPow.y + 24).toBe(GROUND_Y)
+  })
 })

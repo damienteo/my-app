@@ -2726,6 +2726,7 @@ export function stepGame(
       const isWalker = activeTank.kind === 'walker'
       const isHover = activeTank.kind === 'hover'
       activeTank.jetTimer = Math.max(0, (activeTank.jetTimer ?? 0) - dt)
+      activeTank.landSquash = Math.max(0, (activeTank.landSquash ?? 0) - dt)
 
       if (isHover) {
         // Mission 3 Astro-Slug Hover Gunship: true mid-air anti-grav flight!
@@ -2816,11 +2817,63 @@ export function stepGame(
         }
 
         const prevBottom = activeTank.y + activeTank.height
+        const wasGrounded = activeTank.grounded
         const effGravity = state.level === 3 ? GRAVITY * 0.72 : GRAVITY
         activeTank.vy += effGravity * dt
         activeTank.x = clamp(activeTank.x + activeTank.vx * dt, minX, maxX)
         activeTank.y += activeTank.vy * dt
         resolveVerticalPlatforms(activeTank, prevBottom, state.platforms)
+
+        // Heavy landing dust puff + suspension squash on touchdown
+        if (!wasGrounded && activeTank.grounded) {
+          activeTank.landSquash = isWalker ? 0.16 : 0.12
+          addShake(state, 0.08, isWalker ? 2.4 : 1.4)
+          spawnBurst(
+            state,
+            activeTank.x + activeTank.width * 0.5,
+            activeTank.y + activeTank.height - 2,
+            isWalker ? 8 : 5,
+            ['#a8a29e', '#78716c', '#d6d3d1'],
+            35,
+            105,
+            160
+          )
+        }
+
+        // Tread dust puffs while rolling & subtle exhaust puffs on tracked tanks
+        if (!isWalker && activeTank.grounded) {
+          if (Math.abs(activeTank.vx) > 25 && state.nextId++ % 4 === 0) {
+            state.particles.push({
+              x:
+                activeTank.x +
+                (activeTank.vx > 0 ? 4 : activeTank.width - 4),
+              y: activeTank.y + activeTank.height - 3,
+              vx: -Math.sign(activeTank.vx) * 28,
+              vy: -18 - (state.nextId % 14),
+              size: 2,
+              color: '#a8a29e',
+              life: 0.28,
+              maxLife: 0.28,
+              gravity: 40,
+            })
+          }
+          if (state.nextId++ % 18 === 0) {
+            state.particles.push({
+              x:
+                activeTank.x +
+                activeTank.width * 0.5 -
+                activeTank.facing * 18,
+              y: activeTank.y + 8,
+              vx: -activeTank.facing * 12,
+              vy: -26,
+              size: 3,
+              color: '#52525b',
+              life: 0.36,
+              maxLife: 0.36,
+              gravity: -18,
+            })
+          }
+        }
       }
 
       if ((isWalker || isHover) && (activeTank.jetTimer ?? 0) > 0) {
@@ -3118,7 +3171,49 @@ export function stepGame(
     } else if (comrade.saluteTimer > 0) {
       comrade.saluteTimer -= dt
     } else {
+      // Freed comrade sprints off-screen WITH proper gravity & platform/ground landing!
       comrade.x -= 95 * dt
+      const prevBottom = comrade.y + 24
+      const wasGrounded = comrade.grounded !== false
+      const effGravity = state.level === 3 ? GRAVITY * 0.72 : GRAVITY
+      comrade.vy = (comrade.vy ?? 0) + effGravity * dt
+      comrade.y += comrade.vy * dt
+
+      let landed = false
+      if (comrade.vy >= 0) {
+        for (const plat of state.platforms) {
+          if (
+            comrade.x + 14 > plat.x &&
+            comrade.x + 2 < plat.x + plat.w &&
+            prevBottom <= plat.y + 6 &&
+            comrade.y + 24 >= plat.y
+          ) {
+            comrade.y = plat.y - 24
+            comrade.vy = 0
+            landed = true
+            break
+          }
+        }
+      }
+      if (!landed && comrade.y + 24 >= GROUND_Y) {
+        comrade.y = GROUND_Y - 24
+        comrade.vy = 0
+        landed = true
+      }
+      if (!wasGrounded && landed) {
+        spawnBurst(
+          state,
+          comrade.x + 8,
+          comrade.y + 23,
+          4,
+          ['#d6d3d1', '#a8a29e'],
+          20,
+          55,
+          120
+        )
+      }
+      comrade.grounded = landed
+
       if (comrade.x < state.cameraX - 40) {
         comrade.gone = true
       }
