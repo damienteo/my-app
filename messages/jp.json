@@ -135,16 +135,19 @@
     "touchJump": "ジャンプ",
     "touchBomb": "爆弾",
     "touchTank": "戦車",
+    "touchSwap": "武器切替 [Q]",
+    "skipTransition": "タップして演出をスキップ",
     "controlsHeading": "操作方法",
     "controlMove": "A/D または ←/→: 移動 ・ W/↑: 上向き照準 ・ S/↓: しゃがみ / 空中下射撃",
     "controlShoot": "J / Z / Space: 射撃（至近距離では自動で銃剣斬り）",
     "controlJump": "K / X: ジャンプ（下＋ジャンプで足場から降りる）",
     "controlGrenade": "L / C: 手榴弾 / 戦車主砲",
-    "controlTank": "E: 戦車に乗る・脱出 ・ P / Esc: 一時停止",
+    "controlSwap": "Q: メイン / 予備武器を切替",
+    "controlTank": "E: 車両に乗る・脱出 ・ P / Esc: 一時停止",
     "tipsHeading": "作戦ヒント",
     "tipBayonet": "敵や捕らわれた仲間のすぐ近くで射撃すると素早い銃剣斬りになります。",
     "tipTank": "小型戦車には専用の8HP装甲と強力な主砲があります。脱出時は短時間無敵になります。",
-    "tipComrades": "仲間を救出したり木箱を壊すと、重機関砲・メルタ・ロケット・回復キットが出現します。"
+    "tipComrades": "仲間を救出したり木箱を壊すと、重機関砲・サーマル散弾・ロケット・プラズマ・回復キットが出現します。"
   },
   "TypingGamePage": {
     "title": "タイピング・デッド",

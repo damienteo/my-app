@@ -47,6 +47,7 @@ interface SummarySnapshot {
 
 const RANK_STORAGE_KEY = 'iron_bastion_ranks_v1'
 const RANK_ORDER: Record<MissionRank, number> = { C: 1, B: 2, A: 3, S: 4 }
+const IS_DEV = process.env.NODE_ENV !== 'production'
 
 function toSnapshot(state: GameState): SummarySnapshot {
   return {
@@ -212,11 +213,22 @@ const IronBastionClient: React.FC = () => {
   }, [])
 
   const toggleDebug = useCallback(() => {
+    if (!IS_DEV) return
     setDebugMode((prev) => {
       debugRef.current = !prev
       return !prev
     })
   }, [])
+
+  const handleSkipTransition = useCallback(() => {
+    const status = gameRef.current.status
+    if (status !== 'missionIntro' && status !== 'missionOutro') return
+    skipMissionTransition(gameRef.current)
+    preloadMissionAssets(gameRef.current.level)
+    inputRef.current = { ...EMPTY_INPUT }
+    setSelectedLevel(gameRef.current.level)
+    syncSummary(gameRef.current)
+  }, [syncSummary])
 
   // Keyboard controls
   useEffect(() => {
@@ -241,7 +253,7 @@ const IronBastionClient: React.FC = () => {
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'F3' || e.code === 'Backquote') {
+      if (IS_DEV && (e.code === 'F3' || e.code === 'Backquote')) {
         e.preventDefault()
         toggleDebug()
         return
@@ -262,11 +274,7 @@ const IronBastionClient: React.FC = () => {
           gameRef.current.status === 'missionOutro')
       ) {
         e.preventDefault()
-        skipMissionTransition(gameRef.current)
-        preloadMissionAssets(gameRef.current.level)
-        inputRef.current = { ...EMPTY_INPUT }
-        setSelectedLevel(gameRef.current.level)
-        syncSummary(gameRef.current)
+        handleSkipTransition()
         return
       }
       if (e.code === 'Enter' && gameRef.current.status === 'title') {
@@ -313,7 +321,13 @@ const IronBastionClient: React.FC = () => {
       window.removeEventListener('blur', onBlur)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [startFreshRun, syncSummary, toggleDebug, togglePause])
+  }, [
+    handleSkipTransition,
+    startFreshRun,
+    syncSummary,
+    toggleDebug,
+    togglePause,
+  ])
 
   // Fixed-timestep 60 FPS game loop
   useEffect(() => {
@@ -433,19 +447,21 @@ const IronBastionClient: React.FC = () => {
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={toggleDebug}
-            aria-pressed={debugMode}
-            title="Toggle Hitbox & Muzzle Debug Overlay (F3 or `)"
-            className={`rounded-lg border px-2.5 py-1.5 font-mono text-xs font-medium transition ${focusRing} ${
-              debugMode
-                ? 'border-amber-400 bg-amber-500/20 text-amber-300'
-                : 'border-raised bg-surface text-muted hover:border-accent hover:text-ink'
-            }`}
-          >
-            DEBUG
-          </button>
+          {IS_DEV ? (
+            <button
+              type="button"
+              onClick={toggleDebug}
+              aria-pressed={debugMode}
+              title="Toggle Hitbox & Muzzle Debug Overlay (F3 or `)"
+              className={`rounded-lg border px-2.5 py-1.5 font-mono text-xs font-medium transition ${focusRing} ${
+                debugMode
+                  ? 'border-amber-400 bg-amber-500/20 text-amber-300'
+                  : 'border-raised bg-surface text-muted hover:border-accent hover:text-ink'
+              }`}
+            >
+              DEBUG
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={toggleMute}
@@ -482,6 +498,17 @@ const IronBastionClient: React.FC = () => {
           height={VIEW_H}
           className="block aspect-video w-full select-none [image-rendering:pixelated]"
         />
+
+        {/* Tap-to-Skip Overlay for Mission Intro / Outro Cutscenes */}
+        {summary.status === 'missionIntro' ||
+        summary.status === 'missionOutro' ? (
+          <button
+            type="button"
+            onClick={handleSkipTransition}
+            aria-label={t('skipTransition')}
+            className="absolute inset-0 cursor-pointer bg-transparent focus:outline-none"
+          />
+        ) : null}
 
         {/* Title Overlay with Level Select */}
         {summary.status === 'title' ? (
@@ -700,8 +727,8 @@ const IronBastionClient: React.FC = () => {
         ) : null}
       </div>
 
-      {/* Mobile / Touch On-Screen Arcade Controls */}
-      <div className="mt-4 flex items-center justify-between gap-4 select-none touch-none lg:hidden">
+      {/* Mobile / Tablet Touch On-Screen Arcade Controls */}
+      <div className="mt-4 flex items-center justify-between gap-4 select-none touch-none lg:hidden [@media(pointer:coarse)]:flex">
         {/* D-Pad */}
         <div className="grid grid-cols-3 gap-1.5">
           <div />
@@ -770,6 +797,13 @@ const IronBastionClient: React.FC = () => {
           >
             {t('touchTank')}
           </button>
+          <button
+            type="button"
+            {...bindTouch('swapWeapon')}
+            className="col-span-2 flex h-10 items-center justify-center rounded-xl border border-indigo-400/40 bg-indigo-600/80 font-mono text-xs font-bold text-white active:bg-indigo-500"
+          >
+            {t('touchSwap')}
+          </button>
         </div>
       </div>
 
@@ -786,6 +820,7 @@ const IronBastionClient: React.FC = () => {
             <li>{t('controlShoot')}</li>
             <li>{t('controlJump')}</li>
             <li>{t('controlGrenade')}</li>
+            <li>{t('controlSwap')}</li>
             <li>{t('controlTank')}</li>
           </ul>
         </div>
