@@ -1134,21 +1134,23 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     const anchorY = sy + p.height
     const flipX = p.facing === -1
 
-    const hitDeathSheet = getLoadedSprite('playerHitDeathSheet')
+    const airDeathSheet = getLoadedSprite('playerAirDeathSheet')
 
-    // 1. Full-body override states (Death, Hit/Flinch, Crouch-Shoot forward)
+    // 1. Full-body override states (Death, Hit/Flinch, Airborne PULSE, Crouch-Shoot forward)
+    // All use canonical bare-faced trooper frames so no state ever pops a gas mask!
     if (p.hp <= 0) {
-      if (hitDeathSheet) {
-        const deathCol = Math.min(5, 2 + Math.floor(p.lowerAnimTime * 9))
+      if (airDeathSheet) {
+        // 3-frame bare-faced death collapse (`player_air_death_sheet.webp` Col 5..7)
+        const dCol = 5 + Math.min(2, Math.floor(p.lowerAnimTime * 7))
         this.drawSheetFrame(
           mainCtx,
-          hitDeathSheet,
-          deathCol,
+          airDeathSheet,
+          dCol,
           0,
           anchorX,
           anchorY,
           drawSize,
-          { flipX }
+          { flipX, baselineY: 59 }
         )
       } else {
         this.drawSheetFrame(mainCtx, sheet, 7, 1, anchorX, anchorY, drawSize, {
@@ -1158,61 +1160,66 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       return
     }
     if (p.invulnTimer > 0.85) {
-      if (hitDeathSheet) {
-        const col = p.invulnTimer > 1.02 ? 0 : 1
+      const col = p.invulnTimer > 1.05 ? 4 : 5
+      this.drawSheetFrame(mainCtx, sheet, col, 1, anchorX, anchorY, drawSize, {
+        flipX,
+        squashX: p.squashX,
+        squashY: p.squashY,
+      })
+      return
+    }
+    const extraSheet = getLoadedSprite('playerExtraSheet')
+    const plasmaFullSheet = getLoadedSprite('playerPlasmaFullSheet')
+    const firingNow = p.upperState === 'shoot' || p.muzzleFlashTimer > 0
+
+    // Normalized full-body bare-faced airborne / landing / platform aim-down frames for PULSE (`las`)
+    // Eliminates scale pop between `jump` and `jump_shoot`!
+    if (
+      airDeathSheet &&
+      p.weapon === 'las' &&
+      p.upperState !== 'melee' &&
+      p.upperState !== 'grenade'
+    ) {
+      if (p.aim === 'down' && firingNow) {
         this.drawSheetFrame(
           mainCtx,
-          hitDeathSheet,
-          col,
+          airDeathSheet,
+          4,
           0,
           anchorX,
           anchorY,
           drawSize,
-          { flipX, squashX: p.squashX, squashY: p.squashY }
+          { flipX, baselineY: 59, squashX: p.squashX, squashY: p.squashY }
         )
-      } else {
-        const col = p.invulnTimer > 1.05 ? 4 : 5
+        return
+      }
+      if (!p.grounded && p.aim === 'forward') {
+        const airCol = firingNow ? 3 : p.vy < 20 ? 0 : 1
         this.drawSheetFrame(
           mainCtx,
-          sheet,
-          col,
-          1,
+          airDeathSheet,
+          airCol,
+          0,
           anchorX,
           anchorY,
           drawSize,
-          {
-            flipX,
-            squashX: p.squashX,
-            squashY: p.squashY,
-          }
+          { flipX, baselineY: 59, squashX: p.squashX, squashY: p.squashY }
         )
+        return
       }
-      return
-    }
-    const extraSheet = getLoadedSprite('playerExtraSheet')
-    const weaponsExtraSheet = getLoadedSprite('playerWeaponsExtraSheet')
-    const plasmaSheet = getLoadedSprite('plasmaCoverSheet')
-    const plasmaFullSheet = getLoadedSprite('playerPlasmaFullSheet')
-    const firingNow = p.upperState === 'shoot' || p.muzzleFlashTimer > 0
-
-    // Airborne or platform straight-down jump-shoot full-body poses for Thermic & Siege Rocket!
-    if (
-      p.aim === 'down' &&
-      firingNow &&
-      (p.weapon === 'thermic' || p.weapon === 'rocket') &&
-      weaponsExtraSheet
-    ) {
-      this.drawSheetFrame(
-        mainCtx,
-        weaponsExtraSheet,
-        7,
-        p.weapon === 'rocket' ? 1 : 0,
-        anchorX,
-        anchorY,
-        drawSize,
-        { flipX, squashX: p.squashX, squashY: p.squashY }
-      )
-      return
+      if (p.grounded && p.lowerState === 'land' && !firingNow) {
+        this.drawSheetFrame(
+          mainCtx,
+          airDeathSheet,
+          2,
+          0,
+          anchorX,
+          anchorY,
+          drawSize,
+          { flipX, baselineY: 59, squashX: p.squashX, squashY: p.squashY }
+        )
+        return
+      }
     }
 
     if (p.crouching && p.aim === 'forward') {
@@ -1221,48 +1228,17 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         p.recoilOffset > 0.2
           ? -p.facing * Math.min(2.2, p.recoilOffset * 0.5)
           : 0
-      if (p.weapon === 'plasma' && (plasmaFullSheet || plasmaSheet)) {
-        if (!firing && plasmaFullSheet) {
-          this.drawSheetFrame(
-            mainCtx,
-            plasmaFullSheet,
-            5,
-            0,
-            anchorX + kick,
-            anchorY,
-            drawSize,
-            { flipX, squashX: p.squashX, squashY: p.squashY }
-          )
-          return
-        }
-        if (plasmaSheet) {
-          this.drawSheetFrame(
-            mainCtx,
-            plasmaSheet,
-            4,
-            0,
-            anchorX + kick,
-            anchorY,
-            drawSize,
-            { flipX, squashX: p.squashX, squashY: p.squashY }
-          )
-          return
-        }
-      }
-      if (
-        (p.weapon === 'thermic' || p.weapon === 'rocket') &&
-        firing &&
-        weaponsExtraSheet
-      ) {
+      if (p.weapon === 'plasma' && plasmaFullSheet) {
+        // Canonical bare-faced kneeling Plasma pose (`baselineY: 59` matches sliced ground line)
         this.drawSheetFrame(
           mainCtx,
-          weaponsExtraSheet,
-          6,
-          p.weapon === 'rocket' ? 1 : 0,
+          plasmaFullSheet,
+          5,
+          0,
           anchorX + kick,
           anchorY,
           drawSize,
-          { flipX, squashX: p.squashX, squashY: p.squashY }
+          { flipX, baselineY: 59, squashX: p.squashX, squashY: p.squashY }
         )
         return
       }
@@ -1280,7 +1256,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         return
       }
       if (p.weapon !== 'las' && extraSheet) {
-        // Congruent full-body crouch-shoot frames from player_extra_sheet.png Row 1 Col 0..5
+        // Canonical bare-faced full-body crouch-shoot frames from player_extra_sheet.webp Row 1 Col 0..5
         const baseCol =
           p.weapon === 'thermic' || p.weapon === 'plasma'
             ? 2
@@ -1367,35 +1343,21 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       waistHeight = LEG_WAIST_IDLE
     }
 
-    // 3. Select UPPER BODY (Torso + Arms + Weapon) frame independently
+    // 3. Select UPPER BODY (Torso + Arms + Weapon) frame independently (all canonical bare-faced trooper!)
     let torsoSheet = sheet
     let torsoRow = 2
     let torsoCol = 0
     const firing = firingNow
     const weaponsSheet = getLoadedSprite('playerWeaponsSheet')
-    const meleeGrenadeSheet = getLoadedSprite('playerMeleeGrenadeSheet')
 
     if (p.upperState === 'grenade') {
-      if (meleeGrenadeSheet) {
-        torsoSheet = meleeGrenadeSheet
-        torsoRow = 1
-        torsoCol = Math.min(5, Math.floor((p.upperAnimTime / 0.19) * 6))
-      } else {
-        torsoRow = 3
-        torsoCol = p.upperAnimTime < 0.09 ? 1 : 2
-      }
+      torsoRow = 3
+      torsoCol = p.upperAnimTime < 0.09 ? 1 : 2
     } else if (p.upperState === 'melee') {
-      if (meleeGrenadeSheet) {
-        torsoSheet = meleeGrenadeSheet
-        torsoRow = 0
-        torsoCol = Math.min(5, Math.floor((p.upperAnimTime / 0.18) * 6))
-      } else {
-        torsoRow = 3
-        torsoCol = p.upperAnimTime < 0.09 ? 3 : 4
-      }
+      torsoRow = 3
+      torsoCol = p.upperAnimTime < 0.09 ? 3 : 4
     } else if (p.weapon === 'plasma' && plasmaFullSheet) {
-      // Normalized 6-frame Plasma Rifle upper torso (`player_plasma_full_sheet.webp`)
-      // Col 0: 0° idle | Col 1: 0° fire | Col 2: +45° | Col 3: +90° | Col 4: -45°/down
+      // Normalized 6-frame bare-faced Plasma Rifle upper torso (`player_plasma_full_sheet.webp`)
       torsoSheet = plasmaFullSheet
       torsoRow = 0
       if (p.aim === 'up') {
@@ -1403,34 +1365,6 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       } else if (p.aim === 'up-diag') {
         torsoCol = 2
       } else if (p.aim === 'down' || p.aim === 'down-diag') {
-        torsoCol = 4
-      } else {
-        torsoCol = firing ? 1 : 0
-      }
-    } else if (p.weapon === 'plasma' && plasmaSheet) {
-      torsoSheet = plasmaSheet
-      torsoRow = 0
-      if (p.aim === 'up' || p.aim === 'up-diag') {
-        torsoCol = 2
-      } else if (p.aim === 'down' || p.aim === 'down-diag') {
-        torsoCol = 3
-      } else {
-        torsoCol = firing ? 1 : 0
-      }
-    } else if (
-      (p.weapon === 'thermic' || p.weapon === 'rocket') &&
-      weaponsExtraSheet
-    ) {
-      // Dedicated 5-angle Thermal Scatter (Row 0) & Siege Rocket (Row 1) decoupled torsos!
-      torsoSheet = weaponsExtraSheet
-      torsoRow = p.weapon === 'rocket' ? 1 : 0
-      if (p.aim === 'up') {
-        torsoCol = 3
-      } else if (p.aim === 'up-diag') {
-        torsoCol = 2
-      } else if (p.aim === 'down') {
-        torsoCol = 5
-      } else if (p.aim === 'down-diag') {
         torsoCol = 4
       } else {
         torsoCol = firing ? 1 : 0
@@ -1529,9 +1463,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         ? drawSize * 0.9
         : torsoSheet === weaponsSheet && torsoRow === 1 && torsoCol >= 4
           ? drawSize * 1.05
-          : torsoSheet === plasmaSheet && torsoRow === 0 && torsoCol === 1
-            ? drawSize * 1.06
-            : drawSize
+          : drawSize
 
     // Draw LEGS layer first at ground anchor (with per-frame center-of-mass X stabilization)
     const legDriftX =
@@ -1557,12 +1489,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     const breathY =
       p.lowerState === 'idle' ? Math.sin(elapsedTime * 5) * 0.7 : 0
     const isDownAim = p.aim === 'down' || p.aim === 'down-diag'
-    // Compensate measured plasma-fire muzzle shift (`plasma_cover_sheet` R0 c1)
-    const plasmaFireFixX =
-      torsoSheet === plasmaSheet && torsoRow === 0 && torsoCol === 1
-        ? p.facing * 4
-        : 0
-    const torsoForwardX = p.facing * (isDownAim ? 1.5 : 2.5) + plasmaFireFixX
+    const torsoForwardX = p.facing * (isDownAim ? 1.5 : 2.5)
     const kickMag =
       p.recoilOffset > 0.2 ? Math.min(2.2, p.recoilOffset * 0.5) : 0
     const aimWorld = p.facing === 1 ? p.aimElevation : Math.PI - p.aimElevation
@@ -1584,6 +1511,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       torsoDrawSize,
       {
         flipX,
+        baselineY: torsoSheet === plasmaFullSheet ? 59 : SHEET_BASELINE_Y,
         squashX: p.squashX,
         squashY: p.squashY,
       }
@@ -1770,32 +1698,62 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       return
     }
 
-    // Play dedicated 4-frame knockback/collapse death animation for M1 & M2, or Col 7 corpse fallback!
+    // Play dedicated 4-frame knockback/collapse death animations across M1–M6!
     if (isDyingCorpse) {
       const deathsM12 = getLoadedSprite('enemyDeathsM12Sheet')
-      if (
-        deathsM12 &&
-        (level === 1 || level === 2) &&
-        (e.type === 'skitterer' || e.type === 'spitter')
-      ) {
-        const dRow = (level === 1 ? 0 : 2) + (e.type === 'skitterer' ? 0 : 1)
+      const m12Row =
+        level === 1 && e.type === 'skitterer'
+          ? 0
+          : level === 1 && e.type === 'spitter'
+            ? 1
+            : level === 2 && e.type === 'spitter'
+              ? 2
+              : level === 2 && e.type === 'brute'
+                ? 3
+                : -1
+      if (deathsM12 && m12Row >= 0) {
         const progress = Math.max(
           0,
           Math.min(0.999, 1 - (e.deathTimer ?? 0) / 0.9)
         )
         const dCol = Math.min(3, Math.floor(progress * 4.5))
-        const drawSz = e.type === 'skitterer' ? 42 : 44
+        const drawSz =
+          e.type === 'brute' ? 56 : e.type === 'skitterer' ? 42 : 44
         mainCtx.save()
         mainCtx.globalAlpha = Math.min(1, (e.deathTimer ?? 0) * 2.2)
         this.drawSheetFrame(
           mainCtx,
           deathsM12,
           dCol,
+          m12Row,
+          anchorX,
+          anchorY,
+          drawSz,
+          { flipX, baselineY: 59 }
+        )
+        mainCtx.restore()
+        return
+      }
+      const deathsM36 = getLoadedSprite('enemyDeathsM36Sheet')
+      if (deathsM36 && level >= 3 && e.type !== 'pod') {
+        const dRow = level === 3 ? 0 : level === 4 ? 1 : level === 5 ? 2 : 3
+        const progress = Math.max(
+          0,
+          Math.min(0.999, 1 - (e.deathTimer ?? 0) / 0.9)
+        )
+        const dCol = Math.min(3, Math.floor(progress * 4.5))
+        const drawSz = e.type === 'brute' ? 56 : 46
+        mainCtx.save()
+        mainCtx.globalAlpha = Math.min(1, (e.deathTimer ?? 0) * 2.2)
+        this.drawSheetFrame(
+          mainCtx,
+          deathsM36,
+          dCol,
           dRow,
           anchorX,
           anchorY,
           drawSz,
-          { flipX }
+          { flipX, baselineY: 59 }
         )
         mainCtx.restore()
         return
@@ -1822,10 +1780,30 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     if (e.type === 'skitterer') {
       const airborne = !e.grounded || Math.abs(e.vy) > 15
       const rusherLeap = getLoadedSprite('rusherLeapSheet')
-      if (airborne && rusherLeap && (level === 1 || level === 5)) {
-        // Dedicated rising-leap & descending-pounce frames for M1 (R0 c0..1) and M5 (R1 c2..3)
-        const lRow = level === 1 ? 0 : 1
-        const lCol = (level === 1 ? 0 : 2) + (e.vy < 20 ? 0 : 1)
+      const rusherLeapM4 = getLoadedSprite('rusherLeapM4Sheet')
+      if (airborne && level === 4 && rusherLeapM4) {
+        const lCol = e.vy < 20 ? 2 : 3
+        this.drawSheetFrame(
+          mainCtx,
+          rusherLeapM4,
+          lCol,
+          0,
+          anchorX,
+          anchorY,
+          46,
+          { flipX, flash, baselineY: 59 }
+        )
+        return
+      }
+      if (
+        airborne &&
+        rusherLeap &&
+        (level === 1 || level === 2 || level === 5)
+      ) {
+        // Dedicated rising-leap & descending-pounce frames for M1 (R0 c0..1), M2 (R0 c2..3), and M5 (R1 c2..3)
+        const lRow = level === 5 ? 1 : 0
+        const baseCol = level === 1 ? 0 : 2
+        const lCol = baseCol + (e.vy < 20 ? 0 : 1)
         this.drawSheetFrame(
           mainCtx,
           rusherLeap,
@@ -1834,7 +1812,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
           anchorX,
           anchorY,
           44,
-          { flipX, flash }
+          { flipX, flash, baselineY: 59 }
         )
         return
       }
@@ -2224,9 +2202,10 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
           Math.round(sy + tank.height + bounce)
         )
         if (Math.abs(pitch) > 0.005) mainCtx.rotate(pitch)
-        this.drawSheetFrame(mainCtx, vehiclesAimExtra, col, 0, 0, 0, 68, {
+        this.drawSheetFrame(mainCtx, vehiclesAimExtra, col, 0, 0, 0, 74, {
           flipX: tank.facing === -1,
           flash: tank.hitFlash > 0,
+          baselineY: 59,
           squashX: 1 + landSq * 0.7,
           squashY: 1 - landSq * 0.7,
         })
@@ -2334,56 +2313,12 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       }
     }
 
-    // Mission 3 Flying Astro-Slug Hover Gunship (uses `vehicles_aim_extra_sheet` Row 1 articulated chin-turret + `vehicles_aim_sheet` Row 0!)
+    // Mission 3 Flying Astro-Slug Hover Gunship (canonical olive-drab `vehicles_aim_sheet.webp` Row 0!)
     if (tank.kind === 'hover') {
       const hoverBob = Math.sin(elapsedTime * 7) * 2.5
       const bankTilt = tank.occupied
         ? Math.max(-0.14, Math.min(0.14, (tank.vx / 150) * 0.14))
         : 0
-      // Use dedicated pixel-art chin-turret frames from `vehicles_aim_extra_sheet.webp` Row 1 for downward aim, thrust, brake, or hit!
-      if (
-        vehiclesAimExtra &&
-        tank.occupied &&
-        (tank.turretElevation > 0.16 ||
-          tank.hitFlash > 0 ||
-          (tank.fireCooldown <= 0.03 && tank.recoil <= 1.2))
-      ) {
-        let exCol = 0
-        if (tank.hitFlash > 0) {
-          exCol = 5 // Cyan shield impact sparks
-        } else if (tank.turretElevation > 0.16) {
-          if (tank.fireCooldown > 0.03) {
-            exCol = tank.turretElevation > 0.85 ? 2 : 1 // Steep -65° or -35° firing chin-turret!
-          } else {
-            exCol = 0 // Articulated downward chin-turret idle
-          }
-        } else if (tank.vx * tank.facing > 25) {
-          exCol = 3 // Forward thrust banking
-        } else if (tank.vx * tank.facing < -25) {
-          exCol = 4 // Backward braking pitch
-        } else {
-          exCol = 0
-        }
-        mainCtx.save()
-        mainCtx.translate(
-          Math.round(sx + tank.width / 2),
-          Math.round(sy + tank.height / 2 + hoverBob)
-        )
-        if (Math.abs(bankTilt) > 0.004) mainCtx.rotate(bankTilt)
-        this.drawSheetFrame(
-          mainCtx,
-          vehiclesAimExtra,
-          exCol,
-          1,
-          0,
-          tank.height / 2,
-          62,
-          { flipX: tank.facing === -1, flash: tank.hitFlash > 0 }
-        )
-        mainCtx.restore()
-        this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 4, elapsedTime)
-        return
-      }
       if (vehiclesAim) {
         let col = 5
         if (!tank.occupied) {
@@ -2444,37 +2379,8 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       }
     }
 
-    // Mission 2 Rocket-Jumping Strider Assault Mech (`walker_jump_land_sheet` + `walker_sheet`)
+    // Mission 2 Rocket-Jumping Strider Assault Mech (canonical armless pod walker `walker_sheet.webp` 8x2!)
     if (tank.kind === 'walker') {
-      const walkerJumpLand = getLoadedSprite('walkerJumpLandSheet')
-      const landSq = tank.landSquash ?? 0
-      if (
-        walkerJumpLand &&
-        tank.occupied &&
-        (!tank.grounded || landSq > 0.02)
-      ) {
-        // Col 0: takeoff crouch + starter flames | Col 1: blazing jet ascent | Col 2: descent tuck | Col 3: heavy landing crouch
-        const jCol =
-          landSq > 0.02
-            ? 3
-            : (tank.jetTimer ?? 0) > 0.28 && tank.vy < -280
-              ? 0
-              : tank.vy < 30
-                ? 1
-                : 2
-        this.drawSheetFrame(
-          mainCtx,
-          walkerJumpLand,
-          jCol,
-          0,
-          Math.round(sx + tank.width / 2),
-          Math.round(sy + tank.height),
-          66,
-          { flipX: tank.facing === -1, flash: tank.hitFlash > 0 }
-        )
-        this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 6, elapsedTime)
-        return
-      }
       const walkerSheet = getLoadedSprite('walkerSheet')
       if (walkerSheet) {
         let row = 0

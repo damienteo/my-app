@@ -541,13 +541,13 @@ describe('Iron Bastion game engine', () => {
     p.aimElevation = 0
     p.weapon = 'plasma'
 
-    // Standing Plasma muzzle sits at waist/mid-torso height (p.y + 12), not chin level (p.y + 5)
+    // Standing Plasma muzzle sits at exact measured barrel tip (p.y + 1), aligned with sprite waist/mid-torso
     p.fireCooldown = 0
     stepGame(state, { ...EMPTY_INPUT, shoot: true }, FIXED_DT)
     const plasmaProj = state.projectiles.find((pr) => pr.kind === 'plasma')
     expect(plasmaProj).toBeDefined()
-    expect(plasmaProj!.y).toBeGreaterThanOrEqual(p.y + 10)
-    expect(plasmaProj!.y).toBeLessThanOrEqual(p.y + 14)
+    expect(plasmaProj!.y).toBeGreaterThanOrEqual(p.y - 2)
+    expect(plasmaProj!.y).toBeLessThanOrEqual(p.y + 3)
 
     // Heavy weapons (PLASMA) apply stronger recoil kick than PULSE (las)
     const plasmaRecoil = p.recoilOffset
