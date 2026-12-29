@@ -2114,6 +2114,23 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
           col = 1 + (Math.floor(tank.treadPhase * 0.6) % 4) // 4-frame hydraulic stride
         }
 
+        // Bright downward rocket-jump thruster plume beneath the Strider's jump-jets
+        if ((tank.jetTimer ?? 0) > 0 || (!tank.grounded && tank.vy < -25)) {
+          const jetX = Math.round(sx + tank.width / 2 - tank.facing * 8)
+          const jetY = Math.round(sy + 20)
+          const flick = Math.floor(elapsedTime * 36) % 2
+          const plumeH = 14 + flick * 5
+          mainCtx.save()
+          mainCtx.fillStyle = '#ea580c'
+          mainCtx.fillRect(jetX - 5, jetY, 10, plumeH)
+          mainCtx.fillRect(jetX - 3, jetY + plumeH, 6, 4)
+          mainCtx.fillStyle = '#facc15'
+          mainCtx.fillRect(jetX - 3, jetY, 6, plumeH - 2)
+          mainCtx.fillStyle = '#ffffff'
+          mainCtx.fillRect(jetX - 1, jetY, 2, Math.max(4, plumeH - 6))
+          mainCtx.restore()
+        }
+
         const walkerDriftX = row === 0 && col === 6 ? tank.facing * 3 : 0
         this.drawSheetFrame(
           mainCtx,

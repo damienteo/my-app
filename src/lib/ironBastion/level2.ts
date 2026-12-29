@@ -22,8 +22,8 @@ export const LEVEL2_PLATFORMS: Platform[] = [
   { x: 280, y: 174, w: 108, h: 10, oneWay: true },
   { x: 430, y: 132, w: 96, h: 10, oneWay: true },
   { x: 580, y: 162, w: 112, h: 10, oneWay: true },
-  { x: 840, y: 170, w: 112, h: 10, oneWay: true },
-  { x: 960, y: 126, w: 96, h: 10, oneWay: true },
+  { x: 820, y: 170, w: 96, h: 10, oneWay: true },
+  { x: 1055, y: 126, w: 96, h: 10, oneWay: true },
 
   // Zone 2 — Double-Decker Forge Gantry & Tank Bay
   { x: 1210, y: 168, w: 124, h: 10, oneWay: true },
@@ -95,10 +95,10 @@ export function createLevel2Enemies(startId: number): {
     makeL2Enemy(id++, 'skitterer', 270, GROUND_Y),
     makeL2Enemy(id++, 'spitter', 350, 174),
     makeL2Enemy(id++, 'skitterer', 480, GROUND_Y),
-    makeL2Enemy(id++, 'spitter', 610, 152),
+    makeL2Enemy(id++, 'spitter', 655, 162),
     makeL2Enemy(id++, 'skitterer', 700, GROUND_Y),
-    makeL2Enemy(id++, 'spitter', 910, 170),
-    makeL2Enemy(id++, 'brute', 980, GROUND_Y), // Traitor Legionnaire #1
+    makeL2Enemy(id++, 'spitter', 875, 170),
+    makeL2Enemy(id++, 'brute', 1075, GROUND_Y), // Traitor Legionnaire #1
 
     // Zone 2 — Forge Gantry (Tankette at x=1420)
     makeL2Enemy(id++, 'skitterer', 1160, GROUND_Y),
@@ -137,7 +137,7 @@ export function createLevel2Tanks(startId: number): {
       id: id++,
       kind: 'walker',
       jetTimer: 0,
-      x: 950,
+      x: 955,
       y: GROUND_Y - 40,
       vx: 0,
       vy: 0,
@@ -252,8 +252,8 @@ export function createLevel2Crates(startId: number): {
   const crates: CrateState[] = [
     {
       id: id++,
-      x: 575,
-      y: 152 - 20,
+      x: 590,
+      y: 162 - 20,
       w: 22,
       h: 20,
       hp: 2,

@@ -1061,9 +1061,10 @@ export function getTankMuzzle(tank: TankState): {
 } {
   const angle = elevationToWorldAngle(tank.facing, tank.turretElevation)
   if (tank.kind === 'walker') {
+    // Strider Mech upper vulcan weapon mount (drawSize=66, aligned with cockpit gun across flips)
     return {
-      x: tank.x + tank.width / 2 + Math.cos(angle) * 16,
-      y: tank.y + 12 + Math.sin(angle) * 12,
+      x: tank.x + tank.width / 2 + Math.cos(angle) * 20,
+      y: tank.y - 5 + Math.sin(angle) * 14,
       angle,
     }
   }
@@ -1091,7 +1092,7 @@ export function getTankMuzzle(tank: TankState): {
 
 export function getTankCannonMuzzle(tank: TankState): { x: number; y: number } {
   if (tank.kind === 'walker') {
-    return { x: tank.x + tank.width / 2 + tank.facing * 12, y: tank.y + 3 }
+    return { x: tank.x + tank.width / 2 + tank.facing * 12, y: tank.y - 12 }
   }
   if (tank.kind === 'hover') {
     return { x: tank.x + tank.width / 2 + tank.facing * 20, y: tank.y + 15 }
@@ -2736,9 +2737,54 @@ export function stepGame(
           activeTank.vy = isWalker ? -385 : TANK_JUMP_VY
           activeTank.grounded = false
           if (isWalker) {
-            activeTank.jetTimer = 0.36
+            activeTank.jetTimer = 0.38
             pushSound(state, 'rocket')
+            // Initial downward ignition blast burst
+            for (let i = 0; i < 6; i++) {
+              state.particles.push({
+                x: activeTank.x + activeTank.width * 0.5 + (i - 2.5) * 4,
+                y: activeTank.y + activeTank.height - 6,
+                vx: (i - 2.5) * 22,
+                vy: 90 + (i % 3) * 35,
+                size: i % 2 === 0 ? 3 : 2,
+                color: i % 2 === 0 ? '#fde047' : '#f97316',
+                life: 0.24,
+                maxLife: 0.24,
+                gravity: 60,
+              })
+            }
           }
+        }
+
+        // Continuous rocket-jump thruster sparks & exhaust smoke while Strider is boosting upward
+        if (
+          isWalker &&
+          ((activeTank.jetTimer ?? 0) > 0 || (!activeTank.grounded && activeTank.vy < -25))
+        ) {
+          const jx = activeTank.x + activeTank.width * 0.5 - activeTank.facing * 7
+          const jy = activeTank.y + 22
+          state.particles.push({
+            x: jx + ((state.nextId++ % 5) - 2) * 2,
+            y: jy,
+            vx: -activeTank.facing * 18 + ((state.nextId++ % 5) - 2) * 14,
+            vy: 120 + (state.nextId++ % 4) * 24,
+            size: 3,
+            color: state.nextId % 2 === 0 ? '#fde047' : '#fb923c',
+            life: 0.22,
+            maxLife: 0.22,
+            gravity: 40,
+          })
+          state.particles.push({
+            x: jx + ((state.nextId++ % 7) - 3) * 2,
+            y: jy + 4,
+            vx: -activeTank.facing * 10 + ((state.nextId++ % 5) - 2) * 10,
+            vy: 55 + (state.nextId++ % 3) * 18,
+            size: 3,
+            color: '#71717a',
+            life: 0.32,
+            maxLife: 0.32,
+            gravity: -20,
+          })
         }
 
         const prevBottom = activeTank.y + activeTank.height
