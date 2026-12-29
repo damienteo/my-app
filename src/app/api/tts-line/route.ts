@@ -12,6 +12,7 @@ import {
 import { createSupabaseCooldownStore } from '@/src/lib/transcribe/quotaCooldown'
 
 const NO_STORE_HEADERS = { 'cache-control': 'no-store' }
+export const maxDuration = 60
 const ALLOWED_VOICES = new Set([
   'Kore',
   'Aoede',
@@ -96,6 +97,7 @@ export async function POST(request: Request) {
       },
     })
   } catch (err) {
+    console.error('[tts-line] failed:', err)
     if (err instanceof TranscribeConfigError) {
       return NextResponse.json(
         { error: err.message },
