@@ -115,7 +115,47 @@ function drawStormSkyAndRuins(ctx: CanvasRenderingContext2D, state: GameState) {
   const t = state.elapsedTime
   const cam = state.cameraX
 
-  // 1. Moody 16-bit slate-crimson siege sky (inspired by classic Metal Slug storm skies)
+  // If the painted 16-bit gothic siege backdrop has loaded, tile it seamlessly
+  // with alternating mirrored panels for smooth parallax scrolling.
+  const bg = getLoadedSprite('backdrop')
+  if (bg) {
+    const tileW = VIEW_W
+    const scroll = cam * 0.22
+    const firstTile = Math.floor(scroll / tileW)
+    const offsetX = -(scroll % tileW)
+    for (let i = 0; i <= 1; i++) {
+      const tileIdx = firstTile + i
+      const drawX = Math.floor(offsetX + i * tileW)
+      ctx.save()
+      if (tileIdx % 2 !== 0) {
+        ctx.translate(drawX + tileW, 0)
+        ctx.scale(-1, 1)
+        ctx.drawImage(bg, 0, 0, tileW, VIEW_H)
+      } else {
+        ctx.drawImage(bg, drawX, 0, tileW, VIEW_H)
+      }
+      ctx.restore()
+    }
+    // Subtle readability wash so foreground characters & projectiles pop sharply
+    ctx.fillStyle = 'rgba(12, 10, 14, 0.22)'
+    ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
+
+    // Drifting glowing embers on top of painted backdrop
+    for (let i = 0; i < 22; i++) {
+      const ex =
+        (((i * 73 + t * (16 + (i % 4) * 5) - cam * 0.25) % VIEW_W) + VIEW_W) %
+        VIEW_W
+      const ey =
+        (((i * 41 - t * (12 + (i % 3) * 4)) % (GROUND_Y - 18)) +
+          (GROUND_Y - 18)) %
+        (GROUND_Y - 18)
+      ctx.fillStyle = i % 2 === 0 ? '#fdba74' : '#f97316'
+      ctx.fillRect(Math.floor(ex), Math.floor(ey), i % 3 === 0 ? 2 : 1, 1)
+    }
+    return
+  }
+
+  // Fallback procedural gothic siege sky while backdrop preloads
   const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y)
   sky.addColorStop(0, '#18222e')
   sky.addColorStop(0.32, '#2d3a47')
@@ -779,16 +819,27 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyState, cam: number) {
       )
     }
   } else if (e.type === 'spitter') {
-    const frame2 = Math.floor(e.animTime * 4) % 2 === 1
-    drawPixelSprite(
+    const breath = 1 + Math.sin(e.animTime * 5) * 0.04
+    const drawn = drawRichSprite(
       ctx,
-      frame2 ? 'spitter_2' : 'spitter_1',
-      frame2 ? SPITTER_2 : SPITTER_1,
-      SWARM_PALETTE,
-      sx - 1,
-      sy + 9,
-      { flipX, flash }
+      'spitter',
+      sx + e.width / 2,
+      sy + e.height,
+      30,
+      { flipX: e.facing === 1, scaleY: breath, flash }
     )
+    if (!drawn) {
+      const frame2 = Math.floor(e.animTime * 4) % 2 === 1
+      drawPixelSprite(
+        ctx,
+        frame2 ? 'spitter_2' : 'spitter_1',
+        frame2 ? SPITTER_2 : SPITTER_1,
+        SWARM_PALETTE,
+        sx - 1,
+        sy + 9,
+        { flipX, flash }
+      )
+    }
   } else if (e.type === 'brute') {
     const stompHop = Math.abs(Math.sin(e.animTime * 7)) * 2.5
     const stompRock = Math.sin(e.animTime * 7) * 0.06
@@ -820,16 +871,27 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyState, cam: number) {
     ctx.fillStyle = '#ef4444'
     ctx.fillRect(sx + 2, sy - 11, Math.round(30 * ratio), 3)
   } else if (e.type === 'pod') {
-    const pulse = Math.round(Math.sin(e.animTime * 6))
-    drawPixelSprite(
+    const pulse = 1 + Math.sin(e.animTime * 6) * 0.06
+    const drawn = drawRichSprite(
       ctx,
-      'spore_pod',
-      SPORE_POD_1,
-      SWARM_PALETTE,
-      sx + 2,
-      sy + 12 + pulse,
-      { flash }
+      'pod',
+      sx + e.width / 2,
+      sy + e.height,
+      34,
+      { scaleX: 1 / pulse, scaleY: pulse, flash }
     )
+    if (!drawn) {
+      const pOff = Math.round(Math.sin(e.animTime * 6))
+      drawPixelSprite(
+        ctx,
+        'spore_pod',
+        SPORE_POD_1,
+        SWARM_PALETTE,
+        sx + 2,
+        sy + 12 + pOff,
+        { flash }
+      )
+    }
   }
 }
 

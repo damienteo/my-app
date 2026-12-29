@@ -1,13 +1,24 @@
 export type SpriteAssetKey =
-  'trooper' | 'tankette' | 'skitterer' | 'brute' | 'boss' | 'comrade'
+  | 'trooper'
+  | 'tankette'
+  | 'skitterer'
+  | 'spitter'
+  | 'brute'
+  | 'pod'
+  | 'boss'
+  | 'comrade'
+  | 'backdrop'
 
 const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   trooper: '/iron-bastion/trooper.webp',
   tankette: '/iron-bastion/tankette.webp',
   skitterer: '/iron-bastion/skitterer.webp',
+  spitter: '/iron-bastion/spitter.webp',
   brute: '/iron-bastion/brute.webp',
+  pod: '/iron-bastion/pod.webp',
   boss: '/iron-bastion/boss.webp',
   comrade: '/iron-bastion/comrade.webp',
+  backdrop: '/iron-bastion/backdrop.webp',
 }
 
 const loadedImages: Partial<Record<SpriteAssetKey, HTMLImageElement>> = {}
