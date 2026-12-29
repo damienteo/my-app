@@ -490,4 +490,44 @@ describe('Iron Bastion game engine', () => {
     stepGame(state, EMPTY_INPUT, FIXED_DT)
     expect(comrade.vy ?? 0).toBeLessThan(0)
   })
+
+  it('applies gravity to abandoned airborne Strider Mech and drops a medkit on M2 Forge Lockdown clear at low HP', () => {
+    const m2 = createInitialState('playing', 2)
+    const walker = m2.tanks[0]
+    expect(walker.kind).toBe('walker')
+
+    // Simulate airborne mid-air bailout of a destroyed Strider Mech
+    walker.occupied = false
+    walker.destroyed = true
+    walker.grounded = false
+    walker.y = 110
+    walker.vy = 0
+    for (let i = 0; i < 60; i++) {
+      stepGame(m2, EMPTY_INPUT, FIXED_DT)
+    }
+    expect(walker.grounded).toBe(true)
+    expect(walker.y + walker.height).toBe(GROUND_Y)
+
+    // Simulate clearing M2 Forge Lockdown while player HP <= 2
+    const amb = m2.ambushes[0]
+    expect(amb).toBeDefined()
+    amb.active = true
+    amb.cleared = false
+    amb.currentWave = amb.waves.length - 1
+    m2.activeAmbushLockX = amb.lockX
+    m2.player.x = amb.lockX + 120
+    m2.player.hp = 2
+    for (const e of m2.enemies) {
+      if (e.x >= amb.lockX - 60 && e.x <= amb.lockX + 480 + 60) {
+        e.alive = false
+      }
+    }
+    m2.pendingSpawns = []
+    const medkitsBefore = m2.pickups.filter((pk) => pk.type === 'medkit').length
+    stepGame(m2, EMPTY_INPUT, FIXED_DT)
+    expect(amb.cleared).toBe(true)
+    expect(
+      m2.pickups.filter((pk) => pk.type === 'medkit').length
+    ).toBeGreaterThan(medkitsBefore)
+  })
 })

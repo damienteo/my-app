@@ -1415,8 +1415,16 @@ function ejectFromTank(
 
   if (destroyTank) {
     tank.destroyed = true
+    tank.vy = Math.max(0, tank.vy)
     pushSound(state, 'explosion')
     addShake(state, 0.4, 8)
+    spawnExplosion(
+      state,
+      tank.x + tank.width / 2,
+      tank.y + tank.height / 2,
+      36,
+      'fireball'
+    )
     spawnBurst(
       state,
       tank.x + tank.width / 2,
@@ -1438,6 +1446,20 @@ function ejectFromTank(
       76,
       8
     )
+  } else if (!slugAttack && tank.hp <= 1 && !tank.grounded) {
+    // Airborne bailout at critical HP (<=1): detonate cleanly while dropping to ground
+    tank.destroyed = true
+    tank.vy = Math.max(0, tank.vy)
+    pushSound(state, 'explosion')
+    addShake(state, 0.3, 6)
+    spawnExplosion(
+      state,
+      tank.x + tank.width / 2,
+      tank.y + tank.height / 2,
+      34,
+      'fireball'
+    )
+    addFloatingText(state, tank.x + 12, tank.y - 8, 'BAIL OUT!', '#f97316')
   }
 }
 
@@ -1613,10 +1635,10 @@ function damageEnemy(
       enemy.x + enemy.width / 2,
       enemy.y + enemy.height / 2,
       enemy.type === 'brute' || enemy.type === 'pod'
-        ? 18
+        ? 16
         : state.level === 1 || state.level === 5
-          ? 9
-          : 8,
+          ? 8
+          : 7,
       enemy.type === 'brute' || enemy.type === 'pod'
         ? 'fireball'
         : state.level === 1 || state.level === 5
@@ -3271,6 +3293,22 @@ function updateAmbushes(state: GameState, anchorX: number) {
           state.hazards = state.hazards.filter(
             (h) => h.kind !== 'orbital_strike'
           )
+          // Low-HP recovery drop after M2 Forge Lockdown so on-foot survivors aren't walled
+          if (state.level === 2 && state.player.hp <= 2) {
+            const dropX = clamp(
+              state.player.x + 28,
+              amb.lockX + 48,
+              amb.lockX + VIEW_W - 48
+            )
+            spawnPickup(state, dropX, GROUND_Y - 22, 'medkit')
+            addFloatingText(
+              state,
+              dropX - 16,
+              GROUND_Y - 34,
+              'MEDKIT DROP!',
+              '#4ade80'
+            )
+          }
         }
       }
       break
@@ -3609,6 +3647,44 @@ export function stepGame(
       spawnExplosion(state, cx, cy, 58, 'fireball')
       spawnBurst(state, cx, cy, 18, ['#fde047', '#f97316', '#ef4444'], 60, 210)
       dealSplashDamage(state, cx, cy, 78, 28)
+    }
+  }
+
+  // Apply standard gravity to unpiloted / destroyed ground vehicles so mid-air bailouts never float!
+  const unpilotedGravity =
+    state.level === 3 || state.mutators?.lowGravity ? GRAVITY * 0.72 : GRAVITY
+  for (const t of state.tanks) {
+    if (t.occupied || t.kamikaze || t.kind === 'hover') continue
+    if (!t.grounded || t.y + t.height < GROUND_Y) {
+      const prevBottom = t.y + t.height
+      t.vy += unpilotedGravity * dt
+      t.vx *= Math.max(0, 1 - 4 * dt)
+      t.x = clamp(t.x + t.vx * dt, 0, state.levelWidth - t.width)
+      t.y += t.vy * dt
+      if (t.destroyed) {
+        // Destroyed wrecks fall all the way to GROUND_Y with a touchdown smoke/spark burst
+        if (t.y + t.height >= GROUND_Y) {
+          t.y = GROUND_Y - t.height
+          t.vy = 0
+          t.vx = 0
+          t.grounded = true
+          spawnBurst(
+            state,
+            t.x + t.width / 2,
+            GROUND_Y - 3,
+            8,
+            ['#a8a29e', '#78716c', '#f97316'],
+            30,
+            95,
+            150
+          )
+        }
+      } else {
+        resolveVerticalPlatforms(t, prevBottom, state.platforms)
+        if (t.grounded) {
+          t.vx = 0
+        }
+      }
     }
   }
 

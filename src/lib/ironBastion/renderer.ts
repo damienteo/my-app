@@ -1558,7 +1558,7 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
     ctx.fillRect(sx + 1, p.y + 2, p.w - 2, 1)
   }
 
-  // 3-Act Environmental Landmark Props (breaks looping-wallpaper fatigue across all 6 missions!)
+  // 3-Act Environmental Landmark Props (recessed behind gameplay contrast so closed gates read as background architecture)
   if (landmarksSheet) {
     const landmarks: Array<{
       level: GameState['level']
@@ -1576,6 +1576,8 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
       { level: 6, x: 1720, row: 1, col: 1, size: 106 }, // M6 Act 2: Shattered Fortress Merlon Bastion (Left)
       { level: 6, x: 2180, row: 1, col: 1, size: 106 }, // M6 Act 2: Shattered Fortress Merlon Bastion (Right)
     ]
+    ctx.save()
+    ctx.globalAlpha = 0.52
     for (const lm of landmarks) {
       if (lm.level !== state.level) continue
       const lx = Math.floor(lm.x - cam - lm.size / 2)
@@ -1592,6 +1594,7 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
         lm.size
       )
     }
+    ctx.restore()
   }
 
   // Mission 3 Visual Airlock Bulkhead at x = 2560 (explains forced Hover Gunship disembark)
