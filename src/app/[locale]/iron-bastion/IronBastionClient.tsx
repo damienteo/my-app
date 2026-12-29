@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import { trackEvent } from '@/lib/gtag'
 import { playSoundEvent } from '@/src/lib/ironBastion/audio'
 import {
+  computeMissionRank,
   createInitialState,
   EMPTY_INPUT,
   respawnAtCheckpoint,
@@ -21,6 +22,7 @@ import {
   type GameStatus,
   type InputState,
   type LevelId,
+  type MissionRank,
 } from '@/src/lib/ironBastion/types'
 import PageContainer from '../components/layout/PageContainer'
 import { focusRing, surfaceCard } from '../components/common/classes'
@@ -34,7 +36,11 @@ interface SummarySnapshot {
   totalComrades: number
   elapsedTime: number
   checkpointReached: boolean
+  rank: MissionRank
 }
+
+const RANK_STORAGE_KEY = 'iron_bastion_ranks_v1'
+const RANK_ORDER: Record<MissionRank, number> = { C: 1, B: 2, A: 3, S: 4 }
 
 function toSnapshot(state: GameState): SummarySnapshot {
   return {
@@ -46,6 +52,7 @@ function toSnapshot(state: GameState): SummarySnapshot {
     totalComrades: state.totalComrades,
     elapsedTime: state.elapsedTime,
     checkpointReached: state.checkpointReached,
+    rank: computeMissionRank(state),
   }
 }
 
@@ -67,11 +74,37 @@ const IronBastionClient: React.FC = () => {
   const [debugMode, setDebugMode] = useState(false)
   const debugRef = useRef<boolean>(false)
   const [selectedLevel, setSelectedLevel] = useState<LevelId>(1)
+  const [bestRanks, setBestRanks] = useState<
+    Partial<Record<LevelId, MissionRank>>
+  >({})
   const [summary, setSummary] = useState<SummarySnapshot>(() =>
     toSnapshot(createInitialState('title', 1))
   )
 
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(RANK_STORAGE_KEY)
+      if (raw) setBestRanks(JSON.parse(raw))
+    } catch {
+      // Ignore storage errors in private browsing
+    }
+  }, [])
+
   const syncSummary = useCallback((state: GameState) => {
+    if (state.status === 'victory') {
+      const earned = computeMissionRank(state)
+      setBestRanks((prev) => {
+        const cur = prev[state.level]
+        if (cur && RANK_ORDER[cur] >= RANK_ORDER[earned]) return prev
+        const next = { ...prev, [state.level]: earned }
+        try {
+          window.localStorage.setItem(RANK_STORAGE_KEY, JSON.stringify(next))
+        } catch {
+          // Ignore storage quota errors
+        }
+        return next
+      })
+    }
     setSummary((prev) => {
       if (
         prev.status === state.status &&
@@ -327,6 +360,17 @@ const IronBastionClient: React.FC = () => {
                         : lvl === 2
                           ? t('level2Short')
                           : t('level1Short')}
+                {bestRanks[lvl] ? (
+                  <span
+                    className={`ml-1 rounded px-1 text-[10px] font-extrabold ${
+                      bestRanks[lvl] === 'S'
+                        ? 'bg-amber-400 text-slate-950'
+                        : 'bg-slate-800 text-amber-300'
+                    }`}
+                  >
+                    {bestRanks[lvl]}
+                  </span>
+                ) : null}
               </button>
             ))}
           </div>
@@ -527,6 +571,9 @@ const IronBastionClient: React.FC = () => {
             <h2 className="mt-1 font-mono text-2xl font-extrabold text-amber-300 sm:text-3xl">
               {t('victoryTitle')}
             </h2>
+            <div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-1 font-mono text-xs font-extrabold text-amber-300">
+              <span>RANK {summary.rank}</span>
+            </div>
             <p className="mt-2 font-mono text-xs text-slate-200 sm:text-sm">
               {t('victoryStats', {
                 score: summary.score,

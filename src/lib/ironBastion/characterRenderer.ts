@@ -1172,11 +1172,20 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         )
       } else {
         const col = p.invulnTimer > 1.05 ? 4 : 5
-        this.drawSheetFrame(mainCtx, sheet, col, 1, anchorX, anchorY, drawSize, {
-          flipX,
-          squashX: p.squashX,
-          squashY: p.squashY,
-        })
+        this.drawSheetFrame(
+          mainCtx,
+          sheet,
+          col,
+          1,
+          anchorX,
+          anchorY,
+          drawSize,
+          {
+            flipX,
+            squashX: p.squashX,
+            squashY: p.squashY,
+          }
+        )
       }
       return
     }
@@ -1185,9 +1194,8 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     const plasmaSheet = getLoadedSprite('plasmaCoverSheet')
     const firingNow = p.upperState === 'shoot' || p.muzzleFlashTimer > 0
 
-    // Airborne straight-down jump-shoot full-body poses for Thermic & Siege Rocket!
+    // Airborne or platform straight-down jump-shoot full-body poses for Thermic & Siege Rocket!
     if (
-      !p.grounded &&
       p.aim === 'down' &&
       firingNow &&
       (p.weapon === 'thermic' || p.weapon === 'rocket') &&
@@ -1209,7 +1217,9 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     if (p.crouching && p.aim === 'forward') {
       const firing = firingNow
       const kick =
-        p.recoilOffset > 0.2 ? -p.facing * Math.min(1.5, p.recoilOffset * 0.4) : 0
+        p.recoilOffset > 0.2
+          ? -p.facing * Math.min(1.5, p.recoilOffset * 0.4)
+          : 0
       if (p.weapon === 'plasma' && plasmaSheet) {
         this.drawSheetFrame(
           mainCtx,
@@ -1326,7 +1336,11 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       }
       waistHeight = LEG_WAIST_LAND
     } else if (p.lowerState === 'run') {
-      const sampled = sampleAnimFrame(LOWER_BODY_ANIMS.run, p.lowerAnimTime, true)
+      const sampled = sampleAnimFrame(
+        LOWER_BODY_ANIMS.run,
+        p.lowerAnimTime,
+        true
+      )
       const idx = sampled.index % 6
       legRow = 0
       legCol = 1 + idx // Row 0 Col 1..6: 6-frame variable-timing run cycle
@@ -1391,7 +1405,10 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       } else {
         torsoCol = firing ? 1 : 0
       }
-    } else if ((p.weapon === 'thermic' || p.weapon === 'plasma') && weaponsSheet) {
+    } else if (
+      (p.weapon === 'thermic' || p.weapon === 'plasma') &&
+      weaponsSheet
+    ) {
       torsoSheet = weaponsSheet
       torsoRow = 0
       if (p.aim === 'up' || p.aim === 'up-diag') {
@@ -1549,13 +1566,14 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
 
     const ipPolish = getLoadedSprite('ipSafePolishSheet')
 
-    // Mission 4 Blood Frenzy visual rage aura behind wounded enemies (< 50% HP)!
-    if (level === 4 && e.alive && e.hp < e.maxHp * 0.5) {
+    // Mission 4 Blood Frenzy visual rage aura + pulsing crimson indicator on wounded enemies (< 50% HP)!
+    const isM4Frenzy = level === 4 && e.alive && e.hp < e.maxHp * 0.5
+    if (isM4Frenzy) {
       const vfxExtra = getLoadedSprite('vfxExtraSheet')
       if (vfxExtra) {
         const f = Math.floor(elapsedTime * 12 + e.id) % 2
         mainCtx.save()
-        mainCtx.globalAlpha = 0.78
+        mainCtx.globalAlpha = 0.85
         mainCtx.drawImage(
           vfxExtra,
           (6 + f) * 48,
@@ -1568,6 +1586,12 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
           48
         )
         mainCtx.restore()
+      }
+      // Pulsing crimson rage marker above frenzied unit so players immediately prioritize them!
+      if (Math.floor(elapsedTime * 12 + e.id) % 2 === 0) {
+        mainCtx.fillStyle = '#ef4444'
+        mainCtx.font = 'bold 8px monospace'
+        mainCtx.fillText('!', Math.round(anchorX - 2), Math.round(sy - 4))
       }
     }
 
@@ -1627,9 +1651,18 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         if (isDyingCorpse) {
           mainCtx.save()
           mainCtx.globalAlpha = Math.min(1, (e.deathTimer ?? 0) * 1.4)
-          this.drawSheetFrame(mainCtx, m6Sheet, 7, m6Row, anchorX, anchorY, drawSz, {
-            flipX,
-          })
+          this.drawSheetFrame(
+            mainCtx,
+            m6Sheet,
+            7,
+            m6Row,
+            anchorX,
+            anchorY,
+            drawSz,
+            {
+              flipX,
+            }
+          )
           mainCtx.restore()
           return
         }
@@ -1639,10 +1672,19 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         } else if (e.attackCooldown > 1.05 || !e.grounded) {
           col = Math.floor(e.animTime * 10) % 2 === 0 ? 4 : 5
         }
-        this.drawSheetFrame(mainCtx, m6Sheet, col, m6Row, anchorX, anchorY, drawSz, {
-          flipX,
-          flash,
-        })
+        this.drawSheetFrame(
+          mainCtx,
+          m6Sheet,
+          col,
+          m6Row,
+          anchorX,
+          anchorY,
+          drawSz,
+          {
+            flipX,
+            flash,
+          }
+        )
         if (e.type === 'brute') {
           this.drawEnemyHpBar(mainCtx, sx, sy - 10, e.width, e.hp / e.maxHp)
         }
@@ -1679,8 +1721,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
               ? 2
               : 3
       const col = e.type === 'pod' ? 3 : 7
-      const drawSz =
-        e.type === 'brute' ? 56 : e.type === 'skitterer' ? 42 : 44
+      const drawSz = e.type === 'brute' ? 56 : e.type === 'skitterer' ? 42 : 44
       mainCtx.save()
       mainCtx.globalAlpha = Math.min(1, (e.deathTimer ?? 0) * 1.4)
       this.drawSheetFrame(mainCtx, sheet, col, row, anchorX, anchorY, drawSz, {
@@ -1719,7 +1760,8 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       const elevated = e.y + e.height < 212
       const firingNow = e.attackCooldown > 1.35
       // Brief pre-shot visual wind-up telegraph (0.28s before firing)
-      const telegraphing = e.activated && e.attackCooldown > 0 && e.attackCooldown < 0.28
+      const telegraphing =
+        e.activated && e.attackCooldown > 0 && e.attackCooldown < 0.28
       const telSquashX = telegraphing ? 1.07 : firingNow ? 0.94 : 1
       const telSquashY = telegraphing ? 0.94 : firingNow ? 1.05 : 1
 
@@ -1737,7 +1779,12 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         )
         if (telegraphing) {
           mainCtx.fillStyle = '#fde047'
-          mainCtx.fillRect(Math.round(anchorX + e.facing * 12), Math.round(anchorY - 22), 3, 3)
+          mainCtx.fillRect(
+            Math.round(anchorX + e.facing * 12),
+            Math.round(anchorY - 22),
+            3,
+            3
+          )
         }
         return
       }
@@ -1756,7 +1803,12 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         )
         if (telegraphing) {
           mainCtx.fillStyle = level === 1 ? '#a3e635' : '#fde047'
-          mainCtx.fillRect(Math.round(anchorX + e.facing * 12), Math.round(anchorY - 18), 3, 3)
+          mainCtx.fillRect(
+            Math.round(anchorX + e.facing * 12),
+            Math.round(anchorY - 18),
+            3,
+            3
+          )
         }
         return
       }
@@ -1970,23 +2022,17 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         const landSq = tank.landSquash ?? 0
         const pitch = -tank.facing * Math.min(0.08, tank.recoil * 0.022)
         mainCtx.save()
-        mainCtx.translate(Math.round(sx + tank.width / 2), Math.round(sy + tank.height + bounce))
-        if (Math.abs(pitch) > 0.005) mainCtx.rotate(pitch)
-        this.drawSheetFrame(
-          mainCtx,
-          plagueSheet,
-          col,
-          3,
-          0,
-          0,
-          68,
-          {
-            flipX: tank.facing === -1,
-            flash: tank.hitFlash > 0,
-            squashX: 1 + landSq * 0.7,
-            squashY: 1 - landSq * 0.7,
-          }
+        mainCtx.translate(
+          Math.round(sx + tank.width / 2),
+          Math.round(sy + tank.height + bounce)
         )
+        if (Math.abs(pitch) > 0.005) mainCtx.rotate(pitch)
+        this.drawSheetFrame(mainCtx, plagueSheet, col, 3, 0, 0, 68, {
+          flipX: tank.facing === -1,
+          flash: tank.hitFlash > 0,
+          squashX: 1 + landSq * 0.7,
+          squashY: 1 - landSq * 0.7,
+        })
         mainCtx.restore()
         this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 4, elapsedTime)
         return
@@ -2022,23 +2068,17 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         const landSq = tank.landSquash ?? 0
         const pitch = -tank.facing * Math.min(0.08, tank.recoil * 0.022)
         mainCtx.save()
-        mainCtx.translate(Math.round(sx + tank.width / 2), Math.round(sy + tank.height + bounce))
-        if (Math.abs(pitch) > 0.005) mainCtx.rotate(pitch)
-        this.drawSheetFrame(
-          mainCtx,
-          vehiclesAim,
-          col,
-          1,
-          0,
-          0,
-          68,
-          {
-            flipX: tank.facing === -1,
-            flash: tank.hitFlash > 0,
-            squashX: 1 + landSq * 0.7,
-            squashY: 1 - landSq * 0.7,
-          }
+        mainCtx.translate(
+          Math.round(sx + tank.width / 2),
+          Math.round(sy + tank.height + bounce)
         )
+        if (Math.abs(pitch) > 0.005) mainCtx.rotate(pitch)
+        this.drawSheetFrame(mainCtx, vehiclesAim, col, 1, 0, 0, 68, {
+          flipX: tank.facing === -1,
+          flash: tank.hitFlash > 0,
+          squashX: 1 + landSq * 0.7,
+          squashY: 1 - landSq * 0.7,
+        })
         mainCtx.restore()
         this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 4, elapsedTime)
         return
@@ -2091,7 +2131,10 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
           col = 5 // High-thrust hover banking
         }
         mainCtx.save()
-        mainCtx.translate(Math.round(sx + tank.width / 2), Math.round(sy + tank.height / 2 + hoverBob))
+        mainCtx.translate(
+          Math.round(sx + tank.width / 2),
+          Math.round(sy + tank.height / 2 + hoverBob)
+        )
         if (Math.abs(bankTilt) > 0.004) mainCtx.rotate(bankTilt)
         this.drawSheetFrame(
           mainCtx,
@@ -2215,21 +2258,12 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
           Math.round(sy + tank.height)
         )
         if (Math.abs(airTilt) > 0.004) mainCtx.rotate(airTilt)
-        this.drawSheetFrame(
-          mainCtx,
-          walkerSheet,
-          col,
-          row,
-          0,
-          0,
-          66,
-          {
-            flipX: tank.facing === -1,
-            flash: tank.hitFlash > 0,
-            squashX: 1 + landSq * 0.85,
-            squashY: 1 - landSq * 0.85,
-          }
-        )
+        this.drawSheetFrame(mainCtx, walkerSheet, col, row, 0, 0, 66, {
+          flipX: tank.facing === -1,
+          flash: tank.hitFlash > 0,
+          squashX: 1 + landSq * 0.85,
+          squashY: 1 - landSq * 0.85,
+        })
         mainCtx.restore()
         this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 6, elapsedTime)
         return
@@ -2312,21 +2346,12 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       mainCtx.save()
       mainCtx.translate(Math.round(anchorX), Math.round(anchorY))
       if (Math.abs(pitch) > 0.005) mainCtx.rotate(pitch)
-      this.drawSheetFrame(
-        mainCtx,
-        tankSheet,
-        hullCol,
-        0,
-        0,
-        0,
-        64,
-        {
-          flipX,
-          flash,
-          squashX: 1 + landSq * 0.7,
-          squashY: 1 - landSq * 0.7,
-        }
-      )
+      this.drawSheetFrame(mainCtx, tankSheet, hullCol, 0, 0, 0, 64, {
+        flipX,
+        flash,
+        squashX: 1 + landSq * 0.7,
+        squashY: 1 - landSq * 0.7,
+      })
       mainCtx.restore()
 
       // 2. Draw Independent 4-Angle Firing Vulcan Turret (Row 1) docked on roof

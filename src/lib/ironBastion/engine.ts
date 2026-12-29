@@ -181,7 +181,40 @@ function addFloatingText(
   text: string,
   color = '#fde047'
 ) {
-  state.floatingTexts.push({ x, y, text, color, life: 1.0 })
+  let sy = y
+  for (let tries = 0; tries < 4; tries++) {
+    const overlaps = state.floatingTexts.some(
+      (ft) => Math.abs(ft.x - x) < 36 && Math.abs(ft.y - sy) < 13
+    )
+    if (!overlaps) break
+    sy -= 13
+  }
+  state.floatingTexts.push({ x, y: sy, text, color, life: 1.0 })
+}
+
+export function computeMissionRank(state: GameState): 'S' | 'A' | 'B' | 'C' {
+  let pts = 0
+  if (state.score >= 12000) pts += 3
+  else if (state.score >= 8000) pts += 2
+  else if (state.score >= 4500) pts += 1
+
+  if (state.deaths === 0 && state.damageTaken <= 3) pts += 3
+  else if (state.deaths === 0 && state.damageTaken <= 7) pts += 2
+  else if (state.deaths === 0) pts += 1
+
+  if (state.totalComrades > 0 && state.comradesRescued >= state.totalComrades) {
+    pts += 2
+  } else if (state.comradesRescued >= Math.ceil(state.totalComrades * 0.6)) {
+    pts += 1
+  }
+
+  if (state.elapsedTime <= 135) pts += 2
+  else if (state.elapsedTime <= 200) pts += 1
+
+  if (pts >= 8) return 'S'
+  if (pts >= 6) return 'A'
+  if (pts >= 4) return 'B'
+  return 'C'
 }
 
 function spawnExplosion(
@@ -457,6 +490,11 @@ export function createInitialState(
     comradesRescued: 0,
     totalComrades: comradeBundle.comrades.length,
     maxProgressPct: 0,
+    comboCount: 0,
+    comboTimer: 0,
+    comboMultiplier: 1,
+    damageTaken: 0,
+    deaths: 0,
     shakeTimer: 0,
     shakeIntensity: 0,
     bannerText:
@@ -480,6 +518,7 @@ export function createInitialState(
     barricades: barricadeBundle.barricades,
     hazards: hazardBundle.hazards,
     ambushes,
+    pendingSpawns: [],
     allies: [],
     player: createInitialPlayer(48),
     tanks: tankBundle.tanks,
@@ -529,6 +568,8 @@ export function respawnAtCheckpoint(state: GameState): GameState {
   fresh.score = state.score
   fresh.kills = state.kills
   fresh.comradesRescued = state.comradesRescued
+  fresh.damageTaken = state.damageTaken
+  fresh.deaths = state.deaths + 1
   fresh.maxProgressPct = Math.max(
     state.maxProgressPct,
     Math.min(100, Math.round((cpX / (width - 180)) * 100))
@@ -601,28 +642,27 @@ function resolveVerticalPlatforms(
 function spawnPickup(state: GameState, x: number, y: number, type: DropType) {
   let safeX = x
   let safeY = y
-  // Never leave ground pickups stranded inside a lethal floor HazardZone
+  // Enforce >= 32px safe padding outside any floor HazardZone across M1–M6
   if (safeY >= GROUND_Y - 38) {
+    const pad = 32
     const overlapHz = state.hazards.find(
       (hz) =>
         hz.kind !== 'orbital_strike' &&
-        safeX + 16 > hz.x - 4 &&
-        safeX < hz.x + hz.w + 4
+        safeX + 16 > hz.x - pad &&
+        safeX < hz.x + hz.w + pad
     )
     if (overlapHz) {
-      // Prefer placing on a platform directly overhead if one exists, else nudge to nearest safe edge
       const overheadPlat = state.platforms.find(
         (p) => !p.moveX && safeX >= p.x + 8 && safeX <= p.x + p.w - 24
       )
       if (overheadPlat) {
         safeY = overheadPlat.y - 18
       } else {
-        const distLeft = Math.abs(safeX - (overlapHz.x - 20))
-        const distRight = Math.abs(safeX - (overlapHz.x + overlapHz.w + 10))
-        const nudged =
-          distLeft <= distRight
-            ? overlapHz.x - 20
-            : overlapHz.x + overlapHz.w + 10
+        const leftEdge = overlapHz.x - pad - 18
+        const rightEdge = overlapHz.x + overlapHz.w + pad
+        const distLeft = Math.abs(safeX - leftEdge)
+        const distRight = Math.abs(safeX - rightEdge)
+        const nudged = distLeft <= distRight ? leftEdge : rightEdge
         safeX = clamp(nudged, 24, state.levelWidth - 36)
       }
     }
@@ -709,6 +749,11 @@ function damagePlayer(state: GameState, amount: number) {
 
   p.hp -= amount
   p.invulnTimer = 1.15
+  state.damageTaken += amount
+  // Taking damage resets Kill-Chain Multiplier
+  state.comboCount = 0
+  state.comboTimer = 0
+  state.comboMultiplier = 1
   pushSound(state, 'player_hurt')
   addShake(state, 0.2, 5)
   spawnBurst(
@@ -728,11 +773,22 @@ function damagePlayer(state: GameState, amount: number) {
   }
 }
 
-function ejectFromTank(state: GameState, destroyTank: boolean) {
+function ejectFromTank(
+  state: GameState,
+  destroyTank: boolean,
+  slugAttack = false
+) {
   const tank = getActiveTank(state)
   if (!tank) return
   const p = state.player
   tank.occupied = false
+  if (slugAttack && !destroyTank) {
+    tank.kamikaze = true
+    tank.kamikazeTimer = 0.85
+    tank.vx = tank.facing * 230
+    addFloatingText(state, tank.x, tank.y - 16, 'SLUG ATTACK!', '#fb923c')
+    pushSound(state, 'rocket')
+  }
   p.inTankId = null
   p.x = tank.x + tank.width / 2 - p.width / 2
   p.y = tank.y - 8
@@ -899,7 +955,18 @@ function damageEnemy(
     enemy.alive = false
     enemy.deathTimer = 0.9
     state.kills += 1
-    const points =
+    // Kill-Chain Multiplier (1x -> 4x, refreshes 2.5s window)
+    state.comboCount += 1
+    state.comboTimer = 2.5
+    state.comboMultiplier =
+      state.comboCount >= 10
+        ? 4
+        : state.comboCount >= 6
+          ? 3
+          : state.comboCount >= 3
+            ? 2
+            : 1
+    const basePoints =
       enemy.type === 'brute'
         ? 400
         : enemy.type === 'pod'
@@ -907,6 +974,7 @@ function damageEnemy(
           : enemy.type === 'spitter'
             ? 200
             : 100
+    const points = basePoints * state.comboMultiplier
     state.score += points
     pushSound(
       state,
@@ -916,23 +984,23 @@ function damageEnemy(
       state,
       enemy.x + enemy.width / 2,
       enemy.y + enemy.height / 2,
-      enemy.type === 'brute' ? 12 : 6,
+      enemy.type === 'brute' ? 10 : 5,
       state.level === 3
         ? ['#c084fc', '#38bdf8', '#f0abfc']
         : ['#a855f7', '#84cc16', '#facc15', '#4c1d95'],
       45,
-      125
+      115
     )
-    // Tighter death VFX so enemy Col 7 collapse frames stay readable & never obscure nearby projectiles!
+    // Compact death VFX so Col 7 collapse sprites remain crisp & never obscure projectiles!
     spawnExplosion(
       state,
       enemy.x + enemy.width / 2,
       enemy.y + enemy.height / 2,
       enemy.type === 'brute' || enemy.type === 'pod'
-        ? 30
-        : state.level === 3
-          ? 14
-          : 17,
+        ? 26
+        : state.level === 3 || state.level === 4 || state.level === 5
+          ? 12
+          : 15,
       enemy.type === 'brute' || enemy.type === 'pod'
         ? 'fireball'
         : state.level === 1 || state.level === 5
@@ -964,7 +1032,7 @@ function damageEnemy(
       state,
       enemy.x + enemy.width / 2,
       enemy.y + enemy.height / 2,
-      18,
+      10,
       state.level === 1 ? 'ichor' : 'spark'
     )
   }
@@ -1068,8 +1136,7 @@ export function getPlayerMuzzle(p: PlayerState): {
         : p.weapon === 'thermic'
           ? p.y + 6
           : p.y + 5
-  const barrelLen =
-    p.weapon === 'rocket' ? 18 : p.weapon === 'heavy' ? 17 : 15
+  const barrelLen = p.weapon === 'rocket' ? 18 : p.weapon === 'heavy' ? 17 : 15
   return {
     shoulderX,
     shoulderY,
@@ -1250,6 +1317,13 @@ function firePlayerWeapon(state: GameState) {
     p.fireCooldown = 0.34
     p.ammo -= 1
     pushSound(state, 'thermic')
+    // Role differentiation: Thermal Scatter burns away nearby M5 toxic death clouds on foot!
+    if (state.level === 5) {
+      state.explosions = state.explosions.filter(
+        (ex) =>
+          ex.kind !== 'spore' || Math.hypot(ex.x - muzzleX, ex.y - muzzleY) > 76
+      )
+    }
     addShake(state, 0.08, 2.5)
     const angles = [-0.26, -0.13, 0, 0.13, 0.26]
     for (const offset of angles) {
@@ -1374,8 +1448,7 @@ function fireTankWeapons(
     if (isChem) {
       state.explosions = state.explosions.filter(
         (ex) =>
-          ex.kind !== 'spore' ||
-          Math.hypot(ex.x - muzzleX, ex.y - muzzleY) > 95
+          ex.kind !== 'spore' || Math.hypot(ex.x - muzzleX, ex.y - muzzleY) > 95
       )
     }
   }
@@ -1451,10 +1524,24 @@ function updateEnemies(state: GameState, dt: number) {
     e.facing = dx >= 0 ? 1 : -1
 
     if (e.type === 'skitterer') {
-      // Mission 4 Blood Frenzy: wounded Foundry Reavers surge 35% faster!
+      // Mission 4 Blood Frenzy: wounded Foundry Reavers surge 35% faster + emit rage sparks & dust!
       const frenzy = state.level === 4 && e.hp < e.maxHp ? 1.35 : 1
-      const speed = (state.level === 1 ? 94 : state.level === 4 ? 86 : 74) * frenzy
+      const speed =
+        (state.level === 1 ? 94 : state.level === 4 ? 86 : 74) * frenzy
       e.vx = e.facing * speed
+      if (frenzy > 1 && state.nextId++ % 5 === 0) {
+        state.particles.push({
+          x: e.x + e.width * 0.5,
+          y: e.y + e.height - 2,
+          vx: -Math.sign(e.vx) * 24,
+          vy: -22 - (state.nextId % 14),
+          size: 2,
+          color: state.nextId % 2 === 0 ? '#ef4444' : '#fca5a5',
+          life: 0.24,
+          maxLife: 0.24,
+          gravity: 40,
+        })
+      }
       e.aiTimer += dt
       const playerAbove = playerCenterY < e.y - 8
       if (e.grounded && playerAbove && Math.abs(dx) < 145 && e.aiTimer > 0.65) {
@@ -1490,29 +1577,39 @@ function updateEnemies(state: GameState, dt: number) {
       }
       e.attackCooldown -= dt
       if (!e.inCover && e.attackCooldown <= 0 && Math.abs(dx) < 320) {
-        e.attackCooldown =
-          state.level === 3 ? 1.45 : state.level === 2 ? 1.55 : 1.9
-        const muzzleX = e.x + e.width / 2 + e.facing * 15
-        const muzzleY = e.y + 7
-        const angle = Math.atan2(
-          playerCenterY - muzzleY,
-          playerCenterX - muzzleX
-        )
-        const isL3 = state.level === 3
-        const isL2 = state.level === 2 || state.level === 4
-        state.projectiles.push({
-          id: state.nextId++,
-          fromPlayer: false,
-          kind: isL3 ? 'warp_bolt' : isL2 ? 'heretic_bolt' : 'acid',
-          x: muzzleX,
-          y: muzzleY,
-          vx: Math.cos(angle) * (isL3 ? 225 : isL2 ? 215 : 165),
-          vy: Math.sin(angle) * (isL3 ? 225 : isL2 ? 215 : 165),
-          damage: 1,
-          radius: 4,
-          gravity: isL2 || isL3 ? 0 : 35,
-          life: 2.6,
-        })
+        // Ease early M6 (0-35%, x < 1700) ranged fire overlap: stagger cooldowns & cap 2 active enemy shots
+        const m6Early = state.level === 6 && e.x < 1700
+        const activeEnemyShots = m6Early
+          ? state.projectiles.filter((pr) => !pr.fromPlayer).length
+          : 0
+        if (m6Early && activeEnemyShots >= 2) {
+          e.attackCooldown = 0.45
+        } else {
+          e.attackCooldown =
+            (state.level === 3 ? 1.45 : state.level === 2 ? 1.55 : 1.9) +
+            (m6Early ? 0.35 : 0)
+          const muzzleX = e.x + e.width / 2 + e.facing * 15
+          const muzzleY = e.y + 7
+          const angle = Math.atan2(
+            playerCenterY - muzzleY,
+            playerCenterX - muzzleX
+          )
+          const isL3 = state.level === 3
+          const isL2 = state.level === 2 || state.level === 4
+          state.projectiles.push({
+            id: state.nextId++,
+            fromPlayer: false,
+            kind: isL3 ? 'warp_bolt' : isL2 ? 'heretic_bolt' : 'acid',
+            x: muzzleX,
+            y: muzzleY,
+            vx: Math.cos(angle) * (isL3 ? 225 : isL2 ? 215 : 165),
+            vy: Math.sin(angle) * (isL3 ? 225 : isL2 ? 215 : 165),
+            damage: 1,
+            radius: 4,
+            gravity: isL2 || isL3 ? 0 : 35,
+            life: 2.6,
+          })
+        }
       }
     } else if (e.type === 'brute') {
       e.aiTimer += dt
@@ -1523,7 +1620,11 @@ function updateEnemies(state: GameState, dt: number) {
           e.coverTimer = 0
           spawnExplosion(state, e.x + e.width / 2, e.y + 18, 42, 'teleport')
           const blinkOffset = dx > 0 ? 70 : -70
-          e.x = clamp(e.x + blinkOffset, state.cameraX + 24, state.levelWidth - 60)
+          e.x = clamp(
+            e.x + blinkOffset,
+            state.cameraX + 24,
+            state.levelWidth - 60
+          )
           spawnExplosion(state, e.x + e.width / 2, e.y + 18, 42, 'teleport')
         }
         e.inCover = false
@@ -1700,6 +1801,17 @@ function updateBoss(state: GameState, dt: number) {
     }
     if (boss.deathTimer <= 0) {
       boss.defeated = true
+      // Classic Metal Slug POW Streak Bonus (if zero deaths!) + Vehicle Preservation Bonus
+      if (state.deaths === 0 && state.comradesRescued > 0) {
+        state.score += state.comradesRescued * 1000
+      }
+      if (
+        state.tanks.some(
+          (t) => !t.destroyed && (t.occupied || t.hp === t.maxHp)
+        )
+      ) {
+        state.score += 2000
+      }
       state.status = 'victory'
       pushSound(state, 'victory')
     }
@@ -1724,7 +1836,10 @@ function updateBoss(state: GameState, dt: number) {
     if (state.level === 5) {
       if (!boss.summonTriggered75 && boss.hp <= boss.maxHp * 0.75) {
         boss.summonTriggered75 = true
-        for (const ox of [state.bossArenaLockX + 40, state.bossArenaLockX + VIEW_W - 70]) {
+        for (const ox of [
+          state.bossArenaLockX + 40,
+          state.bossArenaLockX + VIEW_W - 70,
+        ]) {
           state.enemies.push({
             id: state.nextId++,
             type: 'skitterer',
@@ -1748,7 +1863,10 @@ function updateBoss(state: GameState, dt: number) {
         }
       } else if (!boss.summonTriggered40 && boss.hp <= boss.maxHp * 0.4) {
         boss.summonTriggered40 = true
-        for (const ox of [state.bossArenaLockX + 50, state.bossArenaLockX + VIEW_W - 80]) {
+        for (const ox of [
+          state.bossArenaLockX + 50,
+          state.bossArenaLockX + VIEW_W - 80,
+        ]) {
           state.enemies.push({
             id: state.nextId++,
             type: 'skitterer',
@@ -1775,7 +1893,9 @@ function updateBoss(state: GameState, dt: number) {
     // Mission 6 Arch-Warlord drops a Pod onto the center y=122 rampart in Phase 2!
     if (state.level === 6 && boss.phase === 2 && !boss.summonTriggeredP2) {
       boss.summonTriggeredP2 = true
-      state.enemies.push(makeL5Enemy(state.nextId++, 'pod', 4045, 122, 'default'))
+      state.enemies.push(
+        makeL5Enemy(state.nextId++, 'pod', 4045, 122, 'default')
+      )
       state.enemies[state.enemies.length - 1].activated = true
     }
 
@@ -1797,7 +1917,13 @@ function updateBoss(state: GameState, dt: number) {
             state.bossArenaLockX + VIEW_W - boss.width - 36,
           ]
           boss.x = slots[state.nextId++ % slots.length]
-          spawnExplosion(state, boss.x + boss.width / 2, boss.y + 38, 56, 'teleport')
+          spawnExplosion(
+            state,
+            boss.x + boss.width / 2,
+            boss.y + 38,
+            56,
+            'teleport'
+          )
           boss.state = 'acid_barrage'
           boss.stateTimer = 0.95
         }
@@ -1847,7 +1973,11 @@ function updateBoss(state: GameState, dt: number) {
         state.hazards.push({
           id: state.nextId++,
           kind: 'orbital_strike',
-          x: clamp(targetCx - 24, state.bossArenaLockX + 12, state.bossArenaLockX + VIEW_W - 60),
+          x: clamp(
+            targetCx - 24,
+            state.bossArenaLockX + 12,
+            state.bossArenaLockX + VIEW_W - 60
+          ),
           y: GROUND_Y - 72,
           w: 48,
           h: 72,
@@ -1858,7 +1988,9 @@ function updateBoss(state: GameState, dt: number) {
           phase: 'telegraph',
         })
         if (state.hazards.length > 8) {
-          state.hazards = state.hazards.filter((h) => h.kind !== 'orbital_strike' || h.phase !== 'idle')
+          state.hazards = state.hazards.filter(
+            (h) => h.kind !== 'orbital_strike' || h.phase !== 'idle'
+          )
         }
       } else if (state.level === 4) {
         // M4 Brass Siege-Colossus: ground-skimming flame-plow crescent sweep along y=210!
@@ -1907,7 +2039,9 @@ function updateBoss(state: GameState, dt: number) {
             x: muzzleX,
             y: muzzleY,
             vx: Math.cos(base + s) * (state.level === 3 ? 215 : 185),
-            vy: Math.sin(base + s) * (state.level === 3 ? 215 : 185) - (state.level === 3 ? 0 : 30),
+            vy:
+              Math.sin(base + s) * (state.level === 3 ? 215 : 185) -
+              (state.level === 3 ? 0 : 30),
             damage: 1,
             radius: 5,
             gravity: state.level === 3 ? 0 : 110,
@@ -2359,11 +2493,12 @@ function updateBarricadesAndHazards(state: GameState, dt: number) {
     }
   }
 
-  // 3. Mission 5 Damaging Toxic Death Clouds (1 dmg on foot contact!)
+  // 3. Mission 5 Damaging Toxic Death Clouds (0.45s arming grace period before dealing 1 dmg!)
   if (onFoot) {
     for (const ex of state.explosions) {
       if (
         ex.kind === 'spore' &&
+        ex.age >= 0.45 &&
         rectsOverlap(
           p.x + 2,
           p.y + 4,
@@ -2401,7 +2536,11 @@ function updateAmbushes(state: GameState, anchorX: number) {
       state.activeAmbushLockX = amb.lockX
       // M1 Breach Ambush: as soon as 1 of the 2 pods dies, spawn Wave 2 (1 brute + 2 skitterers)
       // from the opposite flank so a parked Tankette must reposition & sweep angles!
-      if (amb.id === 'm1_breach' && amb.currentWave === 0 && amb.waves.length > 1) {
+      if (
+        amb.id === 'm1_breach' &&
+        amb.currentWave === 0 &&
+        amb.waves.length > 1
+      ) {
         const alivePods = state.enemies.filter(
           (e) =>
             e.alive &&
@@ -2414,7 +2553,9 @@ function updateAmbushes(state: GameState, anchorX: number) {
           const midX = amb.lockX + VIEW_W / 2
           // Spawn reinforcements on the side of the surviving pod (opposite the pod that just died!)
           const rightFlank = alivePods[0].x >= midX
-          const baseSpawnX = rightFlank ? amb.lockX + VIEW_W - 44 : amb.lockX + 36
+          const baseSpawnX = rightFlank
+            ? amb.lockX + VIEW_W - 44
+            : amb.lockX + 36
           const dir = rightFlank ? -1 : 1
           amb.waves[1] = {
             banner: 'FLANK REINFORCEMENTS — BRUTE INBOUND!',
@@ -2427,12 +2568,12 @@ function updateAmbushes(state: GameState, anchorX: number) {
           triggerAmbushWave(state, amb, 1)
         }
       }
-      const aliveInZone = state.enemies.some(
-        (e) =>
-          e.alive &&
-          e.x >= amb.lockX - 60 &&
-          e.x <= amb.lockX + VIEW_W + 60
-      )
+      const aliveInZone =
+        state.pendingSpawns.length > 0 ||
+        state.enemies.some(
+          (e) =>
+            e.alive && e.x >= amb.lockX - 60 && e.x <= amb.lockX + VIEW_W + 60
+        )
       if (!aliveInZone) {
         const nextWave = amb.currentWave + 1
         if (nextWave < amb.waves.length) {
@@ -2468,9 +2609,32 @@ function triggerAmbushWave(
   addShake(state, 0.22, 3.5)
 
   for (const sp of wave.spawns) {
+    // M6 Siege Wave 2/3 portals & drop-pods show a 0.85s warning telegraph before materializing!
+    if (
+      state.level === 6 &&
+      waveIdx >= 1 &&
+      (sp.type === 'pod' || sp.y < GROUND_Y)
+    ) {
+      state.pendingSpawns.push({
+        id: state.nextId++,
+        type: sp.type,
+        x: sp.x,
+        y: sp.y,
+        timer: 0.85,
+        maxTimer: 0.85,
+        variant: sp.variant,
+      })
+      continue
+    }
     const enemy =
       state.level === 6
-        ? makeL5Enemy(state.nextId++, sp.type, sp.x, sp.y, sp.variant ?? 'default')
+        ? makeL5Enemy(
+            state.nextId++,
+            sp.type,
+            sp.x,
+            sp.y,
+            sp.variant ?? 'default'
+          )
         : {
             id: state.nextId++,
             type: sp.type,
@@ -2543,7 +2707,8 @@ function updateAllies(state: GameState, dt: number) {
 
   for (const ally of state.allies) {
     if (!ally.alive) {
-      if (ally.deathTimer > 0) ally.deathTimer = Math.max(0, ally.deathTimer - dt)
+      if (ally.deathTimer > 0)
+        ally.deathTimer = Math.max(0, ally.deathTimer - dt)
       continue
     }
     ally.animTime += dt
@@ -2593,17 +2758,18 @@ function updateAllies(state: GameState, dt: number) {
       ally.fireCooldown =
         (ally.kind === 'apc' ? 0.45 : ally.kind === 'officer' ? 0.65 : 0.85) *
         fireRateBonus
-      const mx = ally.x + ally.width / 2 + ally.facing * (ally.kind === 'apc' ? 20 : 12)
+      const mx =
+        ally.x + ally.width / 2 + ally.facing * (ally.kind === 'apc' ? 20 : 12)
       const my = ally.y + (ally.kind === 'apc' ? 10 : 12)
       const ang = Math.atan2(targetY - my, targetX - mx)
       state.projectiles.push({
         id: state.nextId++,
         fromPlayer: true,
-        kind: ally.kind === 'apc' ? 'tank_bullet' : 'las',
+        kind: 'ally_tracer',
         x: mx,
         y: my,
-        vx: Math.cos(ang) * 310,
-        vy: Math.sin(ang) * 310,
+        vx: Math.cos(ang) * 320,
+        vy: Math.sin(ang) * 320,
         damage: ally.kind === 'apc' ? 1.2 : 0.75,
         radius: 3,
         gravity: 0,
@@ -2679,6 +2845,87 @@ export function stepGame(
     if (state.bannerTimer === 0) state.bannerText = null
   }
 
+  if (state.comboTimer > 0) {
+    state.comboTimer = Math.max(0, state.comboTimer - dt)
+    if (state.comboTimer === 0) {
+      state.comboCount = 0
+      state.comboMultiplier = 1
+    }
+  }
+
+  // Tick telegraphed M6 Siege portals / drop-pods (0.85s warning before spawning!)
+  if (state.pendingSpawns.length > 0) {
+    const remainingPending: GameState['pendingSpawns'] = []
+    for (const ps of state.pendingSpawns) {
+      ps.timer -= dt
+      if (ps.timer <= 0) {
+        const enemy = makeL5Enemy(
+          state.nextId++,
+          ps.type,
+          ps.x,
+          ps.y,
+          ps.variant ?? 'default'
+        )
+        enemy.activated = true
+        enemy.attackCooldown = 0.9
+        state.enemies.push(enemy)
+        spawnExplosion(state, ps.x + 14, ps.y - 16, 26, 'teleport')
+      } else {
+        remainingPending.push(ps)
+      }
+    }
+    state.pendingSpawns = remainingPending
+  }
+
+  // Tick kamikaze "Slug Attack" vehicles rocketing forward to detonate!
+  for (const t of state.tanks) {
+    if (!t.kamikaze || t.destroyed) continue
+    t.kamikazeTimer = Math.max(0, (t.kamikazeTimer ?? 0) - dt)
+    t.x += t.vx * dt
+    t.treadPhase += dt * 22
+    const hitEnemy = state.enemies.some(
+      (e) =>
+        e.alive &&
+        rectsOverlap(t.x, t.y, t.width, t.height, e.x, e.y, e.width, e.height)
+    )
+    const hitBoss =
+      state.boss.active &&
+      !state.boss.defeated &&
+      rectsOverlap(
+        t.x,
+        t.y,
+        t.width,
+        t.height,
+        state.boss.x,
+        state.boss.y,
+        state.boss.width,
+        state.boss.height
+      )
+    const hitBar = state.barricades.some(
+      (b) =>
+        !b.destroyed &&
+        rectsOverlap(t.x, t.y, t.width, t.height, b.x, b.y, b.w, b.h)
+    )
+    if (
+      hitEnemy ||
+      hitBoss ||
+      hitBar ||
+      t.kamikazeTimer <= 0 ||
+      t.x > state.cameraX + VIEW_W + 20
+    ) {
+      t.destroyed = true
+      t.kamikaze = false
+      const cx = t.x + t.width / 2
+      const cy = t.y + t.height / 2
+      pushSound(state, 'explosion')
+      addShake(state, 0.3, 7)
+      triggerHitstop(state, 0.05)
+      spawnExplosion(state, cx, cy, 58, 'fireball')
+      spawnBurst(state, cx, cy, 18, ['#fde047', '#f97316', '#ef4444'], 60, 210)
+      dealSplashDamage(state, cx, cy, 78, 28)
+    }
+  }
+
   const p = state.player
   p.invulnTimer = Math.max(0, p.invulnTimer - dt)
   p.fireCooldown = Math.max(0, p.fireCooldown - dt)
@@ -2706,7 +2953,11 @@ export function stepGame(
     activeTank.hitFlash = Math.max(0, activeTank.hitFlash - dt)
 
     if (tankPressed) {
-      ejectFromTank(state, false)
+      // Kamikaze "Slug Attack" if ejecting while holding forward OR when armor <= 2 HP!
+      const holdingForward =
+        (activeTank.facing === 1 && input.right) ||
+        (activeTank.facing === -1 && input.left)
+      ejectFromTank(state, false, holdingForward || activeTank.hp <= 2)
     } else {
       const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0)
       activeTank.vx = moveDir * TANK_SPEED
@@ -2795,9 +3046,11 @@ export function stepGame(
         // Continuous rocket-jump thruster sparks & exhaust smoke while Strider is boosting upward
         if (
           isWalker &&
-          ((activeTank.jetTimer ?? 0) > 0 || (!activeTank.grounded && activeTank.vy < -25))
+          ((activeTank.jetTimer ?? 0) > 0 ||
+            (!activeTank.grounded && activeTank.vy < -25))
         ) {
-          const jx = activeTank.x + activeTank.width * 0.5 - activeTank.facing * 7
+          const jx =
+            activeTank.x + activeTank.width * 0.5 - activeTank.facing * 7
           const jy = activeTank.y + 22
           state.particles.push({
             x: jx + ((state.nextId++ % 5) - 2) * 2,
@@ -2851,9 +3104,7 @@ export function stepGame(
         if (!isWalker && activeTank.grounded) {
           if (Math.abs(activeTank.vx) > 25 && state.nextId++ % 4 === 0) {
             state.particles.push({
-              x:
-                activeTank.x +
-                (activeTank.vx > 0 ? 4 : activeTank.width - 4),
+              x: activeTank.x + (activeTank.vx > 0 ? 4 : activeTank.width - 4),
               y: activeTank.y + activeTank.height - 3,
               vx: -Math.sign(activeTank.vx) * 28,
               vy: -18 - (state.nextId % 14),
@@ -2866,10 +3117,7 @@ export function stepGame(
           }
           if (state.nextId++ % 18 === 0) {
             state.particles.push({
-              x:
-                activeTank.x +
-                activeTank.width * 0.5 -
-                activeTank.facing * 18,
+              x: activeTank.x + activeTank.width * 0.5 - activeTank.facing * 18,
               y: activeTank.y + 8,
               vx: -activeTank.facing * 12,
               vy: -26,
@@ -2936,11 +3184,11 @@ export function stepGame(
             ? 'CHEM-PURIFIER TANK!'
             : nearbyTank.kind === 'flame_tank'
               ? 'FLAME-SIEGE TANK!'
-            : nearbyTank.kind === 'hover'
-              ? 'ASTRO-SLUG GUNSHIP!'
-              : nearbyTank.kind === 'walker'
-                ? 'STRIDER MECH!'
-                : 'BASTION TANKETTE!',
+              : nearbyTank.kind === 'hover'
+                ? 'ASTRO-SLUG GUNSHIP!'
+                : nearbyTank.kind === 'walker'
+                  ? 'STRIDER MECH!'
+                  : 'BASTION TANKETTE!',
           '#60a5fa'
         )
       }
@@ -2972,14 +3220,18 @@ export function stepGame(
       p.squashY += (1 - p.squashY) * Math.min(1, dt * 14)
       p.landTimer = Math.max(0, p.landTimer - dt)
 
-      // Smooth Metal Slug aiming sweep (8-way + smooth diagonal fan!)
+      // Smooth Metal Slug aiming sweep (8-way + downward aim on elevated one-way platforms!)
+      const onElevatedPlatform = p.grounded && p.y + p.height < GROUND_Y - 4
       let targetElev = 0
       if (input.up) {
         targetElev = moveDir !== 0 ? -Math.PI / 4 : -Math.PI / 2
-      } else if (input.down && !p.grounded) {
+      } else if (
+        input.down &&
+        (!p.grounded || (input.shoot && onElevatedPlatform))
+      ) {
         targetElev = moveDir !== 0 ? Math.PI / 4 : Math.PI / 2
       }
-      p.aimElevation = moveTowardsAngle(p.aimElevation, targetElev, 7.2 * dt)
+      p.aimElevation = moveTowardsAngle(p.aimElevation, targetElev, 9.5 * dt)
       p.aim = elevationToAim(p.aimElevation)
 
       // Jump buffering (0.11s) + Coyote time (0.10s) for snappy arcade controls
@@ -3027,7 +3279,12 @@ export function stepGame(
       }
 
       // Turnaround dust puff when reversing direction sharply on the ground
-      if (p.grounded && moveDir !== 0 && p.vx !== 0 && Math.sign(p.vx) !== moveDir) {
+      if (
+        p.grounded &&
+        moveDir !== 0 &&
+        p.vx !== 0 &&
+        Math.sign(p.vx) !== moveDir
+      ) {
         spawnDustPuff(state, p.x + p.width / 2, p.y + p.height, 4)
       }
       // Independent Lower-Body State Machine (preserves phase across compatible transitions
@@ -3080,7 +3337,8 @@ export function stepGame(
   for (const plat of state.platforms) {
     if (plat.moveX && plat.moveSpeed && plat.baseX !== undefined) {
       const prevX = plat.x
-      plat.x = plat.baseX + Math.sin(state.elapsedTime * plat.moveSpeed) * plat.moveX
+      plat.x =
+        plat.baseX + Math.sin(state.elapsedTime * plat.moveSpeed) * plat.moveX
       const deltaX = plat.x - prevX
       // Carry grounded on-foot player smoothly with the moving platform
       if (
@@ -3314,7 +3572,7 @@ export function stepGame(
         Math.floor((state.elapsedTime - dt) * 8)
     ) {
       state.particles.push({
-        x: t.x + t.width * 0.5 + (((state.nextId++ % 9) - 4) * 3),
+        x: t.x + t.width * 0.5 + ((state.nextId++ % 9) - 4) * 3,
         y: t.y + 4,
         vx: -t.facing * 12,
         vy: -36 - (state.nextId % 18),

@@ -15,13 +15,7 @@ export type UpperBodyState = 'idle' | 'shoot' | 'melee' | 'grenade'
 export type WeaponType = 'las' | 'heavy' | 'thermic' | 'rocket' | 'plasma'
 
 export type DropType =
-  | 'heavy'
-  | 'thermic'
-  | 'rocket'
-  | 'plasma'
-  | 'medkit'
-  | 'ammo'
-  | 'shells'
+  'heavy' | 'thermic' | 'rocket' | 'plasma' | 'medkit' | 'ammo' | 'shells'
 
 export type AimDirection = 'forward' | 'up-diag' | 'up' | 'down-diag' | 'down'
 
@@ -148,6 +142,9 @@ export interface TankState {
   destroyed: boolean
   /** Brief vertical suspension squash timer on landing */
   landSquash?: number
+  /** Kamikaze "Slug Attack" unmanned forward ram & detonation */
+  kamikaze?: boolean
+  kamikazeTimer?: number
 }
 
 export interface EnemyState {
@@ -198,10 +195,7 @@ export interface BarricadeState {
 }
 
 export type HazardKind =
-  | 'lava_vent'
-  | 'acid_pool'
-  | 'plasma_deck'
-  | 'orbital_strike'
+  'lava_vent' | 'acid_pool' | 'plasma_deck' | 'orbital_strike'
 
 export interface HazardZone {
   id: number
@@ -337,6 +331,7 @@ export type ProjectileKind =
   | 'boss_mortar'
   | 'heretic_bolt'
   | 'warp_bolt'
+  | 'ally_tracer'
 
 export interface ProjectileState {
   id: number
@@ -385,6 +380,18 @@ export interface ExplosionState {
   kind: 'fireball' | 'spark' | 'ichor' | 'teleport' | 'spore'
 }
 
+export interface PendingSpawn {
+  id: number
+  type: EnemyType
+  x: number
+  y: number
+  timer: number
+  maxTimer: number
+  variant?: EnemyState['variant']
+}
+
+export type MissionRank = 'S' | 'A' | 'B' | 'C'
+
 export interface GameState {
   status: GameStatus
   level: LevelId
@@ -402,6 +409,11 @@ export interface GameState {
   comradesRescued: number
   totalComrades: number
   maxProgressPct: number
+  comboCount: number
+  comboTimer: number
+  comboMultiplier: number
+  damageTaken: number
+  deaths: number
   shakeTimer: number
   shakeIntensity: number
   bannerText: string | null
@@ -412,6 +424,7 @@ export interface GameState {
   barricades: BarricadeState[]
   hazards: HazardZone[]
   ambushes: AmbushZone[]
+  pendingSpawns: PendingSpawn[]
   allies: AllyState[]
   player: PlayerState
   tanks: TankState[]

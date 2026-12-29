@@ -181,7 +181,9 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
     const f = Math.floor(t * 7) % 4
     for (let i = 0; i < 3; i++) {
       const bx = Math.floor(
-        (((VIEW_W + 60 - ((t * (22 + i * 7) + i * 170 + cam * 0.16) % (VIEW_W + 90))) +
+        ((VIEW_W +
+          60 -
+          ((t * (22 + i * 7) + i * 170 + cam * 0.16) % (VIEW_W + 90)) +
           (VIEW_W + 90)) %
           (VIEW_W + 90)) -
           30
@@ -245,7 +247,8 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
         if (cycle < 0.5) {
           const p = cycle / 0.5
           const dx = Math.floor(
-            (((360 - i * 110 - cam * 0.1) % VIEW_W) + VIEW_W) % VIEW_W - p * 120
+            ((((360 - i * 110 - cam * 0.1) % VIEW_W) + VIEW_W) % VIEW_W) -
+              p * 120
           )
           const dy = Math.floor(28 + p * 140)
           ctx.fillStyle = '#f97316'
@@ -260,8 +263,8 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
         if (cycle < 0.32) {
           const p = cycle / 0.32
           const fx = Math.floor(
-            (((75 + i * 145 - cam * 0.12) % (VIEW_W - 40)) + (VIEW_W - 40)) %
-              (VIEW_W - 40) +
+            ((((75 + i * 145 - cam * 0.12) % (VIEW_W - 40)) + (VIEW_W - 40)) %
+              (VIEW_W - 40)) +
               20
           )
           const fy = 40 + ((i * 23) % 42)
@@ -277,7 +280,12 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
               p < 0.35
                 ? `rgba(253, 224, 71, ${(0.55 - p).toFixed(2)})`
                 : `rgba(120, 113, 108, ${((1 - p) * 0.38).toFixed(2)})`
-            ctx.fillRect(fx - r, fy - Math.floor(r * 0.7), r * 2, Math.max(3, Math.floor(r * 1.4)))
+            ctx.fillRect(
+              fx - r,
+              fy - Math.floor(r * 0.7),
+              r * 2,
+              Math.max(3, Math.floor(r * 1.4))
+            )
           }
         }
       }
@@ -292,8 +300,8 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
     ctx.fillStyle = '#fef3c7'
     for (let i = 0; i < 2; i++) {
       const bx = Math.floor(
-        (((110 + i * 210 - cam * 0.16) % (VIEW_W + 120)) + (VIEW_W + 120)) %
-          (VIEW_W + 120) -
+        ((((110 + i * 210 - cam * 0.16) % (VIEW_W + 120)) + (VIEW_W + 120)) %
+          (VIEW_W + 120)) -
           60
       )
       ctx.beginPath()
@@ -349,7 +357,7 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
       ctx.fillRect(0, 30, VIEW_W, GROUND_Y - 30)
       let lx = Math.floor(((120 + Math.floor(t * 3) * 97) % (VIEW_W - 80)) + 40)
       for (let y = 34; y < 126; y += 4) {
-        lx += ((y + Math.floor(t * 20)) % 3 - 1) * 4
+        lx += (((y + Math.floor(t * 20)) % 3) - 1) * 4
         ctx.fillStyle = 'rgba(232, 121, 249, 0.55)'
         ctx.fillRect(lx - 1, y, 3, 4)
         ctx.fillStyle = 'rgba(56, 189, 248, 0.75)'
@@ -361,11 +369,12 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
         (((i * 79 - t * (10 + (i % 4) * 4) - cam * 0.25) % VIEW_W) + VIEW_W) %
         VIEW_W
       const sy =
-        (((i * 43 + Math.sin(t * 2.2 + i) * 10) % (GROUND_Y - 34)) +
+        ((((i * 43 + Math.sin(t * 2.2 + i) * 10) % (GROUND_Y - 34)) +
           (GROUND_Y - 34)) %
-          (GROUND_Y - 34) +
+          (GROUND_Y - 34)) +
         30
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(56, 189, 248, 0.7)' : 'rgba(232, 121, 249, 0.65)'
+      ctx.fillStyle =
+        i % 2 === 0 ? 'rgba(56, 189, 248, 0.7)' : 'rgba(232, 121, 249, 0.65)'
       ctx.fillRect(Math.floor(sx), Math.floor(sy), i % 5 === 0 ? 2 : 1, 1)
     }
     return
@@ -379,11 +388,13 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
       const f = 4 + (Math.floor(t * 7) % 4)
       for (let i = 0; i < 3; i++) {
         const sx = Math.floor(
-          (((80 + i * 165 - cam * 0.26) % (VIEW_W + 40)) + (VIEW_W + 40)) %
-            (VIEW_W + 40) -
+          ((((80 + i * 165 - cam * 0.26) % (VIEW_W + 40)) + (VIEW_W + 40)) %
+            (VIEW_W + 40)) -
             20
         )
-        const sy = Math.floor(GROUND_Y - 64 - (i % 2) * 24 + Math.sin(t * 2 + i) * 5)
+        const sy = Math.floor(
+          GROUND_Y - 64 - (i % 2) * 24 + Math.sin(t * 2 + i) * 5
+        )
         ctx.drawImage(ambFx, f * 48, 48, 48, 48, sx, sy, 34, 34)
       }
       ctx.restore()
@@ -400,14 +411,10 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
     }
     // Darting dark pixel fly clusters + glowing green spore motes
     for (let i = 0; i < 22; i++) {
-      const baseX =
-        (((i * 63 - cam * 0.32) % VIEW_W) + VIEW_W) % VIEW_W
+      const baseX = (((i * 63 - cam * 0.32) % VIEW_W) + VIEW_W) % VIEW_W
       const fx = baseX + Math.sin(t * (5 + (i % 4)) + i * 2) * 12
       const fy =
-        GROUND_Y -
-        28 -
-        ((i * 31) % 120) +
-        Math.cos(t * (6 + (i % 3)) + i) * 7
+        GROUND_Y - 28 - ((i * 31) % 120) + Math.cos(t * (6 + (i % 3)) + i) * 7
       if (i % 2 === 0) {
         ctx.fillStyle = '#18181b'
         ctx.fillRect(Math.floor(fx), Math.floor(fy), 2, 1)
@@ -426,11 +433,21 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
     const f = Math.floor(t * 8) % 4
     for (let i = 0; i < 3; i++) {
       const fx = Math.floor(
-        (((64 + i * 170 - cam * 0.22) % (VIEW_W + 60)) + (VIEW_W + 60)) %
-          (VIEW_W + 60) -
+        ((((64 + i * 170 - cam * 0.22) % (VIEW_W + 60)) + (VIEW_W + 60)) %
+          (VIEW_W + 60)) -
           30
       )
-      ctx.drawImage(ambFx, f * 48, 0, 48, 48, fx, GROUND_Y - 46 - (i % 2) * 14, 34, 34)
+      ctx.drawImage(
+        ambFx,
+        f * 48,
+        0,
+        48,
+        48,
+        fx,
+        GROUND_Y - 46 - (i % 2) * 14,
+        34,
+        34
+      )
     }
     ctx.restore()
   }
@@ -509,33 +526,72 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
       ctx.restore()
     }
     // Global Background Contrast Pass + 3-Act Environmental Progression Veil
-    const progress = Math.max(0, Math.min(1, cam / Math.max(1, state.levelWidth - VIEW_W)))
+    const progress = Math.max(
+      0,
+      Math.min(1, cam / Math.max(1, state.levelWidth - VIEW_W))
+    )
     const act = progress < 0.34 ? 1 : progress < 0.68 ? 2 : 3
     const haze = ctx.createLinearGradient(0, 30, 0, GROUND_Y)
     if (isL6) {
       // M6: Smoky siege -> Act 3 sickly violet/green warp-storm tint after x=3000
-      haze.addColorStop(0, act === 3 ? 'rgba(32, 12, 46, 0.34)' : 'rgba(14, 12, 24, 0.24)')
-      haze.addColorStop(1, act === 3 ? 'rgba(18, 34, 24, 0.44)' : 'rgba(14, 14, 22, 0.40)')
+      haze.addColorStop(
+        0,
+        act === 3 ? 'rgba(32, 12, 46, 0.34)' : 'rgba(14, 12, 24, 0.24)'
+      )
+      haze.addColorStop(
+        1,
+        act === 3 ? 'rgba(18, 34, 24, 0.44)' : 'rgba(14, 14, 22, 0.40)'
+      )
     } else if (isL5) {
       // M5: Murky olive outskirts -> darkened Act 3 horizon so neon-green bile pops
-      haze.addColorStop(0, act === 3 ? 'rgba(10, 16, 10, 0.38)' : 'rgba(14, 22, 12, 0.26)')
-      haze.addColorStop(1, act === 3 ? 'rgba(10, 16, 10, 0.48)' : 'rgba(14, 22, 12, 0.40)')
+      haze.addColorStop(
+        0,
+        act === 3 ? 'rgba(10, 16, 10, 0.38)' : 'rgba(14, 22, 12, 0.26)'
+      )
+      haze.addColorStop(
+        1,
+        act === 3 ? 'rgba(10, 16, 10, 0.48)' : 'rgba(14, 22, 12, 0.40)'
+      )
     } else if (isL4) {
       // M4: Warm soot -> Act 3 dims bright lava waterfalls by an extra 25% for Boss 4 readability
-      haze.addColorStop(0, act === 3 ? 'rgba(18, 6, 8, 0.44)' : 'rgba(22, 8, 8, 0.28)')
-      haze.addColorStop(1, act === 3 ? 'rgba(16, 6, 8, 0.54)' : 'rgba(20, 8, 10, 0.42)')
+      haze.addColorStop(
+        0,
+        act === 3 ? 'rgba(18, 6, 8, 0.44)' : 'rgba(22, 8, 8, 0.28)'
+      )
+      haze.addColorStop(
+        1,
+        act === 3 ? 'rgba(16, 6, 8, 0.54)' : 'rgba(20, 8, 10, 0.42)'
+      )
     } else if (isL3) {
       // M3: Deep indigo voidship veil
-      haze.addColorStop(0, act === 3 ? 'rgba(18, 8, 36, 0.32)' : 'rgba(10, 10, 26, 0.24)')
-      haze.addColorStop(1, act === 3 ? 'rgba(14, 8, 32, 0.42)' : 'rgba(10, 12, 28, 0.38)')
+      haze.addColorStop(
+        0,
+        act === 3 ? 'rgba(18, 8, 36, 0.32)' : 'rgba(10, 10, 26, 0.24)'
+      )
+      haze.addColorStop(
+        1,
+        act === 3 ? 'rgba(14, 8, 32, 0.42)' : 'rgba(10, 12, 28, 0.38)'
+      )
     } else if (isL2) {
       // M2: Industrial soot -> fiery orange smelter warmth in Act 3
-      haze.addColorStop(0, act === 3 ? 'rgba(38, 14, 8, 0.30)' : 'rgba(16, 12, 16, 0.26)')
-      haze.addColorStop(1, act === 3 ? 'rgba(42, 16, 10, 0.40)' : 'rgba(16, 12, 16, 0.40)')
+      haze.addColorStop(
+        0,
+        act === 3 ? 'rgba(38, 14, 8, 0.30)' : 'rgba(16, 12, 16, 0.26)'
+      )
+      haze.addColorStop(
+        1,
+        act === 3 ? 'rgba(42, 16, 10, 0.40)' : 'rgba(16, 12, 16, 0.40)'
+      )
     } else {
       // M1: Sunlit-mist ruins -> Act 2 darker overgrown jungle canopy -> Act 3 clearing
-      haze.addColorStop(0, act === 2 ? 'rgba(10, 22, 16, 0.32)' : 'rgba(12, 14, 20, 0.24)')
-      haze.addColorStop(1, act === 2 ? 'rgba(10, 24, 16, 0.44)' : 'rgba(14, 14, 20, 0.38)')
+      haze.addColorStop(
+        0,
+        act === 2 ? 'rgba(10, 22, 16, 0.32)' : 'rgba(12, 14, 20, 0.24)'
+      )
+      haze.addColorStop(
+        1,
+        act === 2 ? 'rgba(10, 24, 16, 0.44)' : 'rgba(14, 14, 20, 0.38)'
+      )
     }
     ctx.fillStyle = haze
     ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
@@ -543,9 +599,42 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
     drawLevel2Backdrop(ctx, state)
   } else {
     const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y)
-    sky.addColorStop(0, isL6 ? '#120d22' : isL5 ? '#162210' : isL4 ? '#1c0505' : isL3 ? '#0f1030' : '#18222e')
-    sky.addColorStop(0.5, isL6 ? '#2d1c3d' : isL5 ? '#2f461e' : isL4 ? '#5c110d' : isL3 ? '#3b1566' : '#3b2c35')
-    sky.addColorStop(1, isL6 ? '#7c2d12' : isL5 ? '#4d7c0f' : isL4 ? '#c2410c' : isL3 ? '#0e7490' : '#9a4128')
+    sky.addColorStop(
+      0,
+      isL6
+        ? '#120d22'
+        : isL5
+          ? '#162210'
+          : isL4
+            ? '#1c0505'
+            : isL3
+              ? '#0f1030'
+              : '#18222e'
+    )
+    sky.addColorStop(
+      0.5,
+      isL6
+        ? '#2d1c3d'
+        : isL5
+          ? '#2f461e'
+          : isL4
+            ? '#5c110d'
+            : isL3
+              ? '#3b1566'
+              : '#3b2c35'
+    )
+    sky.addColorStop(
+      1,
+      isL6
+        ? '#7c2d12'
+        : isL5
+          ? '#4d7c0f'
+          : isL4
+            ? '#c2410c'
+            : isL3
+              ? '#0e7490'
+              : '#9a4128'
+    )
     ctx.fillStyle = sky
     ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
   }
@@ -562,11 +651,37 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
   const isL6 = state.level === 6
 
   // Ground trench / dark iron floor
-  ctx.fillStyle = isL6 ? '#1d1c22' : isL5 ? '#1b2214' : isL4 ? '#1a0c0c' : isL3 ? '#151828' : isL2 ? '#231c1e' : '#302622'
+  ctx.fillStyle = isL6
+    ? '#1d1c22'
+    : isL5
+      ? '#1b2214'
+      : isL4
+        ? '#1a0c0c'
+        : isL3
+          ? '#151828'
+          : isL2
+            ? '#231c1e'
+            : '#302622'
   ctx.fillRect(0, GROUND_Y, VIEW_W, VIEW_H - GROUND_Y)
-  ctx.fillStyle = isL6 ? '#47454f' : isL5 ? '#365314' : isL4 ? '#451a14' : isL2 ? '#4a3d42' : '#574a42'
+  ctx.fillStyle = isL6
+    ? '#47454f'
+    : isL5
+      ? '#365314'
+      : isL4
+        ? '#451a14'
+        : isL2
+          ? '#4a3d42'
+          : '#574a42'
   ctx.fillRect(0, GROUND_Y, VIEW_W, 6)
-  ctx.fillStyle = isL6 ? '#71717a' : isL5 ? '#65a30d' : isL4 ? '#9a3412' : isL2 ? '#716167' : '#78685c'
+  ctx.fillStyle = isL6
+    ? '#71717a'
+    : isL5
+      ? '#65a30d'
+      : isL4
+        ? '#9a3412'
+        : isL2
+          ? '#716167'
+          : '#78685c'
   ctx.fillRect(0, GROUND_Y, VIEW_W, 2)
   ctx.fillStyle = '#161113'
   ctx.fillRect(0, GROUND_Y + 18, VIEW_W, VIEW_H - GROUND_Y - 18)
@@ -594,38 +709,148 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
     // Clean non-glowing safe-floor tiles (M2, M3, M5, M6 use dedicated clean_safe_floors_sheet.png!)
     if (isL6 && safeFloorsSheet) {
       const tileCol = 2 + (idx % 2) // Row 1 Col 2-3: Concrete fortress slab & bunker hatch
-      ctx.drawImage(safeFloorsSheet, tileCol * 64, 64, 64, 64, sx, GROUND_Y, tileStep, tileStep)
+      ctx.drawImage(
+        safeFloorsSheet,
+        tileCol * 64,
+        64,
+        64,
+        64,
+        sx,
+        GROUND_Y,
+        tileStep,
+        tileStep
+      )
     } else if (isL6 && homeworldSheet) {
       const tileCol = idx % 3
-      ctx.drawImage(homeworldSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
+      ctx.drawImage(
+        homeworldSheet,
+        tileCol * 64,
+        0,
+        64,
+        64,
+        sx,
+        GROUND_Y,
+        tileStep,
+        tileStep
+      )
     } else if (isL5 && safeFloorsSheet) {
       const tileCol = idx % 2 // Row 1 Col 0-1: Timber duckboards & mossy cracked stone
-      ctx.drawImage(safeFloorsSheet, tileCol * 64, 64, 64, 64, sx, GROUND_Y, tileStep, tileStep)
+      ctx.drawImage(
+        safeFloorsSheet,
+        tileCol * 64,
+        64,
+        64,
+        64,
+        sx,
+        GROUND_Y,
+        tileStep,
+        tileStep
+      )
     } else if (isL5 && plagueSheet) {
       const tileCol = idx % 2 === 0 ? 0 : 3
-      ctx.drawImage(plagueSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
+      ctx.drawImage(
+        plagueSheet,
+        tileCol * 64,
+        0,
+        64,
+        64,
+        sx,
+        GROUND_Y,
+        tileStep,
+        tileStep
+      )
     } else if (isL4 && hellSheet) {
       const tileCol = idx % 2 === 0 ? 1 : 3
-      ctx.drawImage(hellSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
+      ctx.drawImage(
+        hellSheet,
+        tileCol * 64,
+        0,
+        64,
+        64,
+        sx,
+        GROUND_Y,
+        tileStep,
+        tileStep
+      )
     } else if (isL3 && safeFloorsSheet) {
       const tileCol = 2 + (idx % 2) // Row 0 Col 2-3: Matte steel deck & brass floor grate
-      ctx.drawImage(safeFloorsSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
+      ctx.drawImage(
+        safeFloorsSheet,
+        tileCol * 64,
+        0,
+        64,
+        64,
+        sx,
+        GROUND_Y,
+        tileStep,
+        tileStep
+      )
     } else if (isL3 && voidSheet) {
       const safeCols = [0, 1, 3]
       const tileCol = safeCols[idx % safeCols.length]
-      ctx.drawImage(voidSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
+      ctx.drawImage(
+        voidSheet,
+        tileCol * 64,
+        0,
+        64,
+        64,
+        sx,
+        GROUND_Y,
+        tileStep,
+        tileStep
+      )
     } else if (isL2 && safeFloorsSheet) {
       const tileCol = idx % 2 // Row 0 Col 0-1: Riveted industrial iron & basalt flagstones
-      ctx.drawImage(safeFloorsSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
+      ctx.drawImage(
+        safeFloorsSheet,
+        tileCol * 64,
+        0,
+        64,
+        64,
+        sx,
+        GROUND_Y,
+        tileStep,
+        tileStep
+      )
     } else if (!isL2 && !isL3 && !isL4 && !isL5 && !isL6 && jungleSheet) {
       const tileCol = idx % 3 // Skip Col 3 (harsh purple bio-square seam)
-      ctx.drawImage(jungleSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
+      ctx.drawImage(
+        jungleSheet,
+        tileCol * 64,
+        0,
+        64,
+        64,
+        sx,
+        GROUND_Y,
+        tileStep,
+        tileStep
+      )
     } else if (tilesSheet) {
       const tileCol = isL2 ? (idx % 2 === 0 ? 4 : 6) : 1 + (idx % 3)
-      ctx.drawImage(tilesSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
+      ctx.drawImage(
+        tilesSheet,
+        tileCol * 64,
+        0,
+        64,
+        64,
+        sx,
+        GROUND_Y,
+        tileStep,
+        tileStep
+      )
     } else if (propsSheet) {
       const tileCol = isL2 ? (idx % 2 === 0 ? 2 : 3) : idx % 4
-      ctx.drawImage(propsSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
+      ctx.drawImage(
+        propsSheet,
+        tileCol * 64,
+        0,
+        64,
+        64,
+        sx,
+        GROUND_Y,
+        tileStep,
+        tileStep
+      )
     } else {
       ctx.fillStyle = '#1f181a'
       ctx.fillRect(sx, GROUND_Y, 1, 7)
@@ -643,89 +868,329 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
     if (isL6 && homeworldSheet) {
       if (idx % 9 === 1) {
         const c = idx % 18 === 1 ? 0 : 7
-        ctx.drawImage(homeworldSheet, c * 64, 64, 64, 64, sx - 6, GROUND_Y - 40, 42, 42)
+        ctx.drawImage(
+          homeworldSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 6,
+          GROUND_Y - 40,
+          42,
+          42
+        )
       } else if (idx % 9 === 3 && !underPlat) {
         const c = idx % 18 === 3 ? 1 : 4
-        ctx.drawImage(homeworldSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - 56, 58, 58)
+        ctx.drawImage(
+          homeworldSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 10,
+          GROUND_Y - 56,
+          58,
+          58
+        )
       } else if (idx % 9 === 5) {
         const c = idx % 18 === 5 ? 2 : 6
-        ctx.drawImage(homeworldSheet, c * 64, 64, 64, 64, sx - 8, GROUND_Y - 44, 46, 46)
+        ctx.drawImage(
+          homeworldSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 8,
+          GROUND_Y - 44,
+          46,
+          46
+        )
       } else if (idx % 9 === 7 && !underPlat) {
         const c = idx % 18 === 7 ? 3 : 5
-        ctx.drawImage(homeworldSheet, c * 64, 64, 64, 64, sx - 8, GROUND_Y - 42, 44, 44)
+        ctx.drawImage(
+          homeworldSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 8,
+          GROUND_Y - 42,
+          44,
+          44
+        )
       }
     } else if (isL5 && plagueSheet) {
       if (idx % 9 === 1) {
         const c = idx % 18 === 1 ? 0 : 7
-        ctx.drawImage(plagueSheet, c * 64, 64, 64, 64, sx - 6, GROUND_Y - 40, 42, 42)
+        ctx.drawImage(
+          plagueSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 6,
+          GROUND_Y - 40,
+          42,
+          42
+        )
       } else if (idx % 9 === 3 && !underPlat) {
         const c = idx % 18 === 3 ? 1 : 4
-        ctx.drawImage(plagueSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - 56, 58, 58)
+        ctx.drawImage(
+          plagueSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 10,
+          GROUND_Y - 56,
+          58,
+          58
+        )
       } else if (idx % 9 === 5) {
         const c = idx % 18 === 5 ? 2 : 5
-        ctx.drawImage(plagueSheet, c * 64, 64, 64, 64, sx - 8, GROUND_Y - 42, 44, 44)
+        ctx.drawImage(
+          plagueSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 8,
+          GROUND_Y - 42,
+          44,
+          44
+        )
       } else if (idx % 9 === 7) {
         const c = idx % 18 === 7 ? 3 : 6
-        ctx.drawImage(plagueSheet, c * 64, 64, 64, 64, sx - 8, GROUND_Y - 42, 44, 44)
+        ctx.drawImage(
+          plagueSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 8,
+          GROUND_Y - 42,
+          44,
+          44
+        )
       }
     } else if (isL4 && hellSheet) {
       if (idx % 12 === 1) {
         const c = idx % 24 === 1 ? 0 : 7
-        ctx.drawImage(hellSheet, c * 64, 64, 64, 64, sx - 6, GROUND_Y - 38, 40, 40)
+        ctx.drawImage(
+          hellSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 6,
+          GROUND_Y - 38,
+          40,
+          40
+        )
       } else if (idx % 12 === 4) {
         const c = idx % 24 === 4 ? 1 : 3
         const sz = c === 1 ? 56 : 44
-        ctx.drawImage(hellSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - sz + 2, sz, sz)
+        ctx.drawImage(
+          hellSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 10,
+          GROUND_Y - sz + 2,
+          sz,
+          sz
+        )
       } else if (idx % 12 === 7 && !underPlat) {
         const c = idx % 24 === 7 ? 5 : 4
-        ctx.drawImage(hellSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - 54, 56, 56)
+        ctx.drawImage(
+          hellSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 10,
+          GROUND_Y - 54,
+          56,
+          56
+        )
       } else if (idx % 12 === 10) {
         const c = idx % 24 === 10 ? 6 : 2
-        ctx.drawImage(hellSheet, c * 64, 64, 64, 64, sx - 8, GROUND_Y - 46, 48, 48)
+        ctx.drawImage(
+          hellSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 8,
+          GROUND_Y - 46,
+          48,
+          48
+        )
       }
     } else if (isL3 && voidSheet) {
       if (idx % 12 === 1) {
         const c = idx % 24 === 1 ? 0 : 7
-        ctx.drawImage(voidSheet, c * 64, 64, 64, 64, sx - 6, GROUND_Y - 36, 38, 38)
+        ctx.drawImage(
+          voidSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 6,
+          GROUND_Y - 36,
+          38,
+          38
+        )
       } else if (idx % 12 === 4) {
         const c = idx % 24 === 4 ? 1 : 4
         const sz = c === 1 ? 54 : 38
-        ctx.drawImage(voidSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - sz + 2, sz, sz)
+        ctx.drawImage(
+          voidSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 10,
+          GROUND_Y - sz + 2,
+          sz,
+          sz
+        )
       } else if (idx % 12 === 7 && !underPlat) {
         const c = idx % 24 === 7 ? 2 : 5
-        ctx.drawImage(voidSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - 52, 54, 54)
+        ctx.drawImage(
+          voidSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 10,
+          GROUND_Y - 52,
+          54,
+          54
+        )
       } else if (idx % 12 === 10) {
         const c = idx % 24 === 10 ? 6 : 3
-        ctx.drawImage(voidSheet, c * 64, 64, 64, 64, sx - 8, GROUND_Y - 46, 48, 48)
+        ctx.drawImage(
+          voidSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 8,
+          GROUND_Y - 46,
+          48,
+          48
+        )
       }
     } else if (!isL2 && !isL3 && !isL4 && jungleSheet) {
       if (idx % 12 === 1) {
         const c = idx % 24 === 1 ? 0 : 7
-        ctx.drawImage(jungleSheet, c * 64, 64, 64, 64, sx - 6, GROUND_Y - 32, 36, 36)
+        ctx.drawImage(
+          jungleSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 6,
+          GROUND_Y - 32,
+          36,
+          36
+        )
       } else if (idx % 12 === 4) {
         const c = idx % 24 === 4 ? 1 : 5
         const sz = c === 1 ? 54 : 36
-        ctx.drawImage(jungleSheet, c * 64, 64, 64, 64, sx - 8, GROUND_Y - sz + 2, sz, sz)
+        ctx.drawImage(
+          jungleSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 8,
+          GROUND_Y - sz + 2,
+          sz,
+          sz
+        )
       } else if (idx % 12 === 7 && !underPlat) {
         // Use alien spire (Col 3) rather than solid-looking stone archway (Col 2) on ground floor
-        ctx.drawImage(jungleSheet, 3 * 64, 64, 64, 64, sx - 12, GROUND_Y - 58, 60, 60)
+        ctx.drawImage(
+          jungleSheet,
+          3 * 64,
+          64,
+          64,
+          64,
+          sx - 12,
+          GROUND_Y - 58,
+          60,
+          60
+        )
       } else if (idx % 12 === 10) {
         const c = idx % 24 === 10 ? 4 : 6
-        ctx.drawImage(jungleSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - 50, 52, 52)
+        ctx.drawImage(
+          jungleSheet,
+          c * 64,
+          64,
+          64,
+          64,
+          sx - 10,
+          GROUND_Y - 50,
+          52,
+          52
+        )
       }
     } else if (isL2 && chaosPropsSheet) {
       if (idx % 12 === 1) {
         const c = idx % 24 === 1 ? 0 : 6
-        ctx.drawImage(chaosPropsSheet, c * 64, 0, 64, 64, sx - 6, GROUND_Y - 34, 38, 38)
+        ctx.drawImage(
+          chaosPropsSheet,
+          c * 64,
+          0,
+          64,
+          64,
+          sx - 6,
+          GROUND_Y - 34,
+          38,
+          38
+        )
       } else if (idx % 12 === 4) {
         const c = idx % 24 === 4 ? 1 : 3
-        ctx.drawImage(chaosPropsSheet, c * 64, 0, 64, 64, sx - 10, GROUND_Y - 52, 54, 54)
+        ctx.drawImage(
+          chaosPropsSheet,
+          c * 64,
+          0,
+          64,
+          64,
+          sx - 10,
+          GROUND_Y - 52,
+          54,
+          54
+        )
       } else if (idx % 12 === 7 && !underPlat) {
         const c = idx % 24 === 7 ? 5 : 4
-        ctx.drawImage(chaosPropsSheet, c * 64, 0, 64, 64, sx - 12, GROUND_Y - 56, 58, 58)
+        ctx.drawImage(
+          chaosPropsSheet,
+          c * 64,
+          0,
+          64,
+          64,
+          sx - 12,
+          GROUND_Y - 56,
+          58,
+          58
+        )
       } else if (idx % 12 === 10) {
         const c = idx % 24 === 10 ? 2 : 7
-        ctx.drawImage(chaosPropsSheet, c * 64, 0, 64, 64, sx - 10, GROUND_Y - 46, 48, 48)
+        ctx.drawImage(
+          chaosPropsSheet,
+          c * 64,
+          0,
+          64,
+          64,
+          sx - 10,
+          GROUND_Y - 46,
+          48,
+          48
+        )
       }
     } else if (propsSheet) {
       if (idx % 12 === 1) {
@@ -804,7 +1269,17 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
       for (let ox = 0; ox < p.w; ox += segW) {
         const drawW = Math.min(segW, p.w - ox)
         const col = ox === 0 ? 4 : ox + segW >= p.w ? 6 : 5
-        ctx.drawImage(homeworldSheet, col * 64, 0, 64, 44, sx + ox, p.y - 2, drawW, 22)
+        ctx.drawImage(
+          homeworldSheet,
+          col * 64,
+          0,
+          64,
+          44,
+          sx + ox,
+          p.y - 2,
+          drawW,
+          22
+        )
       }
     } else if (isL5 && plagueSheet) {
       ctx.drawImage(
@@ -833,7 +1308,17 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
       for (let ox = 0; ox < p.w; ox += segW) {
         const drawW = Math.min(segW, p.w - ox)
         const col = ox === 0 ? 4 : ox + segW >= p.w ? 6 : 5
-        ctx.drawImage(plagueSheet, col * 64, 0, 64, 44, sx + ox, p.y - 2, drawW, 22)
+        ctx.drawImage(
+          plagueSheet,
+          col * 64,
+          0,
+          64,
+          44,
+          sx + ox,
+          p.y - 2,
+          drawW,
+          22
+        )
       }
     } else if (isL4 && hellSheet) {
       ctx.drawImage(
@@ -1060,7 +1545,13 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
 
   // 3-Act Environmental Landmark Props (breaks looping-wallpaper fatigue across all 6 missions!)
   if (landmarksSheet) {
-    const landmarks: Array<{ level: GameState['level']; x: number; row: number; col: number; size: number }> = [
+    const landmarks: Array<{
+      level: GameState['level']
+      x: number
+      row: number
+      col: number
+      size: number
+    }> = [
       { level: 1, x: 1360, row: 0, col: 0, size: 112 }, // M1 Act 2: Crashed Dropship Hull
       { level: 1, x: 3080, row: 1, col: 2, size: 108 }, // M1 Act 3: Alien Nest Husk
       { level: 2, x: 2420, row: 0, col: 1, size: 116 }, // M2 Act 2/3: Giant Forge Furnace Gate
@@ -1157,19 +1648,41 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
 function drawCrate(ctx: CanvasRenderingContext2D, c: CrateState, cam: number) {
   const sx = Math.floor(c.x - cam)
   if (sx + c.w < -24 || sx > VIEW_W + 24) return
-  const shakeX = (c.hitFlash ?? 0) > 0 ? ((Math.floor((c.hitFlash ?? 0) * 60) % 2 === 0) ? 2 : -2) : 0
+  const shakeX =
+    (c.hitFlash ?? 0) > 0
+      ? Math.floor((c.hitFlash ?? 0) * 60) % 2 === 0
+        ? 2
+        : -2
+      : 0
   const vfx = getLoadedSprite('vfxSheet')
   if (vfx) {
     // Row 3 Col 0: intact crate, Col 1: splintered broken crate rubble
     const col = c.broken ? 1 : 0
     ctx.save()
     if ((c.hitFlash ?? 0) > 0) ctx.filter = 'brightness(2.2)'
-    ctx.drawImage(vfx, col * 48, 3 * 48, 48, 48, sx - 4 + shakeX, c.y - 6, 28, 28)
+    ctx.drawImage(
+      vfx,
+      col * 48,
+      3 * 48,
+      48,
+      48,
+      sx - 4 + shakeX,
+      c.y - 6,
+      28,
+      28
+    )
     ctx.restore()
     return
   }
   if (c.broken) return
-  drawPixelSprite(ctx, 'crate', SUPPLY_CRATE, CRATE_PALETTE, sx + shakeX, c.y + 4)
+  drawPixelSprite(
+    ctx,
+    'crate',
+    SUPPLY_CRATE,
+    CRATE_PALETTE,
+    sx + shakeX,
+    c.y + 4
+  )
 }
 
 function drawPickup(
@@ -1298,7 +1811,11 @@ function drawProjectile(
     ctx.restore()
     return
   }
-  if (pr.kind === 'boss_mortar' && vfxExtra && (level === 4 || level === 5 || level === 6)) {
+  if (
+    pr.kind === 'boss_mortar' &&
+    vfxExtra &&
+    (level === 4 || level === 5 || level === 6)
+  ) {
     const f = Math.floor(elapsedTime * 12 + pr.id) % 2
     const baseCol = level === 5 ? 2 : level === 4 ? 4 : 6
     ctx.save()
@@ -1323,6 +1840,20 @@ function drawProjectile(
       ctx.fillStyle = '#ffffff'
       ctx.fillRect(-4, -1, 9, 2)
     }
+    ctx.restore()
+    return
+  }
+  if (pr.kind === 'ally_tracer') {
+    // Distinct thin cool-cyan allied suppressing tracer (never confused with lethal red/green/purple enemy shots!)
+    ctx.save()
+    ctx.translate(sx, sy)
+    ctx.rotate(angle)
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.55)'
+    ctx.fillRect(-7, -2, 14, 3)
+    ctx.fillStyle = '#38bdf8'
+    ctx.fillRect(-5, -1, 10, 2)
+    ctx.fillStyle = '#e0f2fe'
+    ctx.fillRect(0, -1, 5, 1)
     ctx.restore()
     return
   }
@@ -1609,6 +2140,10 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
   ctx.fillStyle = '#fde047'
   ctx.textAlign = 'right'
   ctx.fillText(`SCORE ${String(state.score).padStart(6, '0')}`, VIEW_W - 8, 11)
+  if (state.comboMultiplier > 1 && state.comboTimer > 0) {
+    ctx.fillStyle = state.comboMultiplier >= 4 ? '#f43f5e' : '#fb923c'
+    ctx.fillText(`x${state.comboMultiplier} CHAIN`, VIEW_W - 102, 11)
+  }
   const pct = state.maxProgressPct
   ctx.fillStyle = '#94a3b8'
   const stageLabel =
@@ -1741,7 +2276,12 @@ function drawHazard(
   cam: number,
   t: number
 ) {
-  if (hz.phase === 'idle' && hz.kind !== 'acid_pool' && hz.kind !== 'plasma_deck') return
+  if (
+    hz.phase === 'idle' &&
+    hz.kind !== 'acid_pool' &&
+    hz.kind !== 'plasma_deck'
+  )
+    return
   const sx = Math.floor(hz.x - cam)
   if (sx + hz.w < -24 || sx > VIEW_W + 24) return
   const hzSheet = getLoadedSprite('hazardsBarricadesSheet')
@@ -1750,7 +2290,8 @@ function drawHazard(
   if (hz.kind === 'orbital_strike') {
     if (vfxExtra) {
       const col = hz.phase === 'active' ? 1 : 0
-      const pulse = hz.phase === 'telegraph' ? 0.55 + Math.sin(t * 24) * 0.35 : 1
+      const pulse =
+        hz.phase === 'telegraph' ? 0.55 + Math.sin(t * 24) * 0.35 : 1
       ctx.save()
       ctx.globalAlpha = pulse
       ctx.drawImage(
@@ -1777,11 +2318,7 @@ function drawHazard(
 
   if (hz.kind === 'lava_vent' && hzSheet) {
     const col =
-      hz.phase === 'telegraph'
-        ? 0
-        : Math.floor(t * 10) % 2 === 0
-          ? 1
-          : 2
+      hz.phase === 'telegraph' ? 0 : Math.floor(t * 10) % 2 === 0 ? 1 : 2
     const drawSz = 56
     ctx.drawImage(
       hzSheet,
@@ -1904,7 +2441,10 @@ function drawForegroundSilhouettes(
   const cam = state.cameraX
   const lvl = state.level
   const fgScroll = cam * 1.25
-  const progress = Math.max(0, Math.min(1, cam / Math.max(1, state.levelWidth - VIEW_W)))
+  const progress = Math.max(
+    0,
+    Math.min(1, cam / Math.max(1, state.levelWidth - VIEW_W))
+  )
 
   ctx.save()
   // M2 Act 1 (x < 950): Low-ceiling industrial pipes framing top edge (y=30..50)
@@ -1958,22 +2498,18 @@ function drawAlly(
   if (!ally.alive && ally.deathTimer <= 0) return
   const sx = Math.floor(ally.x - cam)
   if (sx + ally.width < -30 || sx > VIEW_W + 30) return
-  const sheet = getLoadedSprite('alliesSheet') ?? getLoadedSprite('bastionSheet')
+  const sheet =
+    getLoadedSprite('alliesSheet') ?? getLoadedSprite('bastionSheet')
   if (!sheet) return
   const isAlliesSheet = Boolean(getLoadedSprite('alliesSheet'))
   const row =
-    ally.kind === 'trooper'
-      ? isAlliesSheet
-        ? 0
-        : 2
-      : isAlliesSheet
-        ? 1
-        : 3
+    ally.kind === 'trooper' ? (isAlliesSheet ? 0 : 2) : isAlliesSheet ? 1 : 3
   let col = 0
   if (ally.kind === 'trooper') {
     if (!ally.alive) col = 7
     else if (ally.hitFlash > 0) col = 6
-    else if (ally.fireCooldown > 0.55) col = Math.floor(t * 12) % 2 === 0 ? 4 : 5
+    else if (ally.fireCooldown > 0.55)
+      col = Math.floor(t * 12) % 2 === 0 ? 4 : 5
     else if (Math.abs(ally.vx) > 2) col = Math.floor(ally.animTime * 10) % 4
     else col = 4
   } else if (ally.kind === 'apc') {
@@ -1995,7 +2531,17 @@ function drawAlly(
   if (ally.hitFlash > 0) ctx.filter = 'brightness(2.5)'
   ctx.translate(Math.round(anchorX), Math.round(anchorY))
   if (ally.facing === -1) ctx.scale(-1, 1)
-  ctx.drawImage(sheet, col * 64, row * 64, 64, 64, -drawSz / 2, -drawSz, drawSz, drawSz)
+  ctx.drawImage(
+    sheet,
+    col * 64,
+    row * 64,
+    64,
+    64,
+    -drawSz / 2,
+    -drawSz,
+    drawSz,
+    drawSz
+  )
   ctx.restore()
 
   if (ally.alive) {
@@ -2137,8 +2683,7 @@ function drawDebugOverlay(ctx: CanvasRenderingContext2D, state: GameState) {
     const ex = Math.floor(e.x - cam)
     const ey = Math.floor(e.y)
     if (ex + e.width < -20 || ex > VIEW_W + 20) continue
-    const drawSize =
-      e.type === 'brute' ? 56 : e.type === 'skitterer' ? 42 : 44
+    const drawSize = e.type === 'brute' ? 56 : e.type === 'skitterer' ? 42 : 44
     const anchorX = ex + e.width / 2
     const anchorY = ey + e.height
 
@@ -2251,6 +2796,28 @@ export function renderGame(
 
   const cam = state.cameraX
   for (const hz of state.hazards) drawHazard(ctx, hz, cam, state.elapsedTime)
+  // M6 Siege Wave 2/3 Portal & Drop-Pod 0.85s warning telegraphs (pulsing reticle before spawn!)
+  for (const ps of state.pendingSpawns) {
+    const px = Math.floor(ps.x - cam)
+    const py = Math.floor(ps.y)
+    const prog = 1 - ps.timer / Math.max(0.01, ps.maxTimer)
+    const blink = Math.floor(state.elapsedTime * 18) % 2 === 0
+    ctx.save()
+    ctx.strokeStyle = blink ? '#facc15' : '#e879f9'
+    ctx.lineWidth = 1.5
+    const r = Math.max(5, Math.round(18 * (1 - prog * 0.45)))
+    ctx.strokeRect(px + 14 - r, py - 16 - r, r * 2, r * 2)
+    ctx.fillStyle = blink
+      ? 'rgba(250, 204, 21, 0.28)'
+      : 'rgba(217, 70, 239, 0.28)'
+    ctx.fillRect(px + 14 - r, py - 16 - r, r * 2, r * 2)
+    ctx.fillStyle = '#fef08a'
+    ctx.font = 'bold 7px monospace'
+    ctx.textAlign = 'center'
+    ctx.fillText('!', px + 14, py - 14)
+    ctx.textAlign = 'left'
+    ctx.restore()
+  }
   for (const bar of state.barricades) drawBarricade(ctx, bar, cam)
   for (const crate of state.crates) drawCrate(ctx, crate, cam)
   for (const ally of state.allies) drawAlly(ctx, ally, cam, state.elapsedTime)
@@ -2298,7 +2865,12 @@ export function renderGame(
     const py = Math.floor(state.player.y)
     if (state.player.grounded) {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.48)'
-      ctx.fillRect(px + 1, py + state.player.height - 2, state.player.width - 2, 3)
+      ctx.fillRect(
+        px + 1,
+        py + state.player.height - 2,
+        state.player.width - 2,
+        3
+      )
     }
     ctx.save()
     ctx.shadowColor =
@@ -2324,8 +2896,13 @@ export function renderGame(
     if ((ex.kind === 'teleport' || ex.kind === 'spore') && vfxExtra) {
       const baseCol = ex.kind === 'teleport' ? 4 : 2
       const f = Math.floor(state.elapsedTime * 10) % 2
+      const arming = ex.kind === 'spore' && ex.age < 0.45
       ctx.save()
-      ctx.globalAlpha = ex.kind === 'spore' ? Math.max(0.15, (1 - prog) * 0.78) : 1 - prog * 0.5
+      ctx.globalAlpha = arming
+        ? 0.28 + Math.sin(state.elapsedTime * 28) * 0.14
+        : ex.kind === 'spore'
+          ? Math.max(0.18, (1 - prog) * 0.78)
+          : 1 - prog * 0.5
       ctx.drawImage(
         vfxExtra,
         (baseCol + f) * 48,
@@ -2337,6 +2914,16 @@ export function renderGame(
         ex.size,
         ex.size
       )
+      if (arming) {
+        ctx.strokeStyle = '#bef264'
+        ctx.lineWidth = 1
+        ctx.strokeRect(
+          Math.round(sx - ex.size * 0.3),
+          Math.round(sy - ex.size * 0.3),
+          Math.round(ex.size * 0.6),
+          Math.round(ex.size * 0.6)
+        )
+      }
       ctx.restore()
       continue
     }

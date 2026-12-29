@@ -177,8 +177,12 @@ describe('Iron Bastion game engine', () => {
   it('triggers Mission 4 explosive barrel splash damage on nearby bunkers and Blood Frenzy', () => {
     const l4 = createInitialState('playing', 4)
     expect(l4.tanks).toHaveLength(1)
-    const barrel = l4.barricades.find((b) => b.kind === 'barrel' && b.x === 1692)!
-    const bunker = l4.barricades.find((b) => b.kind === 'bunker' && b.x === 1720)!
+    const barrel = l4.barricades.find(
+      (b) => b.kind === 'barrel' && b.x === 1692
+    )!
+    const bunker = l4.barricades.find(
+      (b) => b.kind === 'bunker' && b.x === 1720
+    )!
     expect(barrel).toBeDefined()
     expect(bunker).toBeDefined()
 
@@ -214,11 +218,16 @@ describe('Iron Bastion game engine', () => {
     const sporeCloud = l5.explosions.find((ex) => ex.kind === 'spore')
     expect(sporeCloud).toBeDefined()
 
-    // Walking into the active toxic cloud on foot damages the player
+    // During the 0.45s arming grace period, the fresh cloud deals ZERO instant unfair damage
     const hpBefore = l5.player.hp
     l5.player.invulnTimer = 0
     l5.player.x = sporeCloud!.x - l5.player.width / 2
     l5.player.y = GROUND_Y - l5.player.height
+    stepGame(l5, EMPTY_INPUT, FIXED_DT)
+    expect(l5.player.hp).toBe(hpBefore)
+
+    // Once armed (age >= 0.45s), walking into the toxic cloud on foot damages the player
+    sporeCloud!.age = 0.5
     stepGame(l5, EMPTY_INPUT, FIXED_DT)
     expect(l5.player.hp).toBe(hpBefore - 1)
 
@@ -318,7 +327,9 @@ describe('Iron Bastion game engine', () => {
     leftPod.hp = 0
     stepGame(l1, EMPTY_INPUT, FIXED_DT)
     expect(l1.ambushes[0].currentWave).toBe(1)
-    const flankBrute = l1.enemies.find((e) => e.alive && e.type === 'brute' && e.x > 2200)
+    const flankBrute = l1.enemies.find(
+      (e) => e.alive && e.type === 'brute' && e.x > 2200
+    )
     expect(flankBrute).toBeDefined()
   })
 
@@ -339,5 +350,21 @@ describe('Iron Bastion game engine', () => {
       stepGame(l2, EMPTY_INPUT, FIXED_DT)
     }
     expect(highPow.y + 24).toBe(GROUND_Y)
+  })
+
+  it('supports Slug Attack kamikaze eject and Kill-Chain multiplier', () => {
+    const l1 = createInitialState('playing', 1)
+    const tank = l1.tanks[0]
+    l1.player.x = tank.x + 8
+    l1.player.y = GROUND_Y - l1.player.height
+    stepGame(l1, { ...EMPTY_INPUT, tank: true }, FIXED_DT)
+    expect(l1.player.inTankId).toBe(tank.id)
+
+    // Release E, then press E while holding Right -> launches unmanned Slug Attack!
+    stepGame(l1, { ...EMPTY_INPUT, right: true }, FIXED_DT)
+    stepGame(l1, { ...EMPTY_INPUT, right: true, tank: true }, FIXED_DT)
+    expect(l1.player.inTankId).toBeNull()
+    expect(tank.kamikaze).toBe(true)
+    expect(tank.vx).toBeGreaterThan(200)
   })
 })
