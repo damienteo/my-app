@@ -916,16 +916,23 @@ function damageEnemy(
       state,
       enemy.x + enemy.width / 2,
       enemy.y + enemy.height / 2,
-      enemy.type === 'brute' ? 18 : 10,
-      ['#a855f7', '#84cc16', '#facc15', '#4c1d95'],
-      50,
-      165
+      enemy.type === 'brute' ? 12 : 6,
+      state.level === 3
+        ? ['#c084fc', '#38bdf8', '#f0abfc']
+        : ['#a855f7', '#84cc16', '#facc15', '#4c1d95'],
+      45,
+      125
     )
+    // Tighter death VFX so enemy Col 7 collapse frames stay readable & never obscure nearby projectiles!
     spawnExplosion(
       state,
       enemy.x + enemy.width / 2,
       enemy.y + enemy.height / 2,
-      enemy.type === 'brute' || enemy.type === 'pod' ? 42 : 26,
+      enemy.type === 'brute' || enemy.type === 'pod'
+        ? 30
+        : state.level === 3
+          ? 14
+          : 17,
       enemy.type === 'brute' || enemy.type === 'pod'
         ? 'fireball'
         : state.level === 1 || state.level === 5

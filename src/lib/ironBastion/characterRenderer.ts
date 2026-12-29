@@ -2103,6 +2103,26 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
           60,
           { flipX: tank.facing === -1, flash: tank.hitFlash > 0 }
         )
+        // Articulated underside chin-turret barrel + directional flash when aiming/firing downward!
+        if (tank.occupied && tank.turretElevation > 0.16) {
+          mainCtx.save()
+          mainCtx.translate(tank.facing * 8, 6)
+          if (tank.facing === -1) mainCtx.scale(-1, 1)
+          mainCtx.rotate(tank.turretElevation)
+          mainCtx.fillStyle = '#0f172a'
+          mainCtx.fillRect(-2, -3, 14, 6)
+          mainCtx.fillStyle = '#94a3b8'
+          mainCtx.fillRect(-1, -2, 12, 4)
+          mainCtx.fillStyle = '#38bdf8'
+          mainCtx.fillRect(8, -1, 4, 2)
+          if (tank.fireCooldown > 0.04) {
+            mainCtx.fillStyle = '#e0f2fe'
+            mainCtx.fillRect(11, -3, 7, 6)
+            mainCtx.fillStyle = '#38bdf8'
+            mainCtx.fillRect(14, -2, 6, 4)
+          }
+          mainCtx.restore()
+        }
         mainCtx.restore()
         this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 4, elapsedTime)
         return
@@ -2140,15 +2160,15 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         if (!tank.occupied) {
           row = 1
           col = 6 // Parked open cockpit hatch waiting to board
+        } else if (!tank.grounded) {
+          row = 0
+          col = tank.vy < 30 ? 5 : 6 // Rocket-jump blazing jetpack / airborne tucked descent
         } else if (tank.hitFlash > 0) {
           row = 1
           col = 5 // Hit spark recoil
         } else if (tank.recoil > 1.2) {
           row = 1
           col = 4 // Heavy shoulder frag-mortar blast
-        } else if (!tank.grounded) {
-          row = 0
-          col = tank.vy < 40 ? 5 : 6 // Rocket-jump blazing jetpack / landing squat
         } else if (tank.fireCooldown > 0.03) {
           row = 1
           if (tank.turretElevation > 0.22) {
@@ -2184,13 +2204,24 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
 
         const walkerDriftX = row === 0 && col === 6 ? tank.facing * 3 : 0
         const landSq = tank.landSquash ?? 0
+        const airTilt = !tank.grounded
+          ? tank.vy < 0
+            ? -tank.facing * 0.09
+            : tank.facing * 0.06
+          : 0
+        mainCtx.save()
+        mainCtx.translate(
+          Math.round(sx + tank.width / 2 + walkerDriftX),
+          Math.round(sy + tank.height)
+        )
+        if (Math.abs(airTilt) > 0.004) mainCtx.rotate(airTilt)
         this.drawSheetFrame(
           mainCtx,
           walkerSheet,
           col,
           row,
-          sx + tank.width / 2 + walkerDriftX,
-          sy + tank.height,
+          0,
+          0,
           66,
           {
             flipX: tank.facing === -1,
@@ -2199,6 +2230,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
             squashY: 1 - landSq * 0.85,
           }
         )
+        mainCtx.restore()
         this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 6, elapsedTime)
         return
       }
@@ -2379,6 +2411,9 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
 
     const running = c.freed && c.saluteTimer <= 0
     const fallSheet = getLoadedSprite('comradeFallSheet')
+    // Warm high-contrast sandy-khaki tint so POWs never blend into the player's darker olive-drab uniform
+    mainCtx.save()
+    mainCtx.filter = 'sepia(0.32) brightness(1.18) saturate(1.15)'
     if (running && fallSheet) {
       if (c.grounded === false) {
         // Dedicated 2-frame mid-air panicked flail loop!
@@ -2386,6 +2421,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         this.drawSheetFrame(mainCtx, fallSheet, fCol, 0, sx + 8, sy + 24, 44, {
           flipX: true,
         })
+        mainCtx.restore()
         return
       }
       if ((c.landTimer ?? 0) > 0) {
@@ -2394,6 +2430,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         this.drawSheetFrame(mainCtx, fallSheet, lCol, 0, sx + 8, sy + 24, 44, {
           flipX: true,
         })
+        mainCtx.restore()
         return
       }
     }
@@ -2410,6 +2447,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     this.drawSheetFrame(mainCtx, sheet, col, 0, sx + 8, sy + 24, 44, {
       flipX: running,
     })
+    mainCtx.restore()
 
     if (!c.freed && Math.floor(elapsedTime * 3) % 2 === 0) {
       mainCtx.fillStyle = '#09090b'
