@@ -12,6 +12,7 @@ import {
 import { createSupabaseCooldownStore } from '@/src/lib/transcribe/quotaCooldown'
 
 const NO_STORE_HEADERS = { 'cache-control': 'no-store' }
+export const maxDuration = 60
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -196,6 +197,7 @@ export async function POST(request: Request) {
       { headers: NO_STORE_HEADERS }
     )
   } catch (err) {
+    console.error('[translate-page] failed:', err)
     let status = 502
     let message = 'Failed to translate textbook page with Gemini'
 

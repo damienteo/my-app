@@ -443,7 +443,14 @@ export default function TextbookClient({
 
         if (!res.ok || !data || !('lines' in data)) {
           const errMsg = data && 'error' in data ? data.error : undefined
-          throw new Error(errMsg || 'Failed to translate page')
+          if (!errMsg && res.status === 504) {
+            throw new Error(
+              'Server timed out (HTTP 504) — click Retry Page to try again'
+            )
+          }
+          throw new Error(
+            errMsg || `Failed to translate page (HTTP ${res.status})`
+          )
         }
 
         // Discard image immediately upon completion — never stored.
@@ -722,18 +729,18 @@ export default function TextbookClient({
   }, [pages])
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 pb-16">
+    <div className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-5 overflow-x-clip pb-16">
       {/* Header & Breadcrumbs */}
-      <header className={`${surfaceCard} p-5`}>
+      <header className={`${surfaceCard} min-w-0 p-4 sm:p-5`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold tracking-wider text-accent-text uppercase">
               JP–EN Translator
             </p>
-            <h1 className="mt-1 text-xl font-bold text-ink sm:text-2xl">
+            <h1 className="mt-1 text-xl font-bold break-words text-ink sm:text-2xl">
               Japanese Image &amp; Chapter Translator
             </h1>
-            <p className="mt-1 text-xs text-muted sm:text-sm">
+            <p className="mt-1 text-xs break-words text-muted sm:text-sm">
               Upload photos of Japanese books, articles, or documents, organize
               them into projects and chapters, and review line-by-line Japanese,
               Romaji, English, and notes—with optional natural Japanese audio
@@ -743,7 +750,7 @@ export default function TextbookClient({
           {selectedProject ? (
             <nav
               aria-label="Breadcrumb"
-              className="flex flex-wrap items-center gap-1.5 text-xs text-muted"
+              className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 text-xs text-muted"
             >
               <button
                 type="button"
@@ -758,17 +765,17 @@ export default function TextbookClient({
                   <button
                     type="button"
                     onClick={handleBackToChapters}
-                    className={`rounded-md px-2 py-1 hover:bg-raised hover:text-ink ${focusRing}`}
+                    className={`max-w-full rounded-md px-2 py-1 break-words hover:bg-raised hover:text-ink ${focusRing}`}
                   >
                     {selectedProject.title}
                   </button>
                   <span>/</span>
-                  <span className="font-medium text-ink">
+                  <span className="max-w-full font-medium break-words text-ink">
                     {selectedChapter.title}
                   </span>
                 </>
               ) : (
-                <span className="font-medium text-ink">
+                <span className="max-w-full font-medium break-words text-ink">
                   {selectedProject.title}
                 </span>
               )}
@@ -886,77 +893,17 @@ export default function TextbookClient({
               ))}
             </div>
           )}
-
-          {/* Extracted Chapter Vocabulary & Anki CSV Export */}
-          {vocabItems.length > 0 ? (
-            <section
-              aria-label="Chapter Vocabulary and Grammar"
-              className={`${surfaceCard} p-4 sm:p-5`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-ink">
-                  Chapter Vocab &amp; Grammar ({vocabItems.length})
-                </h2>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleDownloadAnkiCsv}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium ${blueButton} ${focusRing}`}
-                  >
-                    Download Anki .csv
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setVocabItems([])}
-                    className={`${chip} text-xs`}
-                  >
-                    Clear
-                  </button>
-                </div>
-              </div>
-              <ul className="mt-3 divide-y divide-raised">
-                {vocabItems.map((item, idx) => (
-                  <li key={`${item.term}-${idx}`} className="py-2.5 text-sm">
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="font-semibold text-ink">
-                        {item.term}
-                      </span>
-                      {item.reading ? (
-                        <span className="text-xs text-accent-text">
-                          ({item.reading})
-                        </span>
-                      ) : null}
-                      {item.level ? (
-                        <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] text-muted">
-                          {item.level}
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="mt-0.5 text-xs text-muted">{item.meaning}</p>
-                    {item.exampleSentence ? (
-                      <p className="mt-1 text-xs text-ink">
-                        {item.exampleSentence}
-                      </p>
-                    ) : null}
-                    {item.note ? (
-                      <p className="mt-0.5 text-xs text-muted">{item.note}</p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
         </div>
       ) : null}
 
       {/* LEVEL 2: CHAPTERS LIST */}
       {selectedProject && !selectedChapter ? (
-        <div className="flex flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
           <form
             onSubmit={(e) => {
               void handleCreateChapter(e)
             }}
-            className={`${surfaceCard} flex flex-wrap items-center gap-3 p-4`}
+            className={`${surfaceCard} flex min-w-0 flex-col gap-3 p-4 sm:flex-row sm:items-center`}
           >
             <input
               type="text"
@@ -965,12 +912,12 @@ export default function TextbookClient({
               value={newChapterTitle}
               onChange={(e) => setNewChapterTitle(e.target.value)}
               placeholder="New chapter title (e.g., Chapter 3 — Japanese Technology)"
-              className={`min-w-0 flex-1 rounded-xl bg-raised px-3.5 py-2 text-sm text-ink ring-1 ring-raised placeholder:text-muted ${focusRing}`}
+              className={`w-full min-w-0 rounded-xl bg-raised px-3.5 py-2 text-sm text-ink ring-1 ring-raised placeholder:text-muted sm:flex-1 ${focusRing}`}
             />
             <button
               type="submit"
               disabled={creatingChapter || !newChapterTitle.trim()}
-              className={`rounded-full px-4 py-2 text-xs font-medium disabled:opacity-45 sm:text-sm ${blueButton} ${focusRing}`}
+              className={`self-start rounded-full px-4 py-2 text-xs font-medium disabled:opacity-45 sm:self-auto sm:text-sm ${blueButton} ${focusRing}`}
             >
               {creatingChapter ? 'Adding...' : 'Add Chapter'}
             </button>
@@ -1029,72 +976,12 @@ export default function TextbookClient({
               ))}
             </div>
           )}
-
-          {/* Extracted Chapter Vocabulary & Anki CSV Export */}
-          {vocabItems.length > 0 ? (
-            <section
-              aria-label="Chapter Vocabulary and Grammar"
-              className={`${surfaceCard} p-4 sm:p-5`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-ink">
-                  Chapter Vocab &amp; Grammar ({vocabItems.length})
-                </h2>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleDownloadAnkiCsv}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium ${blueButton} ${focusRing}`}
-                  >
-                    Download Anki .csv
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setVocabItems([])}
-                    className={`${chip} text-xs`}
-                  >
-                    Clear
-                  </button>
-                </div>
-              </div>
-              <ul className="mt-3 divide-y divide-raised">
-                {vocabItems.map((item, idx) => (
-                  <li key={`${item.term}-${idx}`} className="py-2.5 text-sm">
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="font-semibold text-ink">
-                        {item.term}
-                      </span>
-                      {item.reading ? (
-                        <span className="text-xs text-accent-text">
-                          ({item.reading})
-                        </span>
-                      ) : null}
-                      {item.level ? (
-                        <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] text-muted">
-                          {item.level}
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="mt-0.5 text-xs text-muted">{item.meaning}</p>
-                    {item.exampleSentence ? (
-                      <p className="mt-1 text-xs text-ink">
-                        {item.exampleSentence}
-                      </p>
-                    ) : null}
-                    {item.note ? (
-                      <p className="mt-0.5 text-xs text-muted">{item.note}</p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
         </div>
       ) : null}
 
       {/* LEVEL 3: CHAPTER UPLOADER & READER */}
       {selectedProject && selectedChapter ? (
-        <div className="flex flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-5">
           {/* Hidden inputs */}
           <input
             ref={fileInputRef}
@@ -1115,9 +1002,11 @@ export default function TextbookClient({
           />
 
           {/* Bulk Upload Panel */}
-          <section className={`${surfaceCard} flex flex-col gap-3 p-4 sm:p-5`}>
+          <section
+            className={`${surfaceCard} flex min-w-0 flex-col gap-3 p-4 sm:p-5`}
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
+              <div className="min-w-0 flex-1">
                 <h2 className="text-sm font-semibold text-ink">
                   Upload Pages (Up to {MAX_UPLOAD_FILES} images)
                 </h2>
@@ -1127,7 +1016,7 @@ export default function TextbookClient({
                   after translation.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   disabled={isProcessingBatch}
@@ -1154,9 +1043,9 @@ export default function TextbookClient({
             </div>
 
             {stagedFiles.length > 0 ? (
-              <div className="rounded-xl bg-raised/60 p-3">
-                <div className="mb-2 flex items-center justify-between text-xs text-muted">
-                  <span>
+              <div className="min-w-0 overflow-hidden rounded-xl bg-raised/60 p-3">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                  <span className="min-w-0">
                     Queued order ({stagedFiles.length} file
                     {stagedFiles.length === 1 ? '' : 's'} — sorted by filename;
                     reorder before starting)
@@ -1165,18 +1054,18 @@ export default function TextbookClient({
                     type="button"
                     disabled={isProcessingBatch}
                     onClick={() => setStagedFiles([])}
-                    className="text-down hover:underline"
+                    className="shrink-0 text-down hover:underline"
                   >
                     Clear queue
                   </button>
                 </div>
-                <ul className="max-h-52 space-y-1.5 overflow-y-auto pr-1 text-xs">
+                <ul className="max-h-52 min-w-0 space-y-1.5 overflow-y-auto pr-1 text-xs">
                   {stagedFiles.map((item, idx) => (
                     <li
                       key={item.localId}
-                      className="flex items-center justify-between gap-2 rounded-lg bg-surface px-2.5 py-1.5 ring-1 ring-raised"
+                      className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-surface px-2.5 py-1.5 ring-1 ring-raised"
                     >
-                      <span className="min-w-0 truncate text-ink">
+                      <span className="min-w-0 flex-1 truncate text-ink">
                         <span className="mr-2 font-mono text-muted">
                           {idx + 1}.
                         </span>
@@ -1188,7 +1077,7 @@ export default function TextbookClient({
                           disabled={idx === 0 || isProcessingBatch}
                           aria-label="Move up"
                           onClick={() => moveStagedFile(idx, -1)}
-                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-1.5 py-0.5 text-muted hover:bg-raised hover:text-ink disabled:opacity-30 sm:min-h-0 sm:min-w-0"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded px-1.5 py-0.5 text-muted hover:bg-raised hover:text-ink disabled:opacity-30 sm:h-auto sm:w-auto"
                         >
                           ↑
                         </button>
@@ -1199,7 +1088,7 @@ export default function TextbookClient({
                           }
                           aria-label="Move down"
                           onClick={() => moveStagedFile(idx, 1)}
-                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-1.5 py-0.5 text-muted hover:bg-raised hover:text-ink disabled:opacity-30 sm:min-h-0 sm:min-w-0"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded px-1.5 py-0.5 text-muted hover:bg-raised hover:text-ink disabled:opacity-30 sm:h-auto sm:w-auto"
                         >
                           ↓
                         </button>
@@ -1208,7 +1097,7 @@ export default function TextbookClient({
                           disabled={isProcessingBatch}
                           aria-label="Remove"
                           onClick={() => removeStagedFile(item.localId)}
-                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-1.5 py-0.5 text-down hover:bg-raised disabled:opacity-30 sm:min-h-0 sm:min-w-0"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded px-1.5 py-0.5 text-down hover:bg-raised disabled:opacity-30 sm:h-auto sm:w-auto"
                         >
                           ×
                         </button>
@@ -1245,9 +1134,9 @@ export default function TextbookClient({
           {/* Sticky Reader Toolbar */}
           {pages.length > 0 ? (
             <div
-              className={`${surfaceCard} sticky top-3 z-10 flex flex-wrap items-center justify-between gap-3 px-4 py-3`}
+              className={`${surfaceCard} sticky top-3 z-10 flex min-w-0 max-w-full flex-col gap-2.5 px-3.5 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4`}
             >
-              <div className="flex min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+              <div className="flex w-full min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0">
                 <span className="mr-1 shrink-0 text-xs text-muted">Pages:</span>
                 {pages.map((p) => (
                   <a
@@ -1266,7 +1155,7 @@ export default function TextbookClient({
                 ))}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                 <button
                   type="button"
                   aria-pressed={showRomaji}
@@ -1315,7 +1204,7 @@ export default function TextbookClient({
                     tts.stop()
                     setVoiceName(e.target.value)
                   }}
-                  className={`rounded-full bg-raised px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-raised ${focusRing}`}
+                  className={`max-w-full rounded-full bg-raised px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-raised ${focusRing}`}
                 >
                   {TTS_VOICES.map((voice) => (
                     <option key={voice.id} value={voice.id}>
@@ -1354,301 +1243,319 @@ export default function TextbookClient({
               begin.
             </div>
           ) : (
-            <div className="flex flex-col gap-5">
-              {pages.map((page) => (
-                <article
-                  key={page.id}
-                  id={`textbook-page-${page.pageNumber}`}
-                  className={`${surfaceCard} scroll-mt-24 overflow-hidden`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-raised bg-raised/40 px-4 py-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <h3 className="text-sm font-bold text-ink">
-                        Page {page.pageNumber}
-                      </h3>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                          page.status === 'completed'
-                            ? 'bg-emerald-500/15 text-emerald-300'
-                            : page.status === 'error'
-                              ? 'bg-red-500/15 text-down'
-                              : 'bg-accent/15 text-accent-text'
-                        }`}
-                      >
-                        {page.status}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {page.status === 'completed' && page.lines.length > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void tts.playPage(
-                              page.id,
-                              page.lines.map((l, i) => ({
-                                lineKey: `${page.id}:${i}`,
-                                jp: l.jp,
-                              }))
-                            )
-                          }}
-                          className={`rounded-full px-3 py-1 text-xs font-medium transition ${focusRing} ${
-                            tts.activePageId === page.id
-                              ? 'bg-accent text-white'
-                              : 'bg-raised text-ink ring-1 ring-raised hover:ring-accent'
+            <div className="flex min-w-0 flex-col gap-5">
+              {pages.map((page) => {
+                const isStaleInProgress =
+                  (page.status === 'pending' || page.status === 'processing') &&
+                  !isProcessingBatch
+                return (
+                  <article
+                    key={page.id}
+                    id={`textbook-page-${page.pageNumber}`}
+                    className={`${surfaceCard} min-w-0 scroll-mt-24 overflow-hidden`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-raised bg-raised/40 px-3.5 py-2.5 sm:px-4">
+                      <div className="flex items-center gap-2.5">
+                        <h3 className="text-sm font-bold text-ink">
+                          Page {page.pageNumber}
+                        </h3>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                            page.status === 'completed'
+                              ? 'bg-emerald-500/15 text-emerald-300'
+                              : page.status === 'error' || isStaleInProgress
+                                ? 'bg-red-500/15 text-down'
+                                : 'bg-accent/15 text-accent-text'
                           }`}
                         >
-                          {tts.activePageId === page.id
-                            ? '■ Stop Page'
-                            : '▶ Play Page'}
-                        </button>
-                      ) : null}
-                      {page.status === 'error' ? (
+                          {isStaleInProgress ? 'interrupted' : page.status}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {page.status === 'completed' &&
+                        page.lines.length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void tts.playPage(
+                                page.id,
+                                page.lines.map((l, i) => ({
+                                  lineKey: `${page.id}:${i}`,
+                                  jp: l.jp,
+                                }))
+                              )
+                            }}
+                            className={`rounded-full px-3 py-1 text-xs font-medium transition ${focusRing} ${
+                              tts.activePageId === page.id
+                                ? 'bg-accent text-white'
+                                : 'bg-raised text-ink ring-1 ring-raised hover:ring-accent'
+                            }`}
+                          >
+                            {tts.activePageId === page.id
+                              ? '■ Stop Page'
+                              : '▶ Play Page'}
+                          </button>
+                        ) : null}
+                        {page.status === 'error' || isStaleInProgress ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void handleRetryPage(page)
+                            }}
+                            className={`rounded-full px-3 py-1 text-xs font-medium ${blueButton} ${focusRing}`}
+                          >
+                            Retry Page
+                          </button>
+                        ) : null}
                         <button
                           type="button"
                           onClick={() => {
-                            void handleRetryPage(page)
+                            void handleDeletePage(page)
                           }}
-                          className={`rounded-full px-3 py-1 text-xs font-medium ${blueButton} ${focusRing}`}
+                          className={`${chip} text-xs text-muted hover:text-down`}
                         >
-                          Retry Page
+                          Delete
                         </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void handleDeletePage(page)
-                        }}
-                        className={`${chip} text-xs text-muted hover:text-down`}
-                      >
-                        Delete
-                      </button>
+                      </div>
                     </div>
-                  </div>
 
-                  {page.status === 'pending' || page.status === 'processing' ? (
-                    <div className="flex items-center gap-2.5 p-5 text-sm text-muted">
-                      <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-accent" />
-                      <span>
-                        {page.status === 'pending'
-                          ? 'Queued for translation...'
-                          : 'Extracting Japanese text and translating...'}
-                      </span>
-                    </div>
-                  ) : page.status === 'error' ? (
-                    <div className="p-5">
-                      <p className="text-sm text-down">
-                        {page.errorMessage ||
-                          'Translation failed for this page.'}
-                      </p>
-                      <p className="mt-1 text-xs text-muted">
-                        Click Retry Page above to re-run only Page{' '}
-                        {page.pageNumber}.
-                      </p>
-                    </div>
-                  ) : page.lines.length === 0 ? (
-                    <div className="p-5 text-sm text-muted">
-                      No readable Japanese text was detected on this page.
-                    </div>
-                  ) : (
-                    <div className="divide-y divide-raised">
-                      {page.lines.map((line, lineIdx) => {
-                        const lineKey = `${page.id}:${lineIdx}`
-                        const isActive = tts.activeLineKey === lineKey
-                        const isLoadingAudio =
-                          isActive && tts.status === 'loading'
-                        const isPlayingAudio =
-                          isActive && tts.status === 'playing'
-                        const lineAudioError =
-                          tts.error?.lineKey === lineKey
-                            ? tts.error.message
-                            : null
+                    {isStaleInProgress ? (
+                      <div className="p-4 sm:p-5">
+                        <p className="text-sm text-down">
+                          Translation was interrupted or timed out before
+                          finishing.
+                        </p>
+                        <p className="mt-1 text-xs text-muted">
+                          Click Retry Page above to re-select and translate only
+                          Page {page.pageNumber}.
+                        </p>
+                      </div>
+                    ) : page.status === 'pending' ||
+                      page.status === 'processing' ? (
+                      <div className="flex items-center gap-2.5 p-5 text-sm text-muted">
+                        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-accent" />
+                        <span>
+                          {page.status === 'pending'
+                            ? 'Queued for translation...'
+                            : 'Extracting Japanese text and translating...'}
+                        </span>
+                      </div>
+                    ) : page.status === 'error' ? (
+                      <div className="p-5">
+                        <p className="text-sm text-down">
+                          {page.errorMessage ||
+                            'Translation failed for this page.'}
+                        </p>
+                        <p className="mt-1 text-xs text-muted">
+                          Click Retry Page above to re-run only Page{' '}
+                          {page.pageNumber}.
+                        </p>
+                      </div>
+                    ) : page.lines.length === 0 ? (
+                      <div className="p-5 text-sm text-muted">
+                        No readable Japanese text was detected on this page.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-raised">
+                        {page.lines.map((line, lineIdx) => {
+                          const lineKey = `${page.id}:${lineIdx}`
+                          const isActive = tts.activeLineKey === lineKey
+                          const isLoadingAudio =
+                            isActive && tts.status === 'loading'
+                          const isPlayingAudio =
+                            isActive && tts.status === 'playing'
+                          const lineAudioError =
+                            tts.error?.lineKey === lineKey
+                              ? tts.error.message
+                              : null
 
-                        const isEditing =
-                          editingLine?.pageId === page.id &&
-                          editingLine.lineIdx === lineIdx
+                          const isEditing =
+                            editingLine?.pageId === page.id &&
+                            editingLine.lineIdx === lineIdx
 
-                        return (
-                          <div key={lineKey} className="p-4 sm:px-5">
-                            {isEditing ? (
-                              <div className="flex flex-col gap-2.5">
-                                <input
-                                  type="text"
-                                  value={editingLine.draft.jp}
-                                  onChange={(e) =>
-                                    setEditingLine((prev) =>
-                                      prev
-                                        ? {
-                                            ...prev,
-                                            draft: {
-                                              ...prev.draft,
-                                              jp: e.target.value,
-                                            },
-                                          }
-                                        : null
-                                    )
-                                  }
-                                  placeholder="Japanese"
-                                  className={`rounded-lg bg-raised px-3 py-1.5 text-sm text-ink ring-1 ring-raised ${focusRing}`}
-                                />
-                                <input
-                                  type="text"
-                                  value={editingLine.draft.romaji}
-                                  onChange={(e) =>
-                                    setEditingLine((prev) =>
-                                      prev
-                                        ? {
-                                            ...prev,
-                                            draft: {
-                                              ...prev.draft,
-                                              romaji: e.target.value,
-                                            },
-                                          }
-                                        : null
-                                    )
-                                  }
-                                  placeholder="Romaji"
-                                  className={`rounded-lg bg-raised px-3 py-1.5 text-xs text-accent-text ring-1 ring-raised ${focusRing}`}
-                                />
-                                <input
-                                  type="text"
-                                  value={editingLine.draft.en}
-                                  onChange={(e) =>
-                                    setEditingLine((prev) =>
-                                      prev
-                                        ? {
-                                            ...prev,
-                                            draft: {
-                                              ...prev.draft,
-                                              en: e.target.value,
-                                            },
-                                          }
-                                        : null
-                                    )
-                                  }
-                                  placeholder="English"
-                                  className={`rounded-lg bg-raised px-3 py-1.5 text-xs text-ink ring-1 ring-raised ${focusRing}`}
-                                />
-                                <input
-                                  type="text"
-                                  value={editingLine.draft.notes}
-                                  onChange={(e) =>
-                                    setEditingLine((prev) =>
-                                      prev
-                                        ? {
-                                            ...prev,
-                                            draft: {
-                                              ...prev.draft,
-                                              notes: e.target.value,
-                                            },
-                                          }
-                                        : null
-                                    )
-                                  }
-                                  placeholder="Optional grammar / nuance note"
-                                  className={`rounded-lg bg-raised px-3 py-1.5 text-xs text-muted ring-1 ring-raised ${focusRing}`}
-                                />
-                                <div className="flex items-center gap-2">
-                                  <button
-                                    type="button"
-                                    disabled={savingEdit}
-                                    onClick={() => {
-                                      void handleSaveEditedLine()
-                                    }}
-                                    className={`rounded-full px-3.5 py-1 text-xs font-medium disabled:opacity-45 ${blueButton} ${focusRing}`}
-                                  >
-                                    {savingEdit ? 'Saving...' : 'Save'}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={savingEdit}
-                                    onClick={() => setEditingLine(null)}
-                                    className={`${chip} text-xs`}
-                                  >
-                                    Cancel
-                                  </button>
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="flex items-start gap-3">
-                                <button
-                                  type="button"
-                                  aria-label={
-                                    isPlayingAudio
-                                      ? 'Stop Japanese audio'
-                                      : isLoadingAudio
-                                        ? 'Loading Japanese audio'
-                                        : 'Play Japanese audio'
-                                  }
-                                  onClick={() => {
-                                    void tts.toggleLine(lineKey, line.jp)
-                                  }}
-                                  className={`mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition sm:h-9 sm:w-9 ${focusRing} ${
-                                    isPlayingAudio
-                                      ? 'bg-accent text-white'
-                                      : isLoadingAudio
-                                        ? 'animate-pulse bg-accent/25 text-accent-text'
-                                        : 'bg-raised text-ink ring-1 ring-raised hover:ring-accent'
-                                  }`}
-                                >
-                                  {isLoadingAudio
-                                    ? '…'
-                                    : isPlayingAudio
-                                      ? '■'
-                                      : '▶'}
-                                </button>
-
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-start justify-between gap-2">
-                                    <p className="min-w-0 flex-1 text-base leading-relaxed font-medium text-ink sm:text-lg">
-                                      {line.jp}
-                                    </p>
+                          return (
+                            <div key={lineKey} className="p-3.5 sm:p-4 sm:px-5">
+                              {isEditing ? (
+                                <div className="flex flex-col gap-2.5">
+                                  <input
+                                    type="text"
+                                    value={editingLine.draft.jp}
+                                    onChange={(e) =>
+                                      setEditingLine((prev) =>
+                                        prev
+                                          ? {
+                                              ...prev,
+                                              draft: {
+                                                ...prev.draft,
+                                                jp: e.target.value,
+                                              },
+                                            }
+                                          : null
+                                      )
+                                    }
+                                    placeholder="Japanese"
+                                    className={`rounded-lg bg-raised px-3 py-1.5 text-sm text-ink ring-1 ring-raised ${focusRing}`}
+                                  />
+                                  <input
+                                    type="text"
+                                    value={editingLine.draft.romaji}
+                                    onChange={(e) =>
+                                      setEditingLine((prev) =>
+                                        prev
+                                          ? {
+                                              ...prev,
+                                              draft: {
+                                                ...prev.draft,
+                                                romaji: e.target.value,
+                                              },
+                                            }
+                                          : null
+                                      )
+                                    }
+                                    placeholder="Romaji"
+                                    className={`rounded-lg bg-raised px-3 py-1.5 text-xs text-accent-text ring-1 ring-raised ${focusRing}`}
+                                  />
+                                  <input
+                                    type="text"
+                                    value={editingLine.draft.en}
+                                    onChange={(e) =>
+                                      setEditingLine((prev) =>
+                                        prev
+                                          ? {
+                                              ...prev,
+                                              draft: {
+                                                ...prev.draft,
+                                                en: e.target.value,
+                                              },
+                                            }
+                                          : null
+                                      )
+                                    }
+                                    placeholder="English"
+                                    className={`rounded-lg bg-raised px-3 py-1.5 text-xs text-ink ring-1 ring-raised ${focusRing}`}
+                                  />
+                                  <input
+                                    type="text"
+                                    value={editingLine.draft.notes}
+                                    onChange={(e) =>
+                                      setEditingLine((prev) =>
+                                        prev
+                                          ? {
+                                              ...prev,
+                                              draft: {
+                                                ...prev.draft,
+                                                notes: e.target.value,
+                                              },
+                                            }
+                                          : null
+                                      )
+                                    }
+                                    placeholder="Optional grammar / nuance note"
+                                    className={`rounded-lg bg-raised px-3 py-1.5 text-xs text-muted ring-1 ring-raised ${focusRing}`}
+                                  />
+                                  <div className="flex items-center gap-2">
                                     <button
                                       type="button"
-                                      onClick={() =>
-                                        setEditingLine({
-                                          pageId: page.id,
-                                          lineIdx,
-                                          draft: { ...line },
-                                        })
-                                      }
-                                      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md px-2 py-0.5 text-xs text-muted hover:bg-raised hover:text-ink sm:min-h-0 sm:min-w-0 sm:text-[11px] ${focusRing}`}
+                                      disabled={savingEdit}
+                                      onClick={() => {
+                                        void handleSaveEditedLine()
+                                      }}
+                                      className={`rounded-full px-3.5 py-1 text-xs font-medium disabled:opacity-45 ${blueButton} ${focusRing}`}
                                     >
-                                      Edit
+                                      {savingEdit ? 'Saving...' : 'Save'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={savingEdit}
+                                      onClick={() => setEditingLine(null)}
+                                      className={`${chip} text-xs`}
+                                    >
+                                      Cancel
                                     </button>
                                   </div>
-                                  {showRomaji && line.romaji ? (
-                                    <p className="mt-1 text-sm text-accent-text">
-                                      {line.romaji}
-                                    </p>
-                                  ) : null}
-                                  {showEnglish && line.en ? (
-                                    <p className="mt-1 text-sm text-muted">
-                                      {line.en}
-                                    </p>
-                                  ) : null}
-                                  {line.notes ? (
-                                    <p className="mt-1.5 rounded-lg bg-raised/60 px-2.5 py-1.5 text-xs leading-relaxed text-muted">
-                                      <span className="font-semibold text-ink">
-                                        Note:{' '}
-                                      </span>
-                                      {line.notes}
-                                    </p>
-                                  ) : null}
-                                  {lineAudioError ? (
-                                    <p className="mt-1.5 text-xs text-down">
-                                      {lineAudioError}
-                                    </p>
-                                  ) : null}
                                 </div>
-                              </div>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </article>
-              ))}
+                              ) : (
+                                <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
+                                  <button
+                                    type="button"
+                                    aria-label={
+                                      isPlayingAudio
+                                        ? 'Stop Japanese audio'
+                                        : isLoadingAudio
+                                          ? 'Loading Japanese audio'
+                                          : 'Play Japanese audio'
+                                    }
+                                    onClick={() => {
+                                      void tts.toggleLine(lineKey, line.jp)
+                                    }}
+                                    className={`mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition sm:h-9 sm:w-9 ${focusRing} ${
+                                      isPlayingAudio
+                                        ? 'bg-accent text-white'
+                                        : isLoadingAudio
+                                          ? 'animate-pulse bg-accent/25 text-accent-text'
+                                          : 'bg-raised text-ink ring-1 ring-raised hover:ring-accent'
+                                    }`}
+                                  >
+                                    {isLoadingAudio
+                                      ? '…'
+                                      : isPlayingAudio
+                                        ? '■'
+                                        : '▶'}
+                                  </button>
+
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex min-w-0 items-start justify-between gap-2">
+                                      <p className="min-w-0 flex-1 text-base leading-relaxed font-medium break-words [overflow-wrap:anywhere] text-ink sm:text-lg">
+                                        {line.jp}
+                                      </p>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setEditingLine({
+                                            pageId: page.id,
+                                            lineIdx,
+                                            draft: { ...line },
+                                          })
+                                        }
+                                        className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md px-2 py-0.5 text-xs text-muted hover:bg-raised hover:text-ink sm:min-h-0 sm:min-w-0 sm:text-[11px] ${focusRing}`}
+                                      >
+                                        Edit
+                                      </button>
+                                    </div>
+                                    {showRomaji && line.romaji ? (
+                                      <p className="mt-1 text-sm break-words [overflow-wrap:anywhere] text-accent-text">
+                                        {line.romaji}
+                                      </p>
+                                    ) : null}
+                                    {showEnglish && line.en ? (
+                                      <p className="mt-1 text-sm break-words [overflow-wrap:anywhere] text-muted">
+                                        {line.en}
+                                      </p>
+                                    ) : null}
+                                    {line.notes ? (
+                                      <p className="mt-1.5 rounded-lg bg-raised/60 px-2.5 py-1.5 text-xs leading-relaxed break-words [overflow-wrap:anywhere] text-muted">
+                                        <span className="font-semibold text-ink">
+                                          Note:{' '}
+                                        </span>
+                                        {line.notes}
+                                      </p>
+                                    ) : null}
+                                    {lineAudioError ? (
+                                      <p className="mt-1.5 text-xs break-words text-down">
+                                        {lineAudioError}
+                                      </p>
+                                    ) : null}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </article>
+                )
+              })}
             </div>
           )}
 
@@ -1656,13 +1563,13 @@ export default function TextbookClient({
           {vocabItems.length > 0 ? (
             <section
               aria-label="Chapter Vocabulary and Grammar"
-              className={`${surfaceCard} p-4 sm:p-5`}
+              className={`${surfaceCard} min-w-0 p-4 sm:p-5`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-ink">
                   Chapter Vocab &amp; Grammar ({vocabItems.length})
                 </h2>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={handleDownloadAnkiCsv}
@@ -1681,7 +1588,10 @@ export default function TextbookClient({
               </div>
               <ul className="mt-3 divide-y divide-raised">
                 {vocabItems.map((item, idx) => (
-                  <li key={`${item.term}-${idx}`} className="py-2.5 text-sm">
+                  <li
+                    key={`${item.term}-${idx}`}
+                    className="py-2.5 text-sm break-words [overflow-wrap:anywhere]"
+                  >
                     <div className="flex flex-wrap items-baseline gap-2">
                       <span className="font-semibold text-ink">
                         {item.term}
