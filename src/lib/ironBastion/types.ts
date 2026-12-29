@@ -396,6 +396,7 @@ export interface GameState {
   kills: number
   comradesRescued: number
   totalComrades: number
+  maxProgressPct: number
   shakeTimer: number
   shakeIntensity: number
   bannerText: string | null

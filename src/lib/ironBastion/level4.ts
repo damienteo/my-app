@@ -222,7 +222,7 @@ export function createLevel4Crates(startId: number): {
   const crates: CrateState[] = [
     {
       id: id++,
-      x: 560,
+      x: 545,
       y: 144 - 20,
       w: 22,
       h: 20,
@@ -242,7 +242,7 @@ export function createLevel4Crates(startId: number): {
     },
     {
       id: id++,
-      x: 1970,
+      x: 1948,
       y: 138 - 20,
       w: 22,
       h: 20,
@@ -252,7 +252,7 @@ export function createLevel4Crates(startId: number): {
     },
     {
       id: id++,
-      x: 2870,
+      x: 2850,
       y: 168 - 20,
       w: 22,
       h: 20,

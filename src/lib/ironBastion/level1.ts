@@ -89,7 +89,7 @@ export function createLevel1Enemies(startId: number): {
     makeEnemy(id++, 'skitterer', 500, GROUND_Y),
     makeEnemy(id++, 'skitterer', 545, GROUND_Y),
     makeEnemy(id++, 'skitterer', 590, GROUND_Y),
-    makeEnemy(id++, 'spitter', 690, 168),
+    makeEnemy(id++, 'spitter', 725, 168),
     makeEnemy(id++, 'skitterer', 760, GROUND_Y),
     makeEnemy(id++, 'skitterer', 810, GROUND_Y),
     makeEnemy(id++, 'spitter', 935, 148),
@@ -117,7 +117,7 @@ export function createLevel1Enemies(startId: number): {
     makeEnemy(id++, 'spitter', 2595, 138),
     makeEnemy(id++, 'pod', 2650, GROUND_Y),
     makeEnemy(id++, 'brute', 2740, GROUND_Y),
-    makeEnemy(id++, 'spitter', 2875, 168),
+    makeEnemy(id++, 'spitter', 2905, 168),
     makeEnemy(id++, 'skitterer', 2930, GROUND_Y),
     makeEnemy(id++, 'skitterer', 2980, GROUND_Y),
     makeEnemy(id++, 'skitterer', 3030, GROUND_Y),
@@ -226,7 +226,7 @@ export function createLevel1Crates(startId: number): {
   const crates: CrateState[] = [
     {
       id: id++,
-      x: 675,
+      x: 660,
       y: 168 - 20,
       w: 22,
       h: 20,
@@ -256,7 +256,7 @@ export function createLevel1Crates(startId: number): {
     },
     {
       id: id++,
-      x: 2855,
+      x: 2835,
       y: 168 - 20,
       w: 22,
       h: 20,
@@ -393,6 +393,14 @@ export function createLevel1Ambushes(): AmbushZone[] {
             { type: 'skitterer', x: 2040, y: GROUND_Y },
             { type: 'skitterer', x: 2340, y: GROUND_Y },
             { type: 'spitter', x: 2060, y: 146 },
+          ],
+        },
+        {
+          banner: 'FLANK REINFORCEMENTS INBOUND!',
+          spawns: [
+            { type: 'brute', x: 2380, y: GROUND_Y },
+            { type: 'skitterer', x: 2345, y: GROUND_Y },
+            { type: 'skitterer', x: 2010, y: GROUND_Y },
           ],
         },
       ],

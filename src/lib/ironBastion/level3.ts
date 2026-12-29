@@ -246,7 +246,7 @@ export function createLevel3Crates(startId: number): {
     },
     {
       id: id++,
-      x: 2090,
+      x: 2068,
       y: 120 - 20,
       w: 22,
       h: 20,

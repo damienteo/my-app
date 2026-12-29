@@ -252,7 +252,7 @@ export function createLevel2Crates(startId: number): {
   const crates: CrateState[] = [
     {
       id: id++,
-      x: 600,
+      x: 575,
       y: 152 - 20,
       w: 22,
       h: 20,
@@ -282,7 +282,7 @@ export function createLevel2Crates(startId: number): {
     },
     {
       id: id++,
-      x: 2900,
+      x: 2870,
       y: 166 - 20,
       w: 22,
       h: 20,

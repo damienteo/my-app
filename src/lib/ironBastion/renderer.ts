@@ -635,9 +635,11 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
       ctx.fillRect(sx + 19, GROUND_Y + 10, 10, 4)
     }
 
-    // Distinct biome midground props (skip spawn area idx <= 2 and never place solid arches under platforms!)
+    // Distinct biome midground props (recessed alpha so decorative props never read as solid barricades!)
     if (idx <= 2) continue
     const underPlat = hasPlatformOverhead(wx)
+    ctx.save()
+    ctx.globalAlpha = 0.58
     if (isL6 && homeworldSheet) {
       if (idx % 9 === 1) {
         const c = idx % 18 === 1 ? 0 : 7
@@ -705,8 +707,8 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
         const sz = c === 1 ? 54 : 36
         ctx.drawImage(jungleSheet, c * 64, 64, 64, 64, sx - 8, GROUND_Y - sz + 2, sz, sz)
       } else if (idx % 12 === 7 && !underPlat) {
-        const c = idx % 24 === 7 ? 3 : 2
-        ctx.drawImage(jungleSheet, c * 64, 64, 64, 64, sx - 12, GROUND_Y - 58, 60, 60)
+        // Use alien spire (Col 3) rather than solid-looking stone archway (Col 2) on ground floor
+        ctx.drawImage(jungleSheet, 3 * 64, 64, 64, 64, sx - 12, GROUND_Y - 58, 60, 60)
       } else if (idx % 12 === 10) {
         const c = idx % 24 === 10 ? 4 : 6
         ctx.drawImage(jungleSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - 50, 52, 52)
@@ -759,6 +761,7 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
         )
       }
     }
+    ctx.restore()
   }
 
   // Platforms: M1..M6 biome-specific elevated decks, ramparts & Moving Hover-Elevators!
@@ -1514,6 +1517,15 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
     }
   }
 
+  const weaponNames: Record<PlayerState['weapon'], string> = {
+    las: 'PULSE',
+    heavy: 'AUTO',
+    thermic: 'THERM',
+    rocket: 'RKT',
+    plasma: 'PLASMA',
+  }
+  const ammoText = p.weapon === 'las' ? 'INF' : String(p.ammo)
+
   if (tank) {
     if (hud) {
       for (let i = 0; i < tank.maxHp; i++) {
@@ -1529,13 +1541,6 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
       }
     }
   } else {
-    const weaponNames: Record<PlayerState['weapon'], string> = {
-      las: 'PULSE',
-      heavy: 'AUTO',
-      thermic: 'THERM',
-      rocket: 'RKT',
-      plasma: 'PLASMA',
-    }
     const weaponCols: Record<PlayerState['weapon'], number> = {
       las: 1,
       heavy: 2,
@@ -1543,7 +1548,6 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
       rocket: 4,
       plasma: 3,
     }
-    const ammoText = p.weapon === 'las' ? 'INF' : String(p.ammo)
     const plasmaCover = getLoadedSprite('plasmaCoverSheet')
     if (p.weapon === 'plasma' && plasmaCover) {
       ctx.drawImage(plasmaCover, 7 * 64, 0, 64, 64, xOff - 2, 13, 18, 17)
@@ -1579,6 +1583,11 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
     }
     ctx.fillStyle = '#93c5fd'
     ctx.fillText('[E] EJECT', 166, 25)
+    // Secondary compact indicator showing equipped on-foot weapon while piloting
+    ctx.fillStyle = '#94a3b8'
+    ctx.fillText('ON-FOOT:', 228, 11)
+    ctx.fillStyle = p.weapon === 'plasma' ? '#38bdf8' : '#facc15'
+    ctx.fillText(`${weaponNames[p.weapon]} [${ammoText}]`, 228, 25)
   } else {
     if (hud) {
       ctx.drawImage(hud, 6 * 48, 0, 48, 48, 164, 1, 13, 13)
@@ -1600,10 +1609,7 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
   ctx.fillStyle = '#fde047'
   ctx.textAlign = 'right'
   ctx.fillText(`SCORE ${String(state.score).padStart(6, '0')}`, VIEW_W - 8, 11)
-  const pct = Math.min(
-    100,
-    Math.round((state.player.x / (state.levelWidth - 180)) * 100)
-  )
+  const pct = state.maxProgressPct
   ctx.fillStyle = '#94a3b8'
   const stageLabel =
     state.level === 6

@@ -205,7 +205,7 @@ export function createLevelPlagueCrates(startId: number): {
   const crates: CrateState[] = [
     {
       id: id++,
-      x: 295,
+      x: 270,
       y: 170 - 20,
       w: 22,
       h: 20,
@@ -215,7 +215,7 @@ export function createLevelPlagueCrates(startId: number): {
     },
     {
       id: id++,
-      x: 995,
+      x: 970,
       y: 132 - 20,
       w: 22,
       h: 20,
@@ -235,7 +235,7 @@ export function createLevelPlagueCrates(startId: number): {
     },
     {
       id: id++,
-      x: 2955,
+      x: 2932,
       y: 168 - 20,
       w: 22,
       h: 20,

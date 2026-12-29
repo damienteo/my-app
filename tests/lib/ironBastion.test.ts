@@ -293,4 +293,32 @@ describe('Iron Bastion game engine', () => {
     stepGame(l2, EMPTY_INPUT, FIXED_DT)
     expect(l2.boss.hp).toBeCloseTo(bossHpBefore - 0.8, 3)
   })
+
+  it('keeps maxProgressPct monotonic and triggers M1 Breach Ambush Wave 2 when first pod dies', () => {
+    const l1 = createInitialState('playing', 1)
+    l1.enemies = []
+    l1.player.x = 2120
+    l1.cameraX = 1960
+    stepGame(l1, EMPTY_INPUT, FIXED_DT)
+    const peakPct = l1.maxProgressPct
+    expect(peakPct).toBeGreaterThan(50)
+
+    // Backing up must never tick maxProgressPct backward
+    l1.player.x = 2000
+    stepGame(l1, EMPTY_INPUT, FIXED_DT)
+    expect(l1.maxProgressPct).toBe(peakPct)
+
+    // M1 Breach Ambush pods spawn with 14 HP; destroying the left pod spawns Wave 2 brute on right flank
+    const pods = l1.enemies.filter((e) => e.alive && e.type === 'pod')
+    expect(pods).toHaveLength(2)
+    expect(pods[0].maxHp).toBe(14)
+
+    const leftPod = pods.reduce((a, b) => (a.x < b.x ? a : b))
+    leftPod.alive = false
+    leftPod.hp = 0
+    stepGame(l1, EMPTY_INPUT, FIXED_DT)
+    expect(l1.ambushes[0].currentWave).toBe(1)
+    const flankBrute = l1.enemies.find((e) => e.alive && e.type === 'brute' && e.x > 2200)
+    expect(flankBrute).toBeDefined()
+  })
 })

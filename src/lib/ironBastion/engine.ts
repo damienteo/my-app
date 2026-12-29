@@ -456,6 +456,7 @@ export function createInitialState(
     kills: 0,
     comradesRescued: 0,
     totalComrades: comradeBundle.comrades.length,
+    maxProgressPct: 0,
     shakeTimer: 0,
     shakeIntensity: 0,
     bannerText:
@@ -528,6 +529,10 @@ export function respawnAtCheckpoint(state: GameState): GameState {
   fresh.score = state.score
   fresh.kills = state.kills
   fresh.comradesRescued = state.comradesRescued
+  fresh.maxProgressPct = Math.max(
+    state.maxProgressPct,
+    Math.min(100, Math.round((cpX / (width - 180)) * 100))
+  )
   fresh.elapsedTime = state.elapsedTime
   fresh.player = createInitialPlayer(cpX)
   fresh.player.weapon = 'heavy'
@@ -2358,6 +2363,34 @@ function updateAmbushes(state: GameState, anchorX: number) {
 
     if (amb.active) {
       state.activeAmbushLockX = amb.lockX
+      // M1 Breach Ambush: as soon as 1 of the 2 pods dies, spawn Wave 2 (1 brute + 2 skitterers)
+      // from the opposite flank so a parked Tankette must reposition & sweep angles!
+      if (amb.id === 'm1_breach' && amb.currentWave === 0 && amb.waves.length > 1) {
+        const alivePods = state.enemies.filter(
+          (e) =>
+            e.alive &&
+            e.type === 'pod' &&
+            e.x >= amb.lockX - 60 &&
+            e.x <= amb.lockX + VIEW_W + 60
+        )
+        if (alivePods.length === 1) {
+          amb.currentWave = 1
+          const midX = amb.lockX + VIEW_W / 2
+          // Spawn reinforcements on the side of the surviving pod (opposite the pod that just died!)
+          const rightFlank = alivePods[0].x >= midX
+          const baseSpawnX = rightFlank ? amb.lockX + VIEW_W - 44 : amb.lockX + 36
+          const dir = rightFlank ? -1 : 1
+          amb.waves[1] = {
+            banner: 'FLANK REINFORCEMENTS — BRUTE INBOUND!',
+            spawns: [
+              { type: 'brute', x: baseSpawnX, y: GROUND_Y },
+              { type: 'skitterer', x: baseSpawnX + dir * 28, y: GROUND_Y },
+              { type: 'skitterer', x: baseSpawnX + dir * 56, y: GROUND_Y },
+            ],
+          }
+          triggerAmbushWave(state, amb, 1)
+        }
+      }
       const aliveInZone = state.enemies.some(
         (e) =>
           e.alive &&
@@ -2415,7 +2448,7 @@ function triggerAmbushWave(
               sp.type === 'brute'
                 ? 18
                 : sp.type === 'pod'
-                  ? 11
+                  ? 14
                   : sp.type === 'spitter'
                     ? 5
                     : 2.5,
@@ -2423,7 +2456,7 @@ function triggerAmbushWave(
               sp.type === 'brute'
                 ? 18
                 : sp.type === 'pod'
-                  ? 11
+                  ? 14
                   : sp.type === 'spitter'
                     ? 5
                     : 2.5,
@@ -3149,6 +3182,15 @@ export function stepGame(
     nextTexts.push(ft)
   }
   state.floatingTexts = nextTexts
+
+  // High-water mark mission progress so backing up in ambushes/boss arenas never ticks HUD % backward
+  const currentPct = Math.min(
+    100,
+    Math.round((state.player.x / (state.levelWidth - 180)) * 100)
+  )
+  if (currentPct > state.maxProgressPct) {
+    state.maxProgressPct = currentPct
+  }
 
   state.prevInput = { ...input }
   return state
