@@ -168,59 +168,160 @@ function drawLevel2Backdrop(ctx: CanvasRenderingContext2D, state: GameState) {
   ctx.drawImage(buf.canvas, 0, 0, VIEW_W, VIEW_H)
 }
 
-function drawLivingAtmosphere(
-  ctx: CanvasRenderingContext2D,
-  state: GameState,
-  isL2: boolean
-) {
+function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
   const t = state.elapsedTime
   const cam = state.cameraX
+  const lvl = state.level
 
-  // 1. Periodic distant artillery flash lighting up the smoky horizon
-  const flashWave = Math.sin(t * 2.1) * Math.sin(t * 5.7)
-  if (flashWave > 0.78) {
-    const alpha = Math.min(0.22, (flashWave - 0.78) * 0.9)
-    ctx.fillStyle = isL2
-      ? `rgba(251, 146, 60, ${alpha.toFixed(3)})`
-      : `rgba(253, 186, 116, ${alpha.toFixed(3)})`
-    ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
-  }
+  // 1. Mission 2 (Citadel) & Mission 6 (Last Bastion): Sweeping searchlights + AA tracers + artillery flashes
+  if (lvl === 2 || lvl === 6) {
+    const flashWave = Math.sin(t * 2.1) * Math.sin(t * 5.7)
+    if (flashWave > 0.78) {
+      const alpha = Math.min(0.2, (flashWave - 0.78) * 0.85)
+      ctx.fillStyle =
+        lvl === 6
+          ? `rgba(253, 224, 71, ${alpha.toFixed(3)})`
+          : `rgba(251, 146, 60, ${alpha.toFixed(3)})`
+      ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
+    }
 
-  // 2. Sweeping grimdark searchlight beams cutting through the distant haze
-  ctx.save()
-  ctx.globalAlpha = isL2 ? 0.07 : 0.08
-  ctx.fillStyle = isL2 ? '#fca5a5' : '#fef3c7'
-  for (let i = 0; i < 2; i++) {
-    const baseX =
-      ((((i * 250 + 90 - cam * 0.14) % (VIEW_W + 140)) + (VIEW_W + 140)) %
-        (VIEW_W + 140)) -
-      70
-    const sweep = Math.sin(t * (0.55 + i * 0.25) + i * 2.2) * 56
-    ctx.beginPath()
-    ctx.moveTo(Math.floor(baseX), GROUND_Y - 12)
-    ctx.lineTo(Math.floor(baseX + sweep - 26), 24)
-    ctx.lineTo(Math.floor(baseX + sweep + 26), 24)
-    ctx.closePath()
-    ctx.fill()
-  }
-  ctx.restore()
+    // Sweeping fortress searchlight beams
+    ctx.save()
+    ctx.globalAlpha = lvl === 6 ? 0.09 : 0.06
+    ctx.fillStyle = lvl === 6 ? '#fef3c7' : '#fca5a5'
+    for (let i = 0; i < (lvl === 6 ? 3 : 2); i++) {
+      const baseX =
+        ((((i * 190 + 70 - cam * 0.14) % (VIEW_W + 140)) + (VIEW_W + 140)) %
+          (VIEW_W + 140)) -
+        70
+      const sweep = Math.sin(t * (0.55 + i * 0.22) + i * 2.1) * 58
+      ctx.beginPath()
+      ctx.moveTo(Math.floor(baseX), GROUND_Y - 12)
+      ctx.lineTo(Math.floor(baseX + sweep - 22), 24)
+      ctx.lineTo(Math.floor(baseX + sweep + 22), 24)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.restore()
 
-  // 3. Distant anti-air tracer streaks arcing across the upper warzone sky
-  for (let i = 0; i < 3; i++) {
-    const cycle = (t * (0.55 + i * 0.18) + i * 0.37) % 1
-    if (cycle < 0.35) {
-      const p = cycle / 0.35
-      const sx =
-        ((((110 + i * 165 - cam * 0.12) % VIEW_W) + VIEW_W) % VIEW_W) + p * 68
-      const sy = GROUND_Y - 48 - p * 125
-      ctx.fillStyle = isL2 ? '#fb7185' : '#fde047'
-      ctx.fillRect(Math.floor(sx), Math.floor(sy), 3, 1)
-      ctx.fillStyle = 'rgba(255,255,255,0.65)'
-      ctx.fillRect(Math.floor(sx + 2), Math.floor(sy - 1), 2, 1)
+    // Anti-air tracer streaks
+    for (let i = 0; i < (lvl === 6 ? 4 : 2); i++) {
+      const cycle = (t * (0.55 + i * 0.17) + i * 0.31) % 1
+      if (cycle < 0.35) {
+        const p = cycle / 0.35
+        const sx =
+          ((((90 + i * 135 - cam * 0.12) % VIEW_W) + VIEW_W) % VIEW_W) + p * 68
+        const sy = GROUND_Y - 48 - p * 128
+        ctx.fillStyle = lvl === 6 ? '#fde047' : '#fb7185'
+        ctx.fillRect(Math.floor(sx), Math.floor(sy), 3, 1)
+        ctx.fillStyle = 'rgba(255,255,255,0.7)'
+        ctx.fillRect(Math.floor(sx + 2), Math.floor(sy - 1), 2, 1)
+      }
+    }
+
+    // Mission 6 bonus: Flaming orbital drop-pods streaking diagonally down from the sky rift!
+    if (lvl === 6) {
+      for (let i = 0; i < 3; i++) {
+        const cycle = (t * (0.34 + i * 0.11) + i * 0.42) % 1
+        if (cycle < 0.5) {
+          const p = cycle / 0.5
+          const dx = Math.floor(
+            (((360 - i * 110 - cam * 0.1) % VIEW_W) + VIEW_W) % VIEW_W - p * 120
+          )
+          const dy = Math.floor(28 + p * 140)
+          ctx.fillStyle = '#f97316'
+          ctx.fillRect(dx + 3, dy - 3, 3, 2)
+          ctx.fillStyle = '#fde047'
+          ctx.fillRect(dx, dy, 3, 3)
+        }
+      }
     }
   }
 
-  // 4. Rising pixel smoke plumes from burning ruins along the midground
+  // 2. Mission 1 (Overgrown Jungle Ruins): Drifting canopy light shafts + alien violet/lime spores & falling leaves
+  if (lvl === 1) {
+    for (let i = 0; i < 22; i++) {
+      const depth = i % 2 === 0 ? 0.25 : 0.42
+      const sx =
+        (((i * 67 + Math.sin(t * 1.3 + i) * 14 - cam * depth) % VIEW_W) +
+          VIEW_W) %
+        VIEW_W
+      const sy =
+        (((i * 39 + t * (7 + (i % 3) * 3)) % (GROUND_Y - 22)) +
+          (GROUND_Y - 22)) %
+        (GROUND_Y - 22)
+      ctx.fillStyle =
+        i % 3 === 0
+          ? 'rgba(163, 230, 53, 0.7)'
+          : i % 3 === 1
+            ? 'rgba(192, 132, 252, 0.65)'
+            : 'rgba(134, 239, 172, 0.5)'
+      ctx.fillRect(Math.floor(sx), Math.floor(sy), i % 4 === 0 ? 2 : 1, 1)
+    }
+    return
+  }
+
+  // 3. Mission 3 (Void Barge Spaceship): Arcane cyan/magenta warp-lightning arcs + drifting star/rune motes
+  if (lvl === 3) {
+    if (Math.sin(t * 3.1) * Math.sin(t * 7.3) > 0.72) {
+      let lx = Math.floor(((120 + Math.floor(t * 3) * 97) % (VIEW_W - 80)) + 40)
+      for (let y = 30; y < 120; y += 4) {
+        lx += ((y + Math.floor(t * 20)) % 3 - 1) * 4
+        ctx.fillStyle = '#e879f9'
+        ctx.fillRect(lx - 1, y, 3, 4)
+        ctx.fillStyle = '#38bdf8'
+        ctx.fillRect(lx, y, 1, 4)
+      }
+    }
+    for (let i = 0; i < 26; i++) {
+      const sx =
+        (((i * 79 - t * (10 + (i % 4) * 4) - cam * 0.25) % VIEW_W) + VIEW_W) %
+        VIEW_W
+      const sy =
+        (((i * 43 + Math.sin(t * 2.2 + i) * 10) % (GROUND_Y - 34)) +
+          (GROUND_Y - 34)) %
+          (GROUND_Y - 34) +
+        30
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(56, 189, 248, 0.7)' : 'rgba(232, 121, 249, 0.65)'
+      ctx.fillRect(Math.floor(sx), Math.floor(sy), i % 5 === 0 ? 2 : 1, 1)
+    }
+    return
+  }
+
+  // 4. Mission 5 (Plague Mire): Creeping toxic green marsh fog + buzzing pixel fly swarms + rising spores
+  if (lvl === 5) {
+    // Rolling low-lying toxic fog wisps along the swamp floor
+    for (let i = 0; i < 6; i++) {
+      const fx =
+        ((((i * 110 + t * 14 - cam * 0.3) % (VIEW_W + 90)) + (VIEW_W + 90)) %
+          (VIEW_W + 90)) -
+        45
+      const fy = GROUND_Y - 14 - (i % 2) * 8 + Math.sin(t * 1.4 + i) * 2
+      ctx.fillStyle = 'rgba(132, 204, 22, 0.14)'
+      ctx.fillRect(Math.floor(fx), Math.floor(fy), 52, 10)
+    }
+    // Darting dark pixel fly clusters + glowing green spore motes
+    for (let i = 0; i < 22; i++) {
+      const baseX =
+        (((i * 63 - cam * 0.32) % VIEW_W) + VIEW_W) % VIEW_W
+      const fx = baseX + Math.sin(t * (5 + (i % 4)) + i * 2) * 12
+      const fy =
+        GROUND_Y -
+        28 -
+        ((i * 31) % 120) +
+        Math.cos(t * (6 + (i % 3)) + i) * 7
+      if (i % 2 === 0) {
+        ctx.fillStyle = '#18181b'
+        ctx.fillRect(Math.floor(fx), Math.floor(fy), 2, 1)
+      } else {
+        ctx.fillStyle = 'rgba(163, 230, 53, 0.72)'
+        ctx.fillRect(Math.floor(fx), Math.floor(fy), 1, 1)
+      }
+    }
+    return
+  }
+
+  // 5. Mission 2, Mission 4 (Hellscape) & Mission 6: Rising smoke plumes + falling ash & hot volcanic embers
   for (let i = 0; i < 6; i++) {
     const baseX =
       ((((i * 94 + 32 - cam * 0.22) % (VIEW_W + 60)) + (VIEW_W + 60)) %
@@ -236,19 +337,18 @@ function drawLivingAtmosphere(
     }
   }
 
-  // 5. Drifting grey ash flakes + glowing hot embers at two parallax depths
-  for (let i = 0; i < 24; i++) {
+  const emberCount = lvl === 4 ? 32 : 24
+  for (let i = 0; i < emberCount; i++) {
     const depth = i % 2 === 0 ? 0.28 : 0.45
     const ex =
       (((i * 73 + t * (12 + (i % 4) * 5) - cam * depth) % VIEW_W) + VIEW_W) %
       VIEW_W
     const ey =
-      (((i * 41 - t * (9 + (i % 3) * 4) + Math.sin(t * 2 + i) * 6) %
+      (((i * 41 - t * (11 + (i % 3) * 5) + Math.sin(t * 2 + i) * 6) %
         (GROUND_Y - 18)) +
         (GROUND_Y - 18)) %
       (GROUND_Y - 18)
-    if (i % 3 === 0) {
-      // Soft falling ash flake
+    if (lvl !== 4 && i % 3 === 0) {
       ctx.fillStyle = 'rgba(214, 211, 209, 0.55)'
       ctx.fillRect(Math.floor(ex), Math.floor(ey), 2, 1)
     } else {
@@ -332,7 +432,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
     ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
   }
 
-  drawLivingAtmosphere(ctx, state, isL2 || isL4 || isL6)
+  drawLivingAtmosphere(ctx, state)
 }
 
 function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
