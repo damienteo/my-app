@@ -96,9 +96,9 @@ export function createLevel3Enemies(startId: number): {
     makeL3Enemy(id++, 'skitterer', 420, GROUND_Y),
     makeL3Enemy(id++, 'spitter', 510, 126),
     makeL3Enemy(id++, 'skitterer', 620, GROUND_Y),
-    makeL3Enemy(id++, 'spitter', 725, 162),
+    makeL3Enemy(id++, 'spitter', 915, 148),
     makeL3Enemy(id++, 'brute', 880, GROUND_Y), // Exalted Warp Sorcerer #1
-    makeL3Enemy(id++, 'spitter', 970, 122),
+    makeL3Enemy(id++, 'spitter', 1055, 116),
 
     // Zone 2 — Warp Conduit Corridor (Astro-Slug Hover Gunship at x=1380)
     makeL3Enemy(id++, 'skitterer', 1160, GROUND_Y),

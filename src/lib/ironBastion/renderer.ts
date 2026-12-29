@@ -1741,7 +1741,7 @@ function drawHazard(
   cam: number,
   t: number
 ) {
-  if (hz.phase === 'idle' && hz.kind !== 'acid_pool') return
+  if (hz.phase === 'idle' && hz.kind !== 'acid_pool' && hz.kind !== 'plasma_deck') return
   const sx = Math.floor(hz.x - cam)
   if (sx + hz.w < -24 || sx > VIEW_W + 24) return
   const hzSheet = getLoadedSprite('hazardsBarricadesSheet')
@@ -1823,35 +1823,77 @@ function drawHazard(
     return
   }
 
-  // Animated crackling plasma-deck energy strip (replaces flat magenta rectangle)
-  ctx.fillStyle = '#111827'
-  ctx.fillRect(sx, GROUND_Y - 3, hz.w, 6)
+  // Pixel-art electrified plasma-deck conduit & crackling arc strip (zero flat magenta box!)
+  ctx.fillStyle = '#0f172a'
+  ctx.fillRect(sx, GROUND_Y - 3, hz.w, 5)
+  ctx.fillStyle = '#334155'
+  ctx.fillRect(sx, GROUND_Y - 3, hz.w, 1)
+
+  // Riveted plasma emitter nodes every 28px along the deck
+  for (let ox = 4; ox < hz.w - 6; ox += 28) {
+    ctx.fillStyle = '#1e293b'
+    ctx.fillRect(sx + ox, GROUND_Y - 5, 8, 5)
+    ctx.fillStyle =
+      hz.phase === 'active'
+        ? '#f0abfc'
+        : hz.phase === 'telegraph'
+          ? '#fde047'
+          : '#581c87'
+    ctx.fillRect(sx + ox + 2, GROUND_Y - 4, 4, 2)
+  }
+
+  if (hz.phase === 'idle') return
+
   if (hz.phase === 'telegraph') {
-    const pulse = 0.45 + Math.sin(t * 20) * 0.3
+    const pulse = 0.45 + Math.sin(t * 22) * 0.35
     ctx.fillStyle = `rgba(250, 204, 21, ${pulse.toFixed(2)})`
-    for (let ox = 0; ox < hz.w; ox += 12) {
-      ctx.fillRect(sx + ox, GROUND_Y - 3, 6, 3)
+    for (let ox = 0; ox < hz.w; ox += 14) {
+      ctx.fillRect(sx + ox, GROUND_Y - 4, 7, 2)
     }
-    ctx.fillStyle = 'rgba(217, 70, 239, 0.35)'
-    ctx.fillRect(sx, GROUND_Y - 6, hz.w, 3)
+    // Rising charge sparks above emitter nodes
+    const tick = Math.floor(t * 18)
+    for (let ox = 6; ox < hz.w - 6; ox += 28) {
+      const sparkY = GROUND_Y - 7 - ((tick + ox) % 8)
+      ctx.fillStyle = (tick + ox) % 2 === 0 ? '#fde047' : '#e879f9'
+      ctx.fillRect(sx + ox, sparkY, 2, 2)
+    }
   } else {
-    // Active high-voltage plasma arc strip with animated jagged pixel lightning
-    ctx.fillStyle = 'rgba(192, 38, 211, 0.55)'
-    ctx.fillRect(sx, GROUND_Y - 10, hz.w, 10)
-    const step = 6
-    const phase = Math.floor(t * 24)
+    // Active crackling plasma lightning: dual jagged pixel arcs + vertical discharge spikes + sparks!
+    const step = 5
+    const phase = Math.floor(t * 26)
+    ctx.fillStyle = 'rgba(217, 70, 239, 0.32)'
+    ctx.fillRect(sx, GROUND_Y - 4, hz.w, 3)
+
+    let prevY1 = GROUND_Y - 7
+    let prevY2 = GROUND_Y - 12
     for (let ox = 0; ox < hz.w; ox += step) {
-      const jitter = ((ox * 7 + phase * 13) % 7) - 3
-      const ay = GROUND_Y - 7 + jitter
-      ctx.fillStyle = (ox + phase) % 2 === 0 ? '#38bdf8' : '#e879f9'
-      ctx.fillRect(sx + ox, ay, Math.min(step, hz.w - ox), 2)
-      if ((ox + phase) % 3 === 0) {
+      const segW = Math.min(step, hz.w - ox)
+      const y1 = GROUND_Y - 6 - (((ox * 11 + phase * 17) % 5) - 1)
+      const y2 = GROUND_Y - 11 - (((ox * 7 + phase * 23) % 7) - 2)
+
+      // Lower magenta-violet plasma strand + vertical connector
+      ctx.fillStyle = '#d946ef'
+      ctx.fillRect(sx + ox, y1, segW, 2)
+      ctx.fillRect(sx + ox, Math.min(y1, prevY1), 1, Math.abs(y1 - prevY1) + 2)
+
+      // Upper high-voltage cyan-white strand + vertical connector
+      ctx.fillStyle = '#38bdf8'
+      ctx.fillRect(sx + ox, y2, segW, 2)
+      ctx.fillRect(sx + ox, Math.min(y2, prevY2), 1, Math.abs(y2 - prevY2) + 2)
+
+      // Bright white hot-spot nodes & occasional upward plasma discharge spikes
+      if ((ox + phase * 3) % 15 === 0) {
         ctx.fillStyle = '#ffffff'
-        ctx.fillRect(sx + ox + 1, ay - 1, 2, 2)
+        ctx.fillRect(sx + ox + 1, y2 - 1, 2, 3)
+        const spikeH = 6 + ((ox + phase) % 7)
+        ctx.fillStyle = '#e879f9'
+        ctx.fillRect(sx + ox + 1, y2 - spikeH, 1, spikeH)
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(sx + ox + 1, y2 - spikeH, 2, 2)
       }
+      prevY1 = y1
+      prevY2 = y2
     }
-    ctx.fillStyle = '#f0abfc'
-    ctx.fillRect(sx, GROUND_Y - 2, hz.w, 2)
   }
 }
 

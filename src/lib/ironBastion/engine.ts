@@ -599,10 +599,38 @@ function resolveVerticalPlatforms(
 }
 
 function spawnPickup(state: GameState, x: number, y: number, type: DropType) {
+  let safeX = x
+  let safeY = y
+  // Never leave ground pickups stranded inside a lethal floor HazardZone
+  if (safeY >= GROUND_Y - 38) {
+    const overlapHz = state.hazards.find(
+      (hz) =>
+        hz.kind !== 'orbital_strike' &&
+        safeX + 16 > hz.x - 4 &&
+        safeX < hz.x + hz.w + 4
+    )
+    if (overlapHz) {
+      // Prefer placing on a platform directly overhead if one exists, else nudge to nearest safe edge
+      const overheadPlat = state.platforms.find(
+        (p) => !p.moveX && safeX >= p.x + 8 && safeX <= p.x + p.w - 24
+      )
+      if (overheadPlat) {
+        safeY = overheadPlat.y - 18
+      } else {
+        const distLeft = Math.abs(safeX - (overlapHz.x - 20))
+        const distRight = Math.abs(safeX - (overlapHz.x + overlapHz.w + 10))
+        const nudged =
+          distLeft <= distRight
+            ? overlapHz.x - 20
+            : overlapHz.x + overlapHz.w + 10
+        safeX = clamp(nudged, 24, state.levelWidth - 36)
+      }
+    }
+  }
   state.pickups.push({
     id: state.nextId++,
-    x,
-    y,
+    x: safeX,
+    y: safeY,
     vy: -130,
     type,
     life: 24,
