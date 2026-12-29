@@ -357,9 +357,9 @@ export function createLevel3Hazards(startId: number): {
     {
       id: id++,
       kind: 'plasma_deck',
-      x: 2560,
+      x: 2588,
       y: GROUND_Y - 8,
-      w: 200,
+      w: 144,
       h: 10,
       cyclePeriod: 4.2,
       telegraphDuration: 1.2,

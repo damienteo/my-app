@@ -15,6 +15,7 @@ export type SpriteAssetKey =
   | 'playerWeaponsSheet'
   | 'playerWeaponsExtraSheet'
   | 'playerExtraSheet'
+  | 'playerPlasmaFullSheet'
   | 'swarmSheet'
   | 'hereticsSheet'
   | 'arcaneSheet'
@@ -24,12 +25,15 @@ export type SpriteAssetKey =
   | 'alliesSheet'
   | 'daemonsSheet'
   | 'ipSafePolishSheet'
+  | 'enemyDeathsM12Sheet'
+  | 'rusherLeapSheet'
   | 'bossesSheet'
   | 'boss3Sheet'
   | 'boss4Sheet'
   | 'bossPlagueSheet'
   | 'boss5Sheet'
   | 'bossLeapSlamsSheet'
+  | 'boss123TelegraphsSheet'
   | 'boss456TelegraphsSheet'
   | 'vfxSheet'
   | 'vfxExtraSheet'
@@ -50,7 +54,9 @@ export type SpriteAssetKey =
   | 'transitionSetpiecesSheet'
   | 'tankSheet'
   | 'walkerSheet'
+  | 'walkerJumpLandSheet'
   | 'vehiclesAimSheet'
+  | 'vehiclesAimExtraSheet'
   | 'plasmaCoverSheet'
   | 'hudSheet'
 
@@ -69,6 +75,7 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   playerWeaponsSheet: '/iron-bastion/player_weapons_sheet.webp',
   playerWeaponsExtraSheet: '/iron-bastion/player_weapons_extra_sheet.webp',
   playerExtraSheet: '/iron-bastion/player_extra_sheet.webp',
+  playerPlasmaFullSheet: '/iron-bastion/player_plasma_full_sheet.webp',
   swarmSheet: '/iron-bastion/swarm_sheet.webp',
   hereticsSheet: '/iron-bastion/heretics_sheet.webp',
   arcaneSheet: '/iron-bastion/arcane_sheet.webp',
@@ -78,12 +85,15 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   alliesSheet: '/iron-bastion/allies_sheet.webp',
   daemonsSheet: '/iron-bastion/daemons_sheet.webp',
   ipSafePolishSheet: '/iron-bastion/ip_safe_polish_sheet.webp',
+  enemyDeathsM12Sheet: '/iron-bastion/enemy_deaths_m12_sheet.webp',
+  rusherLeapSheet: '/iron-bastion/rusher_leap_sheet.webp',
   bossesSheet: '/iron-bastion/bosses_sheet.webp',
   boss3Sheet: '/iron-bastion/boss3_sheet.webp',
   boss4Sheet: '/iron-bastion/boss4_sheet.webp',
   bossPlagueSheet: '/iron-bastion/boss_plague_sheet.webp',
   boss5Sheet: '/iron-bastion/boss5_sheet.webp',
   bossLeapSlamsSheet: '/iron-bastion/boss_leap_slams_sheet.webp',
+  boss123TelegraphsSheet: '/iron-bastion/boss123_telegraphs_sheet.webp',
   boss456TelegraphsSheet: '/iron-bastion/boss456_telegraphs_sheet.webp',
   vfxSheet: '/iron-bastion/vfx_sheet.webp',
   vfxExtraSheet: '/iron-bastion/vfx_extra_sheet.webp',
@@ -104,7 +114,9 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   transitionSetpiecesSheet: '/iron-bastion/transition_setpieces_sheet.webp',
   tankSheet: '/iron-bastion/tank_sheet.webp',
   walkerSheet: '/iron-bastion/walker_sheet.webp',
+  walkerJumpLandSheet: '/iron-bastion/walker_jump_land_sheet.webp',
   vehiclesAimSheet: '/iron-bastion/vehicles_aim_sheet.webp',
+  vehiclesAimExtraSheet: '/iron-bastion/vehicles_aim_extra_sheet.webp',
   plasmaCoverSheet: '/iron-bastion/plasma_cover_sheet.webp',
   hudSheet: '/iron-bastion/hud_sheet.webp',
 }
@@ -130,6 +142,7 @@ const CORE_KEYS: SpriteAssetKey[] = [
   'playerWeaponsSheet',
   'playerWeaponsExtraSheet',
   'playerExtraSheet',
+  'playerPlasmaFullSheet',
   'plasmaCoverSheet',
   'vfxSheet',
   'vfxExtraSheet',
@@ -148,9 +161,12 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
     'backdrop',
     'jungleTilesSheet',
     'swarmSheet',
+    'enemyDeathsM12Sheet',
+    'rusherLeapSheet',
     'tankSheet',
     'bossesSheet',
     'bossLeapSlamsSheet',
+    'boss123TelegraphsSheet',
     'transitionSetpiecesSheet',
   ],
   2: [
@@ -158,9 +174,12 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
     'tilesSheet',
     'chaosPropsSheet',
     'hereticsSheet',
+    'enemyDeathsM12Sheet',
     'walkerSheet',
+    'walkerJumpLandSheet',
     'bossesSheet',
     'bossLeapSlamsSheet',
+    'boss123TelegraphsSheet',
   ],
   3: [
     'backdropLevel3',
@@ -168,8 +187,10 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
     'arcaneSheet',
     'ipSafePolishSheet',
     'vehiclesAimSheet',
+    'vehiclesAimExtraSheet',
     'boss3Sheet',
     'bossLeapSlamsSheet',
+    'boss123TelegraphsSheet',
   ],
   4: [
     'backdropLevel4',
@@ -184,6 +205,8 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
     'backdropPlague',
     'plagueTilesSheet',
     'plagueSheet',
+    'rusherLeapSheet',
+    'vehiclesAimExtraSheet',
     'bossPlagueSheet',
     'boss456TelegraphsSheet',
     'transitionSetpiecesSheet',
@@ -197,6 +220,7 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
     'ipSafePolishSheet',
     'tankSheet',
     'walkerSheet',
+    'walkerJumpLandSheet',
     'boss5Sheet',
     'boss456TelegraphsSheet',
     'transitionSetpiecesSheet',
@@ -207,7 +231,7 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
  * Bump this version string whenever existing `.webp` files are overwritten in R2
  * so browsers and Cloudflare CDN bypass `Cache-Control: immutable` cleanly.
  */
-export const IRON_BASTION_ASSET_VERSION = '1'
+export const IRON_BASTION_ASSET_VERSION = '2'
 
 const DEFAULT_ASSET_BASE =
   process.env.NODE_ENV === 'production'

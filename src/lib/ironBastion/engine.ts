@@ -3705,11 +3705,16 @@ export function stepGame(
     }
   }
 
-  // Apply standard gravity to unpiloted / destroyed ground vehicles so mid-air bailouts never float!
+  // Apply standard gravity to ALL unpiloted / destroyed vehicles (including ejected/destroyed Hover Gunship!)
   const unpilotedGravity =
     state.level === 3 || state.mutators?.lowGravity ? GRAVITY * 0.72 : GRAVITY
   for (const t of state.tanks) {
-    if (t.occupied || t.kamikaze || t.kind === 'hover') continue
+    if (t.occupied || t.kamikaze) continue
+    // Keep an undamaged parked Hover Gunship hovering cleanly at its launchpad floor,
+    // while any mid-air ejected or destroyed Hover Gunship drops to GROUND_Y!
+    if (t.kind === 'hover' && !t.destroyed && t.y + t.height >= GROUND_Y - 6) {
+      continue
+    }
     if (!t.grounded || t.y + t.height < GROUND_Y) {
       const prevBottom = t.y + t.height
       t.vy += unpilotedGravity * dt
@@ -3717,21 +3722,28 @@ export function stepGame(
       t.x = clamp(t.x + t.vx * dt, 0, state.levelWidth - t.width)
       t.y += t.vy * dt
       if (t.destroyed) {
-        // Destroyed wrecks fall all the way to GROUND_Y with a touchdown smoke/spark burst
+        // Destroyed wrecks fall all the way to GROUND_Y with a touchdown explosion/spark burst
         if (t.y + t.height >= GROUND_Y) {
           t.y = GROUND_Y - t.height
           t.vy = 0
           t.vx = 0
           t.grounded = true
+          spawnExplosion(
+            state,
+            t.x + t.width / 2,
+            GROUND_Y - 12,
+            28,
+            'fireball'
+          )
           spawnBurst(
             state,
             t.x + t.width / 2,
             GROUND_Y - 3,
-            8,
-            ['#a8a29e', '#78716c', '#f97316'],
-            30,
-            95,
-            150
+            10,
+            ['#a8a29e', '#78716c', '#f97316', '#fde047'],
+            35,
+            105,
+            160
           )
         }
       } else {
@@ -4063,16 +4075,20 @@ export function stepGame(
       p.squashY += (1 - p.squashY) * Math.min(1, dt * 14)
       p.landTimer = Math.max(0, p.landTimer - dt)
 
-      // Smooth Metal Slug aiming sweep (8-way + downward aim on elevated one-way platforms!)
+      // Smooth Metal Slug aiming sweep (8-way + instant downward aim on elevated one-way platforms!)
       const onElevatedPlatform = p.grounded && p.y + p.height < GROUND_Y - 4
+      const aimDownOnPlatform = input.down && input.shoot && onElevatedPlatform
+      if (aimDownOnPlatform) {
+        p.crouching = false
+      }
       let targetElev = 0
       if (input.up) {
         targetElev = moveDir !== 0 ? -Math.PI / 4 : -Math.PI / 2
-      } else if (
-        input.down &&
-        (!p.grounded || (input.shoot && onElevatedPlatform))
-      ) {
+      } else if (input.down && (!p.grounded || aimDownOnPlatform)) {
         targetElev = moveDir !== 0 ? Math.PI / 4 : Math.PI / 2
+        if (aimDownOnPlatform && p.aimElevation < Math.PI / 3) {
+          p.aimElevation = targetElev
+        }
       }
       p.aimElevation = moveTowardsAngle(p.aimElevation, targetElev, 9.5 * dt)
       p.aim = elevationToAim(p.aimElevation)
