@@ -3005,6 +3005,16 @@ function updateProjectiles(state: GameState, dt: number) {
     pr.x += pr.vx * dt
     pr.y += pr.vy * dt
 
+    // Cull off-screen projectiles promptly so peak M4/M6 battles never accumulate stale shots
+    if (
+      pr.x < state.cameraX - 80 ||
+      pr.x > state.cameraX + VIEW_W + 80 ||
+      pr.y < -48 ||
+      pr.y > GROUND_Y + 96
+    ) {
+      continue
+    }
+
     let hit = false
 
     // Ground impact
@@ -4604,7 +4614,10 @@ export function stepGame(
     ex.age += dt
     if (ex.age < ex.duration) nextExplosions.push(ex)
   }
-  state.explosions = nextExplosions
+  state.explosions =
+    nextExplosions.length > 48
+      ? nextExplosions.slice(nextExplosions.length - 48)
+      : nextExplosions
 
   const nextTexts: GameState['floatingTexts'] = []
   for (const ft of state.floatingTexts) {
@@ -4613,7 +4626,12 @@ export function stepGame(
     ft.y -= 22 * dt
     nextTexts.push(ft)
   }
-  state.floatingTexts = nextTexts
+  state.floatingTexts =
+    nextTexts.length > 24 ? nextTexts.slice(nextTexts.length - 24) : nextTexts
+
+  if (state.projectiles.length > 120) {
+    state.projectiles = state.projectiles.slice(state.projectiles.length - 120)
+  }
 
   // High-water mark mission progress so backing up in ambushes/boss arenas never ticks HUD % backward
   const currentPct = Math.min(

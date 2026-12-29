@@ -6,6 +6,8 @@ import { useTranslations } from 'next-intl'
 import { trackEvent } from '@/lib/gtag'
 import {
   playSoundEvent,
+  setAudioSuspended,
+  stopAllAudio,
   stopTransitionAudio,
 } from '@/src/lib/ironBastion/audio'
 import {
@@ -138,7 +140,8 @@ const IronBastionClient: React.FC = () => {
 
   const startFreshRun = useCallback(
     (levelOverride?: LevelId) => {
-      stopTransitionAudio()
+      stopAllAudio()
+      setAudioSuspended(false)
       const targetLevel = levelOverride ?? selectedLevel
       setSelectedLevel(targetLevel)
       preloadMissionAssets(targetLevel)
@@ -157,7 +160,8 @@ const IronBastionClient: React.FC = () => {
   )
 
   const startBossRush = useCallback(() => {
-    stopTransitionAudio()
+    stopAllAudio()
+    setAudioSuspended(false)
     setSelectedLevel(1)
     preloadMissionAssets(1)
     preloadMissionAssets(2)
@@ -173,7 +177,8 @@ const IronBastionClient: React.FC = () => {
 
   const selectTitleLevel = useCallback(
     (level: LevelId) => {
-      stopTransitionAudio()
+      stopAllAudio()
+      setAudioSuspended(false)
       setSelectedLevel(level)
       const isTitle = gameRef.current.status === 'title'
       if (isTitle) {
@@ -194,7 +199,8 @@ const IronBastionClient: React.FC = () => {
   )
 
   const continueFromCheckpoint = useCallback(() => {
-    stopTransitionAudio()
+    stopAllAudio()
+    setAudioSuspended(false)
     const next = respawnAtCheckpoint(gameRef.current)
     gameRef.current = next
     inputRef.current = { ...EMPTY_INPUT }
@@ -205,9 +211,11 @@ const IronBastionClient: React.FC = () => {
     const st = gameRef.current
     if (st.status === 'playing') {
       st.status = 'paused'
+      setAudioSuspended(true)
       syncSummary(st)
     } else if (st.status === 'paused') {
       st.status = 'playing'
+      setAudioSuspended(false)
       syncSummary(st)
     }
   }, [syncSummary])
@@ -307,27 +315,39 @@ const IronBastionClient: React.FC = () => {
 
     const onBlur = () => {
       inputRef.current = { ...EMPTY_INPUT }
+      setAudioSuspended(true)
       if (gameRef.current.status === 'playing') {
         gameRef.current.status = 'paused'
         syncSummary(gameRef.current)
       }
     }
 
+    const onFocus = () => {
+      if (gameRef.current.status !== 'paused') {
+        setAudioSuspended(false)
+      }
+    }
+
     const onVisibilityChange = () => {
       if (document.hidden) {
         onBlur()
+      } else {
+        onFocus()
       }
     }
 
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
+    window.addEventListener('focus', onFocus)
     document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
+      window.removeEventListener('focus', onFocus)
       document.removeEventListener('visibilitychange', onVisibilityChange)
+      stopAllAudio()
     }
   }, [
     handleSkipTransition,

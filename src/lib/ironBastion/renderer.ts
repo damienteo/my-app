@@ -50,7 +50,7 @@ function getLevel2BgBuf() {
 function drawLevel2Backdrop(ctx: CanvasRenderingContext2D, state: GameState) {
   const buf = getLevel2BgBuf()
   const t = state.elapsedTime
-  const cam = state.cameraX
+  const cam = Math.round(state.cameraX)
   if (!buf) return
 
   const bctx = buf.ctx
@@ -170,7 +170,7 @@ function drawLevel2Backdrop(ctx: CanvasRenderingContext2D, state: GameState) {
 
 function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
   const t = state.elapsedTime
-  const cam = state.cameraX
+  const cam = Math.round(state.cameraX)
   const lvl = state.level
   const ambFx = getLoadedSprite('ambientBackdropFxSheet')
 
@@ -493,7 +493,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
   const isL4 = state.level === 4
   const isL5 = state.level === 5
   const isL6 = state.level === 6
-  const cam = state.cameraX
+  const cam = Math.round(state.cameraX)
   const bg = getLoadedSprite(
     isL6
       ? 'backdropLevel5'
@@ -658,7 +658,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
 }
 
 function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
-  const cam = state.cameraX
+  const cam = Math.round(state.cameraX)
   const isL2 = state.level === 2
   const isL3 = state.level === 3
   const isL4 = state.level === 4
@@ -2490,7 +2490,7 @@ function drawForegroundSilhouettes(
   ctx: CanvasRenderingContext2D,
   state: GameState
 ) {
-  const cam = state.cameraX
+  const cam = Math.round(state.cameraX)
   const lvl = state.level
   const fgScroll = cam * 1.25
   const progress = Math.max(
@@ -2610,7 +2610,7 @@ function drawAlly(
 }
 
 function drawDebugOverlay(ctx: CanvasRenderingContext2D, state: GameState) {
-  const cam = state.cameraX
+  const cam = Math.round(state.cameraX)
   const drawCross = (x: number, y: number, color: string, size = 3) => {
     ctx.strokeStyle = color
     ctx.lineWidth = 1
@@ -2848,7 +2848,7 @@ export function renderGame(
   drawBackdrop(ctx, state)
   drawWorldTerrain(ctx, state)
 
-  const cam = state.cameraX
+  const cam = Math.round(state.cameraX)
   for (const hz of state.hazards) drawHazard(ctx, hz, cam, state.elapsedTime)
   // M6 Siege Wave 2/3 Portal & Drop-Pod 0.85s warning telegraphs (pulsing reticle before spawn!)
   for (const ps of state.pendingSpawns) {
@@ -3056,7 +3056,7 @@ function drawTransitionSetPieces(
 ) {
   const tr = state.transition
   if (!tr) return
-  const cam = state.cameraX
+  const cam = Math.round(state.cameraX)
   const t = state.elapsedTime
 
   const trSheet = getLoadedSprite('transitionSetpiecesSheet')
