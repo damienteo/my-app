@@ -137,7 +137,9 @@ const IronBastionClient: React.FC = () => {
       const targetLevel = levelOverride ?? selectedLevel
       setSelectedLevel(targetLevel)
       preloadMissionAssets(targetLevel)
-      const fresh = createInitialState('missionIntro', targetLevel, { mutators })
+      const fresh = createInitialState('missionIntro', targetLevel, {
+        mutators,
+      })
       gameRef.current = fresh
       inputRef.current = { ...EMPTY_INPUT }
       syncSummary(fresh)

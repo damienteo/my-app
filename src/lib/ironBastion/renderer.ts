@@ -3024,7 +3024,17 @@ function drawTransitionSetPieces(
     const gx = Math.floor(state.bossArenaLockX + 412 - cam)
     if (trSheet) {
       const gateCol = tr.gateOpen > 0.35 ? 3 : 2
-      ctx.drawImage(trSheet, gateCol * 96, 0, 96, 96, gx, GROUND_Y - 104, 108, 108)
+      ctx.drawImage(
+        trSheet,
+        gateCol * 96,
+        0,
+        96,
+        96,
+        gx,
+        GROUND_Y - 104,
+        108,
+        108
+      )
     } else {
       const openPx = Math.round(tr.gateOpen * 54)
       ctx.save()
@@ -3071,9 +3081,19 @@ function drawTransitionSetPieces(
     ctx.fillStyle = '#e11d48'
     ctx.fillRect(px - rx + 3, py - ry + 4, (rx - 3) * 2, (ry - 4) * 2)
     ctx.fillStyle = '#f0abfc'
-    ctx.fillRect(px - Math.max(2, rx - 7), py - Math.max(4, ry - 9), Math.max(4, (rx - 7) * 2), Math.max(8, (ry - 9) * 2))
+    ctx.fillRect(
+      px - Math.max(2, rx - 7),
+      py - Math.max(4, ry - 9),
+      Math.max(4, (rx - 7) * 2),
+      Math.max(8, (ry - 9) * 2)
+    )
     ctx.fillStyle = '#ffffff'
-    ctx.fillRect(px - 2, py - Math.max(3, ry - 14), 4, Math.max(6, (ry - 14) * 2))
+    ctx.fillRect(
+      px - 2,
+      py - Math.max(3, ry - 14),
+      4,
+      Math.max(6, (ry - 14) * 2)
+    )
     ctx.restore()
   }
 
@@ -3084,7 +3104,10 @@ function drawTransitionSetPieces(
     const thrust = tr.dropshipThrust ?? 1
     if (trSheet) {
       // Col 0: Hover / Open Ramp | Col 1: Full Forward Afterburner Burn
-      const col = thrust > 1.1 || (state.level === 6 && state.status === 'missionOutro') ? 1 : 0
+      const col =
+        thrust > 1.1 || (state.level === 6 && state.status === 'missionOutro')
+          ? 1
+          : 0
       const sz = 108
       ctx.drawImage(
         trSheet,

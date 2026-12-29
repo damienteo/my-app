@@ -776,7 +776,8 @@ function stepMissionTransition(state: GameState, dt: number): GameState {
     pt.y += pt.vy * dt
     nextPt.push(pt)
   }
-  state.particles = nextPt.length > 160 ? nextPt.slice(nextPt.length - 160) : nextPt
+  state.particles =
+    nextPt.length > 160 ? nextPt.slice(nextPt.length - 160) : nextPt
 
   if (state.status === 'missionIntro') {
     // Letterbox eases out in last 0.25s; fade-in clears in first 0.35s
@@ -906,7 +907,15 @@ function stepMissionTransition(state: GameState, dt: number): GameState {
           p.lowerState = 'land'
           p.squashX = 1.24
           p.squashY = 0.78
-          spawnBurst(state, p.x + p.width / 2, GROUND_Y - 2, 8, ['#65a30d', '#a3e635', '#365314'], 35, 110)
+          spawnBurst(
+            state,
+            p.x + p.width / 2,
+            GROUND_Y - 2,
+            8,
+            ['#65a30d', '#a3e635', '#365314'],
+            35,
+            110
+          )
         }
       } else if (tr.timer > 1.15) {
         p.lowerState = 'idle'
@@ -1006,14 +1015,17 @@ function stepMissionTransition(state: GameState, dt: number): GameState {
     }
   } else if (state.level === 3) {
     // M3 Outro: escalating red strobes, hull sparks, 4-6px shake, white-orange washout!
-    if ((tr.soundFlags & 1) === 0 || (tr.timer > 1.2 && (tr.soundFlags & 2) === 0)) {
+    if (
+      (tr.soundFlags & 1) === 0 ||
+      (tr.timer > 1.2 && (tr.soundFlags & 2) === 0)
+    ) {
       tr.soundFlags |= tr.timer > 1.2 ? 2 : 1
       pushSound(state, 'hull_klaxon')
     }
     addShake(state, 0.12, 3.5 + (tr.timer / tr.duration) * 3)
     if (state.nextId++ % 2 === 0) {
       state.particles.push({
-        x: state.cameraX + (state.nextId * 37) % VIEW_W,
+        x: state.cameraX + ((state.nextId * 37) % VIEW_W),
         y: 32,
         vx: ((state.nextId % 7) - 3) * 18,
         vy: 140 + (state.nextId % 70),
@@ -1043,7 +1055,15 @@ function stepMissionTransition(state: GameState, dt: number): GameState {
       p.lowerAnimTime += dt
       if (Math.abs(dx) < 12) {
         tr.playerHidden = true
-        spawnBurst(state, targetX, GROUND_Y - 24, 14, ['#e879f9', '#ef4444', '#ffffff'], 40, 140)
+        spawnBurst(
+          state,
+          targetX,
+          GROUND_Y - 24,
+          14,
+          ['#e879f9', '#ef4444', '#ffffff'],
+          40,
+          140
+        )
         pushSound(state, 'warp_whoosh')
       }
     }
@@ -1053,12 +1073,18 @@ function stepMissionTransition(state: GameState, dt: number): GameState {
       tr.soundFlags |= 1
       pushSound(state, 'dropship_thrust')
     }
-    const hoverX = clamp(p.x + 24, state.bossArenaLockX + 120, state.bossArenaLockX + 360)
+    const hoverX = clamp(
+      p.x + 24,
+      state.bossArenaLockX + 120,
+      state.bossArenaLockX + 360
+    )
     if (tr.timer < 1.2) {
       const k = tr.timer / 1.2
-      tr.dropshipX = state.bossArenaLockX - 80 + (hoverX - (state.bossArenaLockX - 80)) * k
+      tr.dropshipX =
+        state.bossArenaLockX - 80 + (hoverX - (state.bossArenaLockX - 80)) * k
       tr.dropshipY = 40 + (148 - 40) * k
-      if (state.nextId++ % 3 === 0) spawnDustPuff(state, tr.dropshipX, GROUND_Y, 2)
+      if (state.nextId++ % 3 === 0)
+        spawnDustPuff(state, tr.dropshipX, GROUND_Y, 2)
     } else if (tr.timer < 2.2) {
       tr.dropshipX = hoverX
       tr.dropshipY = 148 + Math.sin(tr.timer * 8) * 2
@@ -2452,7 +2478,10 @@ function updateBoss(state: GameState, dt: number) {
         gravity: 190,
       })
     }
-    if (Math.floor(state.elapsedTime * 10) % 24 === 0 && state.shakeTimer <= 0) {
+    if (
+      Math.floor(state.elapsedTime * 10) % 24 === 0 &&
+      state.shakeTimer <= 0
+    ) {
       addShake(state, 0.14, 1.5)
     }
   }

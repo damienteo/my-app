@@ -1923,17 +1923,22 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     if (boss456Sheet && boss.state !== 'dying' && level >= 4) {
       let telCol: number | null = null
       if (level === 4) {
-        if (boss.state === 'charge_windup') telCol = 0 // Flame-Plow Wind-Up
+        if (boss.state === 'charge_windup')
+          telCol = 0 // Flame-Plow Wind-Up
         else if (boss.state === 'leap_slam') telCol = 1 // Molten Cleaver Slam Impact
       } else if (level === 5) {
-        if (boss.state === 'acid_barrage') telCol = 2 // Bile Torrent Wind-Up
+        if (boss.state === 'acid_barrage')
+          telCol = 2 // Bile Torrent Wind-Up
         else if (boss.state === 'charge_windup' || boss.state === 'leap_slam') {
           telCol = 3 // Plague Bell Summon
         }
       } else if (level === 6) {
         if (boss.state === 'acid_barrage' || boss.state === 'charge_windup') {
           telCol = 4 // Warp-Lightning Summon
-        } else if (boss.phase === 2 && (boss.state === 'idle' || boss.state === 'leap_slam')) {
+        } else if (
+          boss.phase === 2 &&
+          (boss.state === 'idle' || boss.state === 'leap_slam')
+        ) {
           telCol = 5 // Phase 2 Rift-Storm Surge
         }
       }
