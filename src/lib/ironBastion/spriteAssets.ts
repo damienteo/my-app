@@ -28,6 +28,7 @@ export type SpriteAssetKey =
   | 'ipSafePolishSheet'
   | 'enemyDeathsM12Sheet'
   | 'enemyDeathM2ApostateSheet'
+  | 'enemyDeathM4CultistSheet'
   | 'enemyDeathsM36Sheet'
   | 'rusherLeapSheet'
   | 'rusherLeapM4Sheet'
@@ -46,6 +47,7 @@ export type SpriteAssetKey =
   | 'ambientBackdropFxSheet'
   | 'comradeSheet'
   | 'comradeFallSheet'
+  | 'powSaluteVehDamageSheet'
   | 'propsSheet'
   | 'tilesSheet'
   | 'jungleTilesSheet'
@@ -95,6 +97,7 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   ipSafePolishSheet: '/iron-bastion/ip_safe_polish_sheet.webp',
   enemyDeathsM12Sheet: '/iron-bastion/enemy_deaths_m12_sheet.webp',
   enemyDeathM2ApostateSheet: '/iron-bastion/enemy_death_m2_apostate_fix.webp',
+  enemyDeathM4CultistSheet: '/iron-bastion/enemy_death_m4_cultist.webp',
   enemyDeathsM36Sheet: '/iron-bastion/enemy_deaths_m36_sheet.webp',
   rusherLeapSheet: '/iron-bastion/rusher_leap_sheet.webp',
   rusherLeapM4Sheet: '/iron-bastion/rusher_leap_m4_sheet.webp',
@@ -113,6 +116,7 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   ambientBackdropFxSheet: '/iron-bastion/ambient_backdrop_fx_sheet.webp',
   comradeSheet: '/iron-bastion/comrade_sheet.webp',
   comradeFallSheet: '/iron-bastion/comrade_fall_sheet.webp',
+  powSaluteVehDamageSheet: '/iron-bastion/pow_salute_veh_damage_sheet.webp',
   propsSheet: '/iron-bastion/props_sheet.webp',
   tilesSheet: '/iron-bastion/tiles_sheet.webp',
   jungleTilesSheet: '/iron-bastion/jungle_tiles_sheet.webp',
@@ -164,6 +168,7 @@ const CORE_KEYS: SpriteAssetKey[] = [
   'ambientBackdropFxSheet',
   'comradeSheet',
   'comradeFallSheet',
+  'powSaluteVehDamageSheet',
   'propsSheet',
   'hazardsBarricadesSheet',
   'cleanSafeFloorsSheet',
@@ -203,6 +208,7 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
     'voidshipTilesSheet',
     'arcaneSheet',
     'ipSafePolishSheet',
+    'enemyDeathM4CultistSheet',
     'enemyDeathsM36Sheet',
     'rangedWindupSheet',
     'vehiclesAimSheet',
@@ -216,6 +222,7 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
     'hellTilesSheet',
     'bloodSheet',
     'ipSafePolishSheet',
+    'enemyDeathM4CultistSheet',
     'enemyDeathsM36Sheet',
     'rusherLeapM4Sheet',
     'vehiclesAimSheet',
@@ -241,6 +248,7 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
     'daemonsSheet',
     'alliesSheet',
     'ipSafePolishSheet',
+    'enemyDeathM4CultistSheet',
     'enemyDeathsM36Sheet',
     'tankSheet',
     'walkerSheet',
@@ -255,7 +263,7 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
  * Bump this version string whenever existing `.webp` files are overwritten in R2
  * so browsers and Cloudflare CDN bypass `Cache-Control: immutable` cleanly.
  */
-export const IRON_BASTION_ASSET_VERSION = '5'
+export const IRON_BASTION_ASSET_VERSION = '6'
 
 const DEFAULT_ASSET_BASE =
   process.env.NODE_ENV === 'production'

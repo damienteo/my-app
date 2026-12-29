@@ -1077,6 +1077,29 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     sy: number,
     elapsedTime: number
   ) {
+    // Low-HP billowing dark smoke & crackling sparks overlay (<= 2 HP or <= 30% armor)
+    if (
+      !tank.destroyed &&
+      tank.hp > 0 &&
+      tank.hp <= Math.max(2, Math.ceil(tank.maxHp * 0.25))
+    ) {
+      const dmgSheet = getLoadedSprite('powSaluteVehDamageSheet')
+      if (dmgSheet) {
+        const smokeCol = 2 + (Math.floor(elapsedTime * 7 + tank.id) % 2)
+        const bobY = Math.round(Math.sin(elapsedTime * 9 + tank.id) * 1.5)
+        this.drawSheetFrame(
+          ctx,
+          dmgSheet,
+          smokeCol,
+          0,
+          sx + tank.width * 0.5 - tank.facing * 6,
+          sy + 12 + bobY,
+          36,
+          { flipX: tank.facing === -1, baselineY: 59 }
+        )
+      }
+    }
+
     if (
       !tank.occupied &&
       player.inTankId === null &&
@@ -1818,6 +1841,29 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
           anchorX,
           anchorY,
           drawSz,
+          { flipX, baselineY: 59 }
+        )
+        mainCtx.restore()
+        return
+      }
+      const m4CultistDeath = getLoadedSprite('enemyDeathM4CultistSheet')
+      if (level === 4 && e.type === 'skitterer' && m4CultistDeath) {
+        // Dedicated 4-frame M4 skull-horned cleaver cultist death collapse
+        const progress = Math.max(
+          0,
+          Math.min(0.999, 1 - (e.deathTimer ?? 0) / 0.9)
+        )
+        const dCol = Math.min(3, Math.floor(progress * 4.5))
+        mainCtx.save()
+        mainCtx.globalAlpha = Math.min(1, (e.deathTimer ?? 0) * 2.2)
+        this.drawSheetFrame(
+          mainCtx,
+          m4CultistDeath,
+          dCol,
+          0,
+          anchorX,
+          anchorY,
+          46,
           { flipX, baselineY: 59 }
         )
         mainCtx.restore()
@@ -2850,6 +2896,26 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         this.drawSheetFrame(mainCtx, fallSheet, lCol, 0, sx + 8, sy + 24, 44, {
           flipX: true,
         })
+        mainCtx.restore()
+        return
+      }
+    }
+
+    // Dedicated crisp 2-frame POW salute animation (frames 0-1 of powSaluteVehDamageSheet)
+    if (c.freed && c.saluteTimer > 0) {
+      const saluteSheet = getLoadedSprite('powSaluteVehDamageSheet')
+      if (saluteSheet) {
+        const sCol = c.saluteTimer > 0.25 ? 0 : 1
+        this.drawSheetFrame(
+          mainCtx,
+          saluteSheet,
+          sCol,
+          0,
+          sx + 8,
+          sy + 24,
+          44,
+          { flipX: false, baselineY: 59 }
+        )
         mainCtx.restore()
         return
       }
