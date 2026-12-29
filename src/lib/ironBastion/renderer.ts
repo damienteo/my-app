@@ -689,6 +689,13 @@ function drawPickup(
   const bob = Math.round(Math.sin(t * 7 + pk.id) * 2)
   const sy = Math.floor(pk.y + bob)
 
+  const plasmaCover = getLoadedSprite('plasmaCoverSheet')
+  if (pk.type === 'plasma' && plasmaCover) {
+    // Glowing cyan [P] arcade weapon pickup badge (Row 0 Col 6)
+    ctx.drawImage(plasmaCover, 6 * 64, 0, 64, 64, sx - 4, sy - 6, 24, 24)
+    return
+  }
+
   const vfx = getLoadedSprite('vfxSheet')
   if (vfx && pk.type !== 'plasma') {
     const colMap: Record<Exclude<PickupState['type'], 'plasma'>, number> = {
@@ -787,15 +794,20 @@ function drawProjectile(
   const sy = Math.floor(pr.y)
   const angle = Math.atan2(pr.vy, pr.vx)
   if (pr.kind === 'plasma') {
+    const plasmaCover = getLoadedSprite('plasmaCoverSheet')
     ctx.save()
     ctx.translate(sx, sy)
     ctx.rotate(angle)
-    ctx.fillStyle = '#0284c7'
-    ctx.fillRect(-10, -4, 20, 8)
-    ctx.fillStyle = '#38bdf8'
-    ctx.fillRect(-8, -2, 16, 4)
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(-4, -1, 9, 2)
+    if (plasmaCover) {
+      ctx.drawImage(plasmaCover, 5 * 64, 0, 64, 64, -14, -14, 28, 28)
+    } else {
+      ctx.fillStyle = '#0284c7'
+      ctx.fillRect(-10, -4, 20, 8)
+      ctx.fillStyle = '#38bdf8'
+      ctx.fillRect(-8, -2, 16, 4)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(-4, -1, 9, 2)
+    }
     ctx.restore()
     return
   }
@@ -1014,7 +1026,12 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
       plasma: 3,
     }
     const ammoText = p.weapon === 'las' ? 'INF' : String(p.ammo)
-    if (hud) {
+    const plasmaCover = getLoadedSprite('plasmaCoverSheet')
+    if (p.weapon === 'plasma' && plasmaCover) {
+      ctx.drawImage(plasmaCover, 7 * 64, 0, 64, 64, xOff - 2, 13, 18, 17)
+      ctx.fillStyle = '#38bdf8'
+      ctx.fillText(`PLASMA [${ammoText}]`, xOff + 17, 25)
+    } else if (hud) {
       ctx.drawImage(
         hud,
         weaponCols[p.weapon] * 48,

@@ -1150,10 +1150,24 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       return
     }
     const extraSheet = getLoadedSprite('playerExtraSheet')
+    const plasmaSheet = getLoadedSprite('plasmaCoverSheet')
     if (p.crouching && p.aim === 'forward') {
       const firing = p.upperState === 'shoot' || p.muzzleFlashTimer > 0
       const kick =
         p.recoilOffset > 0.2 ? -p.facing * Math.min(1.5, p.recoilOffset * 0.4) : 0
+      if (p.weapon === 'plasma' && plasmaSheet) {
+        this.drawSheetFrame(
+          mainCtx,
+          plasmaSheet,
+          4,
+          0,
+          anchorX + kick,
+          anchorY,
+          drawSize,
+          { flipX, squashX: p.squashX, squashY: p.squashY }
+        )
+        return
+      }
       if (p.weapon === 'las' && firing) {
         this.drawSheetFrame(
           mainCtx,
@@ -1238,6 +1252,16 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     } else if (p.upperState === 'melee') {
       torsoRow = 3
       torsoCol = p.upperAnimTime < 0.09 ? 3 : 4
+    } else if (p.weapon === 'plasma' && plasmaSheet) {
+      torsoSheet = plasmaSheet
+      torsoRow = 0
+      if (p.aim === 'up' || p.aim === 'up-diag') {
+        torsoCol = 2
+      } else if (p.aim === 'down' || p.aim === 'down-diag') {
+        torsoCol = 3
+      } else {
+        torsoCol = firing ? 1 : 0
+      }
     } else if ((p.weapon === 'melta' || p.weapon === 'plasma') && weaponsSheet) {
       torsoSheet = weaponsSheet
       torsoRow = 0
@@ -1411,36 +1435,67 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         flash,
       })
     } else if (e.type === 'spitter') {
+      const plasmaCover = getLoadedSprite('plasmaCoverSheet')
+      const elevated = e.y + e.height < 212
+      const firingNow = e.attackCooldown > 1.35
+
+      // Mission 2 Cover-Ducking Ash Zealot Gunner behind spiked iron shield!
+      if (level === 2 && e.inCover && plasmaCover) {
+        this.drawSheetFrame(
+          mainCtx,
+          plasmaCover,
+          firingNow ? 1 : 0,
+          1,
+          anchorX,
+          anchorY,
+          46,
+          { flipX, flash }
+        )
+        return
+      }
+      // Clean floorless diagonal-down firing sprites when standing on elevated platforms!
+      if ((level === 1 || level === 2) && elevated && plasmaCover && !flash) {
+        const baseCol = level === 1 ? 4 : 6
+        this.drawSheetFrame(
+          mainCtx,
+          plasmaCover,
+          baseCol + (firingNow ? 1 : 0),
+          1,
+          anchorX,
+          anchorY,
+          44,
+          { flipX, flash }
+        )
+        return
+      }
+
       let col = Math.floor(e.animTime * 7) % 4
       if (flash) {
         col = 6
-      } else if (e.attackCooldown > 1.35) {
+      } else if (firingNow) {
         col = e.attackCooldown > 1.55 ? 4 : 5
       }
       this.drawSheetFrame(mainCtx, sheet, col, 1, anchorX, anchorY, 44, {
         flipX,
         flash,
-        squashX: e.inCover ? 1.1 : 1,
-        squashY: e.inCover ? 0.78 : 1,
       })
-      if (e.inCover) {
-        // Subtle steel cover barricade shield indicator when ducked in cover
-        mainCtx.fillStyle = '#334155'
-        mainCtx.fillRect(
-          Math.round(anchorX + e.facing * 8 - 3),
-          Math.round(anchorY - 16),
-          6,
-          16
-        )
-        mainCtx.fillStyle = '#94a3b8'
-        mainCtx.fillRect(
-          Math.round(anchorX + e.facing * 8 - 2),
-          Math.round(anchorY - 15),
-          4,
-          3
-        )
-      }
     } else if (e.type === 'brute') {
+      const plasmaCover = getLoadedSprite('plasmaCoverSheet')
+      if (level === 2 && e.inCover && plasmaCover) {
+        const firingNow = e.attackCooldown > 1.25
+        this.drawSheetFrame(
+          mainCtx,
+          plasmaCover,
+          firingNow ? 3 : 2,
+          1,
+          anchorX,
+          anchorY,
+          56,
+          { flipX, flash }
+        )
+        this.drawEnemyHpBar(mainCtx, sx, sy - 10, e.width, e.hp / e.maxHp)
+        return
+      }
       let col = Math.floor(e.animTime * 6) % 4
       if (flash) {
         col = 6
@@ -1450,8 +1505,6 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       this.drawSheetFrame(mainCtx, sheet, col, 2, anchorX, anchorY, 56, {
         flipX,
         flash,
-        squashX: e.inCover ? 1.08 : 1,
-        squashY: e.inCover ? 0.84 : 1,
       })
       this.drawEnemyHpBar(mainCtx, sx, sy - 10, e.width, e.hp / e.maxHp)
     } else {
@@ -1560,8 +1613,57 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       }
     }
 
-    // Mission 2 Rocket-Jumping Sentinel Assault Walker (articulated bipedal mech!)
+    // Mission 2 Rocket-Jumping Sentinel Assault Walker (walker_sheet.png 8x2!)
     if (tank.kind === 'walker') {
+      const walkerSheet = getLoadedSprite('walkerSheet')
+      if (walkerSheet) {
+        let row = 0
+        let col = 0
+        if (!tank.occupied) {
+          row = 1
+          col = 6 // Parked open cockpit hatch waiting to board
+        } else if (tank.hitFlash > 0) {
+          row = 1
+          col = 5 // Hit spark recoil
+        } else if (tank.recoil > 1.2) {
+          row = 1
+          col = 4 // Heavy shoulder frag-mortar blast
+        } else if (!tank.grounded) {
+          row = 0
+          col = tank.vy < 40 ? 5 : 6 // Rocket-jump blazing jetpack / landing squat
+        } else if (tank.fireCooldown > 0.03) {
+          row = 1
+          if (tank.turretElevation > 0.22) {
+            col = 0 // Firing downward (-30 deg)
+          } else if (tank.turretElevation < -1.1) {
+            col = 3 // Firing straight up (+90 deg)
+          } else if (tank.turretElevation < -0.3) {
+            col = 2 // Firing diag-up (+45 deg)
+          } else {
+            col = 1 // Firing forward (0 deg)
+          }
+        } else if (Math.abs(tank.vx) > 2) {
+          row = 0
+          col = 1 + (Math.floor(tank.treadPhase * 0.6) % 4) // 4-frame hydraulic stride
+        }
+
+        this.drawSheetFrame(
+          mainCtx,
+          walkerSheet,
+          col,
+          row,
+          sx + tank.width / 2,
+          sy + tank.height + 2,
+          66,
+          {
+            flipX: tank.facing === -1,
+            flash: tank.hitFlash > 0,
+          }
+        )
+        this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 6, elapsedTime)
+        return
+      }
+
       const anchorX = sx + tank.width / 2
       const anchorY = sy + tank.height
       const stride = Math.abs(tank.vx) > 2 ? Math.sin(tank.treadPhase * 0.9) : 0

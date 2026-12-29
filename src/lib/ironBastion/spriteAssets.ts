@@ -18,6 +18,8 @@ export type SpriteAssetKey =
   | 'chaosPropsSheet'
   | 'voidshipTilesSheet'
   | 'tankSheet'
+  | 'walkerSheet'
+  | 'plasmaCoverSheet'
   | 'hudSheet'
 
 const ASSET_PATHS: Record<SpriteAssetKey, string> = {
@@ -40,6 +42,8 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   chaosPropsSheet: '/iron-bastion/chaos_props_sheet.png',
   voidshipTilesSheet: '/iron-bastion/voidship_tiles_sheet.png',
   tankSheet: '/iron-bastion/tank_sheet.png',
+  walkerSheet: '/iron-bastion/walker_sheet.png',
+  plasmaCoverSheet: '/iron-bastion/plasma_cover_sheet.png',
   hudSheet: '/iron-bastion/hud_sheet.png',
 }
 

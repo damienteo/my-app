@@ -28,6 +28,8 @@ const SOURCES = {
   voidTiles: path.join(UPLOAD_DIR, 'media_1798520553835_280ddd93.jpg'),
   arcane: path.join(UPLOAD_DIR, 'media_1798520553914_3935929a.jpg'),
   boss3: path.join(UPLOAD_DIR, 'media_1798520553854_35ad0f0c.jpg'),
+  walker: path.join(UPLOAD_DIR, 'media_1798520570584_e69602e2.jpg'),
+  plasmaCover: path.join(UPLOAD_DIR, 'media_1798520570574_8487da0a.jpg'),
 }
 
 /**
@@ -1148,6 +1150,43 @@ await processSheet({
   baselineY: 93,
   maxDim: 90,
   scaleGroups: [allCells(1, 6)],
+})
+
+// 21. Mission 2 Rocket-Jumping Sentinel Assault Walker (8x2 centered strip, 64x64)
+await processSheet({
+  srcPath: SOURCES.walker,
+  outName: 'walker_sheet.png',
+  cols: 8,
+  rows: 2,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 60,
+  scaleGroups: [
+    [...rowRange(0, 0, 7), ...rowRange(1, 0, 6)], // All Walker poses uniform scale
+    rowRange(1, 7, 7), // Standalone jetpack flame FX
+  ],
+  getBandMode: () => 'bottom',
+})
+
+// 22. Plasma Rifle, Cover-Ducking Heretics & Floorless Diagonal-Down Enemies (8x2 centered strip, 64x64)
+await processSheet({
+  srcPath: SOURCES.plasmaCover,
+  outName: 'plasma_cover_sheet.png',
+  cols: 8,
+  rows: 2,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 58,
+  scaleGroups: [
+    rowRange(0, 0, 4), // Plasma torso + crouch
+    rowRange(0, 5, 7), // Plasma bolt, [P] pickup, HUD icon
+    rowRange(1, 0, 1), // Cover-ducking Ash Zealot Gunner
+    rowRange(1, 2, 3), // Braced Traitor Legionnaire
+    rowRange(1, 4, 5), // Floorless diag-down Bio-Spitter
+    rowRange(1, 6, 7), // Floorless diag-down Ash Zealot Gunner
+  ],
+  getBandMode: (r, c) => (r === 0 && c <= 3 ? 'bottom' : 'center'),
+  getVAnchor: (r, c) => (r === 0 && c >= 5 ? 'center' : 'bottom'),
 })
 
 // Remove legacy placeholder drone_sheet.png if present
