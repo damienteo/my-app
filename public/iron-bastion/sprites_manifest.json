@@ -1,6 +1,6 @@
 {
   "player": {
-    "sheet": "/iron-bastion/player_sheet.png",
+    "sheet": "/iron-bastion/player_sheet.webp",
     "cellSize": 64,
     "baselineY": 62,
     "cols": 8,
@@ -22,21 +22,21 @@
     }
   },
   "swarm": {
-    "sheet": "/iron-bastion/swarm_sheet.png",
+    "sheet": "/iron-bastion/swarm_sheet.webp",
     "cellSize": 64,
     "baselineY": 62,
     "cols": 8,
     "rows": 4
   },
   "heretics": {
-    "sheet": "/iron-bastion/heretics_sheet.png",
+    "sheet": "/iron-bastion/heretics_sheet.webp",
     "cellSize": 64,
     "baselineY": 62,
     "cols": 8,
     "rows": 4
   },
   "bosses": {
-    "sheet": "/iron-bastion/bosses_sheet.png",
+    "sheet": "/iron-bastion/bosses_sheet.webp",
     "cellSize": 96,
     "baselineY": 93,
     "cols": 6,

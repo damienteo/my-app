@@ -520,7 +520,7 @@ async function processSheet({
     },
   })
     .composite(composites)
-    .png({ compressionLevel: 9 })
+    .webp({ lossless: true, effort: 6 })
     .toFile(outPath)
 
   const kb = (fs.statSync(outPath).size / 1024).toFixed(1)
@@ -545,7 +545,7 @@ const rowRange = (r, cStart, cEnd) => {
 // 1. Player 2-Layer Sheet (ALL 32 cells share ONE uniform scale AND waist-X alignment!)
 const playerMeta = await processSheet({
   srcPath: SOURCES.player,
-  outName: 'player_sheet.png',
+  outName: 'player_sheet.webp',
   cols: 8,
   rows: 4,
   cellSize: 64,
@@ -562,7 +562,7 @@ const playerMeta = await processSheet({
 // 2. Level 1 Alien Swarm + Comrade Sheet (uniform scale per entity row/half-row)
 await processSheet({
   srcPath: SOURCES.swarm,
-  outName: 'swarm_sheet.png',
+  outName: 'swarm_sheet.webp',
   cols: 8,
   rows: 4,
   cellSize: 64,
@@ -580,7 +580,7 @@ await processSheet({
 // 3. Level 2 Heretic Legion + Bastion Tankette Sheet
 await processSheet({
   srcPath: SOURCES.heretics,
-  outName: 'heretics_sheet.png',
+  outName: 'heretics_sheet.webp',
   cols: 8,
   rows: 4,
   cellSize: 64,
@@ -598,7 +598,7 @@ await processSheet({
 // 4. Bosses Sheet (96x96 cells for crisp arcade boss detail)
 await processSheet({
   srcPath: SOURCES.bosses,
-  outName: 'bosses_sheet.png',
+  outName: 'bosses_sheet.webp',
   cols: 6,
   rows: 2,
   cellSize: 96,
@@ -613,7 +613,7 @@ await processSheet({
 // 5. VFX, Projectiles, Explosions & Pickups Sheet (8x4, 48x48 center-anchored)
 await processSheet({
   srcPath: SOURCES.vfx,
-  outName: 'vfx_sheet.png',
+  outName: 'vfx_sheet.webp',
   cols: 8,
   rows: 4,
   cellSize: 48,
@@ -639,7 +639,7 @@ await processSheet({
 // 6. Rescued Comrade POW Clean Strip (8x1, 64x64 bottom-center)
 await processSheet({
   srcPath: SOURCES.comrade,
-  outName: 'comrade_sheet.png',
+  outName: 'comrade_sheet.webp',
   cols: 8,
   rows: 1,
   cellSize: 64,
@@ -651,7 +651,7 @@ await processSheet({
 // 7. Battlefield Tileset & Midground Props Sheet (8x2, 64x64)
 await processSheet({
   srcPath: SOURCES.props,
-  outName: 'props_sheet.png',
+  outName: 'props_sheet.webp',
   cols: 8,
   rows: 2,
   cellSize: 64,
@@ -683,7 +683,7 @@ console.log(
 // 9. Arcade Pixel-Art HUD Icons Sheet (8x2 centered strip, 48x48 center-anchored)
 await processSheet({
   srcPath: SOURCES.hud,
-  outName: 'hud_sheet.png',
+  outName: 'hud_sheet.webp',
   cols: 8,
   rows: 2,
   cellSize: 48,
@@ -707,7 +707,7 @@ await processSheet({
 // muzzle blasts never shift the tank hull or turret backwards during recoil!
 await processSheet({
   srcPath: SOURCES.tank,
-  outName: 'tank_sheet.png',
+  outName: 'tank_sheet.webp',
   cols: 8,
   rows: 2,
   cellSize: 64,
@@ -723,7 +723,7 @@ await processSheet({
 // 11. Player Weapon & Lively Idle Expansion Sheet (8x2 full-bleed, waist-X bottom-band aligned!)
 await processSheet({
   srcPath: SOURCES.playerWeapons,
-  outName: 'player_weapons_sheet.png',
+  outName: 'player_weapons_sheet.webp',
   cols: 8,
   rows: 2,
   cellSize: 64,
@@ -834,7 +834,7 @@ await processSheet({
     composites.push({ input: buf, left: c * 64, top: 64 })
   }
 
-  const tilesOut = path.join(OUT_DIR, 'tiles_sheet.png')
+  const tilesOut = path.join(OUT_DIR, 'tiles_sheet.webp')
   await sharp({
     create: {
       width: 512,
@@ -844,7 +844,7 @@ await processSheet({
     },
   })
     .composite(composites)
-    .png({ compressionLevel: 9 })
+    .webp({ lossless: true, effort: 6 })
     .toFile(tilesOut)
   console.log(
     `  -> Saved tiles_sheet.png (512x128, ${(fs.statSync(tilesOut).size / 1024).toFixed(1)} KB)`
@@ -968,7 +968,7 @@ console.log(
     composites.push({ input: buf, left: c * 64, top: 64 })
   }
 
-  const jungleOut = path.join(OUT_DIR, 'jungle_tiles_sheet.png')
+  const jungleOut = path.join(OUT_DIR, 'jungle_tiles_sheet.webp')
   await sharp({
     create: {
       width: 512,
@@ -978,7 +978,7 @@ console.log(
     },
   })
     .composite(composites)
-    .png({ compressionLevel: 9 })
+    .webp({ lossless: true, effort: 6 })
     .toFile(jungleOut)
   console.log(
     `  -> Saved jungle_tiles_sheet.png (512x128, ${(fs.statSync(jungleOut).size / 1024).toFixed(1)} KB)`
@@ -988,7 +988,7 @@ console.log(
 // 15. Mission 2 Dedicated Chaos Forge Props Sheet (8x1 centered strip, 64x64)
 await processSheet({
   srcPath: SOURCES.chaosProps,
-  outName: 'chaos_props_sheet.png',
+  outName: 'chaos_props_sheet.webp',
   cols: 8,
   rows: 1,
   cellSize: 64,
@@ -1000,7 +1000,7 @@ await processSheet({
 // 16. Player Extra Congruent Weapon Poses (Row 0 Col 4-7 Heavy Minigun idle, Row 1 Col 0-5 Crouch-Shoot, Col 6-7 Tankette)
 await processSheet({
   srcPath: SOURCES.playerExtra,
-  outName: 'player_extra_sheet.png',
+  outName: 'player_extra_sheet.webp',
   cols: 8,
   rows: 2,
   cellSize: 64,
@@ -1145,7 +1145,7 @@ console.log(
     composites.push({ input: buf, left: c * 64, top: 64 })
   }
 
-  const voidOut = path.join(OUT_DIR, 'voidship_tiles_sheet.png')
+  const voidOut = path.join(OUT_DIR, 'voidship_tiles_sheet.webp')
   await sharp({
     create: {
       width: 512,
@@ -1155,7 +1155,7 @@ console.log(
     },
   })
     .composite(composites)
-    .png({ compressionLevel: 9 })
+    .webp({ lossless: true, effort: 6 })
     .toFile(voidOut)
   console.log(
     `  -> Saved voidship_tiles_sheet.png (512x128, ${(fs.statSync(voidOut).size / 1024).toFixed(1)} KB)`
@@ -1165,7 +1165,7 @@ console.log(
 // 19. Mission 3 Arcane Legion Enemies + Astro-Slug Hover Gunship (8x4, 64x64)
 await processSheet({
   srcPath: SOURCES.arcane,
-  outName: 'arcane_sheet.png',
+  outName: 'arcane_sheet.webp',
   cols: 8,
   rows: 4,
   cellSize: 64,
@@ -1184,7 +1184,7 @@ await processSheet({
 // 20. Mission 3 Boss: Winged Lord of Change (6x1 centered strip, 96x96)
 await processSheet({
   srcPath: SOURCES.boss3,
-  outName: 'boss3_sheet.png',
+  outName: 'boss3_sheet.webp',
   cols: 6,
   rows: 1,
   cellSize: 96,
@@ -1196,7 +1196,7 @@ await processSheet({
 // 21. Mission 2 Rocket-Jumping Sentinel Assault Walker (8x2 centered strip, 64x64)
 await processSheet({
   srcPath: SOURCES.walker,
-  outName: 'walker_sheet.png',
+  outName: 'walker_sheet.webp',
   cols: 8,
   rows: 2,
   cellSize: 64,
@@ -1212,7 +1212,7 @@ await processSheet({
 // 22. Plasma Rifle, Cover-Ducking Heretics & Floorless Diagonal-Down Enemies (8x2 centered strip, 64x64)
 await processSheet({
   srcPath: SOURCES.plasmaCover,
-  outName: 'plasma_cover_sheet.png',
+  outName: 'plasma_cover_sheet.webp',
   cols: 8,
   rows: 2,
   cellSize: 64,
@@ -1347,7 +1347,7 @@ console.log(
     composites.push({ input: buf, left: c * 64, top: 64 })
   }
 
-  const hellOut = path.join(OUT_DIR, 'hell_tiles_sheet.png')
+  const hellOut = path.join(OUT_DIR, 'hell_tiles_sheet.webp')
   await sharp({
     create: {
       width: 512,
@@ -1357,7 +1357,7 @@ console.log(
     },
   })
     .composite(composites)
-    .png({ compressionLevel: 9 })
+    .webp({ lossless: true, effort: 6 })
     .toFile(hellOut)
   console.log(
     `  -> Saved hell_tiles_sheet.png (512x128, ${(fs.statSync(hellOut).size / 1024).toFixed(1)} KB)`
@@ -1367,7 +1367,7 @@ console.log(
 // 25. Mission 4 Blood Legion Enemies & Heavy Flame-Siege Tank (8x4, 64x64)
 await processSheet({
   srcPath: SOURCES.bloodLegion,
-  outName: 'blood_sheet.png',
+  outName: 'blood_sheet.webp',
   cols: 8,
   rows: 4,
   cellSize: 64,
@@ -1387,7 +1387,7 @@ await processSheet({
 // 26. Mission 4 Boss: Colossal Brass Lord of Skulls (6x1 centered strip, 96x96)
 await processSheet({
   srcPath: SOURCES.boss4,
-  outName: 'boss4_sheet.png',
+  outName: 'boss4_sheet.webp',
   cols: 6,
   rows: 1,
   cellSize: 96,
@@ -1512,7 +1512,7 @@ console.log('Processing homeworld_tiles_sheet.png (Mission 5 Fortress Ramparts).
     composites.push({ input: buf, left: c * 64, top: 64 })
   }
 
-  const hwOut = path.join(OUT_DIR, 'homeworld_tiles_sheet.png')
+  const hwOut = path.join(OUT_DIR, 'homeworld_tiles_sheet.webp')
   await sharp({
     create: {
       width: 512,
@@ -1522,7 +1522,7 @@ console.log('Processing homeworld_tiles_sheet.png (Mission 5 Fortress Ramparts).
     },
   })
     .composite(composites)
-    .png({ compressionLevel: 9 })
+    .webp({ lossless: true, effort: 6 })
     .toFile(hwOut)
   console.log(
     `  -> Saved homeworld_tiles_sheet.png (512x128, ${(fs.statSync(hwOut).size / 1024).toFixed(1)} KB)`
@@ -1532,7 +1532,7 @@ console.log('Processing homeworld_tiles_sheet.png (Mission 5 Fortress Ramparts).
 // 29. Mission 5 Chaos Undivided + Allied Imperial Reinforcements (8x4, 64x64)
 await processSheet({
   srcPath: SOURCES.bastionUnits,
-  outName: 'bastion_sheet.png',
+  outName: 'bastion_sheet.webp',
   cols: 8,
   rows: 4,
   cellSize: 64,
@@ -1552,7 +1552,7 @@ await processSheet({
 // 30. Mission 5 Final Boss: Arch-Warlord of the Rift (6x1 centered strip, 96x96)
 await processSheet({
   srcPath: SOURCES.boss5,
-  outName: 'boss5_sheet.png',
+  outName: 'boss5_sheet.webp',
   cols: 6,
   rows: 1,
   cellSize: 96,
@@ -1565,7 +1565,7 @@ await processSheet({
 // 30b. Grimdark Allied Bastion Reinforcements (8x2, 64x64)
 await processSheet({
   srcPath: SOURCES.allies,
-  outName: 'allies_sheet.png',
+  outName: 'allies_sheet.webp',
   cols: 8,
   rows: 2,
   cellSize: 64,
@@ -1583,7 +1583,7 @@ await processSheet({
 // 31. Mission 6 Daemons of Chaos Horde Sheet (8x4, 64x64)
 await processSheet({
   srcPath: SOURCES.daemons,
-  outName: 'daemons_sheet.png',
+  outName: 'daemons_sheet.webp',
   cols: 8,
   rows: 4,
   cellSize: 64,
@@ -1601,7 +1601,7 @@ await processSheet({
 // 32. Player Melta & Krak Rocket Full Aiming + Crouch-Shoot + Jump-Down Shoot (8x2, 64x64)
 await processSheet({
   srcPath: SOURCES.playerWeaponsExtra,
-  outName: 'player_weapons_extra_sheet.png',
+  outName: 'player_weapons_extra_sheet.webp',
   cols: 8,
   rows: 2,
   cellSize: 64,
@@ -1620,7 +1620,7 @@ await processSheet({
 // 33. Multi-Angle Vehicle Aiming: Hover Gunship & Flame-Siege Tank (8x2, 64x64)
 await processSheet({
   srcPath: SOURCES.vehiclesAim,
-  outName: 'vehicles_aim_sheet.png',
+  outName: 'vehicles_aim_sheet.webp',
   cols: 8,
   rows: 2,
   cellSize: 64,
@@ -1637,7 +1637,7 @@ await processSheet({
 // 34. Faction Projectiles & Telegraph VFX Sheet (8x2, 48x48)
 await processSheet({
   srcPath: SOURCES.vfxExtra,
-  outName: 'vfx_extra_sheet.png',
+  outName: 'vfx_extra_sheet.webp',
   cols: 8,
   rows: 2,
   cellSize: 48,
@@ -1659,7 +1659,7 @@ await processSheet({
 // 35. Interactive Level-Design Set-Pieces: Destructible Barricades & Hazards (8x2, 64x64)
 await processSheet({
   srcPath: SOURCES.hazardsBarricades,
-  outName: 'hazards_barricades_sheet.png',
+  outName: 'hazards_barricades_sheet.webp',
   cols: 8,
   rows: 2,
   cellSize: 64,
@@ -1786,7 +1786,7 @@ console.log(
     composites.push({ input: buf, left: c * 64, top: 64 })
   }
 
-  const plOut = path.join(OUT_DIR, 'plague_tiles_sheet.png')
+  const plOut = path.join(OUT_DIR, 'plague_tiles_sheet.webp')
   await sharp({
     create: {
       width: 512,
@@ -1796,7 +1796,7 @@ console.log(
     },
   })
     .composite(composites)
-    .png({ compressionLevel: 9 })
+    .webp({ lossless: true, effort: 6 })
     .toFile(plOut)
   console.log(
     `  -> Saved plague_tiles_sheet.png (512x128, ${(fs.statSync(plOut).size / 1024).toFixed(1)} KB)`
@@ -1806,7 +1806,7 @@ console.log(
 // 38. Mission 5 Plague Legion Enemies & Chem-Purifier Tank (8x4, 64x64)
 await processSheet({
   srcPath: SOURCES.plagueUnits,
-  outName: 'plague_sheet.png',
+  outName: 'plague_sheet.webp',
   cols: 8,
   rows: 4,
   cellSize: 64,
@@ -1826,7 +1826,7 @@ await processSheet({
 // 39. Mission 5 Boss: The Blight Colossus (6x1 centered strip, 96x96)
 await processSheet({
   srcPath: SOURCES.bossPlague,
-  outName: 'boss_plague_sheet.png',
+  outName: 'boss_plague_sheet.webp',
   cols: 6,
   rows: 1,
   cellSize: 96,
@@ -1838,7 +1838,7 @@ await processSheet({
 // 40. Player Crouch-Walk Legs Strip (4x1, 64x64 — matched to player_sheet crouch leg height ~22px!)
 await processSheet({
   srcPath: SOURCES.playerCrouchWalk,
-  outName: 'player_crouch_walk_sheet.png',
+  outName: 'player_crouch_walk_sheet.webp',
   cols: 4,
   rows: 1,
   cellSize: 64,
@@ -1851,7 +1851,7 @@ await processSheet({
 // 41. IP-Safe Enemy & Mech Polish Sheet (8x4, 64x64)
 await processSheet({
   srcPath: SOURCES.ipSafePolish,
-  outName: 'ip_safe_polish_sheet.png',
+  outName: 'ip_safe_polish_sheet.webp',
   cols: 8,
   rows: 4,
   cellSize: 64,
@@ -1870,7 +1870,7 @@ await processSheet({
 // 42. Animated Parallax Backdrop Ambient FX (8x2, 48x48)
 await processSheet({
   srcPath: SOURCES.ambientBackdropFx,
-  outName: 'ambient_backdrop_fx_sheet.png',
+  outName: 'ambient_backdrop_fx_sheet.webp',
   cols: 8,
   rows: 2,
   cellSize: 48,
@@ -1889,7 +1889,7 @@ await processSheet({
 // 43. Bosses M1-M3 Distinct Aerial Leap-Slam & Ground Impact (6x1, 96x96)
 await processSheet({
   srcPath: SOURCES.bossLeapSlams,
-  outName: 'boss_leap_slams_sheet.png',
+  outName: 'boss_leap_slams_sheet.webp',
   cols: 6,
   rows: 1,
   cellSize: 96,
@@ -1906,7 +1906,7 @@ await processSheet({
 // 44. Player Jump Takeoff / Apex / Fall / Land Legs Strip (4x1, 64x64)
 await processSheet({
   srcPath: SOURCES.playerJumpLegs,
-  outName: 'player_jump_legs_sheet.png',
+  outName: 'player_jump_legs_sheet.webp',
   cols: 4,
   rows: 1,
   cellSize: 64,
@@ -1920,7 +1920,7 @@ await processSheet({
 // 45. Player 6-Frame Melee Slash & 6-Frame Grenade Throw Upper-Body Pack (6x2, 64x64)
 await processSheet({
   srcPath: SOURCES.playerMeleeGrenade,
-  outName: 'player_melee_grenade_sheet.png',
+  outName: 'player_melee_grenade_sheet.webp',
   cols: 6,
   rows: 2,
   cellSize: 64,
@@ -1937,7 +1937,7 @@ await processSheet({
 // 46. Player 6-Frame Hit-Flinch & Arcade KO Tumble Sequence (6x1, 64x64)
 await processSheet({
   srcPath: SOURCES.playerHitDeath,
-  outName: 'player_hit_death_sheet.png',
+  outName: 'player_hit_death_sheet.webp',
   cols: 6,
   rows: 1,
   cellSize: 64,
@@ -1974,7 +1974,7 @@ await processSheet({
       composites.push({ input: tilePng, left: c * 64, top: r * 64 })
     }
   }
-  const floorOut = path.join(OUT_DIR, 'clean_safe_floors_sheet.png')
+  const floorOut = path.join(OUT_DIR, 'clean_safe_floors_sheet.webp')
   await sharp({
     create: {
       width: 256,
@@ -1984,7 +1984,7 @@ await processSheet({
     },
   })
     .composite(composites)
-    .png({ compressionLevel: 9 })
+    .webp({ lossless: true, effort: 6 })
     .toFile(floorOut)
   console.log(
     `  -> Saved clean_safe_floors_sheet.png (256x128, ${(fs.statSync(floorOut).size / 1024).toFixed(1)} KB)`
@@ -1994,7 +1994,7 @@ await processSheet({
 // 48. 3-Act Landmark Props & M3 Industrial Airlock Bulkhead (4x2, 96x96)
 await processSheet({
   srcPath: SOURCES.landmarkProps,
-  outName: 'landmark_props_sheet.png',
+  outName: 'landmark_props_sheet.webp',
   cols: 4,
   rows: 2,
   cellSize: 96,
@@ -2007,7 +2007,7 @@ await processSheet({
 // 49. Rescued POW Falling Flail & Landing Recovery (4x1, 64x64)
 await processSheet({
   srcPath: SOURCES.comradeFall,
-  outName: 'comrade_fall_sheet.png',
+  outName: 'comrade_fall_sheet.webp',
   cols: 4,
   rows: 1,
   cellSize: 64,
@@ -2020,7 +2020,7 @@ await processSheet({
 // 50. Boss 4, Boss 5 & Boss 6 Dedicated Attack Wind-Up & Phase 2 Telegraphs (6x1, 96x96)
 await processSheet({
   srcPath: SOURCES.boss456Telegraphs,
-  outName: 'boss456_telegraphs_sheet.png',
+  outName: 'boss456_telegraphs_sheet.webp',
   cols: 6,
   rows: 1,
   cellSize: 96,
@@ -2031,10 +2031,10 @@ await processSheet({
 })
 
 // Remove legacy placeholder drone_sheet.png if present
-const legacyDrone = path.join(OUT_DIR, 'drone_sheet.png')
+const legacyDrone = path.join(OUT_DIR, 'drone_sheet.webp')
 if (fs.existsSync(legacyDrone)) {
   fs.unlinkSync(legacyDrone)
-  console.log('Removed legacy drone_sheet.png')
+  console.log('Removed legacy drone_sheet.webp')
 }
 
 // Compute exact leg waist heights (pixels above baselineY) for seamless 2-layer torso anchoring!
@@ -2043,7 +2043,7 @@ const legHeightAboveBaseline = (r, c) =>
 
 const manifest = {
   player: {
-    sheet: '/iron-bastion/player_sheet.png',
+    sheet: '/iron-bastion/player_sheet.webp',
     cellSize: 64,
     baselineY: 62,
     cols: 8,
@@ -2059,21 +2059,21 @@ const manifest = {
     },
   },
   swarm: {
-    sheet: '/iron-bastion/swarm_sheet.png',
+    sheet: '/iron-bastion/swarm_sheet.webp',
     cellSize: 64,
     baselineY: 62,
     cols: 8,
     rows: 4,
   },
   heretics: {
-    sheet: '/iron-bastion/heretics_sheet.png',
+    sheet: '/iron-bastion/heretics_sheet.webp',
     cellSize: 64,
     baselineY: 62,
     cols: 8,
     rows: 4,
   },
   bosses: {
-    sheet: '/iron-bastion/bosses_sheet.png',
+    sheet: '/iron-bastion/bosses_sheet.webp',
     cellSize: 96,
     baselineY: 93,
     cols: 6,
