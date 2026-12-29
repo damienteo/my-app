@@ -3,7 +3,14 @@ export const VIEW_H = 270
 export const GROUND_Y = 224
 export const FIXED_DT = 1 / 60
 
-export type GameStatus = 'title' | 'playing' | 'paused' | 'victory' | 'gameover'
+export type GameStatus =
+  | 'title'
+  | 'missionIntro'
+  | 'playing'
+  | 'missionOutro'
+  | 'paused'
+  | 'victory'
+  | 'gameover'
 
 export type LevelId = 1 | 2 | 3 | 4 | 5 | 6
 
@@ -51,6 +58,11 @@ export type SoundEvent =
   | 'boss_roar'
   | 'checkpoint'
   | 'victory'
+  | 'gate_grind'
+  | 'tractor_beam'
+  | 'hull_klaxon'
+  | 'warp_whoosh'
+  | 'dropship_thrust'
 
 export interface InputState {
   left: boolean
@@ -401,11 +413,31 @@ export interface ChallengeMutators {
   ironman1Hp: boolean
 }
 
+export interface TransitionState {
+  timer: number
+  duration: number
+  fadeAlpha: number
+  fadeColor: string
+  letterbox: number
+  gateOpen?: number
+  beamX?: number
+  beamAlpha?: number
+  portalX?: number
+  portalY?: number
+  portalScale?: number
+  dropshipX?: number
+  dropshipY?: number
+  dropshipThrust?: number
+  playerHidden?: boolean
+  soundFlags: number
+}
+
 export interface GameState {
   status: GameStatus
   level: LevelId
   bossRush?: boolean
   mutators?: ChallengeMutators
+  transition?: TransitionState | null
   levelWidth: number
   cameraX: number
   bossArenaLockX: number

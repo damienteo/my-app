@@ -3,6 +3,7 @@ import {
   createInitialState,
   EMPTY_INPUT,
   respawnAtCheckpoint,
+  skipMissionTransition,
   stepGame,
 } from '../../src/lib/ironBastion/engine'
 import {
@@ -107,7 +108,21 @@ describe('Iron Bastion game engine', () => {
 
     expect(state.boss.phase).toBe(2)
     expect(state.boss.defeated).toBe(true)
-    expect(state.status).toBe('victory')
+    expect(state.status).toBe('missionOutro')
+
+    // Skipping M1 missionOutro advances seamlessly into M2 missionIntro (carrying score!)
+    const m1Score = state.score
+    skipMissionTransition(state)
+    expect(state.level).toBe(2)
+    expect(state.status).toBe('missionIntro')
+    expect(state.score).toBe(m1Score)
+
+    // Skipping M2 missionIntro snaps player cleanly to (x=64, GROUND_Y, idle, grounded)
+    skipMissionTransition(state)
+    expect(state.status).toBe('playing')
+    expect(state.player.x).toBe(64)
+    expect(state.player.y + state.player.height).toBe(GROUND_Y)
+    expect(state.player.grounded).toBe(true)
   })
 
   it('sweeps bullets diagonally when aiming up/forward with Heavy Autocannon', () => {
@@ -388,5 +403,27 @@ describe('Iron Bastion game engine', () => {
     stepGame(rush, { ...EMPTY_INPUT, swapWeapon: true }, FIXED_DT)
     expect(rush.player.weapon).toBe('plasma')
     expect(rush.player.reserveWeapon).toBe('heavy')
+  })
+
+  it('auto-ejects player from vehicle at missionOutro and reaches Campaign Victory after M6 outro', () => {
+    const m6 = createInitialState('playing', 6)
+    const mech = m6.tanks[0]
+    m6.player.x = mech.x + 8
+    m6.player.y = GROUND_Y - m6.player.height
+    stepGame(m6, { ...EMPTY_INPUT, tank: true }, FIXED_DT)
+    expect(m6.player.inTankId).toBe(mech.id)
+
+    // Trigger M6 boss death -> must auto-eject soldier onto GROUND_Y for missionOutro
+    m6.boss.active = true
+    m6.boss.state = 'dying'
+    m6.boss.deathTimer = 0.01
+    stepGame(m6, EMPTY_INPUT, FIXED_DT)
+    expect(m6.status).toBe('missionOutro')
+    expect(m6.player.inTankId).toBeNull()
+    expect(m6.player.y + m6.player.height).toBe(GROUND_Y)
+
+    // Skipping M6 outro transitions directly to Campaign Victory
+    skipMissionTransition(m6)
+    expect(m6.status).toBe('victory')
   })
 })

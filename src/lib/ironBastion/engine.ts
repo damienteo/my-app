@@ -107,6 +107,7 @@ import {
   type PlayerState,
   type SoundEvent,
   type TankState,
+  type TransitionState,
   type WeaponType,
 } from './types'
 
@@ -490,6 +491,7 @@ export function createInitialState(
     level,
     bossRush: options?.bossRush ?? false,
     mutators,
+    transition: null,
     levelWidth,
     cameraX: 0,
     bossArenaLockX,
@@ -566,8 +568,535 @@ export function createInitialState(
     state.tanks = []
     state.bannerText = `BOSS RUSH ${level}/6 — ${getBossName(level)}`
     state.bannerTimer = 2.4
+  } else if (status === 'missionIntro') {
+    initMissionIntro(state)
   }
 
+  return state
+}
+
+function getIntroDuration(level: LevelId): number {
+  if (level === 1) return 1.6
+  if (level === 4 || level === 6) return 2.0
+  return 1.8
+}
+
+function getOutroDuration(level: LevelId): number {
+  if (level === 1 || level === 4) return 3.0
+  if (level === 2) return 3.2
+  if (level === 3) return 3.5
+  if (level === 5) return 3.6
+  return 3.8
+}
+
+function initMissionIntro(state: GameState) {
+  const p = state.player
+  const dur = getIntroDuration(state.level)
+  const tr: TransitionState = {
+    timer: 0,
+    duration: dur,
+    fadeAlpha: state.level === 1 ? 0 : 1,
+    fadeColor: state.level === 4 ? '#fff7ed' : '#000000',
+    letterbox: 14,
+    soundFlags: 0,
+  }
+  p.facing = 1
+  p.vx = 0
+  p.vy = 0
+  p.crouching = false
+  p.upperState = 'idle'
+  p.aim = 'forward'
+  p.aimElevation = 0
+
+  if (state.level === 1) {
+    p.x = -24
+    p.y = GROUND_Y - p.height
+    p.grounded = true
+    p.lowerState = 'run'
+  } else if (state.level === 2) {
+    p.x = -16
+    p.y = GROUND_Y - p.height
+    p.grounded = true
+    p.lowerState = 'run'
+  } else if (state.level === 3) {
+    p.x = 64
+    p.y = 36
+    p.grounded = false
+    p.lowerState = 'fall'
+    tr.beamX = 64 + p.width / 2
+    tr.beamAlpha = 1
+  } else if (state.level === 4) {
+    p.x = -16
+    p.y = GROUND_Y - p.height
+    p.vx = 105
+    p.vy = -210
+    p.grounded = false
+    p.lowerState = 'jump'
+  } else if (state.level === 5) {
+    p.x = 40
+    p.y = 164
+    p.vx = 95
+    p.vy = -110
+    p.grounded = false
+    p.lowerState = 'jump'
+    tr.portalX = 40
+    tr.portalY = 164
+    tr.portalScale = 1
+  } else {
+    // M6: Friendly Dropship insertion
+    p.x = 64
+    p.y = 96
+    p.grounded = false
+    p.lowerState = 'fall'
+    tr.playerHidden = true
+    tr.dropshipX = -90
+    tr.dropshipY = 92
+    tr.dropshipThrust = 0.8
+  }
+
+  state.transition = tr
+  state.status = 'missionIntro'
+}
+
+function startMissionOutro(state: GameState) {
+  const p = state.player
+  // Vehicle Auto-Eject Rule: disembark soldier cleanly onto GROUND_Y = 224
+  if (p.inTankId !== null) {
+    ejectFromTank(state, false, false)
+    p.y = GROUND_Y - p.height
+    p.vy = 0
+    p.grounded = true
+  }
+  p.vx = 0
+  p.crouching = false
+  p.upperState = 'idle'
+  p.aim = 'forward'
+  p.aimElevation = 0
+  state.projectiles = []
+  state.pendingSpawns = []
+
+  const dur = getOutroDuration(state.level)
+  const tr: TransitionState = {
+    timer: 0,
+    duration: dur,
+    fadeAlpha: 0,
+    fadeColor: state.level === 3 ? '#fff7ed' : '#000000',
+    letterbox: 0,
+    soundFlags: 0,
+  }
+  if (state.level === 1) {
+    tr.gateOpen = 0
+  } else if (state.level === 2) {
+    tr.beamX = p.x + p.width / 2
+    tr.beamAlpha = 0
+  } else if (state.level === 4) {
+    tr.portalX = clamp(
+      p.x + 80,
+      state.bossArenaLockX + 48,
+      state.bossArenaLockX + 432
+    )
+    tr.portalY = GROUND_Y - 34
+    tr.portalScale = 0
+  } else if (state.level === 5) {
+    tr.dropshipX = state.bossArenaLockX - 80
+    tr.dropshipY = 40
+    tr.dropshipThrust = 0.9
+  } else if (state.level === 6) {
+    tr.dropshipX = state.bossArenaLockX - 90
+    tr.dropshipY = 78
+    tr.dropshipThrust = 0.7
+  }
+
+  state.transition = tr
+  state.status = 'missionOutro'
+}
+
+export function skipMissionTransition(state: GameState): GameState {
+  if (state.status === 'missionIntro') {
+    const p = state.player
+    p.x = 64
+    p.y = GROUND_Y - p.height
+    p.vx = 0
+    p.vy = 0
+    p.grounded = true
+    p.crouching = false
+    p.lowerState = 'idle'
+    p.upperState = 'idle'
+    p.squashX = 1
+    p.squashY = 1
+    state.particles = []
+    state.shakeTimer = 0
+    state.shakeIntensity = 0
+    state.transition = null
+    state.status = 'playing'
+    return state
+  }
+  if (state.status === 'missionOutro') {
+    state.particles = []
+    state.shakeTimer = 0
+    state.shakeIntensity = 0
+    state.transition = null
+    if (state.level < 6) {
+      const nextLvl = (state.level + 1) as LevelId
+      const next = createInitialState('missionIntro', nextLvl, {
+        mutators: state.mutators,
+      })
+      next.score = state.score
+      next.kills = state.kills
+      next.damageTaken = state.damageTaken
+      next.deaths = state.deaths
+      Object.assign(state, next)
+    } else {
+      state.status = 'victory'
+      pushSound(state, 'victory')
+    }
+    return state
+  }
+  return state
+}
+
+function stepMissionTransition(state: GameState, dt: number): GameState {
+  const tr = state.transition
+  if (!tr) return state
+  const p = state.player
+  tr.timer += dt
+  state.elapsedTime += dt
+  state.shakeTimer = Math.max(0, state.shakeTimer - dt)
+  if (state.shakeTimer === 0) state.shakeIntensity = 0
+  p.squashX += (1 - p.squashX) * Math.min(1, dt * 14)
+  p.squashY += (1 - p.squashY) * Math.min(1, dt * 14)
+
+  // Tick ambient transition particles
+  const nextPt: GameState['particles'] = []
+  for (const pt of state.particles) {
+    pt.life -= dt
+    if (pt.life <= 0) continue
+    pt.vy += pt.gravity * dt
+    pt.x += pt.vx * dt
+    pt.y += pt.vy * dt
+    nextPt.push(pt)
+  }
+  state.particles = nextPt.length > 160 ? nextPt.slice(nextPt.length - 160) : nextPt
+
+  if (state.status === 'missionIntro') {
+    // Letterbox eases out in last 0.25s; fade-in clears in first 0.35s
+    tr.letterbox = Math.round(
+      14 * Math.min(1, Math.max(0, (tr.duration - tr.timer) / 0.25))
+    )
+    tr.fadeAlpha = Math.max(0, 1 - tr.timer / 0.35)
+    if (state.level === 1) tr.fadeAlpha = 0
+
+    if (state.level === 1) {
+      // M1 Intro: sprint in x=-24 -> 64 with foot dust puffs, skid to idle
+      if (p.x < 64) {
+        p.x = Math.min(64, p.x + 115 * dt)
+        p.lowerState = 'run'
+        p.lowerAnimTime += dt
+        if (state.nextId++ % 6 === 0) spawnDustPuff(state, p.x + 6, GROUND_Y, 2)
+      } else {
+        p.lowerState = 'idle'
+        p.lowerAnimTime += dt
+      }
+    } else if (state.level === 2) {
+      // M2 Intro: sprint in x=-16 -> 64 + gate slam shake + drifting embers
+      if ((tr.soundFlags & 1) === 0 && tr.timer >= 0.2) {
+        tr.soundFlags |= 1
+        pushSound(state, 'gate_grind')
+        addShake(state, 0.15, 4)
+      }
+      if (p.x < 64) {
+        p.x = Math.min(64, p.x + 108 * dt)
+        p.lowerState = 'run'
+        p.lowerAnimTime += dt
+      } else {
+        p.lowerState = 'idle'
+      }
+      if (state.nextId++ % 5 === 0) {
+        state.particles.push({
+          x: 20 + (state.nextId % 380),
+          y: GROUND_Y - 10 - (state.nextId % 90),
+          vx: 16,
+          vy: -18,
+          size: 2,
+          color: '#f97316',
+          life: 0.6,
+          maxLife: 0.6,
+          gravity: -10,
+        })
+      }
+    } else if (state.level === 3) {
+      // M3 Intro: purple beam drop under low-G to GROUND_Y=224
+      if ((tr.soundFlags & 1) === 0) {
+        tr.soundFlags |= 1
+        pushSound(state, 'tractor_beam')
+      }
+      tr.beamX = 64 + p.width / 2
+      if (!p.grounded) {
+        p.vy += GRAVITY * 0.72 * dt
+        p.y += p.vy * dt
+        p.lowerState = 'fall'
+        if (p.y + p.height >= GROUND_Y) {
+          p.y = GROUND_Y - p.height
+          p.vy = 0
+          p.grounded = true
+          p.lowerState = 'land'
+          p.squashX = 1.24
+          p.squashY = 0.78
+          spawnDustPuff(state, p.x + p.width / 2, GROUND_Y, 6)
+        }
+        tr.beamAlpha = 0.9
+      } else {
+        tr.beamAlpha = Math.max(0, (tr.beamAlpha ?? 0) - dt * 3.5)
+        if (tr.timer > tr.duration - 0.35) p.lowerState = 'idle'
+      }
+    } else if (state.level === 4) {
+      // M4 Intro: thick smoke/embers on left + leap out of wreckage (-16 -> 64)
+      if ((tr.soundFlags & 1) === 0) {
+        tr.soundFlags |= 1
+        pushSound(state, 'explosion')
+      }
+      if (state.nextId++ % 3 === 0) {
+        state.particles.push({
+          x: state.nextId % 48,
+          y: GROUND_Y - 12 - (state.nextId % 40),
+          vx: 22,
+          vy: -34,
+          size: 4,
+          color: state.nextId % 2 === 0 ? '#18181b' : '#f97316',
+          life: 0.55,
+          maxLife: 0.55,
+          gravity: -15,
+        })
+      }
+      if (!p.grounded) {
+        p.vy += GRAVITY * dt
+        p.x = Math.min(64, p.x + p.vx * dt)
+        p.y += p.vy * dt
+        p.lowerState = p.vy < 0 ? 'jump' : 'fall'
+        if (p.y + p.height >= GROUND_Y) {
+          p.y = GROUND_Y - p.height
+          p.vy = 0
+          p.vx = 0
+          p.grounded = true
+          p.lowerState = 'land'
+          p.squashX = 1.26
+          p.squashY = 0.76
+          spawnDustPuff(state, p.x + p.width / 2, GROUND_Y, 8)
+        }
+      } else if (tr.timer > 1.2) {
+        p.lowerState = 'idle'
+      }
+    } else if (state.level === 5) {
+      // M5 Intro: portal at (40, 164) ejects player onto GROUND_Y with toxic mud splash
+      if ((tr.soundFlags & 1) === 0) {
+        tr.soundFlags |= 1
+        pushSound(state, 'warp_whoosh')
+      }
+      tr.portalScale = Math.max(0, 1 - tr.timer / 1.1)
+      if (!p.grounded) {
+        p.vy += GRAVITY * dt
+        p.x = Math.min(72, p.x + p.vx * dt)
+        p.y += p.vy * dt
+        p.lowerState = p.vy < 0 ? 'jump' : 'fall'
+        if (p.y + p.height >= GROUND_Y) {
+          p.y = GROUND_Y - p.height
+          p.vy = 0
+          p.vx = 0
+          p.grounded = true
+          p.lowerState = 'land'
+          p.squashX = 1.24
+          p.squashY = 0.78
+          spawnBurst(state, p.x + p.width / 2, GROUND_Y - 2, 8, ['#65a30d', '#a3e635', '#365314'], 35, 110)
+        }
+      } else if (tr.timer > 1.15) {
+        p.lowerState = 'idle'
+      }
+    } else {
+      // M6 Intro: Friendly Dropship flies in at y=92, drops player over x=64, banks off-screen right
+      if ((tr.soundFlags & 1) === 0) {
+        tr.soundFlags |= 1
+        pushSound(state, 'dropship_thrust')
+      }
+      if (tr.timer < 0.75) {
+        const k = tr.timer / 0.75
+        tr.dropshipX = -90 + (64 - -90) * k
+        tr.dropshipY = 92
+        tr.playerHidden = true
+      } else {
+        if (tr.playerHidden) {
+          tr.playerHidden = false
+          p.x = 64
+          p.y = 104
+          p.vy = 20
+          p.grounded = false
+        }
+        tr.dropshipX = (tr.dropshipX ?? 64) + 210 * dt
+        tr.dropshipY = (tr.dropshipY ?? 92) - 42 * dt
+        if (!p.grounded) {
+          p.vy += GRAVITY * dt
+          p.y += p.vy * dt
+          p.lowerState = 'fall'
+          if (p.y + p.height >= GROUND_Y) {
+            p.y = GROUND_Y - p.height
+            p.vy = 0
+            p.grounded = true
+            p.lowerState = 'land'
+            p.squashX = 1.25
+            p.squashY = 0.76
+            spawnDustPuff(state, p.x + p.width / 2, GROUND_Y, 7)
+          }
+        } else if (tr.timer > 1.55) {
+          p.lowerState = 'idle'
+        }
+      }
+    }
+
+    if (tr.timer >= tr.duration) {
+      return skipMissionTransition(state)
+    }
+    return state
+  }
+
+  // missionOutro
+  tr.letterbox = Math.round(14 * Math.min(1, tr.timer / 0.25))
+  const fadeStart = tr.duration - 0.35
+  tr.fadeAlpha =
+    tr.timer >= fadeStart ? Math.min(1, (tr.timer - fadeStart) / 0.35) : 0
+
+  if (state.level === 1) {
+    // M1 Outro: Citadel Gate slides open at lockX+440, player sprints through
+    if ((tr.soundFlags & 1) === 0) {
+      tr.soundFlags |= 1
+      pushSound(state, 'gate_grind')
+    }
+    tr.gateOpen = Math.min(1, tr.timer / 0.9)
+    if (tr.timer > 0.65) {
+      p.facing = 1
+      p.x += 125 * dt
+      p.lowerState = 'run'
+      p.lowerAnimTime += dt
+      if (p.x >= state.bossArenaLockX + 436) tr.playerHidden = true
+    }
+  } else if (state.level === 2) {
+    // M2 Outro: tractor beam descends onto player, lifts them off-screen at vy=-95
+    if ((tr.soundFlags & 1) === 0) {
+      tr.soundFlags |= 1
+      pushSound(state, 'tractor_beam')
+    }
+    tr.beamX = p.x + p.width / 2
+    tr.beamAlpha = Math.min(0.95, tr.timer / 0.5)
+    if (tr.timer >= 0.6) {
+      p.grounded = false
+      p.y -= 95 * dt
+      p.lowerState = 'jump'
+      if (state.nextId++ % 3 === 0) {
+        state.particles.push({
+          x: p.x + (state.nextId % 18),
+          y: p.y + 18,
+          vx: ((state.nextId % 5) - 2) * 12,
+          vy: -70,
+          size: 2,
+          color: state.nextId % 2 === 0 ? '#38bdf8' : '#e879f9',
+          life: 0.45,
+          maxLife: 0.45,
+          gravity: -20,
+        })
+      }
+      if (p.y < 10) tr.playerHidden = true
+    }
+  } else if (state.level === 3) {
+    // M3 Outro: escalating red strobes, hull sparks, 4-6px shake, white-orange washout!
+    if ((tr.soundFlags & 1) === 0 || (tr.timer > 1.2 && (tr.soundFlags & 2) === 0)) {
+      tr.soundFlags |= tr.timer > 1.2 ? 2 : 1
+      pushSound(state, 'hull_klaxon')
+    }
+    addShake(state, 0.12, 3.5 + (tr.timer / tr.duration) * 3)
+    if (state.nextId++ % 2 === 0) {
+      state.particles.push({
+        x: state.cameraX + (state.nextId * 37) % VIEW_W,
+        y: 32,
+        vx: ((state.nextId % 7) - 3) * 18,
+        vy: 140 + (state.nextId % 70),
+        size: 2,
+        color: state.nextId % 2 === 0 ? '#fde047' : '#f97316',
+        life: 0.6,
+        maxLife: 0.6,
+        gravity: 220,
+      })
+    }
+    const washStart = tr.duration - 0.85
+    tr.fadeAlpha =
+      tr.timer >= washStart ? Math.min(1, (tr.timer - washStart) / 0.85) : 0
+  } else if (state.level === 4) {
+    // M4 Outro: crimson-violet dimensional portal opens 80px ahead; player sprints in & vanishes
+    if ((tr.soundFlags & 1) === 0) {
+      tr.soundFlags |= 1
+      pushSound(state, 'warp_whoosh')
+    }
+    tr.portalScale = Math.min(1, tr.timer / 0.6)
+    const targetX = tr.portalX ?? state.bossArenaLockX + 240
+    if (tr.timer > 0.55 && !tr.playerHidden) {
+      const dx = targetX - (p.x + p.width / 2)
+      p.facing = dx >= 0 ? 1 : -1
+      p.x += Math.sign(dx) * 118 * dt
+      p.lowerState = 'run'
+      p.lowerAnimTime += dt
+      if (Math.abs(dx) < 12) {
+        tr.playerHidden = true
+        spawnBurst(state, targetX, GROUND_Y - 24, 14, ['#e879f9', '#ef4444', '#ffffff'], 40, 140)
+        pushSound(state, 'warp_whoosh')
+      }
+    }
+  } else if (state.level === 5) {
+    // M5 Outro: Friendly Dropship descends, player boards, accelerates off-screen right!
+    if ((tr.soundFlags & 1) === 0) {
+      tr.soundFlags |= 1
+      pushSound(state, 'dropship_thrust')
+    }
+    const hoverX = clamp(p.x + 24, state.bossArenaLockX + 120, state.bossArenaLockX + 360)
+    if (tr.timer < 1.2) {
+      const k = tr.timer / 1.2
+      tr.dropshipX = state.bossArenaLockX - 80 + (hoverX - (state.bossArenaLockX - 80)) * k
+      tr.dropshipY = 40 + (148 - 40) * k
+      if (state.nextId++ % 3 === 0) spawnDustPuff(state, tr.dropshipX, GROUND_Y, 2)
+    } else if (tr.timer < 2.2) {
+      tr.dropshipX = hoverX
+      tr.dropshipY = 148 + Math.sin(tr.timer * 8) * 2
+      if (!tr.playerHidden) {
+        const dx = hoverX - (p.x + p.width / 2)
+        p.facing = dx >= 0 ? 1 : -1
+        p.x += Math.sign(dx) * 110 * dt
+        p.lowerState = 'run'
+        p.lowerAnimTime += dt
+        if (Math.abs(dx) < 16) {
+          tr.playerHidden = true
+          pushSound(state, 'tank_enter')
+        }
+      }
+    } else {
+      if ((tr.soundFlags & 2) === 0) {
+        tr.soundFlags |= 2
+        pushSound(state, 'dropship_thrust')
+      }
+      tr.dropshipThrust = 1.4
+      tr.dropshipX = (tr.dropshipX ?? hoverX) + 230 * dt
+      tr.dropshipY = (tr.dropshipY ?? 148) - 55 * dt
+    }
+  } else {
+    // M6 Outro: Campaign Finale — dropship flyover + victory salute!
+    if ((tr.soundFlags & 1) === 0) {
+      tr.soundFlags |= 1
+      pushSound(state, 'victory')
+    }
+    tr.dropshipX = (tr.dropshipX ?? state.bossArenaLockX - 90) + 145 * dt
+    tr.dropshipY = 78 + Math.sin(tr.timer * 4) * 4
+    p.lowerState = 'idle'
+    p.facing = 1
+  }
+
+  if (tr.timer >= tr.duration) {
+    return skipMissionTransition(state)
+  }
   return state
 }
 
@@ -1890,8 +2419,12 @@ function updateBoss(state: GameState, dt: number) {
         pushSound(state, 'checkpoint')
         return
       }
-      state.status = 'victory'
-      pushSound(state, 'victory')
+      if (state.bossRush) {
+        state.status = 'victory'
+        pushSound(state, 'victory')
+      } else {
+        startMissionOutro(state)
+      }
     }
     return
   }
@@ -1903,6 +2436,26 @@ function updateBoss(state: GameState, dt: number) {
   const arenaMaxX = state.bossArenaLockX + VIEW_W - boss.width - 10
 
   boss.stateTimer -= dt
+
+  // M3 Boss Phase 2 (< 50% HP): falling ceiling sparks & light structural micro-shakes (1.5px)
+  if (state.level === 3 && boss.phase === 2) {
+    if (state.nextId++ % 14 === 0) {
+      state.particles.push({
+        x: state.bossArenaLockX + ((state.nextId * 47) % VIEW_W),
+        y: 32,
+        vx: ((state.nextId % 5) - 2) * 10,
+        vy: 110 + (state.nextId % 50),
+        size: 2,
+        color: state.nextId % 2 === 0 ? '#fde047' : '#f97316',
+        life: 0.55,
+        maxLife: 0.55,
+        gravity: 190,
+      })
+    }
+    if (Math.floor(state.elapsedTime * 10) % 24 === 0 && state.shakeTimer <= 0) {
+      addShake(state, 0.14, 1.5)
+    }
+  }
 
   if (boss.state === 'intro') {
     if (boss.stateTimer <= 0) {
@@ -2898,6 +3451,9 @@ export function stepGame(
   rawDt: number = FIXED_DT
 ): GameState {
   const dt = Math.min(0.05, Math.max(0, rawDt))
+  if (state.status === 'missionIntro' || state.status === 'missionOutro') {
+    return stepMissionTransition(state, dt)
+  }
   if (state.status !== 'playing') {
     state.prevInput = { ...input }
     return state

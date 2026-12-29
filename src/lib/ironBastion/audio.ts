@@ -160,5 +160,24 @@ export function playSoundEvent(event: SoundEvent, muted: boolean) {
       setTimeout(() => playTone(ctx, 659, 659, 0.12, 'triangle', 0.12), 120)
       setTimeout(() => playTone(ctx, 784, 1046, 0.28, 'triangle', 0.14), 240)
       break
+    case 'gate_grind':
+      playNoiseBurst(ctx, 0.42, 0.16, 360)
+      playTone(ctx, 110, 62, 0.4, 'sawtooth', 0.1)
+      break
+    case 'tractor_beam':
+      playTone(ctx, 220, 480, 0.45, 'sine', 0.11)
+      playTone(ctx, 330, 660, 0.45, 'triangle', 0.06)
+      break
+    case 'hull_klaxon':
+      playTone(ctx, 540, 390, 0.24, 'sawtooth', 0.1)
+      break
+    case 'warp_whoosh':
+      playNoiseBurst(ctx, 0.34, 0.15, 1400)
+      playTone(ctx, 420, 140, 0.32, 'sine', 0.11)
+      break
+    case 'dropship_thrust':
+      playNoiseBurst(ctx, 0.45, 0.16, 480)
+      playTone(ctx, 95, 130, 0.42, 'triangle', 0.1)
+      break
   }
 }

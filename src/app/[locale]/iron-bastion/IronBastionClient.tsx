@@ -11,6 +11,7 @@ import {
   createInitialState,
   EMPTY_INPUT,
   respawnAtCheckpoint,
+  skipMissionTransition,
   stepGame,
 } from '@/src/lib/ironBastion/engine'
 import { renderGame } from '@/src/lib/ironBastion/renderer'
@@ -132,7 +133,7 @@ const IronBastionClient: React.FC = () => {
     (levelOverride?: LevelId) => {
       const targetLevel = levelOverride ?? selectedLevel
       setSelectedLevel(targetLevel)
-      const fresh = createInitialState('playing', targetLevel, { mutators })
+      const fresh = createInitialState('missionIntro', targetLevel, { mutators })
       gameRef.current = fresh
       inputRef.current = { ...EMPTY_INPUT }
       syncSummary(fresh)
@@ -240,6 +241,18 @@ const IronBastionClient: React.FC = () => {
         }
         return
       }
+      if (
+        (e.code === 'Space' || e.code === 'Enter') &&
+        (gameRef.current.status === 'missionIntro' ||
+          gameRef.current.status === 'missionOutro')
+      ) {
+        e.preventDefault()
+        skipMissionTransition(gameRef.current)
+        inputRef.current = { ...EMPTY_INPUT }
+        setSelectedLevel(gameRef.current.level)
+        syncSummary(gameRef.current)
+        return
+      }
       if (e.code === 'Enter' && gameRef.current.status === 'title') {
         e.preventDefault()
         startFreshRun()
@@ -299,7 +312,11 @@ const IronBastionClient: React.FC = () => {
       lastTime = now
 
       const state = gameRef.current
-      if (state.status === 'playing') {
+      if (
+        state.status === 'playing' ||
+        state.status === 'missionIntro' ||
+        state.status === 'missionOutro'
+      ) {
         accumulator += frameDt
         while (accumulator >= FIXED_DT) {
           stepGame(state, inputRef.current, FIXED_DT)
@@ -312,6 +329,7 @@ const IronBastionClient: React.FC = () => {
           state.soundQueue.length = 0
         }
         if (state.status !== 'playing') {
+          setSelectedLevel(state.level)
           syncSummary(state)
         }
       } else {

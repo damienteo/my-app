@@ -640,6 +640,21 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
   }
 
   drawLivingAtmosphere(ctx, state)
+
+  // M3 Boss Phase 2 (< 50% HP) & M3 Outro: background-only red emergency strobes (strictly behind entities!)
+  if (
+    state.level === 3 &&
+    ((state.boss.active && !state.boss.defeated && state.boss.phase === 2) ||
+      state.status === 'missionOutro')
+  ) {
+    const strobeFreq = state.status === 'missionOutro' ? 14 : 6.5
+    const pulse = Math.max(0, Math.sin(state.elapsedTime * strobeFreq))
+    const maxAlpha = state.status === 'missionOutro' ? 0.2 : 0.11
+    if (pulse > 0.1) {
+      ctx.fillStyle = `rgba(220, 38, 38, ${(pulse * maxAlpha).toFixed(3)})`
+      ctx.fillRect(0, 30, VIEW_W, GROUND_Y - 30)
+    }
+  }
 }
 
 function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
@@ -2871,7 +2886,7 @@ export function renderGame(
     state.elapsedTime
   )
   // Grounding contact shadow + subtle rim-contrast pop so the player never blends into olive/stone backgrounds
-  if (state.player.inTankId === null) {
+  if (state.player.inTankId === null && !state.transition?.playerHidden) {
     const px = Math.floor(state.player.x - cam)
     const py = Math.floor(state.player.y)
     if (state.player.grounded) {
@@ -2984,5 +2999,144 @@ export function renderGame(
   }
 
   ctx.restore()
+  if (state.transition) {
+    drawTransitionSetPieces(ctx, state)
+  }
   drawHud(ctx, state)
+  if (state.transition) {
+    drawTransitionOverlay(ctx, state)
+  }
+}
+
+function drawTransitionSetPieces(
+  ctx: CanvasRenderingContext2D,
+  state: GameState
+) {
+  const tr = state.transition
+  if (!tr) return
+  const cam = state.cameraX
+  const t = state.elapsedTime
+
+  // 1. M1 Outro: Heavy iron Citadel Gate sliding open at lockX + 440
+  if (state.level === 1 && tr.gateOpen !== undefined) {
+    const gx = Math.floor(state.bossArenaLockX + 432 - cam)
+    const openPx = Math.round(tr.gateOpen * 54)
+    ctx.save()
+    // Dark interior archway behind gate
+    ctx.fillStyle = '#09090b'
+    ctx.fillRect(gx, GROUND_Y - 76, 48, 76)
+    // Heavy riveted gothic blast frame
+    ctx.fillStyle = '#3f3f46'
+    ctx.fillRect(gx - 6, GROUND_Y - 82, 8, 82)
+    ctx.fillRect(gx - 6, GROUND_Y - 84, 56, 10)
+    // Sliding iron blast door leaf
+    const doorH = Math.max(4, 72 - openPx)
+    ctx.fillStyle = '#27272a'
+    ctx.fillRect(gx + 2, GROUND_Y - 74, 44, doorH)
+    ctx.fillStyle = '#71717a'
+    ctx.fillRect(gx + 4, GROUND_Y - 74 + doorH - 6, 40, 4)
+    ctx.restore()
+  }
+
+  // 2. M2 Outro / M3 Intro: Pulsing purple/cyan tractor-beam column (w = 44px)
+  if (tr.beamX !== undefined && (tr.beamAlpha ?? 0) > 0.02) {
+    const bx = Math.floor(tr.beamX - cam)
+    const a = tr.beamAlpha ?? 0.8
+    ctx.save()
+    ctx.fillStyle = `rgba(192, 38, 211, ${(a * 0.28).toFixed(3)})`
+    ctx.fillRect(bx - 22, 30, 44, GROUND_Y - 30)
+    ctx.fillStyle = `rgba(56, 189, 248, ${(a * 0.34).toFixed(3)})`
+    ctx.fillRect(bx - 12, 30, 24, GROUND_Y - 30)
+    // Animated upward energy rings inside beam
+    for (let i = 0; i < 5; i++) {
+      const ry = GROUND_Y - (((t * 110 + i * 38) % (GROUND_Y - 36)) + 6)
+      ctx.fillStyle = `rgba(240, 171, 252, ${(a * 0.7).toFixed(3)})`
+      ctx.fillRect(bx - 18, Math.floor(ry), 36, 2)
+    }
+    ctx.restore()
+  }
+
+  // 3. M4 Outro / M5 Intro: Crackling crimson-violet Dimensional Portal
+  if (tr.portalX !== undefined && (tr.portalScale ?? 0) > 0.04) {
+    const px = Math.floor(tr.portalX - cam)
+    const py = Math.floor(tr.portalY ?? GROUND_Y - 34)
+    const sc = tr.portalScale ?? 1
+    const rx = Math.max(4, Math.round(18 * sc))
+    const ry = Math.max(6, Math.round(30 * sc))
+    ctx.save()
+    ctx.fillStyle = '#581c87'
+    ctx.fillRect(px - rx, py - ry, rx * 2, ry * 2)
+    ctx.fillStyle = '#e11d48'
+    ctx.fillRect(px - rx + 3, py - ry + 4, (rx - 3) * 2, (ry - 4) * 2)
+    ctx.fillStyle = '#f0abfc'
+    ctx.fillRect(px - Math.max(2, rx - 7), py - Math.max(4, ry - 9), Math.max(4, (rx - 7) * 2), Math.max(8, (ry - 9) * 2))
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(px - 2, py - Math.max(3, ry - 14), 4, Math.max(6, (ry - 14) * 2))
+    ctx.restore()
+  }
+
+  // 4. M5 Outro / M6 Intro & Outro: Friendly Armored Troop Dropship (placeholder until Flow sprite)
+  if (tr.dropshipX !== undefined && tr.dropshipY !== undefined) {
+    const dx = Math.floor(tr.dropshipX - cam)
+    const dy = Math.floor(tr.dropshipY)
+    const thrust = tr.dropshipThrust ?? 1
+    const flick = Math.floor(t * 32) % 2
+    ctx.save()
+    // Thruster flame plumes
+    const flameH = Math.round((12 + flick * 5) * thrust)
+    ctx.fillStyle = '#f97316'
+    ctx.fillRect(dx - 24, dy + 14, 10, flameH)
+    ctx.fillRect(dx + 14, dy + 14, 10, flameH)
+    ctx.fillStyle = '#fde047'
+    ctx.fillRect(dx - 22, dy + 14, 6, Math.max(4, flameH - 4))
+    ctx.fillRect(dx + 16, dy + 14, 6, Math.max(4, flameH - 4))
+    // Armored olive-steel transport hull
+    ctx.fillStyle = '#18181b'
+    ctx.fillRect(dx - 38, dy - 16, 76, 30)
+    ctx.fillStyle = '#4b5563'
+    ctx.fillRect(dx - 36, dy - 14, 72, 26)
+    ctx.fillStyle = '#6b7280'
+    ctx.fillRect(dx - 32, dy - 12, 64, 6)
+    // Cyan armored cockpit visor + rear troop ramp + friendly blue stripe
+    ctx.fillStyle = '#38bdf8'
+    ctx.fillRect(dx + 16, dy - 8, 16, 8)
+    ctx.fillStyle = '#2563eb'
+    ctx.fillRect(dx - 28, dy - 2, 38, 4)
+    ctx.fillStyle = '#1f2937'
+    ctx.fillRect(dx - 12, dy + 4, 22, 8)
+    ctx.restore()
+  }
+}
+
+function drawTransitionOverlay(
+  ctx: CanvasRenderingContext2D,
+  state: GameState
+) {
+  const tr = state.transition
+  if (!tr) return
+
+  // Cinematic 14px letterbox bars
+  if (tr.letterbox > 0) {
+    ctx.fillStyle = '#000000'
+    ctx.fillRect(0, 0, VIEW_W, tr.letterbox)
+    ctx.fillRect(0, VIEW_H - tr.letterbox, VIEW_W, tr.letterbox)
+  }
+
+  // Subtle [SPACE / ENTER] SKIP prompt in bottom-right
+  ctx.save()
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.78)'
+  ctx.font = 'bold 7px monospace'
+  ctx.textAlign = 'right'
+  ctx.fillText('[SPACE / ENTER] SKIP', VIEW_W - 8, VIEW_H - 4)
+  ctx.textAlign = 'left'
+  ctx.restore()
+
+  // Fade to black (or M3 crash blinding white-orange washout)
+  if (tr.fadeAlpha > 0.01) {
+    ctx.save()
+    ctx.globalAlpha = Math.min(1, tr.fadeAlpha)
+    ctx.fillStyle = tr.fadeColor
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H)
+    ctx.restore()
+  }
 }
