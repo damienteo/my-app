@@ -7,16 +7,15 @@ export default getRequestConfig(async ({ locale }) => {
   // `next/root-params` reads the `[locale]` segment without calling
   // `headers()`, so pages can be statically rendered. `setRequestLocale`
   // is the older workaround and is deprecated in next-intl 4.
-  // An explicit locale (route handlers / server actions) still wins.
-  if (!locale) {
-    const requested = await localeParam()
-    locale = hasLocale(routing.locales, requested)
-      ? requested
-      : routing.defaultLocale
-  }
+  // Validate even an explicitly passed locale so missing static files
+  // (e.g. `/favicon.ico`, `/ads.txt`) never trigger `MODULE_NOT_FOUND`.
+  const candidate = locale ?? (await localeParam())
+  const resolvedLocale = hasLocale(routing.locales, candidate)
+    ? candidate
+    : routing.defaultLocale
 
   return {
-    locale,
-    messages: (await import(`../../messages/${locale}.json`)).default,
+    locale: resolvedLocale,
+    messages: (await import(`../../messages/${resolvedLocale}.json`)).default,
   }
 })

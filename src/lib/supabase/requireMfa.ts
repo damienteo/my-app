@@ -25,13 +25,10 @@ export async function requireMfa(): Promise<MfaCheckResult> {
     {
       data: { user },
     },
-    { data: aalData },
-  ] = await Promise.all([
-    supabase.auth.getUser(),
-    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
-  ])
+    { data: claimsData },
+  ] = await Promise.all([supabase.auth.getUser(), supabase.auth.getClaims()])
 
-  if (!user || aalData?.currentLevel !== 'aal2') {
+  if (!user || claimsData?.claims?.aal !== 'aal2') {
     return { ok: false, reason: 'unauthorized' }
   }
 
