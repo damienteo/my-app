@@ -31,9 +31,10 @@ export const LEVEL2_PLATFORMS: Platform[] = [
   { x: 2860, y: 166, w: 110, h: 10, oneWay: true },
   { x: 3140, y: 148, w: 110, h: 10, oneWay: true },
 
-  // Zone 4 — Iron Abomination Boss Courtyard
-  { x: 3710, y: 166, w: 88, h: 10, oneWay: true },
-  { x: 4000, y: 166, w: 88, h: 10, oneWay: true },
+  // Zone 4 — Iron Abomination Boss Courtyard 2-tier catwalks (for dodging charges & aerial fire)
+  { x: 3695, y: 172, w: 96, h: 10, oneWay: true },
+  { x: 3855, y: 128, w: 112, h: 10, oneWay: true },
+  { x: 4010, y: 172, w: 96, h: 10, oneWay: true },
 ]
 
 function makeL2Enemy(

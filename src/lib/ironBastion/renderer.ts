@@ -224,17 +224,6 @@ function drawLivingAtmosphere(
       ctx.fillStyle = `rgba(22, 18, 24, ${((1 - prog) * 0.32).toFixed(3)})`
       ctx.fillRect(Math.floor(px), Math.floor(py), size, Math.max(4, size - 2))
     }
-    // Flickering distant fire tongue at the base of the plume
-    const fH = 3 + Math.floor(Math.abs(Math.sin(t * 13 + i * 1.7)) * 4)
-    ctx.fillStyle = '#ea580c'
-    ctx.fillRect(Math.floor(baseX + 2), GROUND_Y - 12 - fH, 5, fH)
-    ctx.fillStyle = '#fde047'
-    ctx.fillRect(
-      Math.floor(baseX + 3),
-      GROUND_Y - 10 - Math.max(1, fH - 2),
-      3,
-      Math.max(1, fH - 2)
-    )
   }
 
   // 5. Drifting grey ash flakes + glowing hot embers at two parallax depths

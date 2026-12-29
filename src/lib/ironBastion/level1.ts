@@ -31,9 +31,10 @@ export const LEVEL1_PLATFORMS: Platform[] = [
   { x: 2820, y: 168, w: 110, h: 10, oneWay: true },
   { x: 3080, y: 152, w: 104, h: 10, oneWay: true },
 
-  // Zone 4 — Cathedral courtyard boss arena side ledges (for dodging charges)
-  { x: 3630, y: 168, w: 86, h: 10, oneWay: true },
-  { x: 3920, y: 168, w: 86, h: 10, oneWay: true },
+  // Zone 4 — Cathedral courtyard boss arena 2-tier catwalks (for dodging charges & aerial fire)
+  { x: 3615, y: 172, w: 96, h: 10, oneWay: true },
+  { x: 3775, y: 128, w: 112, h: 10, oneWay: true },
+  { x: 3930, y: 172, w: 96, h: 10, oneWay: true },
 ]
 
 function makeEnemy(

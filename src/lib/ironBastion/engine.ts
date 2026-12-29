@@ -840,14 +840,15 @@ function fireTankWeapons(
   state: GameState,
   tank: TankState,
   shoot: boolean,
-  cannonPressed: boolean
+  cannonPressed: boolean,
+  aimDown = false
 ) {
   if (shoot && tank.fireCooldown <= 0) {
     tank.fireCooldown = 0.08
     pushSound(state, 'tank_fire')
     const baseAngle = elevationToWorldAngle(tank.facing, tank.turretElevation)
-    const muzzleX = tank.x + tank.width / 2 + Math.cos(baseAngle) * 18
-    const muzzleY = tank.y - 6 + Math.sin(baseAngle) * 14
+    const muzzleX = tank.x + tank.width / 2 + Math.cos(baseAngle) * 14
+    const muzzleY = tank.y + 4 + Math.sin(baseAngle) * 10
     const spread = ((state.nextId % 3) - 1) * 0.03
     const shotAngle = baseAngle + spread
     state.projectiles.push({
@@ -871,19 +872,19 @@ function fireTankWeapons(
     tank.recoil = 5
     pushSound(state, 'tank_cannon')
     addShake(state, 0.16, 4.5)
-    const muzzleX = tank.x + tank.width / 2 + tank.facing * 26
-    const muzzleY = tank.y + 8
+    const muzzleX = tank.x + tank.width / 2 + tank.facing * 16
+    const muzzleY = tank.y + 11
     state.projectiles.push({
       id: state.nextId++,
       fromPlayer: true,
       kind: 'tank_shell',
       x: muzzleX,
       y: muzzleY,
-      vx: tank.facing * 265,
-      vy: -90,
+      vx: tank.facing * 275,
+      vy: aimDown ? 28 : -32,
       damage: 9,
       radius: 6,
-      gravity: 260,
+      gravity: 240,
       life: 2.0,
       explosive: true,
     })
@@ -935,7 +936,13 @@ function updateEnemies(state: GameState, dt: number) {
       const speed = 78
       e.vx = e.facing * speed
       e.aiTimer += dt
-      if (e.grounded && e.aiTimer > 1.4 && Math.abs(dx) < 150) {
+      const playerAbove = playerCenterY < e.y - 8
+      if (e.grounded && playerAbove && Math.abs(dx) < 145 && e.aiTimer > 0.65) {
+        // Actively jump up onto elevated platforms to chase the player
+        e.vy = -305
+        e.grounded = false
+        e.aiTimer = 0
+      } else if (e.grounded && e.aiTimer > 1.4 && Math.abs(dx) < 150) {
         e.vy = -215
         e.grounded = false
         e.aiTimer = 0
@@ -1001,6 +1008,16 @@ function updateEnemies(state: GameState, dt: number) {
         }
       }
       const prevBottom = e.y + e.height
+      if (
+        e.grounded &&
+        playerCenterY < e.y - 12 &&
+        Math.abs(dx) < 135 &&
+        e.aiTimer > 1.5
+      ) {
+        e.vy = -280
+        e.grounded = false
+        e.aiTimer = 0
+      }
       e.vy += GRAVITY * dt
       e.x += e.vx * dt
       e.y += e.vy * dt
@@ -1047,8 +1064,9 @@ function updateEnemies(state: GameState, dt: number) {
       }
     }
 
-    // Contact damage with player / tank
-    const targetBox = getActiveTank(state) ?? state.player
+    // Contact damage with player / tank (+ Metal Slug Tankette tread crush & bumper pushback!)
+    const activeTank = getActiveTank(state)
+    const targetBox = activeTank ?? state.player
     if (
       rectsOverlap(
         e.x + 2,
@@ -1061,7 +1079,25 @@ function updateEnemies(state: GameState, dt: number) {
         targetBox.height - 2
       )
     ) {
-      damagePlayer(state, 1)
+      if (activeTank) {
+        const pushRight =
+          e.x + e.width / 2 >= activeTank.x + activeTank.width / 2
+        if (Math.abs(activeTank.vx) > 20 && e.type === 'skitterer') {
+          damageEnemy(state, e, 3)
+          addShake(state, 0.08, 2.5)
+        } else {
+          damagePlayer(state, 1)
+        }
+        if (e.alive && e.type !== 'pod') {
+          e.x = pushRight
+            ? activeTank.x + activeTank.width + 2
+            : activeTank.x - e.width - 2
+          e.vy = -125
+          e.grounded = false
+        }
+      } else {
+        damagePlayer(state, 1)
+      }
     }
   }
 }
@@ -1487,7 +1523,11 @@ export function stepGame(
         ? moveDir !== 0
           ? -Math.PI / 4
           : -Math.PI / 2
-        : 0
+        : input.down
+          ? activeTank.grounded
+            ? Math.PI / 6
+            : Math.PI / 3
+          : 0
       activeTank.turretElevation = moveTowardsAngle(
         activeTank.turretElevation,
         targetTurretElev,
@@ -1511,7 +1551,7 @@ export function stepGame(
       p.y = activeTank.y + 4
       p.facing = activeTank.facing
 
-      fireTankWeapons(state, activeTank, input.shoot, grenadePressed)
+      fireTankWeapons(state, activeTank, input.shoot, grenadePressed, input.down)
     }
   } else {
     // On-foot Trooper controls
