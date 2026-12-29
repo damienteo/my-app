@@ -721,15 +721,16 @@ export default function TextbookClient() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-xs font-semibold tracking-wider text-accent-text uppercase">
-              JP–EN Study Tool
+              JP–EN Translator
             </p>
             <h1 className="mt-1 text-xl font-bold text-ink sm:text-2xl">
-              Japanese Textbook Chapter Translator
+              Japanese Image &amp; Chapter Translator
             </h1>
             <p className="mt-1 text-xs text-muted sm:text-sm">
-              Upload multi-page textbook photos for structured line-by-line
-              Japanese, Romaji, English, grammar notes, and cached natural
-              Japanese audio.
+              Upload photos of Japanese books, articles, or documents, organize
+              them into projects and chapters, and review line-by-line Japanese,
+              Romaji, English, and notes—with optional natural Japanese audio
+              read-outs.
             </p>
           </div>
           {selectedProject ? (
@@ -791,9 +792,7 @@ export default function TextbookClient() {
             }}
             className={`${surfaceCard} flex flex-col gap-3 p-4 sm:p-5`}
           >
-            <h2 className="text-sm font-semibold text-ink">
-              New Textbook Project
-            </h2>
+            <h2 className="text-sm font-semibold text-ink">New Project</h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <input
                 type="text"
@@ -801,7 +800,7 @@ export default function TextbookClient() {
                 maxLength={160}
                 value={newProjectTitle}
                 onChange={(e) => setNewProjectTitle(e.target.value)}
-                placeholder="e.g., Tobira Gateway to Advanced Japanese"
+                placeholder="e.g., Novels, Articles, Study Material"
                 className={`rounded-xl bg-raised px-3.5 py-2 text-sm text-ink ring-1 ring-raised placeholder:text-muted ${focusRing}`}
               />
               <input
@@ -809,7 +808,7 @@ export default function TextbookClient() {
                 maxLength={500}
                 value={newProjectDesc}
                 onChange={(e) => setNewProjectDesc(e.target.value)}
-                placeholder="Optional description or JLPT level"
+                placeholder="Optional description or notes"
                 className={`rounded-xl bg-raised px-3.5 py-2 text-sm text-ink ring-1 ring-raised placeholder:text-muted ${focusRing}`}
               />
             </div>
@@ -834,7 +833,8 @@ export default function TextbookClient() {
             <div
               className={`${surfaceCard} p-6 text-center text-sm text-muted`}
             >
-              No textbook projects yet. Create one above to get started.
+              No projects yet. Create one above to start grouping chapters and
+              translated pages.
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1112,7 +1112,7 @@ export default function TextbookClient() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-ink">
-                  Upload Textbook Pages (Up to {MAX_UPLOAD_FILES} images)
+                  Upload Pages (Up to {MAX_UPLOAD_FILES} images)
                 </h2>
                 <p className="mt-0.5 text-xs text-muted">
                   Resized client-side to 1600px JPEG, translated{' '}
@@ -1343,8 +1343,8 @@ export default function TextbookClient() {
             <div
               className={`${surfaceCard} p-6 text-center text-sm text-muted`}
             >
-              No pages translated in this chapter yet. Select textbook images
-              above to begin.
+              No pages translated in this chapter yet. Select images above to
+              begin.
             </div>
           ) : (
             <div className="flex flex-col gap-5">

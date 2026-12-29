@@ -8,9 +8,9 @@ import TextbookClient from './TextbookClient'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'JP-EN Textbook Chapter Translator',
+  title: 'JP-EN Translator',
   description:
-    'Private Japanese textbook chapter translator with structured line breakdowns and natural Japanese audio playback.',
+    'Private Japanese-to-English image translator organized by projects and chapters, with structured line breakdowns and optional natural Japanese audio read-outs.',
   robots: {
     index: false,
     follow: false,

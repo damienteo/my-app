@@ -44,9 +44,9 @@ const TRANSLATE_PAGE_SCHEMA: Schema = {
 
 export function buildTranslatePagePrompt(): string {
   return [
-    'You are an expert Japanese textbook OCR and translation assistant.',
-    'Extract ALL readable Japanese text from this textbook page image in natural reading order.',
-    'Handle both vertical (top-to-bottom, right-to-left columns) and horizontal (left-to-right) textbook layouts accurately.',
+    'You are an expert Japanese OCR and translation assistant.',
+    'Extract ALL readable Japanese text from this image (book page, article, study sheet, or printed document) in natural reading order.',
+    'Handle both vertical (top-to-bottom, right-to-left columns) and horizontal (left-to-right) layouts accurately.',
     'Ignore standalone page numbers, running headers/footers, marginalia, and decorative artifacts.',
     'Break the extracted Japanese text into logical sentence or line units (preserving dialogue turns, headings, and numbered examples).',
     'Return a strict JSON object with a "lines" array where each item has:',
