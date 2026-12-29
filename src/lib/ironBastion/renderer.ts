@@ -1,3 +1,4 @@
+import { getLoadedSprite, type SpriteAssetKey } from './spriteAssets'
 import {
   BOSS_ENRAGED_PALETTE,
   BOSS_TYRANT_1,
@@ -56,6 +57,51 @@ const COMRADE_PALETTE: Palette = {
   ...TROOPER_PALETTE,
   y: '#92400e',
   Y: '#d97706',
+}
+
+/**
+ * Draws a high-detail transparent WebP sprite anchored at its bottom-center
+ * `(anchorX, anchorY)` with optional horizontal flip, rotation, squash/stretch,
+ * and hit-flash brightness pulse. Returns `false` if the asset hasn't loaded yet.
+ */
+function drawRichSprite(
+  ctx: CanvasRenderingContext2D,
+  key: SpriteAssetKey,
+  anchorX: number,
+  anchorY: number,
+  targetH: number,
+  options?: {
+    flipX?: boolean
+    rotation?: number
+    scaleX?: number
+    scaleY?: number
+    flash?: boolean
+    enraged?: boolean
+  }
+): boolean {
+  const img = getLoadedSprite(key)
+  if (!img) return false
+
+  const aspect = img.naturalWidth / img.naturalHeight
+  const drawH = targetH
+  const drawW = drawH * aspect
+
+  ctx.save()
+  ctx.translate(anchorX, anchorY)
+  if (options?.rotation) ctx.rotate(options.rotation)
+  const sx = (options?.scaleX ?? 1) * (options?.flipX ? -1 : 1)
+  const sy = options?.scaleY ?? 1
+  ctx.scale(sx, sy)
+
+  if (options?.flash) {
+    ctx.filter = 'brightness(3.2) contrast(1.2)'
+  } else if (options?.enraged) {
+    ctx.filter = 'hue-rotate(-35deg) saturate(1.8) brightness(1.15)'
+  }
+
+  ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH)
+  ctx.restore()
+  return true
 }
 
 function getTrooperPalette(weapon: PlayerState['weapon']): Palette {
@@ -391,32 +437,45 @@ function drawComrade(
   const sx = Math.floor(c.x - cam)
   if (sx < -24 || sx > VIEW_W + 24) return
 
-  if (!c.freed) {
-    drawPixelSprite(
-      ctx,
-      'comrade_tied',
-      COMRADE_TIED,
-      COMRADE_PALETTE,
-      sx,
-      c.y + 8
-    )
-    if (Math.floor(t * 3) % 2 === 0) {
-      ctx.fillStyle = '#09090b'
-      ctx.font = 'bold 7px monospace'
-      ctx.fillText('HELP!', sx - 3, c.y + 4)
-      ctx.fillStyle = '#fde047'
-      ctx.fillText('HELP!', sx - 4, c.y + 3)
+  const hop = c.freed && c.saluteTimer <= 0 ? Math.abs(Math.sin(t * 14)) * 3 : 0
+  const drawn = drawRichSprite(ctx, 'comrade', sx + 8, c.y + 24 - hop, 32, {
+    flipX: c.freed && c.saluteTimer <= 0,
+    scaleY: !c.freed ? 0.94 + Math.sin(t * 4) * 0.03 : 1,
+  })
+
+  if (!drawn) {
+    if (!c.freed) {
+      drawPixelSprite(
+        ctx,
+        'comrade_tied',
+        COMRADE_TIED,
+        COMRADE_PALETTE,
+        sx,
+        c.y + 8
+      )
+    } else {
+      drawPixelSprite(
+        ctx,
+        'comrade_freed',
+        COMRADE_FREED,
+        COMRADE_PALETTE,
+        sx,
+        c.y + 8,
+        { flipX: c.saluteTimer <= 0 }
+      )
     }
-  } else {
-    drawPixelSprite(
-      ctx,
-      'comrade_freed',
-      COMRADE_FREED,
-      COMRADE_PALETTE,
-      sx,
-      c.y + 8,
-      { flipX: c.saluteTimer <= 0 }
-    )
+  } else if (!c.freed) {
+    ctx.fillStyle = '#b45309'
+    ctx.fillRect(sx + 3, c.y + 11, 10, 2)
+    ctx.fillRect(sx + 3, c.y + 15, 10, 2)
+  }
+
+  if (!c.freed && Math.floor(t * 3) % 2 === 0) {
+    ctx.fillStyle = '#09090b'
+    ctx.font = 'bold 7px monospace'
+    ctx.fillText('HELP!', sx - 3, c.y - 6)
+    ctx.fillStyle = '#fde047'
+    ctx.fillText('HELP!', sx - 4, c.y - 7)
   }
 }
 
@@ -468,39 +527,54 @@ function drawTank(
   const f = tank.facing
   const flash = tank.hitFlash > 0
   const bounce =
-    Math.abs(tank.vx) > 2 ? Math.round(Math.sin(tank.treadPhase * 1.4)) : 0
+    Math.abs(tank.vx) > 2 ? Math.sin(tank.treadPhase * 1.6) * 1.5 : 0
+  const recoilPitch = tank.recoil * 0.018 * -f
+  const recoilShift = Math.round(tank.recoil) * -f
 
-  const treadFrame = Math.floor(tank.treadPhase) % 2 === 0
-  drawPixelSprite(
+  const drawnTank = drawRichSprite(
     ctx,
-    treadFrame ? 'tankette_1' : 'tankette_2',
-    treadFrame ? TANKETTE_1 : TANKETTE_2,
-    TANK_PALETTE,
-    sx - 2,
-    sy + 11 + bounce,
-    { flipX: f === -1, flash, scale: 1.5 }
+    'tankette',
+    sx + tank.width / 2 + recoilShift * 0.5,
+    sy + tank.height + bounce,
+    46,
+    {
+      flipX: f === -1,
+      rotation: recoilPitch,
+      flash,
+    }
   )
 
-  // Dynamic Siege Cannon barrel with recoil
-  const recoilShift = Math.round(tank.recoil) * -f
-  ctx.fillStyle = '#120d14'
-  const bx = f === 1 ? sx + tank.width - 8 + recoilShift : sx - 10 + recoilShift
-  ctx.fillRect(bx - 1, sy + 16 + bounce, 18, 7)
-  ctx.fillStyle = '#64748b'
-  ctx.fillRect(bx, sy + 17 + bounce, 16, 5)
-  ctx.fillStyle = '#cbd5e1'
-  ctx.fillRect(bx + 1, sy + 17 + bounce, 14, 2)
+  if (!drawnTank) {
+    const treadFrame = Math.floor(tank.treadPhase) % 2 === 0
+    drawPixelSprite(
+      ctx,
+      treadFrame ? 'tankette_1' : 'tankette_2',
+      treadFrame ? TANKETTE_1 : TANKETTE_2,
+      TANK_PALETTE,
+      sx - 2,
+      sy + 11 + bounce,
+      { flipX: f === -1, flash, scale: 1.5 }
+    )
+    ctx.fillStyle = '#120d14'
+    const bx =
+      f === 1 ? sx + tank.width - 8 + recoilShift : sx - 10 + recoilShift
+    ctx.fillRect(bx - 1, sy + 16 + bounce, 18, 7)
+    ctx.fillStyle = '#64748b'
+    ctx.fillRect(bx, sy + 17 + bounce, 16, 5)
+    ctx.fillStyle = '#cbd5e1'
+    ctx.fillRect(bx + 1, sy + 17 + bounce, 14, 2)
+  }
 
   // Smoothly rotating top swivel stubber barrel
   const turretAngle =
     f === 1 ? tank.turretElevation : Math.PI - tank.turretElevation
   ctx.save()
-  ctx.translate(sx + 26, sy + 11 + bounce)
+  ctx.translate(sx + 26, sy + 4 + bounce)
   ctx.rotate(turretAngle)
   ctx.fillStyle = '#120d14'
-  ctx.fillRect(4, -3, 15, 5)
+  ctx.fillRect(4, -2.5, 14, 5)
   ctx.fillStyle = '#cbd5e1'
-  ctx.fillRect(5, -2, 13, 3)
+  ctx.fillRect(5, -1.5, 12, 3)
   ctx.restore()
 
   // Prompt when unoccupied and player is nearby
@@ -580,39 +654,64 @@ function drawPlayer(
   const sy = Math.floor(p.y)
   const flipX = p.facing === -1
   const palette = getTrooperPalette(p.weapon)
-  const recoilKick = p.muzzleFlashTimer > 0 ? -p.facing : 0
+  const recoilKick = p.muzzleFlashTimer > 0 ? -p.facing * 2 : 0
+  const moving = Math.abs(p.vx) > 5
 
-  let sprite: readonly string[] = TROOPER_IDLE_1
-  let key = `trooper_${p.weapon}_idle1`
-  if (p.aim === 'up') {
-    sprite = TROOPER_AIM_UP
-    key = `trooper_${p.weapon}_up`
-  } else if (p.aim === 'up-diag') {
-    sprite = TROOPER_AIM_UP_DIAG
-    key = `trooper_${p.weapon}_updiag`
-  } else if (p.aim === 'down' || p.aim === 'down-diag') {
-    sprite = TROOPER_AIM_DOWN_DIAG
-    key = `trooper_${p.weapon}_downdiag`
-  } else if (p.crouching) {
-    const cf = Math.abs(p.vx) > 4 && Math.floor(p.animTime) % 2 === 1
-    sprite = cf ? TROOPER_CROUCH_2 : TROOPER_CROUCH_1
-    key = `trooper_${p.weapon}_${cf ? 'crouch2' : 'crouch1'}`
-  } else if (!p.grounded) {
-    sprite = TROOPER_JUMP
-    key = `trooper_${p.weapon}_jump`
-  } else if (Math.abs(p.vx) > 5) {
-    const rf = Math.floor(p.animTime) % 4
-    sprite = TROOPER_RUN_FRAMES[rf]
-    key = `trooper_${p.weapon}_run${rf + 1}`
-  } else {
-    const idleF = Math.floor(p.animTime) % 2 === 1
-    sprite = idleF ? TROOPER_IDLE_2 : TROOPER_IDLE_1
-    key = `trooper_${p.weapon}_${idleF ? 'idle2' : 'idle1'}`
+  // Kinetic stride hop, breathing, crouch squash, and diagonal aim lean
+  const runHop =
+    moving && p.grounded ? Math.abs(Math.sin(p.animTime * 1.15)) * 3.2 : 0
+  const runRock =
+    moving && p.grounded ? Math.sin(p.animTime * 1.15) * 0.08 * p.facing : 0
+  const idleBreath = !moving && p.grounded ? Math.sin(p.animTime) * 0.025 : 0
+  const aimLean = p.aimElevation * 0.22 * p.facing
+
+  const drawnTrooper = drawRichSprite(
+    ctx,
+    'trooper',
+    sx + p.width / 2 + recoilKick,
+    sy + p.height - runHop,
+    34,
+    {
+      flipX,
+      rotation: runRock + aimLean,
+      scaleX: p.crouching ? 1.1 : 1,
+      scaleY: p.crouching ? 0.72 : 1 + idleBreath,
+    }
+  )
+
+  if (!drawnTrooper) {
+    let sprite: readonly string[] = TROOPER_IDLE_1
+    let key = `trooper_${p.weapon}_idle1`
+    if (p.aim === 'up') {
+      sprite = TROOPER_AIM_UP
+      key = `trooper_${p.weapon}_up`
+    } else if (p.aim === 'up-diag') {
+      sprite = TROOPER_AIM_UP_DIAG
+      key = `trooper_${p.weapon}_updiag`
+    } else if (p.aim === 'down' || p.aim === 'down-diag') {
+      sprite = TROOPER_AIM_DOWN_DIAG
+      key = `trooper_${p.weapon}_downdiag`
+    } else if (p.crouching) {
+      const cf = Math.abs(p.vx) > 4 && Math.floor(p.animTime) % 2 === 1
+      sprite = cf ? TROOPER_CROUCH_2 : TROOPER_CROUCH_1
+      key = `trooper_${p.weapon}_${cf ? 'crouch2' : 'crouch1'}`
+    } else if (!p.grounded) {
+      sprite = TROOPER_JUMP
+      key = `trooper_${p.weapon}_jump`
+    } else if (moving) {
+      const rf = Math.floor(p.animTime) % 4
+      sprite = TROOPER_RUN_FRAMES[rf]
+      key = `trooper_${p.weapon}_run${rf + 1}`
+    } else {
+      const idleF = Math.floor(p.animTime) % 2 === 1
+      sprite = idleF ? TROOPER_IDLE_2 : TROOPER_IDLE_1
+      key = `trooper_${p.weapon}_${idleF ? 'idle2' : 'idle1'}`
+    }
+
+    drawPixelSprite(ctx, key, sprite, palette, sx - 6 + recoilKick, sy + 6, {
+      flipX,
+    })
   }
-
-  drawPixelSprite(ctx, key, sprite, palette, sx - 6 + recoilKick, sy + 6, {
-    flipX,
-  })
 
   // Smoothly rotated SNK muzzle flash matching diagonal aim sweep
   if (p.muzzleFlashTimer > 0) {
@@ -656,16 +755,29 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyState, cam: number) {
   const flipX = e.facing === -1
 
   if (e.type === 'skitterer') {
-    const idx = Math.floor(e.animTime * 12) % 4
-    drawPixelSprite(
+    const gallopHop = Math.abs(Math.sin(e.animTime * 13)) * 3.5
+    const gallopPitch = Math.sin(e.animTime * 13) * 0.14 * e.facing
+    // skitterer.webp naturally faces LEFT, so flip when facing RIGHT (+1)
+    const drawn = drawRichSprite(
       ctx,
-      `skitterer_${idx + 1}`,
-      SKITTERER_FRAMES[idx],
-      SWARM_PALETTE,
-      sx - 3,
-      sy + 5,
-      { flipX, flash }
+      'skitterer',
+      sx + e.width / 2,
+      sy + e.height - gallopHop,
+      26,
+      { flipX: e.facing === 1, rotation: gallopPitch, flash }
     )
+    if (!drawn) {
+      const idx = Math.floor(e.animTime * 12) % 4
+      drawPixelSprite(
+        ctx,
+        `skitterer_${idx + 1}`,
+        SKITTERER_FRAMES[idx],
+        SWARM_PALETTE,
+        sx - 3,
+        sy + 5,
+        { flipX, flash }
+      )
+    }
   } else if (e.type === 'spitter') {
     const frame2 = Math.floor(e.animTime * 4) % 2 === 1
     drawPixelSprite(
@@ -678,22 +790,35 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyState, cam: number) {
       { flipX, flash }
     )
   } else if (e.type === 'brute') {
-    const idx = Math.floor(e.animTime * 7) % 4
-    drawPixelSprite(
+    const stompHop = Math.abs(Math.sin(e.animTime * 7)) * 2.5
+    const stompRock = Math.sin(e.animTime * 7) * 0.06
+    // brute.webp naturally faces LEFT, so flip when facing RIGHT (+1)
+    const drawn = drawRichSprite(
       ctx,
-      `brute_${idx + 1}`,
-      BRUTE_FRAMES[idx],
-      SWARM_PALETTE,
-      sx - 6,
-      sy + 5,
-      { flipX, flash, scale: 1.5 }
+      'brute',
+      sx + e.width / 2,
+      sy + e.height - stompHop,
+      48,
+      { flipX: e.facing === 1, rotation: stompRock, flash }
     )
+    if (!drawn) {
+      const idx = Math.floor(e.animTime * 7) % 4
+      drawPixelSprite(
+        ctx,
+        `brute_${idx + 1}`,
+        BRUTE_FRAMES[idx],
+        SWARM_PALETTE,
+        sx - 6,
+        sy + 5,
+        { flipX, flash, scale: 1.5 }
+      )
+    }
     // Brute HP bar
     const ratio = Math.max(0, e.hp / e.maxHp)
     ctx.fillStyle = '#09090b'
-    ctx.fillRect(sx + 1, sy - 6, 32, 5)
+    ctx.fillRect(sx + 1, sy - 12, 32, 5)
     ctx.fillStyle = '#ef4444'
-    ctx.fillRect(sx + 2, sy - 5, Math.round(30 * ratio), 3)
+    ctx.fillRect(sx + 2, sy - 11, Math.round(30 * ratio), 3)
   } else if (e.type === 'pod') {
     const pulse = Math.round(Math.sin(e.animTime * 6))
     drawPixelSprite(
@@ -714,26 +839,47 @@ function drawBoss(ctx: CanvasRenderingContext2D, boss: BossState, cam: number) {
   const sy = Math.floor(boss.y)
   const flash = boss.hitFlash > 0
   const enraged = boss.phase === 2
-  const frame2 = Math.floor(boss.animTime * (enraged ? 7 : 4)) % 2 === 1
 
   if (boss.state === 'charge_windup') {
     ctx.fillStyle = 'rgba(239, 68, 68, 0.25)'
     ctx.fillRect(sx - 8, sy - 6, boss.width + 16, boss.height + 10)
   }
 
-  drawPixelSprite(
+  const breathScale = 1 + Math.sin(boss.animTime * (enraged ? 9 : 4.5)) * 0.035
+  const stompRock =
+    Math.abs(boss.vx) > 10 ? Math.sin(boss.animTime * 11) * 0.08 : 0
+  // boss.webp naturally faces LEFT, so flip when facing RIGHT (+1)
+  const drawnBoss = drawRichSprite(
     ctx,
-    `${enraged ? 'boss_enraged' : 'boss_p1'}_${frame2 ? '2' : '1'}`,
-    frame2 ? BOSS_TYRANT_2 : BOSS_TYRANT_1,
-    enraged ? BOSS_ENRAGED_PALETTE : SWARM_PALETTE,
-    sx - 4,
-    sy + 12,
+    'boss',
+    sx + boss.width / 2,
+    sy + boss.height,
+    92,
     {
       flipX: boss.facing === 1,
+      rotation: stompRock,
+      scaleY: breathScale,
       flash,
-      scale: 2,
+      enraged,
     }
   )
+
+  if (!drawnBoss) {
+    const frame2 = Math.floor(boss.animTime * (enraged ? 7 : 4)) % 2 === 1
+    drawPixelSprite(
+      ctx,
+      `${enraged ? 'boss_enraged' : 'boss_p1'}_${frame2 ? '2' : '1'}`,
+      frame2 ? BOSS_TYRANT_2 : BOSS_TYRANT_1,
+      enraged ? BOSS_ENRAGED_PALETTE : SWARM_PALETTE,
+      sx - 4,
+      sy + 12,
+      {
+        flipX: boss.facing === 1,
+        flash,
+        scale: 2,
+      }
+    )
+  }
 }
 
 function drawProjectile(
@@ -940,6 +1086,9 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
 }
 
 export function renderGame(ctx: CanvasRenderingContext2D, state: GameState) {
+  const scaleX = ctx.canvas.width / VIEW_W
+  const scaleY = ctx.canvas.height / VIEW_H
+  ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0)
   ctx.imageSmoothingEnabled = false
   ctx.save()
 

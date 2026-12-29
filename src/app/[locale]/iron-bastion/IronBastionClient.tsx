@@ -12,6 +12,7 @@ import {
   stepGame,
 } from '@/src/lib/ironBastion/engine'
 import { renderGame } from '@/src/lib/ironBastion/renderer'
+import { preloadIronBastionSprites } from '@/src/lib/ironBastion/spriteAssets'
 import {
   FIXED_DT,
   VIEW_H,
@@ -178,6 +179,7 @@ const IronBastionClient: React.FC = () => {
 
   // Fixed-timestep 60 FPS game loop
   useEffect(() => {
+    preloadIronBastionSprites()
     let rafId = 0
     let lastTime = performance.now()
     let accumulator = 0
@@ -273,8 +275,8 @@ const IronBastionClient: React.FC = () => {
       <div className="relative overflow-hidden rounded-2xl border border-raised bg-[#0b090e] shadow-2xl">
         <canvas
           ref={canvasRef}
-          width={VIEW_W}
-          height={VIEW_H}
+          width={VIEW_W * 2}
+          height={VIEW_H * 2}
           className="block aspect-video w-full select-none [image-rendering:pixelated]"
         />
 
