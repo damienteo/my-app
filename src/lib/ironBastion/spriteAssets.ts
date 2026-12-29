@@ -1,3 +1,5 @@
+import type { LevelId } from './types'
+
 export type SpriteAssetKey =
   | 'backdrop'
   | 'backdropLevel2'
@@ -106,17 +108,101 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
 }
 
 const loadedImages: Partial<Record<SpriteAssetKey, HTMLImageElement>> = {}
-let preloadStarted = false
+const requestedKeys = new Set<SpriteAssetKey>()
 
-/**
- * Lazily preloads all cleaned sprite sheets and pixelated backdrops on the client.
- * Safe to call multiple times; no-ops during SSR.
- */
-export function preloadIronBastionSprites(): void {
-  if (typeof window === 'undefined' || preloadStarted) return
-  preloadStarted = true
+const LEVEL_BACKDROP: Record<LevelId, SpriteAssetKey> = {
+  1: 'backdrop',
+  2: 'backdropLevel2',
+  3: 'backdropLevel3',
+  4: 'backdropLevel4',
+  5: 'backdropPlague',
+  6: 'backdropLevel5',
+}
 
-  for (const key of Object.keys(ASSET_PATHS) as SpriteAssetKey[]) {
+const CORE_KEYS: SpriteAssetKey[] = [
+  'playerSheet',
+  'playerCrouchWalkSheet',
+  'playerJumpLegsSheet',
+  'playerMeleeGrenadeSheet',
+  'playerHitDeathSheet',
+  'playerWeaponsSheet',
+  'playerWeaponsExtraSheet',
+  'playerExtraSheet',
+  'plasmaCoverSheet',
+  'vfxSheet',
+  'vfxExtraSheet',
+  'ambientBackdropFxSheet',
+  'comradeSheet',
+  'comradeFallSheet',
+  'propsSheet',
+  'hazardsBarricadesSheet',
+  'cleanSafeFloorsSheet',
+  'landmarkPropsSheet',
+  'hudSheet',
+]
+
+const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
+  1: [
+    'backdrop',
+    'jungleTilesSheet',
+    'swarmSheet',
+    'tankSheet',
+    'bossesSheet',
+    'bossLeapSlamsSheet',
+  ],
+  2: [
+    'backdropLevel2',
+    'tilesSheet',
+    'chaosPropsSheet',
+    'hereticsSheet',
+    'walkerSheet',
+    'bossesSheet',
+    'bossLeapSlamsSheet',
+  ],
+  3: [
+    'backdropLevel3',
+    'voidshipTilesSheet',
+    'arcaneSheet',
+    'ipSafePolishSheet',
+    'vehiclesAimSheet',
+    'boss3Sheet',
+    'bossLeapSlamsSheet',
+  ],
+  4: [
+    'backdropLevel4',
+    'hellTilesSheet',
+    'bloodSheet',
+    'ipSafePolishSheet',
+    'vehiclesAimSheet',
+    'boss4Sheet',
+    'boss456TelegraphsSheet',
+  ],
+  5: [
+    'backdropPlague',
+    'plagueTilesSheet',
+    'plagueSheet',
+    'bossPlagueSheet',
+    'boss456TelegraphsSheet',
+  ],
+  6: [
+    'backdropLevel5',
+    'homeworldTilesSheet',
+    'bastionSheet',
+    'daemonsSheet',
+    'alliesSheet',
+    'ipSafePolishSheet',
+    'tankSheet',
+    'walkerSheet',
+    'boss5Sheet',
+    'boss456TelegraphsSheet',
+  ],
+}
+
+function loadKeys(keys: SpriteAssetKey[]): void {
+  if (typeof window === 'undefined') return
+  for (const key of keys) {
+    if (requestedKeys.has(key)) continue
+    requestedKeys.add(key)
     const img = new window.Image()
     img.decoding = 'async'
     img.src = ASSET_PATHS[key]
@@ -124,6 +210,29 @@ export function preloadIronBastionSprites(): void {
       loadedImages[key] = img
     }
   }
+}
+
+/**
+ * Loads ONLY the single selected mission's backdrop (~45 KB) for the Title Screen,
+ * preventing bots and casual page visitors from downloading the full 5.4 MB sprite pack.
+ */
+export function preloadBackdropForLevel(level: LevelId): void {
+  loadKeys([LEVEL_BACKDROP[level]])
+}
+
+/**
+ * Loads shared core sprites + only the active mission's enemies, boss, tiles, and vehicles.
+ * Safe to call repeatedly; already-requested assets are skipped.
+ */
+export function preloadMissionAssets(level: LevelId): void {
+  loadKeys([...CORE_KEYS, ...MISSION_KEYS[level]])
+}
+
+/**
+ * Backwards-compatible helper: preloads only Mission 1's backdrop on initial mount.
+ */
+export function preloadIronBastionSprites(): void {
+  preloadBackdropForLevel(1)
 }
 
 export function getLoadedSprite(key: SpriteAssetKey): HTMLImageElement | null {

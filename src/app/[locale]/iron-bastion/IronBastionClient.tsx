@@ -15,7 +15,10 @@ import {
   stepGame,
 } from '@/src/lib/ironBastion/engine'
 import { renderGame } from '@/src/lib/ironBastion/renderer'
-import { preloadIronBastionSprites } from '@/src/lib/ironBastion/spriteAssets'
+import {
+  preloadBackdropForLevel,
+  preloadMissionAssets,
+} from '@/src/lib/ironBastion/spriteAssets'
 import {
   FIXED_DT,
   VIEW_H,
@@ -133,6 +136,7 @@ const IronBastionClient: React.FC = () => {
     (levelOverride?: LevelId) => {
       const targetLevel = levelOverride ?? selectedLevel
       setSelectedLevel(targetLevel)
+      preloadMissionAssets(targetLevel)
       const fresh = createInitialState('missionIntro', targetLevel, { mutators })
       gameRef.current = fresh
       inputRef.current = { ...EMPTY_INPUT }
@@ -147,6 +151,8 @@ const IronBastionClient: React.FC = () => {
 
   const startBossRush = useCallback(() => {
     setSelectedLevel(1)
+    preloadMissionAssets(1)
+    preloadMissionAssets(2)
     const rush = createBossRushState(1, mutators)
     gameRef.current = rush
     inputRef.current = { ...EMPTY_INPUT }
@@ -160,15 +166,22 @@ const IronBastionClient: React.FC = () => {
   const selectTitleLevel = useCallback(
     (level: LevelId) => {
       setSelectedLevel(level)
+      const isTitle = gameRef.current.status === 'title'
+      if (isTitle) {
+        preloadBackdropForLevel(level)
+      } else {
+        preloadMissionAssets(level)
+      }
       const preview = createInitialState(
-        gameRef.current.status === 'title' ? 'title' : 'playing',
-        level
+        isTitle ? 'title' : 'missionIntro',
+        level,
+        { mutators }
       )
       gameRef.current = preview
       inputRef.current = { ...EMPTY_INPUT }
       syncSummary(preview)
     },
-    [syncSummary]
+    [mutators, syncSummary]
   )
 
   const continueFromCheckpoint = useCallback(() => {
@@ -248,6 +261,7 @@ const IronBastionClient: React.FC = () => {
       ) {
         e.preventDefault()
         skipMissionTransition(gameRef.current)
+        preloadMissionAssets(gameRef.current.level)
         inputRef.current = { ...EMPTY_INPUT }
         setSelectedLevel(gameRef.current.level)
         syncSummary(gameRef.current)
@@ -301,7 +315,8 @@ const IronBastionClient: React.FC = () => {
 
   // Fixed-timestep 60 FPS game loop
   useEffect(() => {
-    preloadIronBastionSprites()
+    // Load only M1's ~55 KB backdrop on Title Screen; full mission sprites load on play!
+    preloadBackdropForLevel(1)
     let rafId = 0
     let lastTime = performance.now()
     let accumulator = 0
@@ -329,6 +344,7 @@ const IronBastionClient: React.FC = () => {
           state.soundQueue.length = 0
         }
         if (state.status !== 'playing') {
+          preloadMissionAssets(state.level)
           setSelectedLevel(state.level)
           syncSummary(state)
         }
