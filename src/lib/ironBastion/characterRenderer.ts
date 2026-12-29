@@ -1010,7 +1010,7 @@ const LEG_WAIST_JUMP = 31
 const LEG_WAIST_FALL = 34
 const LEG_WAIST_LAND = 27
 const LEG_WAIST_CROUCH = 21
-const WAIST_OVERLAP_PX = 5
+const WAIST_OVERLAP_PX = 9
 
 /**
  * Full sprite-sheet implementation of `CharacterRenderer`:
@@ -1525,7 +1525,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         turretCol = mgFiring ? 3 : 2 // Aim / Fire FORWARD (0 deg)
       }
 
-      const roofY = anchorY - (hullCol === 5 ? 29 : 25)
+      const roofY = anchorY - (hullCol === 5 ? 27 : 25)
       this.drawSheetFrame(
         mainCtx,
         tankSheet,
@@ -1533,7 +1533,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         1,
         anchorX - tank.facing * 2,
         roofY,
-        38,
+        31,
         {
           flipX,
           flash,

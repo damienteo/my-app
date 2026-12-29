@@ -15,21 +15,26 @@ export const LEVEL2_BOSS_TRIGGER_X = 3700
 export const LEVEL2_BOSS_LOCK_X = 3660
 
 export const LEVEL2_PLATFORMS: Platform[] = [
-  // Zone 1 — Outer Iron Ramparts
-  { x: 300, y: 174, w: 100, h: 10, oneWay: true },
-  { x: 560, y: 152, w: 112, h: 10, oneWay: true },
-  { x: 860, y: 170, w: 108, h: 10, oneWay: true },
+  // Zone 1 — Outer Iron Ramparts (tiered vertical fortress walkways!)
+  { x: 280, y: 174, w: 108, h: 10, oneWay: true },
+  { x: 430, y: 132, w: 96, h: 10, oneWay: true },
+  { x: 580, y: 162, w: 112, h: 10, oneWay: true },
+  { x: 840, y: 170, w: 112, h: 10, oneWay: true },
+  { x: 960, y: 126, w: 96, h: 10, oneWay: true },
 
-  // Zone 2 — Forge Gantry & Tank Bay
-  { x: 1220, y: 162, w: 116, h: 10, oneWay: true },
-  { x: 1680, y: 172, w: 106, h: 10, oneWay: true },
-  { x: 1960, y: 144, w: 116, h: 10, oneWay: true },
+  // Zone 2 — Double-Decker Forge Gantry & Tank Bay
+  { x: 1210, y: 168, w: 124, h: 10, oneWay: true },
+  { x: 1320, y: 122, w: 104, h: 10, oneWay: true },
+  { x: 1670, y: 172, w: 112, h: 10, oneWay: true },
+  { x: 1840, y: 134, w: 120, h: 10, oneWay: true },
+  { x: 2020, y: 166, w: 108, h: 10, oneWay: true },
 
-  // Zone 3 — Crimson Reliquary Catwalks
-  { x: 2360, y: 168, w: 108, h: 10, oneWay: true },
-  { x: 2580, y: 136, w: 120, h: 10, oneWay: true },
-  { x: 2860, y: 166, w: 110, h: 10, oneWay: true },
-  { x: 3140, y: 148, w: 110, h: 10, oneWay: true },
+  // Zone 3 — Crimson Reliquary Multi-Tier Catwalks
+  { x: 2340, y: 168, w: 112, h: 10, oneWay: true },
+  { x: 2520, y: 128, w: 128, h: 10, oneWay: true },
+  { x: 2740, y: 166, w: 110, h: 10, oneWay: true },
+  { x: 2940, y: 128, w: 116, h: 10, oneWay: true },
+  { x: 3140, y: 162, w: 112, h: 10, oneWay: true },
 
   // Zone 4 — Iron Abomination Boss Courtyard 2-tier catwalks (for dodging charges & aerial fire)
   { x: 3695, y: 172, w: 96, h: 10, oneWay: true },

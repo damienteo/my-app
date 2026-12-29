@@ -654,6 +654,8 @@ await processSheet({
 })
 
 // 10. Upgraded Bastion Tankette Hull (Row 0) + Independent 4-Angle Firing Vulcan Turret (Row 1)
+// Align BOTH Row 0 (treads) and Row 1 (cupola base) by their bottom band so cannon/MG
+// muzzle blasts never shift the tank hull or turret backwards during recoil!
 await processSheet({
   srcPath: SOURCES.tank,
   outName: 'tank_sheet.png',
@@ -666,7 +668,7 @@ await processSheet({
     rowRange(0, 0, 7), // Tankette hull animations
     rowRange(1, 0, 7), // 4-angle firing vulcan turret
   ],
-  getBandMode: (r) => (r === 1 ? 'bottom' : 'center'),
+  getBandMode: () => 'bottom',
 })
 
 // 11. Player Weapon & Lively Idle Expansion Sheet (8x2 full-bleed, waist-X bottom-band aligned!)

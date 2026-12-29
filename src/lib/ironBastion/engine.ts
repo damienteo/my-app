@@ -651,14 +651,20 @@ function firePlayerWeapon(state: GameState) {
   const worldAngle = elevationToWorldAngle(facing, p.aimElevation)
   const dirX = Math.cos(worldAngle)
   const dirY = Math.sin(worldAngle)
-  const shoulderX = p.x + p.width / 2 + facing * 2
-  // Keep standing muzzle at chest/rifle line (p.y + 8 = 206) so horizontal shots
-  // both match the sprite barrel AND cleanly hit grounded skitterers and crates.
+  const shoulderX = p.x + p.width / 2 + facing * 3
+  // Exact per-weapon barrel height matching the tucked 2-layer torso sprites:
+  // - Rocket launcher sits on the shoulder (p.y + 2)
+  // - Las-carbine & Melta sit at chest rifle height (p.y + 5 / 6)
+  // - Heavy minigun sits underslung at hip height (p.y + 9)
   const shoulderY = p.crouching
-    ? p.y + 13
-    : p.weapon !== 'las'
-      ? p.y + 10
-      : p.y + 8
+    ? p.y + 11
+    : p.weapon === 'rocket'
+      ? p.y + 2
+      : p.weapon === 'heavy'
+        ? p.y + 9
+        : p.weapon === 'melta'
+          ? p.y + 6
+          : p.y + 5
   const muzzleX = shoulderX + dirX * 16
   const muzzleY = shoulderY + dirY * 16
 
@@ -1557,7 +1563,13 @@ export function stepGame(
       p.y = activeTank.y + 4
       p.facing = activeTank.facing
 
-      fireTankWeapons(state, activeTank, input.shoot, grenadePressed, input.down)
+      fireTankWeapons(
+        state,
+        activeTank,
+        input.shoot,
+        grenadePressed,
+        input.down
+      )
     }
   } else {
     // On-foot Trooper controls
