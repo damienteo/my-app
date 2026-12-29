@@ -2112,6 +2112,39 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       return
     }
 
+    // M3 Arch-Augur dedicated vibrant cyan-pink telegraph & defeat collapse (`boss3_telegraph_fix_sheet.webp`)
+    const boss3Fix = getLoadedSprite('boss3TelegraphFixSheet')
+    if (
+      boss3Fix &&
+      level === 3 &&
+      (boss.state === 'dying' ||
+        boss.state === 'charge_windup' ||
+        boss.state === 'acid_barrage')
+    ) {
+      const col = boss.state === 'dying' ? 1 : 0
+      const jitterX =
+        boss.state === 'charge_windup'
+          ? Math.round(Math.sin(elapsedTime * 65) * 2)
+          : 0
+      const hoverBob = Math.sin(elapsedTime * 5) * 6 - 10
+      this.drawSheetFrame(
+        mainCtx,
+        boss3Fix,
+        col,
+        0,
+        sx + boss.width / 2 + jitterX,
+        sy + boss.height + hoverBob,
+        104,
+        {
+          cellSize: BOSS_CELL,
+          baselineY: BOSS_BASELINE_Y,
+          flipX: boss.facing === -1,
+          flash: boss.hitFlash > 0,
+        }
+      )
+      return
+    }
+
     const boss123Sheet = getLoadedSprite('boss123TelegraphsSheet')
     if (boss123Sheet && level <= 3) {
       let telCol: number | null = null
@@ -2423,12 +2456,50 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       }
     }
 
-    // Mission 3 Flying Astro-Slug Hover Gunship (canonical olive-drab `vehicles_aim_sheet.webp` Row 0!)
+    // Mission 3 Flying Astro-Slug Hover Gunship (canonical olive-drab `hover_chin_turret_sheet` + `vehicles_aim_sheet` Row 0!)
     if (tank.kind === 'hover') {
       const hoverBob = Math.sin(elapsedTime * 7) * 2.5
       const bankTilt = tank.occupied
         ? Math.max(-0.14, Math.min(0.14, (tank.vx / 150) * 0.14))
         : 0
+      const hoverChin = getLoadedSprite('hoverChinTurretSheet')
+      if (
+        hoverChin &&
+        tank.occupied &&
+        tank.hitFlash <= 0 &&
+        tank.recoil <= 1.2 &&
+        (tank.turretElevation > 0.16 ||
+          (tank.fireCooldown <= 0.03 && tank.vx * tank.facing > 25))
+      ) {
+        // Col 0: chin-turret idle | Col 1: -35° firing | Col 2: -65° steep firing | Col 3: forward thrust banking
+        const hCol =
+          tank.turretElevation > 0.16
+            ? tank.fireCooldown > 0.03
+              ? tank.turretElevation > 0.85
+                ? 2
+                : 1
+              : 0
+            : 3
+        mainCtx.save()
+        mainCtx.translate(
+          Math.round(sx + tank.width / 2),
+          Math.round(sy + tank.height / 2 + hoverBob)
+        )
+        if (Math.abs(bankTilt) > 0.004) mainCtx.rotate(bankTilt)
+        this.drawSheetFrame(
+          mainCtx,
+          hoverChin,
+          hCol,
+          0,
+          0,
+          tank.height / 2,
+          62,
+          { flipX: tank.facing === -1, baselineY: 59 }
+        )
+        mainCtx.restore()
+        this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 4, elapsedTime)
+        return
+      }
       if (vehiclesAim) {
         let col = 5
         if (!tank.occupied) {
@@ -2489,8 +2560,37 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       }
     }
 
-    // Mission 2 Rocket-Jumping Strider Assault Mech (canonical armless pod walker `walker_sheet.webp` 8x2!)
+    // Mission 2 Rocket-Jumping Strider Assault Mech (canonical armless pod walker `walker_jump_land_sheet` + `walker_sheet`!)
     if (tank.kind === 'walker') {
+      const walkerJumpLand = getLoadedSprite('walkerJumpLandSheet')
+      const landSq = tank.landSquash ?? 0
+      if (
+        walkerJumpLand &&
+        tank.occupied &&
+        (!tank.grounded || landSq > 0.02)
+      ) {
+        // Col 0: takeoff crouch + starter flames | Col 1: blazing jet ascent | Col 2: descent tuck | Col 3: heavy landing squat
+        const jCol =
+          landSq > 0.02
+            ? 3
+            : (tank.jetTimer ?? 0) > 0.28 && tank.vy < -280
+              ? 0
+              : tank.vy < 30
+                ? 1
+                : 2
+        this.drawSheetFrame(
+          mainCtx,
+          walkerJumpLand,
+          jCol,
+          0,
+          Math.round(sx + tank.width / 2),
+          Math.round(sy + tank.height),
+          66,
+          { flipX: tank.facing === -1, flash: tank.hitFlash > 0, baselineY: 59 }
+        )
+        this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 6, elapsedTime)
+        return
+      }
       const walkerSheet = getLoadedSprite('walkerSheet')
       if (walkerSheet) {
         let row = 0
