@@ -352,13 +352,13 @@ const IronBastionClient: React.FC = () => {
 
   return (
     <PageContainer title={t('title')}>
-      <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-start gap-3 sm:justify-end">
         <div className="flex flex-wrap items-center gap-2">
           {/* Quick Level Switcher */}
           <div
             role="group"
             aria-label={t('levelSelectLabel')}
-            className="inline-flex rounded-lg border border-raised bg-surface p-0.5"
+            className="inline-flex flex-wrap justify-center rounded-lg border border-raised bg-surface p-0.5"
           >
             {([1, 2, 3, 4, 5, 6] as const).map((lvl) => (
               <button
