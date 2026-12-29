@@ -1,7 +1,7 @@
 import React from 'react'
 import { redirect } from 'next/navigation'
 import ScopedIntlProvider from '@/src/i18n/ScopedIntlProvider'
-import { createSupabaseServerClient } from '@/src/lib/supabase/server'
+import { requireMfa } from '@/src/lib/supabase/requireMfa'
 import type { BlogPost } from '@/src/lib/blog/types'
 import PageContainer from '../../components/layout/PageContainer'
 import BlogEditorClient from './BlogEditorClient'
@@ -14,21 +14,16 @@ export default async function BlogEditorPage({
   params: Promise<{ locale: string }>
 }) {
   const { locale } = await params
-  const supabase = await createSupabaseServerClient()
-  if (!supabase) {
-    redirect(`/${locale}/blog`)
+  const auth = await requireMfa()
+  if (!auth.ok) {
+    redirect(
+      auth.reason === 'unconfigured'
+        ? `/${locale}/blog`
+        : `/${locale}/blog/login`
+    )
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  const { data: aalData } =
-    await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
-
-  if (!user || aalData?.currentLevel !== 'aal2') {
-    redirect(`/${locale}/blog/login`)
-  }
+  const { supabase, user } = auth
 
   const { data } = await supabase
     .from('blog_posts')
