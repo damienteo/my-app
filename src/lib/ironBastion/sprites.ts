@@ -2,9 +2,8 @@
  * Offscreen-cached 16-bit pixel-art sprite rasterizer with automatic dark
  * arcade outlining and horizontal mirroring.
  *
- * Every sprite is authored as an indexed-color ASCII pixel matrix with
- * multi-tone shading (shadow / mid / highlight) inspired by classic SNK
- * run-and-gun proportions and grimdark tabletop miniatures.
+ * Each frame is baked once into a tiny offscreen canvas bitmap so even
+ * 60+ richly shaded frames cost almost zero CPU/GPU per frame.
  */
 
 export type Palette = Record<string, string>
@@ -31,7 +30,7 @@ function bakeSprite(
     return ch !== '.' && ch !== ' ' && Boolean(palette[ch])
   }
 
-  // Pass 1: Crisp 1px dark arcade outline around non-transparent pixels
+  // Pass 1: Crisp 1px dark arcade outline
   ctx.fillStyle = outlineColor
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -106,58 +105,61 @@ export function drawPixelSprite(
 }
 
 // ---------------------------------------------------------------------------
-// PALETTES (Grimdark Khaki/Olive Trooper, Bone-Ivory/Plum Swarm, Iron Tank)
+// PALETTES (Multi-Tone Grimdark Shading)
 // ---------------------------------------------------------------------------
 
 export const TROOPER_PALETTE: Palette = {
-  // Helmet & flak armor (dark olive-green 3-tone)
-  g: '#2a3b24', // shadow
-  G: '#435c37', // mid
-  H: '#658352', // highlight
-  // Brow emblem & steel accents
-  w: '#e5e7eb',
-  // Skin (warm shaded flesh)
-  s: '#b87a52',
-  S: '#dfa376',
-  // Eye / visor shadow
-  e: '#291c18',
-  // Khaki fatigues (3-tone tan)
-  k: '#7d6844',
-  K: '#ad9467',
-  L: '#cfb685',
-  // Leather belt & boots
-  b: '#1f1a18',
-  B: '#3b322e',
-  // Gunmetal & weapon accents
-  m: '#334155',
+  // Olive flak armor & helmet (4-tone)
+  d: '#1d2b19',
+  g: '#2e4228',
+  G: '#49663c',
+  H: '#71945c',
+  // Brow emblem & steel shine
+  w: '#f1f5f9',
+  // Skin (warm 3-tone)
+  a: '#9c6340',
+  s: '#c7875c',
+  S: '#ebb386',
+  // Eyes / frown
+  e: '#231715',
+  // Khaki fatigues (3-tone)
+  k: '#735e3d',
+  K: '#ab9063',
+  L: '#d4bc8c',
+  // Leather belt, pouches & boots
+  b: '#1c1715',
+  B: '#3f342f',
+  // Gunmetal & barrel highlights
+  m: '#2b3645',
   M: '#64748b',
   c: '#cbd5e1',
-  // Weapon casing tint (overridden per weapon!)
-  W: '#435c37',
-  // Pack / straps
-  p: '#52422d',
+  // Weapon casing tint (overridden per weapon)
+  W: '#49663c',
+  // Field pack
+  p: '#4d3d28',
+  P: '#786141',
 }
 
 export const SWARM_PALETTE: Palette = {
-  // Ridged plum/violet chitin carapace (3-tone)
-  p: '#3b154d', // deep shadow
-  P: '#6b277d', // mid carapace
-  V: '#a251b3', // chitin highlight
+  // Ridged plum/violet chitin carapace
+  p: '#361247',
+  P: '#6b277d',
+  V: '#ad5bc2',
   // Pale bone-ivory flesh & tendons
-  i: '#b8a29f', // shadow
-  I: '#e8d8d0', // mid bone
-  W: '#fbf4ee', // highlight
+  i: '#b09895',
+  I: '#e6d4cb',
+  W: '#fcf5ef',
   // Pink fleshy vents/joints
-  r: '#a84b63',
-  R: '#d97a8e',
+  r: '#9e3e58',
+  R: '#db7b91',
   // Pitch-black talons & hooves
-  k: '#1c1821',
-  K: '#443c4f',
+  k: '#19141f',
+  K: '#483f54',
   // Glowing yellow eyes / toxic green venom
   y: '#facc15',
   g: '#4d7c0f',
   G: '#84cc16',
-  E: '#d9f99d',
+  E: '#ecfccb',
 }
 
 export const BOSS_ENRAGED_PALETTE: Palette = {
@@ -171,21 +173,16 @@ export const BOSS_ENRAGED_PALETTE: Palette = {
 }
 
 export const TANK_PALETTE: Palette = {
-  // Riveted iron hull (3-tone gunmetal)
   d: '#27303d',
   m: '#475569',
   l: '#7b8ba1',
   h: '#cbd5e1',
-  // Olive-drab armor trim
   g: '#2f412a',
   G: '#4b6340',
-  // Gold insignia stripe
   y: '#b45309',
   Y: '#eab308',
-  // Treads & wheels
   k: '#14171c',
   t: '#333a45',
-  // Viewport glow
   o: '#f59e0b',
   O: '#fef08a',
 }
@@ -199,155 +196,340 @@ export const CRATE_PALETTE: Palette = {
 }
 
 // ---------------------------------------------------------------------------
-// TRENCH TROOPER SPRITES (24w x 26h) — Khaki fatigues + Olive Flak + Lasgun
+// TRENCH TROOPER (28w x 21h) — 2-frame Idle, 4-frame Run, Crouch-Walk,
+// Jump, Diagonal Up, Straight Up, Diagonal Down!
 // ---------------------------------------------------------------------------
 
+export const TROOPER_IDLE_1: readonly string[] = [
+  '......HHHHGG................',
+  '.....HGwwGGgd...............',
+  '.....GGGGGGgd...............',
+  '.....gSSeeSag...............',
+  '.....gSSSasdg...............',
+  '...ppdHGGGGd................',
+  '..pPPHHGGGGGG...............',
+  '..pPKHGGGGGGMm..............',
+  '..pPKKKWGGGGWWWMmm..........',
+  '..pPKSWWWWWwWWMMMc..........',
+  '...pKKSSWWMMm...............',
+  '....bBBbBBbb................',
+  '....KKLLKKKk................',
+  '....KKk.KKLk................',
+  '...KKk...KKk................',
+  '...GGg...GGg................',
+  '...gGd...gGd................',
+  '..bBBb...bBBb...............',
+  '..bbbb...bbbb...............',
+]
+
+export const TROOPER_IDLE_2: readonly string[] = [
+  '............................',
+  '......HHHHGG................',
+  '.....HGwwGGgd...............',
+  '.....GGGGGGgd...............',
+  '.....gSSeeSag...............',
+  '...ppgSSSasdg...............',
+  '..pPPdHGGGGd................',
+  '..pPKHHGGGGGGm..............',
+  '..pPKKKWGGGGWWWMmm..........',
+  '..pPKSWWWWWwWWMMMc..........',
+  '...pKKSSWWMMm...............',
+  '....bBBbBBbb................',
+  '....KKLLKKKk................',
+  '....KKk.KKLk................',
+  '...KKk...KKk................',
+  '...GGg...GGg................',
+  '...gGd...gGd................',
+  '..bBBb...bBBb...............',
+  '..bbbb...bbbb...............',
+]
+
 export const TROOPER_RUN_1: readonly string[] = [
-  '.....HHHHGG.............',
-  '....HGwwGGg.............',
-  '....GGGGGGg.............',
-  '....gSSeeSg.............',
-  '....gSSSSsg.............',
-  '...ppGGGGg..............',
-  '..pPHGGGGGG.............',
-  '..pPKGGGGGGm............',
-  '..pPKKKWGGGGWWWMmm......',
-  '..pPKSWWWWWwWWMMMc......',
-  '...pKKSSWWMMm...........',
-  '....bBBBBbb.............',
-  '....KKLLKKk.............',
-  '...KKLLKKKk.............',
-  '...KKk..KKk.............',
-  '..KKk....KKk............',
-  '..GGg....GGg............',
-  '.bBBb.....bBBb..........',
-  '.bbbb.....bbbb..........',
+  '......HHHHGG................',
+  '.....HGwwGGgd...............',
+  '.....GGGGGGgd...............',
+  '.....gSSeeSag...............',
+  '.....gSSSasdg...............',
+  '...ppdHGGGGd................',
+  '..pPPHHGGGGGG...............',
+  '..pPKHGGGGGGMm..............',
+  '..pPKKKWGGGGWWWMmm..........',
+  '..pPKSWWWWWwWWMMMc..........',
+  '...pKKSSWWMMm...............',
+  '....bBBbBBbb................',
+  '...KKLLKKKKLk...............',
+  '..KKk.....KKLk..............',
+  '.KKk.......KKk..............',
+  '.GGg.......GGg..............',
+  'bBBb.......bBBb.............',
+  'bbbb........bbb.............',
+  '............................',
 ]
 
 export const TROOPER_RUN_2: readonly string[] = [
-  '.....HHHHGG.............',
-  '....HGwwGGg.............',
-  '....GGGGGGg.............',
-  '....gSSeeSg.............',
-  '....gSSSSsg.............',
-  '...ppGGGGg..............',
-  '..pPHGGGGGG.............',
-  '..pPKGGGGGGm............',
-  '..pPKKKWGGGGWWWMmm......',
-  '..pPKSWWWWWwWWMMMc......',
-  '...pKKSSWWMMm...........',
-  '....bBBBBbb.............',
-  '....KKLLKKk.............',
-  '....KKLLKKk.............',
-  '....kKK.KKk.............',
-  '....kKK.KKk.............',
-  '....gGG.GGg.............',
-  '....bBBbBBb.............',
-  '....bbbbbbb.............',
+  '............................',
+  '......HHHHGG................',
+  '.....HGwwGGgd...............',
+  '.....GGGGGGgd...............',
+  '.....gSSeeSag...............',
+  '...ppgSSSasdg...............',
+  '..pPPHHGGGGGG...............',
+  '..pPKHGGGGGGMm..............',
+  '..pPKKKWGGGGWWWMmm..........',
+  '..pPKSWWWWWwWWMMMc..........',
+  '...pKKSSWWMMm...............',
+  '....bBBbBBbb................',
+  '....KKLLKKKk................',
+  '....kKK.KKLk................',
+  '....kKK..KKk................',
+  '....gGG..GGg................',
+  '....bBBb.bBBb...............',
+  '....bbbb.bbbb...............',
+  '............................',
+]
+
+export const TROOPER_RUN_3: readonly string[] = [
+  '......HHHHGG................',
+  '.....HGwwGGgd...............',
+  '.....GGGGGGgd...............',
+  '.....gSSeeSag...............',
+  '.....gSSSasdg...............',
+  '...ppdHGGGGd................',
+  '..pPPHHGGGGGG...............',
+  '..pPKHGGGGGGMm..............',
+  '..pPKKKWGGGGWWWMmm..........',
+  '..pPKSWWWWWwWWMMMc..........',
+  '...pKKSSWWMMm...............',
+  '....bBBbBBbb................',
+  '...kKKLLKKKKk...............',
+  '..kKK....kKKk...............',
+  '..GGg.....GGg...............',
+  '.bBBb....bBBb...............',
+  '.bbb.....bbbb...............',
+  '............................',
+  '............................',
+]
+
+export const TROOPER_RUN_4: readonly string[] = [
+  '............................',
+  '......HHHHGG................',
+  '.....HGwwGGgd...............',
+  '.....GGGGGGgd...............',
+  '.....gSSeeSag...............',
+  '...ppgSSSasdg...............',
+  '..pPPHHGGGGGG...............',
+  '..pPKHGGGGGGMm..............',
+  '..pPKKKWGGGGWWWMmm..........',
+  '..pPKSWWWWWwWWMMMc..........',
+  '...pKKSSWWMMm...............',
+  '....bBBbBBbb................',
+  '....KKLLKKKk................',
+  '...KKLk.kKK.................',
+  '...KKk..kKK.................',
+  '...GGg..gGG.................',
+  '..bBBb..bBBb................',
+  '..bbbb..bbbb................',
+  '............................',
 ]
 
 export const TROOPER_JUMP: readonly string[] = [
-  '.....HHHHGG.............',
-  '....HGwwGGg.............',
-  '....GGGGGGg.............',
-  '....gSSeeSg.............',
-  '....gSSSSsg.............',
-  '...ppGGGGg..............',
-  '..pPHGGGGGG.............',
-  '..pPKGGGGGGm............',
-  '..pPKKKWGGGGWWWMmm......',
-  '..pPKSWWWWWwWWMMMc......',
-  '...pKKSSWWMMm...........',
-  '....bBBBBbb.............',
-  '...KKLLKKKk.............',
-  '..KKk..KKLLk............',
-  '..GGg...kGGg............',
-  '.bBBb....bBBb...........',
-  '.bbbb....bbbb...........',
-  '........................',
-  '........................',
+  '......HHHHGG................',
+  '.....HGwwGGgd...............',
+  '.....GGGGGGgd...............',
+  '.....gSSeeSag...............',
+  '.....gSSSasdg...............',
+  '...ppdHGGGGd................',
+  '..pPPHHGGGGGG...............',
+  '..pPKHGGGGGGMm..............',
+  '..pPKKKWGGGGWWWMmm..........',
+  '..pPKSWWWWWwWWMMMc..........',
+  '...pKKSSWWMMm...............',
+  '....bBBbBBbb................',
+  '...KKLLKKKKLk...............',
+  '..KKk...kKKLk...............',
+  '..GGg....kGGg...............',
+  '.bBBb....bBBb...............',
+  '.bbbb....bbbb...............',
+  '............................',
+  '............................',
 ]
 
-export const TROOPER_CROUCH: readonly string[] = [
-  '........................',
-  '........................',
-  '........................',
-  '........................',
-  '.....HHHHGG.............',
-  '....HGwwGGg.............',
-  '....GGGGGGg.............',
-  '....gSSeeSg.............',
-  '...ppSSSSsg.............',
-  '..pPHGGGGGG.............',
-  '..pPKGGGGGGm............',
-  '..pPKKKWGGGGWWWMmm......',
-  '..pPKSWWWWWwWWMMMc......',
-  '...bBBBBBBmm............',
-  '..KKLLKKKKk.............',
-  '..KKk..KKKk.............',
-  '..GGg..GGgg.............',
-  '.bBBb..bBBb.............',
-  '.bbbb..bbbb.............',
+export const TROOPER_CROUCH_1: readonly string[] = [
+  '............................',
+  '............................',
+  '............................',
+  '............................',
+  '......HHHHGG................',
+  '.....HGwwGGgd...............',
+  '.....GGGGGGgd...............',
+  '.....gSSeeSag...............',
+  '...ppgSSSasdg...............',
+  '..pPPHHGGGGGG...............',
+  '..pPKHGGGGGGMm..............',
+  '..pPKKKWGGGGWWWMmm..........',
+  '..pPKSWWWWWwWWMMMc..........',
+  '...bBBbBBBBmm...............',
+  '..KKLLKKKKKk................',
+  '..KKk...KKKk................',
+  '..GGg...GGgg................',
+  '.bBBb...bBBb................',
+  '.bbbb...bbbb................',
+]
+
+export const TROOPER_CROUCH_2: readonly string[] = [
+  '............................',
+  '............................',
+  '............................',
+  '............................',
+  '......HHHHGG................',
+  '.....HGwwGGgd...............',
+  '.....GGGGGGgd...............',
+  '.....gSSeeSag...............',
+  '...ppgSSSasdg...............',
+  '..pPPHHGGGGGG...............',
+  '..pPKHGGGGGGMm..............',
+  '..pPKKKWGGGGWWWMmm..........',
+  '..pPKSWWWWWwWWMMMc..........',
+  '...bBBbBBBBmm...............',
+  '...KKLLKKKKk................',
+  '...KKk.KKKk.................',
+  '...GGg.GGgg.................',
+  '..bBBb.bBBb.................',
+  '..bbbb.bbbb.................',
+]
+
+export const TROOPER_AIM_UP_DIAG: readonly string[] = [
+  '.................Mc.........',
+  '................WMM.........',
+  '......HHHHGG...WWm..........',
+  '.....HGwwGGgd.WWw...........',
+  '.....GGGGGGgdWW.............',
+  '.....gSSeeSaWW..............',
+  '.....gSSSasWW...............',
+  '...ppdHGGGGS................',
+  '..pPPHHGGGGK................',
+  '..pPKHGGGGGk................',
+  '..pPKKKGGKk.................',
+  '....bBBbBBbb................',
+  '....KKLLKKKk................',
+  '...KKk...KKk................',
+  '...KKk...KKk................',
+  '...GGg...GGg................',
+  '..bBBb...bBBb...............',
+  '..bbbb...bbbb...............',
+  '............................',
 ]
 
 export const TROOPER_AIM_UP: readonly string[] = [
-  '........Mc..............',
-  '........WM..............',
-  '........WW..............',
-  '.....HHHWWG.............',
-  '....HGwwWWg.............',
-  '....GGGGWWg.............',
-  '....gSSeeSg.............',
-  '....gSSSSsg.............',
-  '...ppGGGGg..............',
-  '..pPHGGGGSS.............',
-  '..pPKGGGGKK.............',
-  '..pPKKKGGKk.............',
-  '...pBBBBbb..............',
-  '....KKLLKKk.............',
-  '...KKk..KKk.............',
-  '...KKk..KKk.............',
-  '...GGg..GGg.............',
-  '..bBBb..bBBb............',
-  '..bbbb..bbbb............',
+  '.........Mc.................',
+  '.........WM.................',
+  '.........WW.................',
+  '......HHHWWG................',
+  '.....HGwwWWgd...............',
+  '.....GGGGWWgd...............',
+  '.....gSSeeSag...............',
+  '.....gSSSasdg...............',
+  '...ppdHGGGGd................',
+  '..pPPHHGGGGSS...............',
+  '..pPKHGGGGGKK...............',
+  '..pPKKKGGGKk................',
+  '....bBBbBBbb................',
+  '....KKLLKKKk................',
+  '...KKk...KKk................',
+  '...KKk...KKk................',
+  '...GGg...GGg................',
+  '..bBBb...bBBb...............',
+  '..bbbb...bbbb...............',
+]
+
+export const TROOPER_AIM_DOWN_DIAG: readonly string[] = [
+  '......HHHHGG................',
+  '.....HGwwGGgd...............',
+  '.....GGGGGGgd...............',
+  '.....gSSeeSag...............',
+  '.....gSSSasdg...............',
+  '...ppdHGGGGd................',
+  '..pPPHHGGGGGG...............',
+  '..pPKHGGGGGKK...............',
+  '..pPKKKGGGKSS...............',
+  '....bBBbBBbWW...............',
+  '...KKLLKKKKWWw..............',
+  '..KKk...kKK.WWm.............',
+  '..GGg....kGG.WMM............',
+  '.bBBb....bBBb.Mc............',
+  '.bbbb....bbbb...............',
+  '............................',
+  '............................',
+  '............................',
+  '............................',
 ]
 
 // ---------------------------------------------------------------------------
-// CHITIN SKITTERER (24w x 16h) — Hunched pale-ivory + ridged plum carapace
+// CHITIN SKITTERER (26w x 14h) — 4-Frame Galloping Raptor Cycle
 // ---------------------------------------------------------------------------
 
 export const SKITTERER_1: readonly string[] = [
-  '........VVPPp...........',
-  '......VVPPPPPPp.........',
-  '..ppVVPPPPPPPPPp........',
-  '.pPPpIIWWWWWIIPPp.......',
-  'pp...iIWWWWWIIyIk.......',
-  '.....iIWWrrWIIIIIk......',
-  '......iIIrrIIIIkk.......',
-  '.....iII...iII.kK.......',
-  '....iII.....iII.k.......',
-  '...iII.......iII........',
-  '...kK.........kK........',
-  '..kk...........kk.......',
+  '.........VVPPp............',
+  '.......VVPPPPPPp..........',
+  '...ppVVPPPPPPPPPp.........',
+  '.ppPPpIIWWWWWIIPPp........',
+  'p....iIWWWWWIIyIk.........',
+  '.....iIWWrrWIIIIIk........',
+  '......iIIrrIIIIkk.........',
+  '....iII....iII..kK........',
+  '...iII......iII..k........',
+  '..iII........iII..........',
+  '..kK..........kK..........',
+  '.kk............kk.........',
 ]
 
 export const SKITTERER_2: readonly string[] = [
-  '........VVPPp...........',
-  '......VVPPPPPPp.........',
-  '...pVVPPPPPPPPPp........',
-  '.ppPpIIWWWWWIIPPp.......',
-  '.....iIWWWWWIIyIk.......',
-  '.....iIWWrrWIIIIIk......',
-  '......iIIrrIIIIkk.......',
-  '......iII..iII.kK.......',
-  '.......iII.iII..k.......',
-  '......iII..iII..........',
-  '......kK....kK..........',
-  '.....kk......kk.........',
+  '..........................',
+  '.........VVPPp............',
+  '.......VVPPPPPPp..........',
+  '..ppPVVPPPPPPPPPp.........',
+  '.p...iIWWWWWIIPPp.........',
+  '.....iIWWWWWIIyIk.........',
+  '.....iIWWrrWIIIIIk........',
+  '......iIIrrIIIIkk.........',
+  '......iII..iII.kK.........',
+  '.......iII.iII............',
+  '.......kK...kK............',
+  '......kk.....kk...........',
+]
+
+export const SKITTERER_3: readonly string[] = [
+  '.........VVPPp............',
+  '.......VVPPPPPPp..........',
+  '....pVVPPPPPPPPPp.........',
+  '..ppPpIIWWWWWIIPPp........',
+  '.....iIWWWWWIIyIk.........',
+  '.....iIWWrrWIIIIIkk.......',
+  '......iIIrrIIIIk..........',
+  '.....iII...iII.kK.........',
+  '......iII...iII.k.........',
+  '.......iII...iII..........',
+  '.......kK.....kK..........',
+  '......kk.......kk.........',
+]
+
+export const SKITTERER_4: readonly string[] = [
+  '..........................',
+  '.........VVPPp............',
+  '.......VVPPPPPPp..........',
+  '...ppVVPPPPPPPPPp.........',
+  '.pp..iIWWWWWIIPPp.........',
+  '.....iIWWWWWIIyIk.........',
+  '.....iIWWrrWIIIIIk........',
+  '......iIIrrIIIIkk.........',
+  '.....iII..iII.............',
+  '....iII...iII.............',
+  '....kK.....kK.............',
+  '...kk.......kk............',
 ]
 
 // ---------------------------------------------------------------------------
-// VENOM SPITTER (22w x 22h) — Hunched carapace + glowing bio-acid sac
+// VENOM SPITTER (22w x 16h) — 2-Frame Breathing + Acid Sac Pulse
 // ---------------------------------------------------------------------------
 
 export const SPITTER_1: readonly string[] = [
@@ -367,8 +549,25 @@ export const SPITTER_1: readonly string[] = [
   '..kk.........kk.......',
 ]
 
+export const SPITTER_2: readonly string[] = [
+  '......................',
+  '.......VVPPp..........',
+  '.....VVPPPPPPp........',
+  '....VPPPPPPPPPp.......',
+  '...pPPIIWWIIPPp.......',
+  '..pPPiIWWWWIIyIk......',
+  '.ppPiIWGGGGGIIII......',
+  '....iIWGEEEGWIIkk.....',
+  '....iIIgGGGgII........',
+  '.....iIIrrIIi.........',
+  '....iII..iII..........',
+  '....iI....iI..........',
+  '....kK....kK..........',
+  '...kk......kk.........',
+]
+
 // ---------------------------------------------------------------------------
-// CARAPACE BRUTE (30w x 30h) — Towering horned plum carapace + black talons
+// CARAPACE BRUTE (30w x 20h at 1.5x) — 4-Frame Heavy Stomping March
 // ---------------------------------------------------------------------------
 
 export const BRUTE_1: readonly string[] = [
@@ -387,14 +586,15 @@ export const BRUTE_1: readonly string[] = [
   '.......iIIrrWWII....kK........',
   '......pPPIIWWIIPPp............',
   '.....pPPiII..IIiPPp...........',
-  '.....pPiII....IIip............',
-  '.....iIII......IIIi...........',
-  '....iIII........IIIi..........',
-  '....kKKk........kKKk..........',
-  '...kkkk..........kkkk.........',
+  '....pPiII......IIip...........',
+  '...iIII..........IIIi.........',
+  '...kKKk..........kKKk.........',
+  '..kkkk............kkkk........',
+  '..............................',
 ]
 
 export const BRUTE_2: readonly string[] = [
+  '..............................',
   '..........VVp..Vp.............',
   '.........VPPp.VPp.............',
   '.......VVPPPPPPPp.............',
@@ -406,19 +606,64 @@ export const BRUTE_2: readonly string[] = [
   '.....kK.iIWrrWWIII............',
   '....kKKkiIWWWWIIIIk...........',
   '...kKK.iIIWrrWIIIkKK..........',
-  '...kK..iIIWWWWIII.kK..........',
-  '.......iIIrrWWII..............',
+  '.......iIIWWWWIII.kK..........',
   '......pPPIIWWIIPPp............',
   '......pPiII..IIip.............',
-  '.......iII....IIi.............',
   '.......iII....IIi.............',
   '......iIII....IIIi............',
   '......kKKk....kKKk............',
   '.....kkkk......kkkk...........',
+  '..............................',
+]
+
+export const BRUTE_3: readonly string[] = [
+  '..........VVp..Vp.............',
+  '.........VPPp.VPp.............',
+  '.......VVPPPPPPPp.............',
+  '.....VVPPPPPPPPPPp............',
+  '....VPPPPPpIIPPPPPp...........',
+  '...pPPPPpiIWWIIyIPp...........',
+  '..pPPPPpiIWWWWIIIIIk..........',
+  '.pPP.pp.iIWrrWWIIkkk..........',
+  '...kKK..iIWrrWWIII............',
+  '..kKKk..iIWWWWIIIIkK..........',
+  '..kK...iIIWrrWIIIkKKk.........',
+  '.......iIIWWWWIII..kKK........',
+  '.......iIIrrWWII....kK........',
+  '......pPPIIWWIIPPp............',
+  '.....pPPiII..IIiPPp...........',
+  '.....pPiII....IIip............',
+  '.....iIII......IIIi...........',
+  '....kKKk........kKKk..........',
+  '...kkkk..........kkkk.........',
+  '..............................',
+]
+
+export const BRUTE_4: readonly string[] = [
+  '..............................',
+  '..........VVp..Vp.............',
+  '.........VPPp.VPp.............',
+  '.......VVPPPPPPPp.............',
+  '.....VVPPPPPPPPPPp............',
+  '....VPPPPPpIIPPPPPp...........',
+  '...pPPPPpiIWWIIyIPp...........',
+  '..pPPPPpiIWWWWIIIIIk..........',
+  '.pPP.pp.iIWrrWWIIkkk..........',
+  '....kK..iIWrrWWIII............',
+  '...kKKk.iIWWWWIIIIk...........',
+  '...kK..iIIWrrWIIIkKK..........',
+  '.......iIIWWWWIII.............',
+  '......pPPIIWWIIPPp............',
+  '......pPiII..IIip.............',
+  '......iIII....IIIi............',
+  '......iII......IIi............',
+  '.....kKKk......kKKk...........',
+  '....kkkk........kkkk..........',
+  '..............................',
 ]
 
 // ---------------------------------------------------------------------------
-// SPORE POD (20w x 22h) — Organic bio-nest with pulsing green sacs
+// SPORE POD (20w x 14h)
 // ---------------------------------------------------------------------------
 
 export const SPORE_POD_1: readonly string[] = [
@@ -439,10 +684,10 @@ export const SPORE_POD_1: readonly string[] = [
 ]
 
 // ---------------------------------------------------------------------------
-// BASTION TANKETTE (38w x 24h, drawn at 1.5x -> chunky Metal Slug SV-001 look)
+// BASTION TANKETTE (38w x 15h at 1.5x) — 2-Frame Rolling Treads & Wheels
 // ---------------------------------------------------------------------------
 
-export const TANKETTE_BODY: readonly string[] = [
+export const TANKETTE_1: readonly string[] = [
   '...........dmmllmm....................',
   '.........dmllllhhhmm..................',
   '........dmllmmmmmllmm.................',
@@ -460,13 +705,29 @@ export const TANKETTE_BODY: readonly string[] = [
   '..kkkkkkkkkkkkkkkkkkkkkkkkkkkk........',
 ]
 
+export const TANKETTE_2: readonly string[] = [
+  '...........dmmllmm....................',
+  '.........dmllllhhhmm..................',
+  '........dmllmmmmmllmm.................',
+  '.......dmlmmOOoommllmm................',
+  '......dmlmmOOOOoommllmmmmmmm..........',
+  '.....dmmmmmmmmmmmmmmmllhhhhhhm........',
+  '....dmGGGGGmmmmmmGGGGGmmmmmmmm........',
+  '...dmlGGGGllhhhhllGGGGlllmmmmm........',
+  '..dmlmmYYYYYYYYYYYYYYYYYYmmlmm........',
+  '..dmmmmddddddddddddddddddmmmmm........',
+  '.dkkkkkkkkkkkkkkkkkkkkkkkkkkkkd.......',
+  '.dkktthkkktthkkktthkkktthkkktkd.......',
+  '.dkktttkktttkktttkktttkktttkkkd.......',
+  '.dkktthkkktthkkktthkkktthkkktkd.......',
+  '..kkkkkkkkkkkkkkkkkkkkkkkkkkkk........',
+]
+
 // ---------------------------------------------------------------------------
-// DREAD CARAPACE BOSS (38w x 42h, drawn at 2x -> massive 76x84 tyrant!)
-// Inspired by Image 4: horned plum crown, broad armored pauldrons, roaring
-// fanged maw, 4 biomechanical arms, bone whip, scything talon, ribbed torso!
+// DREAD CARAPACE BOSS (38w x 32h at 2x = 76x64) — 2-Frame Animated Tyrant
 // ---------------------------------------------------------------------------
 
-export const BOSS_TYRANT: readonly string[] = [
+export const BOSS_TYRANT_1: readonly string[] = [
   '....................Vp.....VVp........',
   '...................VPp....VPPp........',
   '..................VPPp...VPPPp........',
@@ -501,8 +762,43 @@ export const BOSS_TYRANT: readonly string[] = [
   '........kkkk..............kkkk........',
 ]
 
+export const BOSS_TYRANT_2: readonly string[] = [
+  '......................................',
+  '....................Vp.....VVp........',
+  '...................VPp....VPPp........',
+  '..................VPPp...VPPPp........',
+  '.....kK..........VPPPPp.VPPPPp........',
+  '....kKKk........VVPPPPPPPPPPp.........',
+  '...kKKKk......VVPPPPPPPPPPPPp.........',
+  '...kKK.i.....pPPPPpIIWWIIPPp..........',
+  '..kKK..iI...pPPPPPpIWWWWyIPp..........',
+  '..kK...iII..pPPPPpiIWWkkWIIp..........',
+  '.......iII.pPPPPPPpiIWrkkWIp..........',
+  '......iII..VPPPPPPPPiIrWWIIPPp........',
+  '.....iII...VVPPPPPPPPPrrIIPPPPp.......',
+  '....iII.....pPPPIIWWIIPPIIPPPPPp......',
+  '...rII.....iIIIWWGGGGWWIIIIiPPp.......',
+  '..rII.....iIIIWWGEEEEGWWIIIIi.........',
+  '.rII.....iII..iIWGGGGWII..iIIIk.......',
+  'rII......iI....iIIrrIII....iIIkK......',
+  'rI.......k......iIWWII......iIkKK.....',
+  '.rI.............iIWWII.......kKKKk....',
+  '..rI...........pPPWWPPp.......kKKk....',
+  '...rI.........pPPiWWiPPp.......kk.....',
+  '....rI.......pPPiIWWIIPPp.............',
+  '.....rI.....pPPiII..IIiPPp............',
+  '......rI....pPiII....IIiPp............',
+  '.......k...iIIII......IIIIi...........',
+  '..........pPPII........IIPPp..........',
+  '..........pPiII........IIiPp..........',
+  '...........iIII........IIIi...........',
+  '..........iIII..........IIIi..........',
+  '..........kKKk..........kKKk..........',
+  '.........kkkk............kkkk.........',
+]
+
 // ---------------------------------------------------------------------------
-// TIED & SALUTING COMRADE (14w x 18h)
+// TIED & SALUTING COMRADE (14w x 15h)
 // ---------------------------------------------------------------------------
 
 export const COMRADE_TIED: readonly string[] = [

@@ -107,4 +107,20 @@ describe('Iron Bastion game engine', () => {
     expect(state.boss.defeated).toBe(true)
     expect(state.status).toBe('victory')
   })
+
+  it('sweeps bullets diagonally when aiming up/forward with Heavy Autocannon', () => {
+    const state = createInitialState('playing')
+    state.player.weapon = 'heavy'
+    state.player.ammo = 60
+
+    // Sweep from forward (0) toward straight up (-PI/2) while holding shoot
+    for (let i = 0; i < 16; i++) {
+      stepGame(state, { ...EMPTY_INPUT, up: true, shoot: true }, FIXED_DT)
+    }
+
+    const diagonalShots = state.projectiles.filter(
+      (p) => p.kind === 'heavy' && Math.abs(p.vx) > 40 && p.vy < -40
+    )
+    expect(diagonalShots.length).toBeGreaterThan(0)
+  })
 })

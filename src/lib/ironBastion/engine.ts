@@ -121,6 +121,7 @@ function createInitialPlayer(x = 48): PlayerState {
     height: 26,
     facing: 1,
     aim: 'forward',
+    aimElevation: 0,
     grounded: true,
     coyoteTimer: 0,
     crouching: false,
@@ -524,12 +525,38 @@ function damageBoss(state: GameState, dmg: number) {
   }
 }
 
+function moveTowardsAngle(
+  current: number,
+  target: number,
+  maxDelta: number
+): number {
+  const diff = target - current
+  if (Math.abs(diff) <= maxDelta) return target
+  return current + Math.sign(diff) * maxDelta
+}
+
+function elevationToAim(elev: number): AimDirection {
+  if (elev <= -1.15) return 'up'
+  if (elev <= -0.32) return 'up-diag'
+  if (elev >= 1.15) return 'down'
+  if (elev >= 0.32) return 'down-diag'
+  return 'forward'
+}
+
+function elevationToWorldAngle(facing: 1 | -1, elev: number): number {
+  return facing === 1 ? elev : Math.PI - elev
+}
+
 function firePlayerWeapon(state: GameState) {
   const p = state.player
   const facing = p.facing
-  const muzzleX =
-    p.aim === 'up' ? p.x + p.width / 2 : p.x + (facing === 1 ? p.width + 2 : -2)
-  const muzzleY = p.aim === 'up' ? p.y - 2 : p.crouching ? p.y + 15 : p.y + 10
+  const worldAngle = elevationToWorldAngle(facing, p.aimElevation)
+  const dirX = Math.cos(worldAngle)
+  const dirY = Math.sin(worldAngle)
+  const shoulderX = p.x + p.width / 2
+  const shoulderY = p.crouching ? p.y + 15 : p.y + 11
+  const muzzleX = shoulderX + dirX * 14
+  const muzzleY = shoulderY + dirY * 14
 
   // Classic Metal Slug auto-bayonet when an enemy or tied comrade is right in front
   const meleeX = facing === 1 ? p.x + p.width - 2 : p.x - 24
@@ -572,15 +599,9 @@ function firePlayerWeapon(state: GameState) {
     return
   }
 
-  let vx = facing * 340
-  let vy = 0
-  if (p.aim === 'up') {
-    vx = 0
-    vy = -340
-  } else if (p.aim === 'down') {
-    vx = 0
-    vy = 340
-  }
+  const speed = 340
+  const vx = dirX * speed
+  const vy = dirY * speed
 
   const weapon: WeaponType = p.weapon
   p.muzzleFlashTimer = 0.06
@@ -602,18 +623,19 @@ function firePlayerWeapon(state: GameState) {
       life: 1.1,
     })
   } else if (weapon === 'heavy') {
-    p.fireCooldown = 0.085
+    p.fireCooldown = 0.08
     p.ammo -= 1
     pushSound(state, 'heavy')
-    const spread = ((state.nextId % 5) - 2) * 14
+    const spreadAngle = ((state.nextId % 5) - 2) * 0.035
+    const shotAngle = worldAngle + spreadAngle
     state.projectiles.push({
       id: state.nextId++,
       fromPlayer: true,
       kind: 'heavy',
       x: muzzleX,
       y: muzzleY,
-      vx: p.aim === 'forward' ? vx : spread,
-      vy: p.aim === 'forward' ? spread : vy,
+      vx: Math.cos(shotAngle) * speed,
+      vy: Math.sin(shotAngle) * speed,
       damage: 1.6,
       radius: 3,
       gravity: 0,
@@ -637,16 +659,8 @@ function firePlayerWeapon(state: GameState) {
     pushSound(state, 'melta')
     addShake(state, 0.08, 2.5)
     const angles = [-0.26, -0.13, 0, 0.13, 0.26]
-    const baseAngle =
-      p.aim === 'up'
-        ? -Math.PI / 2
-        : p.aim === 'down'
-          ? Math.PI / 2
-          : facing === 1
-            ? 0
-            : Math.PI
     for (const offset of angles) {
-      const a = baseAngle + offset
+      const a = worldAngle + offset
       state.projectiles.push({
         id: state.nextId++,
         fromPlayer: true,
@@ -718,22 +732,21 @@ function fireTankWeapons(
   cannonPressed: boolean
 ) {
   if (shoot && tank.fireCooldown <= 0) {
-    tank.fireCooldown = 0.085
+    tank.fireCooldown = 0.08
     pushSound(state, 'tank_fire')
-    const baseAngle =
-      tank.turretAim === 'up' ? -Math.PI / 2 : tank.facing === 1 ? 0 : Math.PI
+    const baseAngle = elevationToWorldAngle(tank.facing, tank.turretElevation)
     const muzzleX = tank.x + tank.width / 2 + Math.cos(baseAngle) * 22
     const muzzleY = tank.y + 10 + Math.sin(baseAngle) * 14
-    const spread = ((state.nextId % 3) - 1) * 14
+    const spread = ((state.nextId % 3) - 1) * 0.03
+    const shotAngle = baseAngle + spread
     state.projectiles.push({
       id: state.nextId++,
       fromPlayer: true,
       kind: 'tank_bullet',
       x: muzzleX,
       y: muzzleY,
-      vx: Math.cos(baseAngle) * 380 + (tank.turretAim === 'up' ? spread : 0),
-      vy:
-        Math.sin(baseAngle) * 380 + (tank.turretAim === 'forward' ? spread : 0),
+      vx: Math.cos(shotAngle) * 380,
+      vy: Math.sin(shotAngle) * 380,
       damage: 1.7,
       radius: 3,
       gravity: 0,
@@ -1312,7 +1325,17 @@ export function stepGame(
         activeTank.facing = moveDir as 1 | -1
         activeTank.treadPhase += dt * 14
       }
-      activeTank.turretAim = input.up ? 'up' : 'forward'
+      const targetTurretElev = input.up
+        ? moveDir !== 0
+          ? -Math.PI / 4
+          : -Math.PI / 2
+        : 0
+      activeTank.turretElevation = moveTowardsAngle(
+        activeTank.turretElevation,
+        targetTurretElev,
+        7.0 * dt
+      )
+      activeTank.turretAim = elevationToAim(activeTank.turretElevation)
 
       if (jumpPressed && activeTank.grounded) {
         activeTank.vy = TANK_JUMP_VY
@@ -1363,17 +1386,23 @@ export function stepGame(
       p.vx = moveDir * speed
       if (moveDir !== 0) {
         p.facing = moveDir as 1 | -1
-        p.animTime += dt * (p.crouching ? 5 : 10)
+        p.animTime += dt * (p.crouching ? 7 : 12)
+      } else {
+        p.animTime += dt * 3
       }
 
-      // Aiming: up, down (while airborne), or forward
+      // Smooth Metal Slug aiming sweep:
+      // Up alone -> straight up (-90°), Up + Left/Right -> diagonal up (-45°),
+      // Airborne Down + Left/Right -> diagonal down (+45°), Airborne Down alone -> straight down (+90°),
+      // Sweeping between forward and up/down interpolates smoothly so rapid weapons spray diagonal fans!
+      let targetElev = 0
       if (input.up) {
-        p.aim = 'up'
+        targetElev = moveDir !== 0 ? -Math.PI / 4 : -Math.PI / 2
       } else if (input.down && !p.grounded) {
-        p.aim = 'down'
-      } else {
-        p.aim = 'forward'
+        targetElev = moveDir !== 0 ? Math.PI / 4 : Math.PI / 2
       }
+      p.aimElevation = moveTowardsAngle(p.aimElevation, targetElev, 7.2 * dt)
+      p.aim = elevationToAim(p.aimElevation)
 
       if (p.grounded) {
         p.coyoteTimer = 0.09

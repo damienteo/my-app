@@ -10,7 +10,7 @@ export type WeaponType = 'las' | 'heavy' | 'melta' | 'rocket'
 export type DropType =
   'heavy' | 'melta' | 'rocket' | 'medkit' | 'ammo' | 'shells'
 
-export type AimDirection = 'forward' | 'up' | 'down'
+export type AimDirection = 'forward' | 'up-diag' | 'up' | 'down-diag' | 'down'
 
 export type EnemyType = 'skitterer' | 'spitter' | 'brute' | 'pod'
 
@@ -73,6 +73,8 @@ export interface PlayerState {
   height: number
   facing: 1 | -1
   aim: AimDirection
+  /** Smooth relative elevation angle in radians (-PI/2 = straight up, 0 = forward, +PI/2 = straight down). */
+  aimElevation: number
   grounded: boolean
   coyoteTimer: number
   crouching: boolean
@@ -107,6 +109,8 @@ export interface TankState {
   maxShells: number
   occupied: boolean
   turretAim: AimDirection
+  /** Smooth relative turret elevation in radians (-PI/2 = straight up, 0 = forward). */
+  turretElevation: number
   fireCooldown: number
   cannonCooldown: number
   recoil: number
