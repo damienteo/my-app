@@ -12,6 +12,10 @@ const SOURCES = {
   swarm: path.join(UPLOAD_DIR, 'media_1798507942800_3e0c6212.jpg'),
   heretics: path.join(UPLOAD_DIR, 'media_1798507942761_11847cdf.jpg'),
   bosses: path.join(UPLOAD_DIR, 'media_1798507942781_216d700e.jpg'),
+  vfx: path.join(UPLOAD_DIR, 'media_1798509669001_42fa4d85.jpg'),
+  comrade: path.join(UPLOAD_DIR, 'media_1798509669001_72bf440e.jpg'),
+  props: path.join(UPLOAD_DIR, 'media_1798509669014_c969e511.jpg'),
+  backdropL2: path.join(UPLOAD_DIR, 'media_1798509669027_56f224ed.jpg'),
 }
 
 /**
@@ -40,7 +44,29 @@ function clusterIndices(indices, maxGap = 4) {
  * Detects an exact (expectedCols x expectedRows) grid, falling back to even
  * division if outer border lines sit on the image edges.
  */
-function detectGrid(data, W, H, C, expectedCols, expectedRows) {
+function detectGrid(
+  data,
+  W,
+  H,
+  C,
+  expectedCols,
+  expectedRows,
+  forceUniform = false
+) {
+  if (forceUniform) {
+    const rowStep = H / expectedRows
+    const colStep = W / expectedCols
+    return {
+      rowBands: Array.from({ length: expectedRows }, (_, i) => ({
+        start: Math.round(i * rowStep),
+        end: Math.round((i + 1) * rowStep),
+      })),
+      colBands: Array.from({ length: expectedCols }, (_, i) => ({
+        start: Math.round(i * colStep),
+        end: Math.round((i + 1) * colStep),
+      })),
+    }
+  }
   const hCandidates = []
   for (let y = 0; y < H; y++) {
     let greyCount = 0
@@ -54,6 +80,14 @@ function detectGrid(data, W, H, C, expectedCols, expectedRows) {
   let hLines = clusterIndices(hCandidates)
   // Filter out tiny margin strips (< 60px)
   const buildBands = (lines, total, expected) => {
+    // If the detected lines already bound exactly `expected` interior bands (e.g. a centered 8x1 strip), use them directly!
+    if (lines.length === expected + 1) {
+      const exact = []
+      for (let i = 0; i < lines.length - 1; i++) {
+        exact.push({ start: lines[i], end: lines[i + 1] })
+      }
+      if (exact.every((b) => b.end - b.start >= 60)) return exact
+    }
     const pts = [...lines]
     if (pts.length === 0 || pts[0] > 20) pts.unshift(0)
     if (pts[pts.length - 1] < total - 20) pts.push(total - 1)
@@ -267,7 +301,8 @@ async function renderNormalizedCell(
   cellSize,
   baselineY,
   scale,
-  bandMode = 'center'
+  bandMode = 'center',
+  vAnchor = 'bottom'
 ) {
   if (cleaned.empty) {
     return {
@@ -291,7 +326,7 @@ async function renderNormalizedCell(
     Math.max(1, Math.round(cleaned.cropW * scale))
   )
   const targetH = Math.min(
-    baselineY,
+    vAnchor === 'center' ? cellSize - 2 : baselineY,
     Math.max(1, Math.round(cleaned.cropH * scale))
   )
 
@@ -311,7 +346,10 @@ async function renderNormalizedCell(
   const anchorLocalX = measureAnchorX(cleaned, bandMode) * (targetW / cleaned.cropW)
   const rawLeft = Math.round(cellSize / 2 - anchorLocalX)
   const left = Math.max(0, Math.min(cellSize - targetW, rawLeft))
-  const top = Math.max(0, baselineY - targetH)
+  const top =
+    vAnchor === 'center'
+      ? Math.max(0, Math.round((cellSize - targetH) / 2))
+      : Math.max(0, baselineY - targetH)
 
   const buf = await sharp({
     create: {
@@ -342,6 +380,8 @@ async function processSheet({
   maxDim,
   scaleGroups,
   getBandMode,
+  getVAnchor,
+  forceUniform = false,
 }) {
   const { data, info } = await sharp(srcPath)
     .ensureAlpha()
@@ -349,7 +389,15 @@ async function processSheet({
     .toBuffer({ resolveWithObject: true })
 
   const { width: W, height: H, channels: C } = info
-  const { rowBands, colBands } = detectGrid(data, W, H, C, cols, rows)
+  const { rowBands, colBands } = detectGrid(
+    data,
+    W,
+    H,
+    C,
+    cols,
+    rows,
+    forceUniform
+  )
   console.log(
     `[${outName}] ${W}x${H} -> ${colBands.length}x${rowBands.length} grid`
   )
@@ -390,12 +438,14 @@ async function processSheet({
     const metaRow = []
     for (let c = 0; c < cols; c++) {
       const bandMode = getBandMode ? getBandMode(r, c) : 'center'
+      const vAnchor = getVAnchor ? getVAnchor(r, c) : 'bottom'
       const { buf, topY, height } = await renderNormalizedCell(
         cleanedGrid[r][c],
         cellSize,
         baselineY,
         cellScale[r][c],
-        bandMode
+        bandMode,
+        vAnchor
       )
       composites.push({
         input: buf,
@@ -506,6 +556,76 @@ await processSheet({
     rowRange(1, 0, 5), // Iron Abomination (Level 2 Boss)
   ],
 })
+
+// 5. VFX, Projectiles, Explosions & Pickups Sheet (8x4, 48x48 center-anchored)
+await processSheet({
+  srcPath: SOURCES.vfx,
+  outName: 'vfx_sheet.png',
+  cols: 8,
+  rows: 4,
+  cellSize: 48,
+  baselineY: 46,
+  maxDim: 44,
+  scaleGroups: [
+    rowRange(0, 0, 1), // Las bolt
+    rowRange(0, 2, 3), // Heavy bullet
+    rowRange(0, 4, 5), // Melta orb
+    rowRange(0, 6, 7), // Krak rocket
+    rowRange(1, 0, 1), // Frag grenade
+    rowRange(1, 2, 3), // Tank shell
+    rowRange(1, 4, 5), // Bio acid
+    rowRange(1, 6, 7), // Heretic bolt
+    rowRange(2, 0, 5), // 6-frame explosion
+    rowRange(2, 6, 7), // Impact sparks
+    rowRange(3, 0, 1), // Supply crates
+    rowRange(3, 2, 7), // Pickup badges
+  ],
+  getVAnchor: (r) => (r <= 2 ? 'center' : 'bottom'),
+})
+
+// 6. Rescued Comrade POW Clean Strip (8x1, 64x64 bottom-center)
+await processSheet({
+  srcPath: SOURCES.comrade,
+  outName: 'comrade_sheet.png',
+  cols: 8,
+  rows: 1,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 58,
+  scaleGroups: [allCells(1, 8)],
+})
+
+// 7. Battlefield Tileset & Midground Props Sheet (8x2, 64x64)
+await processSheet({
+  srcPath: SOURCES.props,
+  outName: 'props_sheet.png',
+  cols: 8,
+  rows: 2,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 60,
+  forceUniform: true,
+  scaleGroups: [
+    rowRange(0, 0, 3), // Floor tiles
+    rowRange(0, 4, 6), // Catwalk platforms
+    rowRange(0, 7, 7), // Support pillar
+    rowRange(1, 0, 1), // Sandbags & barbed wire
+    rowRange(1, 2, 4), // Ruined arch, statue, tank wreck
+    rowRange(1, 5, 6), // Checkpoint flags
+    rowRange(1, 7, 7), // Burning barrel
+  ],
+  getVAnchor: (r, c) => (r === 0 && c <= 3 ? 'center' : 'bottom'),
+})
+
+// 8. Level 2 Crimson Citadel Pixelated Backdrop (320x180 nearest-neighbor WebP, matching backdrop.webp!)
+const backdropL2Path = path.join(OUT_DIR, 'backdrop_level2.webp')
+await sharp(SOURCES.backdropL2)
+  .resize(320, 180, { kernel: sharp.kernel.nearest })
+  .webp({ quality: 88 })
+  .toFile(backdropL2Path)
+console.log(
+  `  -> Saved backdrop_level2.webp (320x180, ${(fs.statSync(backdropL2Path).size / 1024).toFixed(1)} KB)`
+)
 
 // Remove legacy placeholder drone_sheet.png if present
 const legacyDrone = path.join(OUT_DIR, 'drone_sheet.png')

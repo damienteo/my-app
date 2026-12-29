@@ -260,14 +260,9 @@ function drawLivingAtmosphere(
 }
 
 function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
-  if (state.level === 2) {
-    drawLevel2Backdrop(ctx, state)
-    drawLivingAtmosphere(ctx, state, true)
-    return
-  }
-
+  const isL2 = state.level === 2
   const cam = state.cameraX
-  const bg = getLoadedSprite('backdrop')
+  const bg = getLoadedSprite(isL2 ? 'backdropLevel2' : 'backdrop')
   if (bg) {
     const tileW = VIEW_W
     const scroll = cam * 0.22
@@ -286,8 +281,10 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
       }
       ctx.restore()
     }
-    ctx.fillStyle = 'rgba(12, 10, 14, 0.24)'
+    ctx.fillStyle = isL2 ? 'rgba(18, 6, 10, 0.20)' : 'rgba(12, 10, 14, 0.24)'
     ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
+  } else if (isL2) {
+    drawLevel2Backdrop(ctx, state)
   } else {
     const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y)
     sky.addColorStop(0, '#18222e')
@@ -297,7 +294,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
     ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
   }
 
-  drawLivingAtmosphere(ctx, state, false)
+  drawLivingAtmosphere(ctx, state, isL2)
 }
 
 function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
@@ -314,18 +311,65 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
   ctx.fillStyle = '#161113'
   ctx.fillRect(0, GROUND_Y + 18, VIEW_W, VIEW_H - GROUND_Y - 18)
 
+  const propsSheet = getLoadedSprite('propsSheet')
+
   const startTile = Math.floor(cam / 32) * 32
   for (let wx = startTile; wx < cam + VIEW_W + 32; wx += 32) {
     const sx = Math.floor(wx - cam)
-    ctx.fillStyle = '#1f181a'
-    ctx.fillRect(sx, GROUND_Y, 1, 7)
-    ctx.fillRect(sx + 16, GROUND_Y + 2, 1, 5)
-    ctx.fillStyle = isL2 ? '#342a2e' : '#463830'
-    ctx.fillRect(sx + 3, GROUND_Y + 8, 12, 4)
-    ctx.fillRect(sx + 19, GROUND_Y + 10, 10, 4)
-
     const idx = Math.abs(Math.floor(wx / 32))
-    if (idx % 5 === 0) {
+
+    if (propsSheet) {
+      // Crisp 16-bit gothic trench floor tiles from props_sheet.png Row 0 Col 0..3
+      const tileCol = isL2 ? (idx % 2 === 0 ? 2 : 3) : idx % 4
+      ctx.drawImage(propsSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, 32, 32)
+    } else {
+      ctx.fillStyle = '#1f181a'
+      ctx.fillRect(sx, GROUND_Y, 1, 7)
+      ctx.fillRect(sx + 16, GROUND_Y + 2, 1, 5)
+      ctx.fillStyle = isL2 ? '#342a2e' : '#463830'
+      ctx.fillRect(sx + 3, GROUND_Y + 8, 12, 4)
+      ctx.fillRect(sx + 19, GROUND_Y + 10, 10, 4)
+    }
+
+    // Battlefield midground props along the trench floor
+    if (propsSheet) {
+      if (idx % 12 === 1) {
+        // Sandbag barricade (Row 1 Col 0)
+        ctx.drawImage(propsSheet, 0, 64, 64, 64, sx - 6, GROUND_Y - 30, 34, 34)
+      } else if (idx % 12 === 4) {
+        // Barbed wire barricade (Row 1 Col 1)
+        ctx.drawImage(propsSheet, 64, 64, 64, 64, sx - 6, GROUND_Y - 30, 34, 34)
+      } else if (idx % 12 === 6) {
+        // Ruined gothic arch / winged angel statue (Row 1 Col 2 / 3)
+        const propCol = idx % 24 === 6 ? 2 : 3
+        ctx.drawImage(
+          propsSheet,
+          propCol * 64,
+          64,
+          64,
+          64,
+          sx - 12,
+          GROUND_Y - 54,
+          56,
+          56
+        )
+      } else if (idx % 12 === 9) {
+        // Burning oil drum or smoldering tank wreck (Row 1 Col 7 / 4)
+        const propCol = idx % 24 === 9 ? 7 : 4
+        const size = propCol === 4 ? 54 : 36
+        ctx.drawImage(
+          propsSheet,
+          propCol * 64,
+          64,
+          64,
+          64,
+          sx - 8,
+          GROUND_Y - size + 2,
+          size,
+          size
+        )
+      }
+    } else if (idx % 5 === 0) {
       ctx.fillStyle = '#57534e'
       ctx.fillRect(sx + 2, GROUND_Y - 6, 13, 6)
       ctx.fillRect(sx + 14, GROUND_Y - 6, 12, 6)
@@ -346,48 +390,103 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
     }
   }
 
-  // Platforms (gothic stone ledges / dark iron catwalks)
+  // Platforms (gothic stone ledges / riveted steel catwalks)
   for (const p of state.platforms) {
     const sx = Math.floor(p.x - cam)
     if (sx + p.w < -12 || sx > VIEW_W + 12) continue
 
-    ctx.fillStyle = '#120d10'
-    ctx.fillRect(sx - 1, p.y - 1, p.w + 2, p.h + 4)
-    ctx.fillStyle = isL2 ? '#3f383d' : '#4b4540'
-    ctx.fillRect(sx, p.y, p.w, p.h + 2)
-    ctx.fillStyle = isL2 ? '#786b73' : '#8b8178'
-    ctx.fillRect(sx, p.y, p.w, 3)
-    ctx.fillStyle = '#292524'
-    ctx.fillRect(sx, p.y + p.h - 1, p.w, 3)
-    for (let bx = sx + 12; bx < sx + p.w - 4; bx += 14) {
-      ctx.fillRect(bx, p.y, 1, p.h)
+    if (propsSheet) {
+      // Riveted iron support pillars underneath
+      ctx.drawImage(propsSheet, 7 * 64, 0, 64, 64, sx + 2, p.y + 4, 18, 22)
+      ctx.drawImage(
+        propsSheet,
+        7 * 64,
+        0,
+        64,
+        64,
+        sx + p.w - 20,
+        p.y + 4,
+        18,
+        22
+      )
+      // Tiled steel catwalk surface (left cap, middle beams, right cap)
+      const segW = 28
+      for (let ox = 0; ox < p.w; ox += segW) {
+        const drawW = Math.min(segW, p.w - ox)
+        const col = ox === 0 ? 4 : ox + segW >= p.w ? 6 : 5
+        ctx.drawImage(
+          propsSheet,
+          col * 64,
+          0,
+          64,
+          64,
+          sx + ox,
+          p.y - 16,
+          drawW,
+          28
+        )
+      }
+    } else {
+      ctx.fillStyle = '#120d10'
+      ctx.fillRect(sx - 1, p.y - 1, p.w + 2, p.h + 4)
+      ctx.fillStyle = isL2 ? '#3f383d' : '#4b4540'
+      ctx.fillRect(sx, p.y, p.w, p.h + 2)
+      ctx.fillStyle = isL2 ? '#786b73' : '#8b8178'
+      ctx.fillRect(sx, p.y, p.w, 3)
+      ctx.fillStyle = '#292524'
+      ctx.fillRect(sx, p.y + p.h - 1, p.w, 3)
+      for (let bx = sx + 12; bx < sx + p.w - 4; bx += 14) {
+        ctx.fillRect(bx, p.y, 1, p.h)
+      }
+      ctx.fillRect(sx + 5, p.y + p.h + 2, 7, 11)
+      ctx.fillRect(sx + p.w - 12, p.y + p.h + 2, 7, 11)
     }
-    ctx.fillRect(sx + 5, p.y + p.h + 2, 7, 11)
-    ctx.fillRect(sx + p.w - 12, p.y + p.h + 2, 7, 11)
   }
 
-  // Checkpoint gothic iron standard
+  // Checkpoint gothic iron standard (crimson tattered banner -> glowing emerald banner)
   const cpx = Math.floor(state.checkpointX - cam)
-  if (cpx > -30 && cpx < VIEW_W + 30) {
-    ctx.fillStyle = '#1f2937'
-    ctx.fillRect(cpx - 1, GROUND_Y - 50, 5, 50)
-    ctx.fillStyle = '#9ca3af'
-    ctx.fillRect(cpx, GROUND_Y - 49, 3, 49)
-    ctx.fillStyle = '#eab308'
-    ctx.fillRect(cpx - 4, GROUND_Y - 52, 11, 3)
-    ctx.fillStyle = state.checkpointReached ? '#16a34a' : '#991b1b'
-    ctx.fillRect(cpx + 3, GROUND_Y - 46, 22, 16)
-    ctx.fillStyle = state.checkpointReached ? '#4ade80' : '#dc2626'
-    ctx.fillRect(cpx + 5, GROUND_Y - 44, 18, 12)
-    ctx.fillStyle = '#facc15'
-    ctx.fillRect(cpx + 11, GROUND_Y - 40, 6, 5)
+  if (cpx > -36 && cpx < VIEW_W + 36) {
+    if (propsSheet) {
+      const flagCol = state.checkpointReached ? 6 : 5
+      ctx.drawImage(
+        propsSheet,
+        flagCol * 64,
+        64,
+        64,
+        64,
+        cpx - 28,
+        GROUND_Y - 58,
+        60,
+        60
+      )
+    } else {
+      ctx.fillStyle = '#1f2937'
+      ctx.fillRect(cpx - 1, GROUND_Y - 50, 5, 50)
+      ctx.fillStyle = '#9ca3af'
+      ctx.fillRect(cpx, GROUND_Y - 49, 3, 49)
+      ctx.fillStyle = '#eab308'
+      ctx.fillRect(cpx - 4, GROUND_Y - 52, 11, 3)
+      ctx.fillStyle = state.checkpointReached ? '#16a34a' : '#991b1b'
+      ctx.fillRect(cpx + 3, GROUND_Y - 46, 22, 16)
+      ctx.fillStyle = state.checkpointReached ? '#4ade80' : '#dc2626'
+      ctx.fillRect(cpx + 5, GROUND_Y - 44, 18, 12)
+      ctx.fillStyle = '#facc15'
+      ctx.fillRect(cpx + 11, GROUND_Y - 40, 6, 5)
+    }
   }
 }
 
 function drawCrate(ctx: CanvasRenderingContext2D, c: CrateState, cam: number) {
-  if (c.broken) return
   const sx = Math.floor(c.x - cam)
-  if (sx + c.w < -10 || sx > VIEW_W + 10) return
+  if (sx + c.w < -24 || sx > VIEW_W + 24) return
+  const vfx = getLoadedSprite('vfxSheet')
+  if (vfx) {
+    // Row 3 Col 0: intact crate, Col 1: splintered broken crate rubble
+    const col = c.broken ? 1 : 0
+    ctx.drawImage(vfx, col * 48, 3 * 48, 48, 48, sx - 4, c.y - 6, 28, 28)
+    return
+  }
+  if (c.broken) return
   drawPixelSprite(ctx, 'crate', SUPPLY_CRATE, CRATE_PALETTE, sx, c.y + 4)
 }
 
@@ -400,6 +499,30 @@ function drawPickup(
   const sx = Math.floor(pk.x - cam)
   const bob = Math.round(Math.sin(t * 7 + pk.id) * 2)
   const sy = Math.floor(pk.y + bob)
+
+  const vfx = getLoadedSprite('vfxSheet')
+  if (vfx) {
+    const colMap: Record<PickupState['type'], number> = {
+      heavy: 2,
+      melta: 3,
+      rocket: 4,
+      medkit: 5,
+      ammo: 6,
+      shells: 7,
+    }
+    ctx.drawImage(
+      vfx,
+      colMap[pk.type] * 48,
+      3 * 48,
+      48,
+      48,
+      sx - 3,
+      sy - 6,
+      22,
+      22
+    )
+    return
+  }
 
   const badge: Record<
     PickupState['type'],
@@ -466,11 +589,79 @@ function drawMuzzleFlash(
 function drawProjectile(
   ctx: CanvasRenderingContext2D,
   pr: ProjectileState,
-  cam: number
+  cam: number,
+  elapsedTime: number
 ) {
   const sx = Math.floor(pr.x - cam)
   const sy = Math.floor(pr.y)
   const angle = Math.atan2(pr.vy, pr.vx)
+  const vfx = getLoadedSprite('vfxSheet')
+
+  if (vfx) {
+    const f = Math.floor(elapsedTime * 16 + pr.id) % 2
+    let row = 0
+    let col = f
+    let size = 18
+    let rotate = true
+
+    if (pr.kind === 'las') {
+      row = 0
+      col = 0 + f
+      size = 18
+    } else if (pr.kind === 'heavy' || pr.kind === 'tank_bullet') {
+      row = 0
+      col = 2 + f
+      size = 16
+    } else if (pr.kind === 'melta') {
+      row = 0
+      col = 4 + f
+      size = 18
+    } else if (pr.kind === 'rocket') {
+      row = 0
+      col = 6 + f
+      size = 24
+    } else if (pr.kind === 'grenade') {
+      row = 1
+      col = 0 + f
+      size = 16
+      rotate = false
+    } else if (pr.kind === 'tank_shell') {
+      row = 1
+      col = 2 + f
+      size = 24
+    } else if (pr.kind === 'heretic_bolt') {
+      row = 1
+      col = 6 + f
+      size = 20
+    } else {
+      // acid / boss_mortar
+      row = 1
+      col = 4 + f
+      size = pr.kind === 'boss_mortar' ? 22 : 16
+    }
+
+    ctx.save()
+    ctx.imageSmoothingEnabled = false
+    ctx.translate(sx, sy)
+    if (rotate) {
+      ctx.rotate(angle)
+    } else {
+      ctx.rotate(elapsedTime * 10)
+    }
+    ctx.drawImage(
+      vfx,
+      col * 48,
+      row * 48,
+      48,
+      48,
+      -size / 2,
+      -size / 2,
+      size,
+      size
+    )
+    ctx.restore()
+    return
+  }
 
   if (pr.kind === 'las' || pr.kind === 'heretic_bolt') {
     ctx.save()
@@ -738,7 +929,36 @@ export function renderGame(
     state.elapsedTime
   )
   drawMuzzleFlash(ctx, state.player, cam)
-  for (const pr of state.projectiles) drawProjectile(ctx, pr, cam)
+  for (const pr of state.projectiles) {
+    drawProjectile(ctx, pr, cam, state.elapsedTime)
+  }
+
+  // Crisp 6-frame Metal Slug fireball explosions & bullet impact bursts (vfx_sheet.png Row 2)
+  const vfx = getLoadedSprite('vfxSheet')
+  if (vfx) {
+    for (const ex of state.explosions) {
+      const sx = Math.floor(ex.x - cam)
+      const sy = Math.floor(ex.y)
+      const prog = Math.min(0.999, ex.age / ex.duration)
+      const col =
+        ex.kind === 'fireball'
+          ? Math.floor(prog * 6)
+          : ex.kind === 'spark'
+            ? 6
+            : 7
+      ctx.drawImage(
+        vfx,
+        col * 48,
+        2 * 48,
+        48,
+        48,
+        sx - ex.size / 2,
+        sy - ex.size / 2,
+        ex.size,
+        ex.size
+      )
+    }
+  }
 
   for (const pt of state.particles) {
     const sx = Math.floor(pt.x - cam)

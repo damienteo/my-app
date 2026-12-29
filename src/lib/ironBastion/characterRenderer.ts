@@ -1462,7 +1462,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
   }
 
   // -------------------------------------------------------------------------
-  // RESCUED COMRADE POW (swarm_sheet.png Row 3 Col 4..7)
+  // RESCUED COMRADE POW (dedicated 8-frame comrade_sheet.png strip)
   // -------------------------------------------------------------------------
   override drawComrade(
     mainCtx: CanvasRenderingContext2D,
@@ -1472,36 +1472,25 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     elapsedTime: number
   ) {
     if (c.gone) return
-    const sheet = getLoadedSprite('swarmSheet')
+    const sheet = getLoadedSprite('comradeSheet')
     if (!sheet) {
       super.drawComrade(mainCtx, c, sx, sy, elapsedTime)
       return
     }
 
     const running = c.freed && c.saluteTimer <= 0
+    // Col 0-1: tied struggling | Col 2-3: salute | Col 4-7: 4-frame smooth run
     const col = !c.freed
-      ? 4
+      ? Math.floor(elapsedTime * 3.5 + c.id) % 2
       : c.saluteTimer > 0
-        ? 5
-        : 6 + (Math.floor(elapsedTime * 11) % 2)
-    const runHop = running ? -Math.abs(Math.sin(elapsedTime * 14)) * 3.5 : 0
-    const runSquashX = running ? 1 + Math.sin(elapsedTime * 14) * 0.06 : 1
-    const runSquashY = running ? 1 - Math.sin(elapsedTime * 14) * 0.06 : 1
+        ? c.saluteTimer > 0.35
+          ? 2
+          : 3
+        : 4 + (Math.floor(elapsedTime * 11) % 4)
 
-    this.drawSheetFrame(
-      mainCtx,
-      sheet,
-      col,
-      3,
-      sx + 8,
-      sy + 24 + 2 + runHop,
-      44,
-      {
-        flipX: running,
-        squashX: runSquashX,
-        squashY: runSquashY,
-      }
-    )
+    this.drawSheetFrame(mainCtx, sheet, col, 0, sx + 8, sy + 24 + 2, 44, {
+      flipX: running,
+    })
 
     if (!c.freed && Math.floor(elapsedTime * 3) % 2 === 0) {
       mainCtx.fillStyle = '#09090b'

@@ -255,6 +255,15 @@ export interface FloatingTextState {
   life: number
 }
 
+export interface ExplosionState {
+  x: number
+  y: number
+  size: number
+  age: number
+  duration: number
+  kind: 'fireball' | 'spark' | 'ichor'
+}
+
 export interface GameState {
   status: GameStatus
   level: LevelId
@@ -286,6 +295,7 @@ export interface GameState {
   pickups: PickupState[]
   projectiles: ProjectileState[]
   particles: ParticleState[]
+  explosions: ExplosionState[]
   floatingTexts: FloatingTextState[]
   soundQueue: SoundEvent[]
 }

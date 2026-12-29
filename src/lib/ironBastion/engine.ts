@@ -115,6 +115,17 @@ function addFloatingText(
   state.floatingTexts.push({ x, y, text, color, life: 1.0 })
 }
 
+function spawnExplosion(
+  state: GameState,
+  x: number,
+  y: number,
+  size: number,
+  kind: 'fireball' | 'spark' | 'ichor' = 'fireball',
+  duration = kind === 'fireball' ? 0.36 : 0.14
+) {
+  state.explosions.push({ x, y, size, age: 0, duration, kind })
+}
+
 function spawnBurst(
   state: GameState,
   x: number,
@@ -245,6 +256,7 @@ export function createInitialState(
     pickups: [],
     projectiles: [],
     particles: [],
+    explosions: [],
     floatingTexts: [],
     soundQueue: [],
   }
@@ -546,6 +558,17 @@ function damageEnemy(state: GameState, enemy: EnemyState, dmg: number) {
       50,
       165
     )
+    spawnExplosion(
+      state,
+      enemy.x + enemy.width / 2,
+      enemy.y + enemy.height / 2,
+      enemy.type === 'brute' || enemy.type === 'pod' ? 42 : 26,
+      enemy.type === 'brute' || enemy.type === 'pod'
+        ? 'fireball'
+        : state.level === 1
+          ? 'ichor'
+          : 'spark'
+    )
     addFloatingText(state, enemy.x, enemy.y - 6, `+${points}`, '#e2e8f0')
     if (enemy.type === 'brute') {
       addShake(state, 0.16, 4)
@@ -556,6 +579,13 @@ function damageEnemy(state: GameState, enemy: EnemyState, dmg: number) {
     }
   } else {
     pushSound(state, 'hit')
+    spawnExplosion(
+      state,
+      enemy.x + enemy.width / 2,
+      enemy.y + enemy.height / 2,
+      18,
+      state.level === 1 ? 'ichor' : 'spark'
+    )
   }
 }
 
@@ -621,10 +651,14 @@ function firePlayerWeapon(state: GameState) {
   const worldAngle = elevationToWorldAngle(facing, p.aimElevation)
   const dirX = Math.cos(worldAngle)
   const dirY = Math.sin(worldAngle)
-  const shoulderX = p.x + p.width / 2
-  const shoulderY = p.crouching ? p.y + 15 : p.y + 11
-  const muzzleX = shoulderX + dirX * 14
-  const muzzleY = shoulderY + dirY * 14
+  const shoulderX = p.x + p.width / 2 + facing * 2
+  const shoulderY = p.crouching
+    ? p.y + 11
+    : p.weapon !== 'las'
+      ? p.y + 8
+      : p.y + 4
+  const muzzleX = shoulderX + dirX * 17
+  const muzzleY = shoulderY + dirY * 17
 
   // Classic Metal Slug auto-bayonet when an enemy or tied comrade is right in front
   const meleeX = facing === 1 ? p.x + p.width - 2 : p.x - 24
@@ -812,8 +846,8 @@ function fireTankWeapons(
     tank.fireCooldown = 0.08
     pushSound(state, 'tank_fire')
     const baseAngle = elevationToWorldAngle(tank.facing, tank.turretElevation)
-    const muzzleX = tank.x + tank.width / 2 + Math.cos(baseAngle) * 22
-    const muzzleY = tank.y + 10 + Math.sin(baseAngle) * 14
+    const muzzleX = tank.x + tank.width / 2 + Math.cos(baseAngle) * 18
+    const muzzleY = tank.y - 6 + Math.sin(baseAngle) * 14
     const spread = ((state.nextId % 3) - 1) * 0.03
     const shotAngle = baseAngle + spread
     state.projectiles.push({
@@ -837,8 +871,8 @@ function fireTankWeapons(
     tank.recoil = 5
     pushSound(state, 'tank_cannon')
     addShake(state, 0.16, 4.5)
-    const muzzleX = tank.x + (tank.facing === 1 ? tank.width + 2 : -2)
-    const muzzleY = tank.y + 12
+    const muzzleX = tank.x + tank.width / 2 + tank.facing * 26
+    const muzzleY = tank.y + 8
     state.projectiles.push({
       id: state.nextId++,
       fromPlayer: true,
@@ -915,17 +949,19 @@ function updateEnemies(state: GameState, dt: number) {
       e.attackCooldown -= dt
       if (e.attackCooldown <= 0 && Math.abs(dx) < 320) {
         e.attackCooldown = state.level === 2 ? 1.65 : 1.9
+        const muzzleX = e.x + e.width / 2 + e.facing * 15
+        const muzzleY = e.y + 7
         const angle = Math.atan2(
-          playerCenterY - (e.y + 10),
-          playerCenterX - (e.x + e.width / 2)
+          playerCenterY - muzzleY,
+          playerCenterX - muzzleX
         )
         const isL2 = state.level === 2
         state.projectiles.push({
           id: state.nextId++,
           fromPlayer: false,
           kind: isL2 ? 'heretic_bolt' : 'acid',
-          x: e.x + e.width / 2,
-          y: e.y + 10,
+          x: muzzleX,
+          y: muzzleY,
           vx: Math.cos(angle) * (isL2 ? 210 : 165),
           vy: Math.sin(angle) * (isL2 ? 210 : 165),
           damage: 1,
@@ -943,16 +979,18 @@ function updateEnemies(state: GameState, dt: number) {
         e.attackCooldown -= dt
         if (e.attackCooldown <= 0 && Math.abs(dx) < 280) {
           e.attackCooldown = 1.8
+          const muzzleX = e.x + e.width / 2 + e.facing * 18
+          const muzzleY = e.y + 13
           const angle = Math.atan2(
-            playerCenterY - (e.y + 16),
-            playerCenterX - (e.x + e.width / 2)
+            playerCenterY - muzzleY,
+            playerCenterX - muzzleX
           )
           state.projectiles.push({
             id: state.nextId++,
             fromPlayer: false,
             kind: 'heretic_bolt',
-            x: e.x + e.width / 2 + e.facing * 14,
-            y: e.y + 16,
+            x: muzzleX,
+            y: muzzleY,
             vx: Math.cos(angle) * 235,
             vy: Math.sin(angle) * 235,
             damage: 1,
@@ -1106,8 +1144,10 @@ function updateBoss(state: GameState, dt: number) {
       Math.floor(boss.stateTimer / fireInterval) !==
       Math.floor((boss.stateTimer + dt) / fireInterval)
     ) {
-      const aimX = targetCx - bossCx
-      const aimY = targetBox.y + 10 - (boss.y + 24)
+      const muzzleX = bossCx + boss.facing * (state.level === 2 ? 34 : 30)
+      const muzzleY = boss.y + (state.level === 2 ? 34 : 16)
+      const aimX = targetCx - muzzleX
+      const aimY = targetBox.y + 10 - muzzleY
       const base = Math.atan2(aimY, aimX)
       const spread = boss.phase === 2 ? [-0.22, 0, 0.22] : [-0.14, 0.14]
       for (const s of spread) {
@@ -1115,8 +1155,8 @@ function updateBoss(state: GameState, dt: number) {
           id: state.nextId++,
           fromPlayer: false,
           kind: 'boss_mortar',
-          x: bossCx + boss.facing * 24,
-          y: boss.y + 24,
+          x: muzzleX,
+          y: muzzleY,
           vx: Math.cos(base + s) * 185,
           vy: Math.sin(base + s) * 185 - 30,
           damage: 1,
@@ -1339,6 +1379,13 @@ function updateProjectiles(state: GameState, dt: number) {
         pushSound(state, 'explosion')
         addShake(state, 0.16, pr.kind === 'tank_shell' ? 5 : 3.5)
         triggerHitstop(state, pr.kind === 'tank_shell' ? 0.04 : 0.025)
+        spawnExplosion(
+          state,
+          pr.x,
+          pr.y,
+          pr.kind === 'tank_shell' ? 56 : 44,
+          'fireball'
+        )
         spawnBurst(
           state,
           pr.x,
@@ -1751,6 +1798,13 @@ export function stepGame(
     nextParticles.push(pt)
   }
   state.particles = nextParticles
+
+  const nextExplosions: GameState['explosions'] = []
+  for (const ex of state.explosions) {
+    ex.age += dt
+    if (ex.age < ex.duration) nextExplosions.push(ex)
+  }
+  state.explosions = nextExplosions
 
   const nextTexts: GameState['floatingTexts'] = []
   for (const ft of state.floatingTexts) {
