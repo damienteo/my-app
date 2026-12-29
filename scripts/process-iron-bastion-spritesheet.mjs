@@ -189,13 +189,23 @@ function cleanCell(data, W, C, colBand, rowBand) {
     }
   }
 
-  // Sample background from 4 interior corners
-  const corners = [
-    0,
-    (cw - 1) * 4,
-    (ch - 1) * cw * 4,
-    ((ch - 1) * cw + (cw - 1)) * 4,
-  ]
+  // Sample background from top corners first (bottom corners often contain grounded props!)
+  const topLeft = 0
+  const topRight = (cw - 1) * 4
+  const botLeft = (ch - 1) * cw * 4
+  const botRight = ((ch - 1) * cw + (cw - 1)) * 4
+  const topR = (cell[topLeft] + cell[topRight]) / 2
+  const topG = (cell[topLeft + 1] + cell[topRight + 1]) / 2
+  const topB = (cell[topLeft + 2] + cell[topRight + 2]) / 2
+  const corners = [topLeft, topRight]
+  for (const ci of [botLeft, botRight]) {
+    const dr = cell[ci] - topR
+    const dg = cell[ci + 1] - topG
+    const db = cell[ci + 2] - topB
+    if (Math.sqrt(dr * dr + dg * dg + db * db) < 30) {
+      corners.push(ci)
+    }
+  }
   let bgR = 0
   let bgG = 0
   let bgB = 0
@@ -204,9 +214,9 @@ function cleanCell(data, W, C, colBand, rowBand) {
     bgG += cell[ci + 1]
     bgB += cell[ci + 2]
   }
-  bgR /= 4
-  bgG /= 4
-  bgB /= 4
+  bgR /= corners.length
+  bgG /= corners.length
+  bgB /= corners.length
 
   const visited = new Uint8Array(cw * ch)
   const queue = new Int32Array(cw * ch)
@@ -854,28 +864,30 @@ console.log(
     .raw()
     .toBuffer({ resolveWithObject: true })
   const { width: W, height: H, channels: C } = info
-  const { rowBands, colBands } = detectGrid(data, W, H, C, 8, 2, true)
+  const { rowBands, colBands } = detectGrid(data, W, H, C, 8, 2, false)
   const composites = []
 
   // Row 0 Col 0..3: Solid edge-to-edge mossy jungle city ground cross-section tiles
   for (let c = 0; c < 4; c++) {
-    const inset = 4
+    const inset = 8
     const x0 = colBands[c].start + inset
     const y0 = rowBands[0].start + inset
     const cw = Math.max(1, colBands[c].end - colBands[c].start - inset * 2)
     const ch = Math.max(1, rowBands[0].end - rowBands[0].start - inset * 2)
-    const bgR = data[(y0 * W + x0) * C]
-    const bgG = data[(y0 * W + x0) * C + 1]
-    const bgB = data[(y0 * W + x0) * C + 2]
+    const sxBg = x0 + Math.floor(cw * 0.5)
+    const syBg = y0 + Math.min(20, Math.floor(ch * 0.12))
+    const bgR = data[(syBg * W + sxBg) * C]
+    const bgG = data[(syBg * W + sxBg) * C + 1]
+    const bgB = data[(syBg * W + sxBg) * C + 2]
     let groundTop = Math.round(ch * 0.42)
-    for (let y = 0; y < ch; y++) {
+    for (let y = 12; y < ch; y++) {
       let solid = 0
       for (let x = 0; x < cw; x++) {
         const idx = ((y0 + y) * W + (x0 + x)) * C
         const dr = data[idx] - bgR
         const dg = data[idx + 1] - bgG
         const db = data[idx + 2] - bgB
-        if (Math.sqrt(dr * dr + dg * dg + db * db) > 24) solid++
+        if (Math.sqrt(dr * dr + dg * dg + db * db) > 26) solid++
       }
       if (solid > cw * 0.4) {
         groundTop = y
@@ -1231,28 +1243,30 @@ console.log(
     .raw()
     .toBuffer({ resolveWithObject: true })
   const { width: W, height: H, channels: C } = info
-  const { rowBands, colBands } = detectGrid(data, W, H, C, 8, 2, true)
+  const { rowBands, colBands } = detectGrid(data, W, H, C, 8, 2, false)
   const composites = []
 
   // Row 0 Col 0..3: Edge-to-edge molten obsidian & lava grate floor tiles
   for (let c = 0; c < 4; c++) {
-    const inset = 4
+    const inset = 8
     const x0 = colBands[c].start + inset
     const y0 = rowBands[0].start + inset
     const cw = Math.max(1, colBands[c].end - colBands[c].start - inset * 2)
     const ch = Math.max(1, rowBands[0].end - rowBands[0].start - inset * 2)
-    const bgR = data[(y0 * W + x0) * C]
-    const bgG = data[(y0 * W + x0) * C + 1]
-    const bgB = data[(y0 * W + x0) * C + 2]
+    const sxBg = x0 + Math.floor(cw * 0.5)
+    const syBg = y0 + Math.min(20, Math.floor(ch * 0.12))
+    const bgR = data[(syBg * W + sxBg) * C]
+    const bgG = data[(syBg * W + sxBg) * C + 1]
+    const bgB = data[(syBg * W + sxBg) * C + 2]
     let groundTop = Math.round(ch * 0.5)
-    for (let y = 0; y < ch; y++) {
+    for (let y = 12; y < ch; y++) {
       let solid = 0
       for (let x = 0; x < cw; x++) {
         const idx = ((y0 + y) * W + (x0 + x)) * C
         const dr = data[idx] - bgR
         const dg = data[idx + 1] - bgG
         const db = data[idx + 2] - bgB
-        if (Math.sqrt(dr * dr + dg * dg + db * db) > 24) solid++
+        if (Math.sqrt(dr * dr + dg * dg + db * db) > 26) solid++
       }
       if (solid > cw * 0.4) {
         groundTop = y

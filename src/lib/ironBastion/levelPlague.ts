@@ -263,6 +263,19 @@ export function createLevelPlagueBarricades(startId: number): {
 } {
   let id = startId
   const barricades: BarricadeState[] = [
+    // High-contrast red explosive barrel breadcrumb right before the first acid pool (x=470)
+    {
+      id: id++,
+      kind: 'barrel',
+      x: 440,
+      y: GROUND_Y - 26,
+      w: 24,
+      h: 26,
+      hp: 6,
+      maxHp: 6,
+      destroyed: false,
+      hitFlash: 0,
+    },
     {
       id: id++,
       kind: 'sandbag',

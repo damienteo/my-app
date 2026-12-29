@@ -508,29 +508,35 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
       }
       ctx.restore()
     }
+    // Global Background Contrast Pass + 3-Act Environmental Progression Veil
+    const progress = Math.max(0, Math.min(1, cam / Math.max(1, state.levelWidth - VIEW_W)))
+    const act = progress < 0.34 ? 1 : progress < 0.68 ? 2 : 3
     const haze = ctx.createLinearGradient(0, 30, 0, GROUND_Y)
-    haze.addColorStop(
-      0,
-      isL6
-        ? 'rgba(14, 10, 24, 0.14)'
-        : isL5
-          ? 'rgba(16, 26, 12, 0.14)'
-          : isL4
-            ? 'rgba(26, 6, 4, 0.18)'
-            : 'rgba(10, 10, 18, 0.14)'
-    )
-    haze.addColorStop(
-      1,
-      isL6
-        ? 'rgba(14, 12, 22, 0.36)'
-        : isL5
-          ? 'rgba(14, 24, 10, 0.34)'
-          : isL4
-            ? 'rgba(22, 8, 8, 0.34)'
-            : isL3
-              ? 'rgba(10, 8, 28, 0.30)'
-              : 'rgba(14, 10, 14, 0.30)'
-    )
+    if (isL6) {
+      // M6: Smoky siege -> Act 3 sickly violet/green warp-storm tint after x=3000
+      haze.addColorStop(0, act === 3 ? 'rgba(32, 12, 46, 0.34)' : 'rgba(14, 12, 24, 0.24)')
+      haze.addColorStop(1, act === 3 ? 'rgba(18, 34, 24, 0.44)' : 'rgba(14, 14, 22, 0.40)')
+    } else if (isL5) {
+      // M5: Murky olive outskirts -> darkened Act 3 horizon so neon-green bile pops
+      haze.addColorStop(0, act === 3 ? 'rgba(10, 16, 10, 0.38)' : 'rgba(14, 22, 12, 0.26)')
+      haze.addColorStop(1, act === 3 ? 'rgba(10, 16, 10, 0.48)' : 'rgba(14, 22, 12, 0.40)')
+    } else if (isL4) {
+      // M4: Warm soot -> Act 3 dims bright lava waterfalls by an extra 25% for Boss 4 readability
+      haze.addColorStop(0, act === 3 ? 'rgba(18, 6, 8, 0.44)' : 'rgba(22, 8, 8, 0.28)')
+      haze.addColorStop(1, act === 3 ? 'rgba(16, 6, 8, 0.54)' : 'rgba(20, 8, 10, 0.42)')
+    } else if (isL3) {
+      // M3: Deep indigo voidship veil
+      haze.addColorStop(0, act === 3 ? 'rgba(18, 8, 36, 0.32)' : 'rgba(10, 10, 26, 0.24)')
+      haze.addColorStop(1, act === 3 ? 'rgba(14, 8, 32, 0.42)' : 'rgba(10, 12, 28, 0.38)')
+    } else if (isL2) {
+      // M2: Industrial soot -> fiery orange smelter warmth in Act 3
+      haze.addColorStop(0, act === 3 ? 'rgba(38, 14, 8, 0.30)' : 'rgba(16, 12, 16, 0.26)')
+      haze.addColorStop(1, act === 3 ? 'rgba(42, 16, 10, 0.40)' : 'rgba(16, 12, 16, 0.40)')
+    } else {
+      // M1: Sunlit-mist ruins -> Act 2 darker overgrown jungle canopy -> Act 3 clearing
+      haze.addColorStop(0, act === 2 ? 'rgba(10, 22, 16, 0.32)' : 'rgba(12, 14, 20, 0.24)')
+      haze.addColorStop(1, act === 2 ? 'rgba(10, 24, 16, 0.44)' : 'rgba(14, 14, 20, 0.38)')
+    }
     ctx.fillStyle = haze
     ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
   } else if (isL2) {
@@ -576,27 +582,32 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
 
   const tileStep = VIEW_H - GROUND_Y
   const startTile = Math.floor(cam / tileStep) * tileStep
+  const hasPlatformOverhead = (wx: number) =>
+    state.platforms.some((p) => wx + 28 > p.x && wx - 12 < p.x + p.w)
+
   for (let wx = startTile; wx < cam + VIEW_W + tileStep; wx += tileStep) {
     const sx = Math.floor(wx - cam)
     const idx = Math.abs(Math.floor(wx / tileStep))
 
+    // Safe-floor tile cycling: skip glowing hazard-like decorative tiles so lethal HazardZones read cleanly!
     if (isL6 && homeworldSheet) {
-      const tileCol = idx % 4
+      const tileCol = idx % 3 // Skip Col 3 (glowing purple warp cracks)
       ctx.drawImage(homeworldSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
     } else if (isL5 && plagueSheet) {
-      const tileCol = idx % 4
+      const tileCol = idx % 2 === 0 ? 0 : 3 // Skip Col 1-2 (oozing/bubbling acid vat grates)
       ctx.drawImage(plagueSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
     } else if (isL4 && hellSheet) {
-      const tileCol = idx % 4
+      const tileCol = idx % 2 === 0 ? 1 : 3 // Use dark obsidian & brass plate (skip bright molten Col 0/2)
       ctx.drawImage(hellSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
     } else if (isL3 && voidSheet) {
-      const tileCol = idx % 4
+      const safeCols = [0, 1, 3] // Skip Col 2 (bright magenta plasma fissure)
+      const tileCol = safeCols[idx % safeCols.length]
       ctx.drawImage(voidSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
     } else if (!isL2 && !isL3 && !isL4 && !isL5 && !isL6 && jungleSheet) {
-      const tileCol = idx % 4
+      const tileCol = idx % 3 // Skip Col 3 (harsh purple bio-square seam)
       ctx.drawImage(jungleSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
     } else if (tilesSheet) {
-      const tileCol = isL2 ? 4 + (idx % 4) : 1 + (idx % 3)
+      const tileCol = isL2 ? (idx % 2 === 0 ? 4 : 6) : 1 + (idx % 3) // M2: skip glowing lava Col 5/7
       ctx.drawImage(tilesSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
     } else if (propsSheet) {
       const tileCol = isL2 ? (idx % 2 === 0 ? 2 : 3) : idx % 4
@@ -610,18 +621,20 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
       ctx.fillRect(sx + 19, GROUND_Y + 10, 10, 4)
     }
 
-    // Distinct biome midground props
+    // Distinct biome midground props (skip spawn area idx <= 2 and never place solid arches under platforms!)
+    if (idx <= 2) continue
+    const underPlat = hasPlatformOverhead(wx)
     if (isL6 && homeworldSheet) {
       if (idx % 9 === 1) {
         const c = idx % 18 === 1 ? 0 : 7
         ctx.drawImage(homeworldSheet, c * 64, 64, 64, 64, sx - 6, GROUND_Y - 40, 42, 42)
-      } else if (idx % 9 === 3) {
+      } else if (idx % 9 === 3 && !underPlat) {
         const c = idx % 18 === 3 ? 1 : 4
         ctx.drawImage(homeworldSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - 56, 58, 58)
       } else if (idx % 9 === 5) {
         const c = idx % 18 === 5 ? 2 : 6
         ctx.drawImage(homeworldSheet, c * 64, 64, 64, 64, sx - 8, GROUND_Y - 44, 46, 46)
-      } else if (idx % 9 === 7) {
+      } else if (idx % 9 === 7 && !underPlat) {
         const c = idx % 18 === 7 ? 3 : 5
         ctx.drawImage(homeworldSheet, c * 64, 64, 64, 64, sx - 8, GROUND_Y - 42, 44, 44)
       }
@@ -629,7 +642,7 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
       if (idx % 9 === 1) {
         const c = idx % 18 === 1 ? 0 : 7
         ctx.drawImage(plagueSheet, c * 64, 64, 64, 64, sx - 6, GROUND_Y - 40, 42, 42)
-      } else if (idx % 9 === 3) {
+      } else if (idx % 9 === 3 && !underPlat) {
         const c = idx % 18 === 3 ? 1 : 4
         ctx.drawImage(plagueSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - 56, 58, 58)
       } else if (idx % 9 === 5) {
@@ -647,7 +660,7 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
         const c = idx % 24 === 4 ? 1 : 3
         const sz = c === 1 ? 56 : 44
         ctx.drawImage(hellSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - sz + 2, sz, sz)
-      } else if (idx % 12 === 7) {
+      } else if (idx % 12 === 7 && !underPlat) {
         const c = idx % 24 === 7 ? 5 : 4
         ctx.drawImage(hellSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - 54, 56, 56)
       } else if (idx % 12 === 10) {
@@ -662,7 +675,7 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
         const c = idx % 24 === 4 ? 1 : 4
         const sz = c === 1 ? 54 : 38
         ctx.drawImage(voidSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - sz + 2, sz, sz)
-      } else if (idx % 12 === 7) {
+      } else if (idx % 12 === 7 && !underPlat) {
         const c = idx % 24 === 7 ? 2 : 5
         ctx.drawImage(voidSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - 52, 54, 54)
       } else if (idx % 12 === 10) {
@@ -677,7 +690,7 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
         const c = idx % 24 === 4 ? 1 : 5
         const sz = c === 1 ? 54 : 36
         ctx.drawImage(jungleSheet, c * 64, 64, 64, 64, sx - 8, GROUND_Y - sz + 2, sz, sz)
-      } else if (idx % 12 === 7) {
+      } else if (idx % 12 === 7 && !underPlat) {
         const c = idx % 24 === 7 ? 3 : 2
         ctx.drawImage(jungleSheet, c * 64, 64, 64, 64, sx - 12, GROUND_Y - 58, 60, 60)
       } else if (idx % 12 === 10) {
@@ -691,7 +704,7 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
       } else if (idx % 12 === 4) {
         const c = idx % 24 === 4 ? 1 : 3
         ctx.drawImage(chaosPropsSheet, c * 64, 0, 64, 64, sx - 10, GROUND_Y - 52, 54, 54)
-      } else if (idx % 12 === 7) {
+      } else if (idx % 12 === 7 && !underPlat) {
         const c = idx % 24 === 7 ? 5 : 4
         ctx.drawImage(chaosPropsSheet, c * 64, 0, 64, 64, sx - 12, GROUND_Y - 56, 58, 58)
       } else if (idx % 12 === 10) {
@@ -1012,6 +1025,51 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
       }
       ctx.fillRect(sx + 5, p.y + p.h + 2, 7, 11)
       ctx.fillRect(sx + p.w - 12, p.y + p.h + 2, 7, 11)
+    }
+
+    // Standardized 2px bright top-edge highlight so every jump-through ledge reads instantly
+    const topHi = isL3
+      ? 'rgba(56, 189, 248, 0.85)'
+      : isL4
+        ? 'rgba(251, 191, 36, 0.78)'
+        : isL5
+          ? 'rgba(163, 230, 53, 0.65)'
+          : 'rgba(226, 232, 240, 0.65)'
+    ctx.fillStyle = topHi
+    ctx.fillRect(sx + 1, p.y, p.w - 2, 2)
+    ctx.fillStyle = 'rgba(9, 9, 11, 0.55)'
+    ctx.fillRect(sx + 1, p.y + 2, p.w - 2, 1)
+  }
+
+  // Mission 3 Visual Airlock Bulkhead at x = 2560 (explains forced Hover Gunship disembark)
+  if (isL3) {
+    const bx = Math.floor(2560 - cam)
+    if (bx > -72 && bx < VIEW_W + 72) {
+      const bw = 48
+      const bh = 132 // y=30..162, leaving 62px clearance above GROUND_Y=224 for on-foot player
+      ctx.fillStyle = '#0f172a'
+      ctx.fillRect(bx - 2, 30, bw + 4, bh + 2)
+      ctx.fillStyle = '#334155'
+      ctx.fillRect(bx, 30, bw, bh)
+      ctx.fillStyle = '#1e293b'
+      ctx.fillRect(bx + 6, 36, bw - 12, bh - 20)
+      ctx.fillStyle = '#64748b'
+      ctx.fillRect(bx + 2, 32, 2, bh - 12)
+      ctx.fillRect(bx + bw - 4, 32, 2, bh - 12)
+      // Yellow/black industrial hazard chevrons along the low-clearance beam (y=154..162)
+      for (let cx = 0; cx < bw; cx += 8) {
+        ctx.fillStyle = (cx / 8) % 2 === 0 ? '#eab308' : '#09090b'
+        ctx.fillRect(bx + cx, 154, Math.min(8, bw - cx), 8)
+      }
+      // Blinking amber clearance beacon
+      const beaconOn = Math.floor(state.elapsedTime * 5) % 2 === 0
+      ctx.fillStyle = beaconOn ? '#fbbf24' : '#78350f'
+      ctx.fillRect(bx + bw / 2 - 4, 144, 8, 5)
+      ctx.fillStyle = '#fef08a'
+      ctx.font = 'bold 6px monospace'
+      ctx.textAlign = 'center'
+      ctx.fillText('AIRLOCK', bx + bw / 2, 139)
+      ctx.textAlign = 'left'
     }
   }
 
@@ -1714,18 +1772,88 @@ function drawHazard(
     return
   }
 
-  const blink = Math.floor(t * 16) % 2 === 0
-  ctx.fillStyle =
-    hz.phase === 'active'
-      ? blink
-        ? 'rgba(56, 189, 248, 0.78)'
-        : 'rgba(217, 70, 239, 0.75)'
-      : 'rgba(250, 204, 21, 0.42)'
-  ctx.fillRect(sx, hz.y, hz.w, hz.h)
-  if (hz.phase === 'active') {
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(sx, hz.y + 1, hz.w, 2)
+  // Animated crackling plasma-deck energy strip (replaces flat magenta rectangle)
+  ctx.fillStyle = '#111827'
+  ctx.fillRect(sx, GROUND_Y - 3, hz.w, 6)
+  if (hz.phase === 'telegraph') {
+    const pulse = 0.45 + Math.sin(t * 20) * 0.3
+    ctx.fillStyle = `rgba(250, 204, 21, ${pulse.toFixed(2)})`
+    for (let ox = 0; ox < hz.w; ox += 12) {
+      ctx.fillRect(sx + ox, GROUND_Y - 3, 6, 3)
+    }
+    ctx.fillStyle = 'rgba(217, 70, 239, 0.35)'
+    ctx.fillRect(sx, GROUND_Y - 6, hz.w, 3)
+  } else {
+    // Active high-voltage plasma arc strip with animated jagged pixel lightning
+    ctx.fillStyle = 'rgba(192, 38, 211, 0.55)'
+    ctx.fillRect(sx, GROUND_Y - 10, hz.w, 10)
+    const step = 6
+    const phase = Math.floor(t * 24)
+    for (let ox = 0; ox < hz.w; ox += step) {
+      const jitter = ((ox * 7 + phase * 13) % 7) - 3
+      const ay = GROUND_Y - 7 + jitter
+      ctx.fillStyle = (ox + phase) % 2 === 0 ? '#38bdf8' : '#e879f9'
+      ctx.fillRect(sx + ox, ay, Math.min(step, hz.w - ox), 2)
+      if ((ox + phase) % 3 === 0) {
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(sx + ox + 1, ay - 1, 2, 2)
+      }
+    }
+    ctx.fillStyle = '#f0abfc'
+    ctx.fillRect(sx, GROUND_Y - 2, hz.w, 2)
   }
+}
+
+function drawForegroundSilhouettes(
+  ctx: CanvasRenderingContext2D,
+  state: GameState
+) {
+  const cam = state.cameraX
+  const lvl = state.level
+  const fgScroll = cam * 1.25
+  const progress = Math.max(0, Math.min(1, cam / Math.max(1, state.levelWidth - VIEW_W)))
+
+  ctx.save()
+  // M2 Act 1 (x < 950): Low-ceiling industrial pipes framing top edge (y=30..50)
+  if (lvl === 2 && cam < 950) {
+    ctx.globalAlpha = 0.55
+    ctx.fillStyle = '#120d10'
+    ctx.fillRect(0, 30, VIEW_W, 10)
+    ctx.fillStyle = '#271e22'
+    ctx.fillRect(0, 38, VIEW_W, 3)
+    const span = 96
+    const start = -(fgScroll % span)
+    for (let x = start; x < VIEW_W + span; x += span) {
+      const ix = Math.floor(x)
+      ctx.fillStyle = '#120d10'
+      ctx.fillRect(ix, 30, 14, 22)
+      ctx.fillStyle = '#3f2e34'
+      ctx.fillRect(ix + 2, 30, 2, 20)
+    }
+  } else {
+    // Sparse top-edge passing I-beams / gothic ribs (y=30..44) for depth without blocking gameplay
+    ctx.globalAlpha = 0.34
+    const span = lvl === 1 && progress > 0.33 && progress < 0.7 ? 180 : 260
+    const start = -(fgScroll % span)
+    for (let x = start; x < VIEW_W + span; x += span) {
+      const ix = Math.floor(x)
+      ctx.fillStyle = lvl === 5 ? '#0b140a' : '#09090d'
+      ctx.fillRect(ix, 30, 16, 15)
+      ctx.fillRect(ix - 3, 30, 22, 4)
+    }
+  }
+
+  // Bottom-edge foreground parallax silhouettes (y=248..270, safely below GROUND_Y=224!)
+  ctx.globalAlpha = 0.42
+  const botSpan = 160
+  const botStart = -((fgScroll + 60) % botSpan)
+  for (let x = botStart; x < VIEW_W + botSpan; x += botSpan) {
+    const ix = Math.floor(x)
+    ctx.fillStyle = lvl === 4 ? '#140707' : lvl === 5 ? '#0b1208' : '#090a0f'
+    ctx.fillRect(ix, VIEW_H - 18, 28, 18)
+    ctx.fillRect(ix + 4, VIEW_H - 22, 18, 4)
+  }
+  ctx.restore()
 }
 
 function drawAlly(
@@ -2071,13 +2199,23 @@ export function renderGame(
     Math.floor(state.boss.y),
     state.elapsedTime
   )
-  characterRenderer.drawPlayer(
-    ctx,
-    state.player,
-    Math.floor(state.player.x - cam),
-    Math.floor(state.player.y),
-    state.elapsedTime
-  )
+  // Grounding contact shadow + subtle rim-contrast pop so the player never blends into olive/stone backgrounds
+  if (state.player.inTankId === null) {
+    const px = Math.floor(state.player.x - cam)
+    const py = Math.floor(state.player.y)
+    if (state.player.grounded) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.48)'
+      ctx.fillRect(px + 1, py + state.player.height - 2, state.player.width - 2, 3)
+    }
+    ctx.save()
+    ctx.shadowColor =
+      state.level === 5 || state.level === 1 || state.level === 6
+        ? 'rgba(254, 243, 199, 0.55)'
+        : 'rgba(9, 9, 11, 0.75)'
+    ctx.shadowBlur = 2
+    characterRenderer.drawPlayer(ctx, state.player, px, py, state.elapsedTime)
+    ctx.restore()
+  }
   drawMuzzleFlash(ctx, state.player, cam)
   for (const pr of state.projectiles) {
     drawProjectile(ctx, pr, cam, state.elapsedTime, state.level)
@@ -2147,6 +2285,8 @@ export function renderGame(
     ctx.fillText(ft.text, Math.floor(ft.x - cam), Math.floor(ft.y))
   }
   ctx.globalAlpha = 1
+
+  drawForegroundSilhouettes(ctx, state)
 
   if (debug) {
     drawDebugOverlay(ctx, state)

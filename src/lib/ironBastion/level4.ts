@@ -309,7 +309,7 @@ export function createLevel4Barricades(startId: number): {
     {
       id: id++,
       kind: 'barrel',
-      x: 1762,
+      x: 1692,
       y: GROUND_Y - 26,
       w: 24,
       h: 26,

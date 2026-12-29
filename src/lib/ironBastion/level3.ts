@@ -18,11 +18,11 @@ export const LEVEL3_BOSS_TRIGGER_X = 3700
 export const LEVEL3_BOSS_LOCK_X = 3660
 
 export const LEVEL3_PLATFORMS: Platform[] = [
-  // Zone 1 — Astral Hangar Deck (wide low-gravity floating energy catwalks)
+  // Zone 1 — Astral Hangar Deck (open launchpad at x=680 for Hover Gunship!)
   { x: 260, y: 170, w: 112, h: 10, oneWay: true },
   { x: 460, y: 126, w: 104, h: 10, oneWay: true },
-  { x: 670, y: 162, w: 116, h: 10, oneWay: true },
-  { x: 920, y: 122, w: 108, h: 10, oneWay: true },
+  { x: 840, y: 148, w: 108, h: 10, oneWay: true },
+  { x: 1000, y: 116, w: 108, h: 10, oneWay: true },
 
   // Zone 2 — Warp Conduit Corridor & Hover-Gunship Bay
   { x: 1220, y: 166, w: 116, h: 10, oneWay: true },
@@ -137,7 +137,7 @@ export function createLevel3Tanks(startId: number): {
       id: id++,
       kind: 'hover',
       jetTimer: 0,
-      x: 700,
+      x: 680,
       y: GROUND_Y - 38,
       vx: 0,
       vy: 0,
@@ -148,32 +148,6 @@ export function createLevel3Tanks(startId: number): {
       hp: 8,
       maxHp: 8,
       shells: 10,
-      maxShells: 12,
-      occupied: false,
-      turretAim: 'forward',
-      turretElevation: 0,
-      fireCooldown: 0,
-      cannonCooldown: 0,
-      recoil: 0,
-      treadPhase: 0,
-      hitFlash: 0,
-      destroyed: false,
-    },
-    {
-      id: id++,
-      kind: 'hover',
-      jetTimer: 0,
-      x: 2980,
-      y: GROUND_Y - 38,
-      vx: 0,
-      vy: 0,
-      width: 48,
-      height: 36,
-      facing: 1,
-      grounded: true,
-      hp: 8,
-      maxHp: 8,
-      shells: 8,
       maxShells: 12,
       occupied: false,
       turretAim: 'forward',
@@ -252,8 +226,8 @@ export function createLevel3Crates(startId: number): {
   const crates: CrateState[] = [
     {
       id: id++,
-      x: 690,
-      y: 162 - 20,
+      x: 870,
+      y: 148 - 20,
       w: 22,
       h: 20,
       hp: 2,
