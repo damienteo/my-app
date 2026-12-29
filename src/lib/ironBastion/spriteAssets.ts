@@ -28,6 +28,7 @@ export type SpriteAssetKey =
   | 'bossPlagueSheet'
   | 'boss5Sheet'
   | 'bossLeapSlamsSheet'
+  | 'boss456TelegraphsSheet'
   | 'vfxSheet'
   | 'vfxExtraSheet'
   | 'ambientBackdropFxSheet'
@@ -80,6 +81,7 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   bossPlagueSheet: '/iron-bastion/boss_plague_sheet.png',
   boss5Sheet: '/iron-bastion/boss5_sheet.png',
   bossLeapSlamsSheet: '/iron-bastion/boss_leap_slams_sheet.png',
+  boss456TelegraphsSheet: '/iron-bastion/boss456_telegraphs_sheet.png',
   vfxSheet: '/iron-bastion/vfx_sheet.png',
   vfxExtraSheet: '/iron-bastion/vfx_extra_sheet.png',
   ambientBackdropFxSheet: '/iron-bastion/ambient_backdrop_fx_sheet.png',

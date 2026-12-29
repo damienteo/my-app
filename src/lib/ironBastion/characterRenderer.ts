@@ -1919,6 +1919,48 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       return
     }
 
+    const boss456Sheet = getLoadedSprite('boss456TelegraphsSheet')
+    if (boss456Sheet && boss.state !== 'dying' && level >= 4) {
+      let telCol: number | null = null
+      if (level === 4) {
+        if (boss.state === 'charge_windup') telCol = 0 // Flame-Plow Wind-Up
+        else if (boss.state === 'leap_slam') telCol = 1 // Molten Cleaver Slam Impact
+      } else if (level === 5) {
+        if (boss.state === 'acid_barrage') telCol = 2 // Bile Torrent Wind-Up
+        else if (boss.state === 'charge_windup' || boss.state === 'leap_slam') {
+          telCol = 3 // Plague Bell Summon
+        }
+      } else if (level === 6) {
+        if (boss.state === 'acid_barrage' || boss.state === 'charge_windup') {
+          telCol = 4 // Warp-Lightning Summon
+        } else if (boss.phase === 2 && (boss.state === 'idle' || boss.state === 'leap_slam')) {
+          telCol = 5 // Phase 2 Rift-Storm Surge
+        }
+      }
+      if (telCol !== null) {
+        const jitterX =
+          boss.state === 'charge_windup'
+            ? Math.round(Math.sin(elapsedTime * 65) * 2)
+            : 0
+        this.drawSheetFrame(
+          mainCtx,
+          boss456Sheet,
+          telCol,
+          0,
+          sx + boss.width / 2 + jitterX,
+          sy + boss.height,
+          102,
+          {
+            cellSize: BOSS_CELL,
+            baselineY: BOSS_BASELINE_Y,
+            flipX: boss.facing === -1,
+            flash: boss.hitFlash > 0,
+          }
+        )
+        return
+      }
+    }
+
     const row = level === 2 ? 1 : 0
     let col = Math.floor(boss.animTime * 4) % 2
     let windupJitterX = 0

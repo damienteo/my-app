@@ -58,6 +58,7 @@ const SOURCES = {
   cleanSafeFloors: path.join(UPLOAD_DIR, 'media_1798527222022_8032b721.jpg'),
   landmarkProps: path.join(UPLOAD_DIR, 'media_1798527222023_bd6cea7e.jpg'),
   comradeFall: path.join(UPLOAD_DIR, 'media_1798529797942_31aad8b3.jpg'),
+  boss456Telegraphs: path.join(UPLOAD_DIR, 'media_1798538483277_1a26a9fc.jpg'),
 }
 
 /**
@@ -2014,6 +2015,19 @@ await processSheet({
   maxDim: 56,
   forceUniform: true,
   scaleGroups: [allCells(1, 4)],
+})
+
+// 50. Boss 4, Boss 5 & Boss 6 Dedicated Attack Wind-Up & Phase 2 Telegraphs (6x1, 96x96)
+await processSheet({
+  srcPath: SOURCES.boss456Telegraphs,
+  outName: 'boss456_telegraphs_sheet.png',
+  cols: 6,
+  rows: 1,
+  cellSize: 96,
+  baselineY: 93,
+  maxDim: 92,
+  forceUniform: true,
+  scaleGroups: [allCells(1, 6)],
 })
 
 // Remove legacy placeholder drone_sheet.png if present
