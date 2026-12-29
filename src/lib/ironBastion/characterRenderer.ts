@@ -1403,11 +1403,13 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
   ) {
     if (!e.alive) return
     const sheet = getLoadedSprite(
-      level === 3
-        ? 'arcaneSheet'
-        : level === 2
-          ? 'hereticsSheet'
-          : 'swarmSheet'
+      level === 4
+        ? 'bloodSheet'
+        : level === 3
+          ? 'arcaneSheet'
+          : level === 2
+            ? 'hereticsSheet'
+            : 'swarmSheet'
     )
     if (!sheet) {
       super.drawEnemy(mainCtx, e, level, sx, sy, elapsedTime)
@@ -1533,7 +1535,13 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     elapsedTime: number
   ) {
     if (!boss.active || boss.defeated) return
-    const sheet = getLoadedSprite(level === 3 ? 'boss3Sheet' : 'bossesSheet')
+    const sheet = getLoadedSprite(
+      level === 4
+        ? 'boss4Sheet'
+        : level === 3
+          ? 'boss3Sheet'
+          : 'bossesSheet'
+    )
     if (!sheet) {
       super.drawBoss(mainCtx, boss, level, sx, sy, elapsedTime)
       return
@@ -1585,6 +1593,36 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     elapsedTime: number
   ) {
     if (tank.destroyed) return
+
+    // Mission 4 Heavy Flame-Siege Tank (blood_sheet.png Row 3 Col 4..6)
+    if (tank.kind === 'flame_tank') {
+      const bloodSheet = getLoadedSprite('bloodSheet')
+      if (bloodSheet) {
+        const bounce =
+          Math.abs(tank.vx) > 2
+            ? Math.sin(tank.treadPhase * 1.8) * 1.0
+            : Math.sin(elapsedTime * 8) * 0.35
+        const col =
+          tank.recoil > 1.2 || tank.fireCooldown > 0.03
+            ? 6
+            : 4 + (Math.floor(tank.treadPhase * 0.5) % 2)
+        this.drawSheetFrame(
+          mainCtx,
+          bloodSheet,
+          col,
+          3,
+          sx + tank.width / 2,
+          sy + tank.height + 2 + bounce,
+          68,
+          {
+            flipX: tank.facing === -1,
+            flash: tank.hitFlash > 0,
+          }
+        )
+        this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 4, elapsedTime)
+        return
+      }
+    }
 
     // Mission 3 Flying Astro-Slug Hover Gunship (arcane_sheet.png Row 3 Col 4..6)
     if (tank.kind === 'hover') {

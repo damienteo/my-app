@@ -2,14 +2,17 @@ export type SpriteAssetKey =
   | 'backdrop'
   | 'backdropLevel2'
   | 'backdropLevel3'
+  | 'backdropLevel4'
   | 'playerSheet'
   | 'playerWeaponsSheet'
   | 'playerExtraSheet'
   | 'swarmSheet'
   | 'hereticsSheet'
   | 'arcaneSheet'
+  | 'bloodSheet'
   | 'bossesSheet'
   | 'boss3Sheet'
+  | 'boss4Sheet'
   | 'vfxSheet'
   | 'comradeSheet'
   | 'propsSheet'
@@ -17,6 +20,7 @@ export type SpriteAssetKey =
   | 'jungleTilesSheet'
   | 'chaosPropsSheet'
   | 'voidshipTilesSheet'
+  | 'hellTilesSheet'
   | 'tankSheet'
   | 'walkerSheet'
   | 'plasmaCoverSheet'
@@ -26,14 +30,17 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   backdrop: '/iron-bastion/backdrop.webp',
   backdropLevel2: '/iron-bastion/backdrop_level2.webp',
   backdropLevel3: '/iron-bastion/backdrop_level3.webp',
+  backdropLevel4: '/iron-bastion/backdrop_level4.webp',
   playerSheet: '/iron-bastion/player_sheet.png',
   playerWeaponsSheet: '/iron-bastion/player_weapons_sheet.png',
   playerExtraSheet: '/iron-bastion/player_extra_sheet.png',
   swarmSheet: '/iron-bastion/swarm_sheet.png',
   hereticsSheet: '/iron-bastion/heretics_sheet.png',
   arcaneSheet: '/iron-bastion/arcane_sheet.png',
+  bloodSheet: '/iron-bastion/blood_sheet.png',
   bossesSheet: '/iron-bastion/bosses_sheet.png',
   boss3Sheet: '/iron-bastion/boss3_sheet.png',
+  boss4Sheet: '/iron-bastion/boss4_sheet.png',
   vfxSheet: '/iron-bastion/vfx_sheet.png',
   comradeSheet: '/iron-bastion/comrade_sheet.png',
   propsSheet: '/iron-bastion/props_sheet.png',
@@ -41,6 +48,7 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   jungleTilesSheet: '/iron-bastion/jungle_tiles_sheet.png',
   chaosPropsSheet: '/iron-bastion/chaos_props_sheet.png',
   voidshipTilesSheet: '/iron-bastion/voidship_tiles_sheet.png',
+  hellTilesSheet: '/iron-bastion/hell_tiles_sheet.png',
   tankSheet: '/iron-bastion/tank_sheet.png',
   walkerSheet: '/iron-bastion/walker_sheet.png',
   plasmaCoverSheet: '/iron-bastion/plasma_cover_sheet.png',

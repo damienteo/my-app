@@ -35,6 +35,18 @@ import {
   LEVEL3_WIDTH,
 } from './level3'
 import {
+  createLevel4Boss,
+  createLevel4Comrades,
+  createLevel4Crates,
+  createLevel4Enemies,
+  createLevel4Tanks,
+  LEVEL4_BOSS_LOCK_X,
+  LEVEL4_BOSS_TRIGGER_X,
+  LEVEL4_CHECKPOINT_X,
+  LEVEL4_PLATFORMS,
+  LEVEL4_WIDTH,
+} from './level4'
+import {
   FIXED_DT,
   GROUND_Y,
   VIEW_W,
@@ -215,60 +227,82 @@ export function createInitialState(
 ): GameState {
   let nextId = 1
   const enemyBundle =
-    level === 3
-      ? createLevel3Enemies(nextId)
-      : level === 2
-        ? createLevel2Enemies(nextId)
-        : createLevel1Enemies(nextId)
+    level === 4
+      ? createLevel4Enemies(nextId)
+      : level === 3
+        ? createLevel3Enemies(nextId)
+        : level === 2
+          ? createLevel2Enemies(nextId)
+          : createLevel1Enemies(nextId)
   nextId = enemyBundle.nextId
   const tankBundle =
-    level === 3
-      ? createLevel3Tanks(nextId)
-      : level === 2
-        ? createLevel2Tanks(nextId)
-        : createLevel1Tanks(nextId)
+    level === 4
+      ? createLevel4Tanks(nextId)
+      : level === 3
+        ? createLevel3Tanks(nextId)
+        : level === 2
+          ? createLevel2Tanks(nextId)
+          : createLevel1Tanks(nextId)
   nextId = tankBundle.nextId
   const comradeBundle =
-    level === 3
-      ? createLevel3Comrades(nextId)
-      : level === 2
-        ? createLevel2Comrades(nextId)
-        : createLevel1Comrades(nextId)
+    level === 4
+      ? createLevel4Comrades(nextId)
+      : level === 3
+        ? createLevel3Comrades(nextId)
+        : level === 2
+          ? createLevel2Comrades(nextId)
+          : createLevel1Comrades(nextId)
   nextId = comradeBundle.nextId
   const crateBundle =
-    level === 3
-      ? createLevel3Crates(nextId)
-      : level === 2
-        ? createLevel2Crates(nextId)
-        : createLevel1Crates(nextId)
+    level === 4
+      ? createLevel4Crates(nextId)
+      : level === 3
+        ? createLevel3Crates(nextId)
+        : level === 2
+          ? createLevel2Crates(nextId)
+          : createLevel1Crates(nextId)
   nextId = crateBundle.nextId
 
   const levelWidth =
-    level === 3 ? LEVEL3_WIDTH : level === 2 ? LEVEL2_WIDTH : LEVEL1_WIDTH
+    level === 4
+      ? LEVEL4_WIDTH
+      : level === 3
+        ? LEVEL3_WIDTH
+        : level === 2
+          ? LEVEL2_WIDTH
+          : LEVEL1_WIDTH
   const bossArenaLockX =
-    level === 3
-      ? LEVEL3_BOSS_LOCK_X
-      : level === 2
-        ? LEVEL2_BOSS_LOCK_X
-        : LEVEL1_BOSS_LOCK_X
+    level === 4
+      ? LEVEL4_BOSS_LOCK_X
+      : level === 3
+        ? LEVEL3_BOSS_LOCK_X
+        : level === 2
+          ? LEVEL2_BOSS_LOCK_X
+          : LEVEL1_BOSS_LOCK_X
   const checkpointX =
-    level === 3
-      ? LEVEL3_CHECKPOINT_X
-      : level === 2
-        ? LEVEL2_CHECKPOINT_X
-        : LEVEL1_CHECKPOINT_X
+    level === 4
+      ? LEVEL4_CHECKPOINT_X
+      : level === 3
+        ? LEVEL3_CHECKPOINT_X
+        : level === 2
+          ? LEVEL2_CHECKPOINT_X
+          : LEVEL1_CHECKPOINT_X
   const platforms =
-    level === 3
-      ? LEVEL3_PLATFORMS
-      : level === 2
-        ? LEVEL2_PLATFORMS
-        : LEVEL1_PLATFORMS
+    level === 4
+      ? LEVEL4_PLATFORMS
+      : level === 3
+        ? LEVEL3_PLATFORMS
+        : level === 2
+          ? LEVEL2_PLATFORMS
+          : LEVEL1_PLATFORMS
   const boss =
-    level === 3
-      ? createLevel3Boss()
-      : level === 2
-        ? createLevel2Boss()
-        : createLevel1Boss()
+    level === 4
+      ? createLevel4Boss()
+      : level === 3
+        ? createLevel3Boss()
+        : level === 2
+          ? createLevel2Boss()
+          : createLevel1Boss()
 
   return {
     status,
@@ -289,11 +323,13 @@ export function createInitialState(
     shakeIntensity: 0,
     bannerText:
       status === 'playing'
-        ? level === 3
-          ? 'MISSION 3 — VOID BARGE OF FATE'
-          : level === 2
-            ? 'MISSION 2 — CITADEL OF ASH'
-            : 'MISSION 1 — SHATTERED BASILICA'
+        ? level === 4
+          ? 'MISSION 4 — THE BLOOD FOUNDRY'
+          : level === 3
+            ? 'MISSION 3 — VOID BARGE OF FATE'
+            : level === 2
+              ? 'MISSION 2 — CITADEL OF ASH'
+              : 'MISSION 1 — SHATTERED BASILICA'
         : null,
     bannerTimer: status === 'playing' ? 2.4 : 0,
     nextId,
@@ -320,17 +356,21 @@ export function respawnAtCheckpoint(state: GameState): GameState {
   }
   const fresh = createInitialState('playing', state.level)
   const cpX =
-    state.level === 3
-      ? LEVEL3_CHECKPOINT_X
-      : state.level === 2
-        ? LEVEL2_CHECKPOINT_X
-        : LEVEL1_CHECKPOINT_X
+    state.level === 4
+      ? LEVEL4_CHECKPOINT_X
+      : state.level === 3
+        ? LEVEL3_CHECKPOINT_X
+        : state.level === 2
+          ? LEVEL2_CHECKPOINT_X
+          : LEVEL1_CHECKPOINT_X
   const width =
-    state.level === 3
-      ? LEVEL3_WIDTH
-      : state.level === 2
-        ? LEVEL2_WIDTH
-        : LEVEL1_WIDTH
+    state.level === 4
+      ? LEVEL4_WIDTH
+      : state.level === 3
+        ? LEVEL3_WIDTH
+        : state.level === 2
+          ? LEVEL2_WIDTH
+          : LEVEL1_WIDTH
   fresh.checkpointReached = true
   fresh.score = state.score
   fresh.kills = state.kills
@@ -357,11 +397,13 @@ export function respawnAtCheckpoint(state: GameState): GameState {
     },
   ]
   fresh.bannerText =
-    state.level === 3
-      ? 'CHECKPOINT — BREACH THE ASTRAL NAVE'
-      : state.level === 2
-        ? 'CHECKPOINT — STORM THE CITADEL'
-        : 'CHECKPOINT — ADVANCE TO CATHEDRAL'
+    state.level === 4
+      ? 'CHECKPOINT — FACE THE LORD OF SKULLS'
+      : state.level === 3
+        ? 'CHECKPOINT — BREACH THE ASTRAL NAVE'
+        : state.level === 2
+          ? 'CHECKPOINT — STORM THE CITADEL'
+          : 'CHECKPOINT — ADVANCE TO CATHEDRAL'
   fresh.bannerTimer = 2.0
   return fresh
 }
@@ -954,18 +996,19 @@ function fireTankWeapons(
     const muzzleY = tank.y + 4 + Math.sin(baseAngle) * 10
     const spread = ((state.nextId % 3) - 1) * 0.03
     const shotAngle = baseAngle + spread
+    const isFlame = tank.kind === 'flame_tank'
     state.projectiles.push({
       id: state.nextId++,
       fromPlayer: true,
-      kind: 'tank_bullet',
+      kind: isFlame ? 'melta' : 'tank_bullet',
       x: muzzleX,
       y: muzzleY,
-      vx: Math.cos(shotAngle) * 380,
-      vy: Math.sin(shotAngle) * 380,
-      damage: 1.7,
-      radius: 3,
+      vx: Math.cos(shotAngle) * (isFlame ? 300 : 380),
+      vy: Math.sin(shotAngle) * (isFlame ? 300 : 380),
+      damage: isFlame ? 2.4 : 1.7,
+      radius: isFlame ? 5 : 3,
       gravity: 0,
-      life: 1.1,
+      life: isFlame ? 0.55 : 1.1,
     })
   }
 
@@ -1036,8 +1079,9 @@ function updateEnemies(state: GameState, dt: number) {
     e.facing = dx >= 0 ? 1 : -1
 
     if (e.type === 'skitterer') {
-      // Mission 1 swarm rushes faster; Mission 2 cultists advance deliberately
-      const speed = state.level === 1 ? 94 : 74
+      // Mission 4 Blood Frenzy: wounded Khorne Jakhals surge 35% faster!
+      const frenzy = state.level === 4 && e.hp < e.maxHp ? 1.35 : 1
+      const speed = (state.level === 1 ? 94 : state.level === 4 ? 86 : 74) * frenzy
       e.vx = e.facing * speed
       e.aiTimer += dt
       const playerAbove = playerCenterY < e.y - 8
@@ -1083,7 +1127,7 @@ function updateEnemies(state: GameState, dt: number) {
           playerCenterX - muzzleX
         )
         const isL3 = state.level === 3
-        const isL2 = state.level === 2
+        const isL2 = state.level === 2 || state.level === 4
         state.projectiles.push({
           id: state.nextId++,
           fromPlayer: false,
@@ -1230,8 +1274,12 @@ function updateEnemies(state: GameState, dt: number) {
       if (activeTank) {
         const pushRight =
           e.x + e.width / 2 >= activeTank.x + activeTank.width / 2
-        if (Math.abs(activeTank.vx) > 20 && e.type === 'skitterer') {
-          damageEnemy(state, e, 3)
+        const canCrush =
+          Math.abs(activeTank.vx) > 20 &&
+          (e.type === 'skitterer' ||
+            (activeTank.kind === 'flame_tank' && e.type === 'spitter'))
+        if (canCrush) {
+          damageEnemy(state, e, activeTank.kind === 'flame_tank' ? 5 : 3)
           addShake(state, 0.08, 2.5)
         } else {
           damagePlayer(state, 1)
@@ -1786,11 +1834,13 @@ export function stepGame(
           state,
           nearbyTank.x + 6,
           nearbyTank.y - 10,
-          nearbyTank.kind === 'hover'
-            ? 'ASTRO-SLUG GUNSHIP!'
-            : nearbyTank.kind === 'walker'
-              ? 'SENTINEL WALKER!'
-              : 'BASTION TANKETTE!',
+          nearbyTank.kind === 'flame_tank'
+            ? 'FLAME-SIEGE TANK!'
+            : nearbyTank.kind === 'hover'
+              ? 'ASTRO-SLUG GUNSHIP!'
+              : nearbyTank.kind === 'walker'
+                ? 'SENTINEL WALKER!'
+                : 'BASTION TANKETTE!',
           '#60a5fa'
         )
       }
@@ -1934,11 +1984,13 @@ export function stepGame(
 
   // Boss arena trigger
   const bossTriggerX =
-    state.level === 3
-      ? LEVEL3_BOSS_TRIGGER_X
-      : state.level === 2
-        ? LEVEL2_BOSS_TRIGGER_X
-        : LEVEL1_BOSS_TRIGGER_X
+    state.level === 4
+      ? LEVEL4_BOSS_TRIGGER_X
+      : state.level === 3
+        ? LEVEL3_BOSS_TRIGGER_X
+        : state.level === 2
+          ? LEVEL2_BOSS_TRIGGER_X
+          : LEVEL1_BOSS_TRIGGER_X
   if (!state.bossArenaLocked && anchorX >= bossTriggerX) {
     state.bossArenaLocked = true
     state.boss.active = true
@@ -1947,11 +1999,13 @@ export function stepGame(
     pushSound(state, 'boss_roar')
     addShake(state, 0.4, 6)
     state.bannerText =
-      state.level === 3
-        ? 'WARNING — LORD OF CHANGE'
-        : state.level === 2
-          ? 'WARNING — IRON ABOMINATION'
-          : 'WARNING — DREAD CARAPACE'
+      state.level === 4
+        ? 'WARNING — LORD OF SKULLS'
+        : state.level === 3
+          ? 'WARNING — LORD OF CHANGE'
+          : state.level === 2
+            ? 'WARNING — IRON ABOMINATION'
+            : 'WARNING — DREAD CARAPACE'
     state.bannerTimer = 2.4
   }
 

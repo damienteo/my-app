@@ -30,6 +30,10 @@ const SOURCES = {
   boss3: path.join(UPLOAD_DIR, 'media_1798520553854_35ad0f0c.jpg'),
   walker: path.join(UPLOAD_DIR, 'media_1798520570584_e69602e2.jpg'),
   plasmaCover: path.join(UPLOAD_DIR, 'media_1798520570574_8487da0a.jpg'),
+  backdropL4Hell: path.join(UPLOAD_DIR, 'media_1798520582475_0917dd02.jpg'),
+  hellTiles: path.join(UPLOAD_DIR, 'media_1798520582422_2cc5ef98.jpg'),
+  bloodLegion: path.join(UPLOAD_DIR, 'media_1798520582453_080d9db7.jpg'),
+  boss4: path.join(UPLOAD_DIR, 'media_1798520582409_d77e6bde.jpg'),
 }
 
 /**
@@ -1187,6 +1191,170 @@ await processSheet({
   ],
   getBandMode: (r, c) => (r === 0 && c <= 3 ? 'bottom' : 'center'),
   getVAnchor: (r, c) => (r === 0 && c >= 5 ? 'center' : 'bottom'),
+})
+
+// 23. Mission 4 Hellscape Blood Foundry Pixelated Backdrop (320x180 nearest-neighbor WebP)
+const backdropL4Path = path.join(OUT_DIR, 'backdrop_level4.webp')
+await sharp(SOURCES.backdropL4Hell)
+  .resize(320, 180, { kernel: sharp.kernel.nearest })
+  .webp({ quality: 88 })
+  .toFile(backdropL4Path)
+console.log(
+  `  -> Saved backdrop_level4.webp (320x180 Hellscape Blood Foundry, ${(fs.statSync(backdropL4Path).size / 1024).toFixed(1)} KB)`
+)
+
+// 24. Mission 4 Hellscape Obsidian-Lava Tileset & Brass Skull Props (8x2, 64x64)
+{
+  const { data, info } = await sharp(SOURCES.hellTiles)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  const { width: W, height: H, channels: C } = info
+  const { rowBands, colBands } = detectGrid(data, W, H, C, 8, 2, true)
+  const composites = []
+
+  // Row 0 Col 0..3: Edge-to-edge molten obsidian & lava grate floor tiles
+  for (let c = 0; c < 4; c++) {
+    const inset = 4
+    const x0 = colBands[c].start + inset
+    const y0 = rowBands[0].start + inset
+    const cw = Math.max(1, colBands[c].end - colBands[c].start - inset * 2)
+    const ch = Math.max(1, rowBands[0].end - rowBands[0].start - inset * 2)
+    const bgR = data[(y0 * W + x0) * C]
+    const bgG = data[(y0 * W + x0) * C + 1]
+    const bgB = data[(y0 * W + x0) * C + 2]
+    let groundTop = Math.round(ch * 0.5)
+    for (let y = 0; y < ch; y++) {
+      let solid = 0
+      for (let x = 0; x < cw; x++) {
+        const idx = ((y0 + y) * W + (x0 + x)) * C
+        const dr = data[idx] - bgR
+        const dg = data[idx + 1] - bgG
+        const db = data[idx + 2] - bgB
+        if (Math.sqrt(dr * dr + dg * dg + db * db) > 24) solid++
+      }
+      if (solid > cw * 0.4) {
+        groundTop = y
+        break
+      }
+    }
+    const tilePng = await sharp(SOURCES.hellTiles)
+      .extract({
+        left: x0,
+        top: y0 + groundTop,
+        width: cw,
+        height: Math.max(1, ch - groundTop),
+      })
+      .resize(64, 64, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+      .png()
+      .toBuffer()
+    composites.push({ input: tilePng, left: c * 64, top: 0 })
+  }
+
+  // Row 0 Col 4..6: Seamless spiked brass chain-bridge segments
+  let bMinY = 9999
+  let bMaxY = 0
+  const bCleaned = []
+  for (let c = 4; c <= 6; c++) {
+    const cl = cleanCell(data, W, C, colBands[c], rowBands[0])
+    bCleaned.push(cl)
+    if (!cl.empty) {
+      if (cl.minY < bMinY) bMinY = cl.minY
+      if (cl.minY + cl.cropH > bMaxY) bMaxY = cl.minY + cl.cropH
+    }
+  }
+  const bH = Math.max(1, bMaxY - bMinY)
+  for (let i = 0; i < 3; i++) {
+    const cl = bCleaned[i]
+    const segPng = await sharp(cl.cell, {
+      raw: { width: cl.cw, height: cl.ch, channels: 4 },
+    })
+      .extract({
+        left: 0,
+        top: bMinY,
+        width: cl.cw,
+        height: Math.min(cl.ch - bMinY, bH),
+      })
+      .resize(64, 42, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+      .png()
+      .toBuffer()
+    const cellBuf = await sharp({
+      create: {
+        width: 64,
+        height: 64,
+        channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      },
+    })
+      .composite([{ input: segPng, left: 0, top: 0 }])
+      .png()
+      .toBuffer()
+    composites.push({ input: cellBuf, left: (4 + i) * 64, top: 0 })
+  }
+
+  // Row 0 Col 7: Obsidian chained support pillar
+  {
+    const cl = cleanCell(data, W, C, colBands[7], rowBands[0])
+    const sc = Math.min(1, 60 / Math.max(1, cl.cropW), 60 / Math.max(1, cl.cropH))
+    const { buf } = await renderNormalizedCell(cl, 64, 62, sc, 'center', 'bottom')
+    composites.push({ input: buf, left: 7 * 64, top: 0 })
+  }
+
+  // Row 1 Col 0..7: Hellscape brass & skull midground props
+  for (let c = 0; c < 8; c++) {
+    const cl = cleanCell(data, W, C, colBands[c], rowBands[1])
+    const sc = Math.min(1, 60 / Math.max(1, cl.cropW), 60 / Math.max(1, cl.cropH))
+    const { buf } = await renderNormalizedCell(cl, 64, 62, sc, 'center', 'bottom')
+    composites.push({ input: buf, left: c * 64, top: 64 })
+  }
+
+  const hellOut = path.join(OUT_DIR, 'hell_tiles_sheet.png')
+  await sharp({
+    create: {
+      width: 512,
+      height: 128,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite(composites)
+    .png({ compressionLevel: 9 })
+    .toFile(hellOut)
+  console.log(
+    `  -> Saved hell_tiles_sheet.png (512x128, ${(fs.statSync(hellOut).size / 1024).toFixed(1)} KB)`
+  )
+}
+
+// 25. Mission 4 Blood Legion Enemies & Heavy Flame-Siege Tank (8x4, 64x64)
+await processSheet({
+  srcPath: SOURCES.bloodLegion,
+  outName: 'blood_sheet.png',
+  cols: 8,
+  rows: 4,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 58,
+  forceUniform: true,
+  scaleGroups: [
+    rowRange(0, 0, 7), // Blood-Jakhal Reaver
+    rowRange(1, 0, 7), // Blood Berserker Marine
+    rowRange(2, 0, 7), // Exalted Blood-Champion
+    rowRange(3, 0, 3), // Skull-Altar Blood Forge
+    rowRange(3, 4, 7), // Heavy Flame-Siege Tank
+  ],
+  getBandMode: (r, c) => (r === 3 && c >= 4 ? 'bottom' : 'center'),
+})
+
+// 26. Mission 4 Boss: Colossal Brass Lord of Skulls (6x1 centered strip, 96x96)
+await processSheet({
+  srcPath: SOURCES.boss4,
+  outName: 'boss4_sheet.png',
+  cols: 6,
+  rows: 1,
+  cellSize: 96,
+  baselineY: 93,
+  maxDim: 90,
+  scaleGroups: [allCells(1, 6)],
 })
 
 // Remove legacy placeholder drone_sheet.png if present
