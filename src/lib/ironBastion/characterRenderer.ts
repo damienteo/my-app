@@ -1134,20 +1134,50 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     const anchorY = sy + p.height
     const flipX = p.facing === -1
 
+    const hitDeathSheet = getLoadedSprite('playerHitDeathSheet')
+
     // 1. Full-body override states (Death, Hit/Flinch, Crouch-Shoot forward)
     if (p.hp <= 0) {
-      this.drawSheetFrame(mainCtx, sheet, 7, 1, anchorX, anchorY, drawSize, {
-        flipX,
-      })
+      if (hitDeathSheet) {
+        const deathCol = Math.min(5, 2 + Math.floor(p.lowerAnimTime * 9))
+        this.drawSheetFrame(
+          mainCtx,
+          hitDeathSheet,
+          deathCol,
+          0,
+          anchorX,
+          anchorY,
+          drawSize,
+          { flipX }
+        )
+      } else {
+        this.drawSheetFrame(mainCtx, sheet, 7, 1, anchorX, anchorY, drawSize, {
+          flipX,
+        })
+      }
       return
     }
     if (p.invulnTimer > 0.85) {
-      const col = p.invulnTimer > 1.05 ? 4 : 5
-      this.drawSheetFrame(mainCtx, sheet, col, 1, anchorX, anchorY, drawSize, {
-        flipX,
-        squashX: p.squashX,
-        squashY: p.squashY,
-      })
+      if (hitDeathSheet) {
+        const col = p.invulnTimer > 1.02 ? 0 : 1
+        this.drawSheetFrame(
+          mainCtx,
+          hitDeathSheet,
+          col,
+          0,
+          anchorX,
+          anchorY,
+          drawSize,
+          { flipX, squashX: p.squashX, squashY: p.squashY }
+        )
+      } else {
+        const col = p.invulnTimer > 1.05 ? 4 : 5
+        this.drawSheetFrame(mainCtx, sheet, col, 1, anchorX, anchorY, drawSize, {
+          flipX,
+          squashX: p.squashX,
+          squashY: p.squashY,
+        })
+      }
       return
     }
     const extraSheet = getLoadedSprite('playerExtraSheet')
@@ -1251,6 +1281,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     let legCol = 0
     let waistHeight = LEG_WAIST_IDLE
     const crouchWalkSheet = getLoadedSprite('playerCrouchWalkSheet')
+    const jumpLegsSheet = getLoadedSprite('playerJumpLegsSheet')
 
     if (p.lowerState === 'crouch_walk' && crouchWalkSheet) {
       legSheet = crouchWalkSheet
@@ -1262,7 +1293,20 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       legCol = 2
       waistHeight = LEG_WAIST_CROUCH
     } else if (!p.grounded) {
-      if (p.vy < 40) {
+      if (jumpLegsSheet) {
+        legSheet = jumpLegsSheet
+        legRow = 0
+        if (p.vy < -140) {
+          legCol = 0 // Takeoff push
+          waistHeight = LEG_WAIST_JUMP
+        } else if (p.vy < 45) {
+          legCol = 1 // Tucked apex hang
+          waistHeight = LEG_WAIST_JUMP
+        } else {
+          legCol = 2 // Falling brace
+          waistHeight = LEG_WAIST_FALL
+        }
+      } else if (p.vy < 40) {
         legRow = 0
         legCol = 7 // Airborne tucked jump legs
         waistHeight = LEG_WAIST_JUMP
@@ -1272,8 +1316,14 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         waistHeight = LEG_WAIST_FALL
       }
     } else if (p.lowerState === 'land') {
-      legRow = 1
-      legCol = 1
+      if (jumpLegsSheet) {
+        legSheet = jumpLegsSheet
+        legRow = 0
+        legCol = 3 // Deep landing squat
+      } else {
+        legRow = 1
+        legCol = 1
+      }
       waistHeight = LEG_WAIST_LAND
     } else if (p.lowerState === 'run') {
       const sampled = sampleAnimFrame(LOWER_BODY_ANIMS.run, p.lowerAnimTime, true)
@@ -1293,13 +1343,26 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     let torsoCol = 0
     const firing = firingNow
     const weaponsSheet = getLoadedSprite('playerWeaponsSheet')
+    const meleeGrenadeSheet = getLoadedSprite('playerMeleeGrenadeSheet')
 
     if (p.upperState === 'grenade') {
-      torsoRow = 3
-      torsoCol = p.upperAnimTime < 0.09 ? 1 : 2
+      if (meleeGrenadeSheet) {
+        torsoSheet = meleeGrenadeSheet
+        torsoRow = 1
+        torsoCol = Math.min(5, Math.floor((p.upperAnimTime / 0.19) * 6))
+      } else {
+        torsoRow = 3
+        torsoCol = p.upperAnimTime < 0.09 ? 1 : 2
+      }
     } else if (p.upperState === 'melee') {
-      torsoRow = 3
-      torsoCol = p.upperAnimTime < 0.09 ? 3 : 4
+      if (meleeGrenadeSheet) {
+        torsoSheet = meleeGrenadeSheet
+        torsoRow = 0
+        torsoCol = Math.min(5, Math.floor((p.upperAnimTime / 0.18) * 6))
+      } else {
+        torsoRow = 3
+        torsoCol = p.upperAnimTime < 0.09 ? 3 : 4
+      }
     } else if (p.weapon === 'plasma' && plasmaSheet) {
       torsoSheet = plasmaSheet
       torsoRow = 0
@@ -1754,6 +1817,32 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     )
     if (!sheet) {
       super.drawBoss(mainCtx, boss, level, sx, sy, elapsedTime)
+      return
+    }
+
+    const leapSlamSheet = getLoadedSprite('bossLeapSlamsSheet')
+    if (
+      boss.state === 'leap_slam' &&
+      leapSlamSheet &&
+      (level === 1 || level === 2 || level === 3)
+    ) {
+      const baseCol = (level - 1) * 2
+      const slamCol = boss.y + boss.height >= 218 ? baseCol + 1 : baseCol
+      this.drawSheetFrame(
+        mainCtx,
+        leapSlamSheet,
+        slamCol,
+        0,
+        sx + boss.width / 2,
+        sy + boss.height,
+        level === 3 ? 104 : 98,
+        {
+          cellSize: BOSS_CELL,
+          baselineY: BOSS_BASELINE_Y,
+          flipX: boss.facing === -1,
+          flash: boss.hitFlash > 0,
+        }
+      )
       return
     }
 

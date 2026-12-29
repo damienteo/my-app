@@ -7,6 +7,9 @@ export type SpriteAssetKey =
   | 'backdropLevel5'
   | 'playerSheet'
   | 'playerCrouchWalkSheet'
+  | 'playerJumpLegsSheet'
+  | 'playerMeleeGrenadeSheet'
+  | 'playerHitDeathSheet'
   | 'playerWeaponsSheet'
   | 'playerWeaponsExtraSheet'
   | 'playerExtraSheet'
@@ -24,8 +27,10 @@ export type SpriteAssetKey =
   | 'boss4Sheet'
   | 'bossPlagueSheet'
   | 'boss5Sheet'
+  | 'bossLeapSlamsSheet'
   | 'vfxSheet'
   | 'vfxExtraSheet'
+  | 'ambientBackdropFxSheet'
   | 'comradeSheet'
   | 'propsSheet'
   | 'tilesSheet'
@@ -51,6 +56,9 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   backdropLevel5: '/iron-bastion/backdrop_level5.webp',
   playerSheet: '/iron-bastion/player_sheet.png',
   playerCrouchWalkSheet: '/iron-bastion/player_crouch_walk_sheet.png',
+  playerJumpLegsSheet: '/iron-bastion/player_jump_legs_sheet.png',
+  playerMeleeGrenadeSheet: '/iron-bastion/player_melee_grenade_sheet.png',
+  playerHitDeathSheet: '/iron-bastion/player_hit_death_sheet.png',
   playerWeaponsSheet: '/iron-bastion/player_weapons_sheet.png',
   playerWeaponsExtraSheet: '/iron-bastion/player_weapons_extra_sheet.png',
   playerExtraSheet: '/iron-bastion/player_extra_sheet.png',
@@ -68,8 +76,10 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   boss4Sheet: '/iron-bastion/boss4_sheet.png',
   bossPlagueSheet: '/iron-bastion/boss_plague_sheet.png',
   boss5Sheet: '/iron-bastion/boss5_sheet.png',
+  bossLeapSlamsSheet: '/iron-bastion/boss_leap_slams_sheet.png',
   vfxSheet: '/iron-bastion/vfx_sheet.png',
   vfxExtraSheet: '/iron-bastion/vfx_extra_sheet.png',
+  ambientBackdropFxSheet: '/iron-bastion/ambient_backdrop_fx_sheet.png',
   comradeSheet: '/iron-bastion/comrade_sheet.png',
   propsSheet: '/iron-bastion/props_sheet.png',
   tilesSheet: '/iron-bastion/tiles_sheet.png',

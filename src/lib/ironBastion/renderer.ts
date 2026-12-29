@@ -172,6 +172,25 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
   const t = state.elapsedTime
   const cam = state.cameraX
   const lvl = state.level
+  const ambFx = getLoadedSprite('ambientBackdropFxSheet')
+
+  // Distant animated winged silhouettes (M1 bio-flyers & M6 rift-bats)
+  if (ambFx && (lvl === 1 || lvl === 6)) {
+    ctx.save()
+    ctx.globalAlpha = lvl === 6 ? 0.52 : 0.44
+    const f = Math.floor(t * 7) % 4
+    for (let i = 0; i < 3; i++) {
+      const bx = Math.floor(
+        (((VIEW_W + 60 - ((t * (22 + i * 7) + i * 170 + cam * 0.16) % (VIEW_W + 90))) +
+          (VIEW_W + 90)) %
+          (VIEW_W + 90)) -
+          30
+      )
+      const by = Math.floor(42 + i * 20 + Math.sin(t * 3 + i * 2) * 6)
+      ctx.drawImage(ambFx, f * 48, 48, 48, 48, bx, by, 22, 22)
+    }
+    ctx.restore()
+  }
 
   // 1. Mission 2 (Citadel) & Mission 6 (Last Bastion): Sweeping searchlights + AA tracers + artillery flashes
   if (lvl === 2 || lvl === 6) {
@@ -235,23 +254,31 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
           ctx.fillRect(dx, dy, 3, 3)
         }
       }
-      // Subtle low-contrast distant flak bursts in the upper sky
+      // Animated distant AA flak bursts in the upper sky (uses ambient_backdrop_fx_sheet Row 0 Col 4..7!)
       for (let i = 0; i < 3; i++) {
         const cycle = (t * (0.48 + i * 0.19) + i * 0.37) % 1
-        if (cycle < 0.28) {
-          const p = cycle / 0.28
+        if (cycle < 0.32) {
+          const p = cycle / 0.32
           const fx = Math.floor(
             (((75 + i * 145 - cam * 0.12) % (VIEW_W - 40)) + (VIEW_W - 40)) %
               (VIEW_W - 40) +
               20
           )
-          const fy = 44 + ((i * 23) % 42)
-          const r = 3 + Math.floor(p * 7)
-          ctx.fillStyle =
-            p < 0.35
-              ? `rgba(253, 224, 71, ${(0.55 - p).toFixed(2)})`
-              : `rgba(120, 113, 108, ${((1 - p) * 0.38).toFixed(2)})`
-          ctx.fillRect(fx - r, fy - Math.floor(r * 0.7), r * 2, Math.max(3, Math.floor(r * 1.4)))
+          const fy = 40 + ((i * 23) % 42)
+          if (ambFx) {
+            const fCol = 4 + Math.min(3, Math.floor(p * 4))
+            ctx.save()
+            ctx.globalAlpha = 0.65
+            ctx.drawImage(ambFx, fCol * 48, 0, 48, 48, fx - 14, fy - 14, 28, 28)
+            ctx.restore()
+          } else {
+            const r = 3 + Math.floor(p * 7)
+            ctx.fillStyle =
+              p < 0.35
+                ? `rgba(253, 224, 71, ${(0.55 - p).toFixed(2)})`
+                : `rgba(120, 113, 108, ${((1 - p) * 0.38).toFixed(2)})`
+            ctx.fillRect(fx - r, fy - Math.floor(r * 0.7), r * 2, Math.max(3, Math.floor(r * 1.4)))
+          }
         }
       }
     }
@@ -344,8 +371,23 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
     return
   }
 
-  // 4. Mission 5 (Plague Mire): Creeping toxic green marsh fog + buzzing pixel fly swarms + rising spores
+  // 4. Mission 5 (Plague Mire): Creeping toxic green marsh fog + animated fly swarms + rising spores
   if (lvl === 5) {
+    if (ambFx) {
+      ctx.save()
+      ctx.globalAlpha = 0.55
+      const f = 4 + (Math.floor(t * 7) % 4)
+      for (let i = 0; i < 3; i++) {
+        const sx = Math.floor(
+          (((80 + i * 165 - cam * 0.26) % (VIEW_W + 40)) + (VIEW_W + 40)) %
+            (VIEW_W + 40) -
+            20
+        )
+        const sy = Math.floor(GROUND_Y - 64 - (i % 2) * 24 + Math.sin(t * 2 + i) * 5)
+        ctx.drawImage(ambFx, f * 48, 48, 48, 48, sx, sy, 34, 34)
+      }
+      ctx.restore()
+    }
     // Rolling low-lying toxic fog wisps along the swamp floor
     for (let i = 0; i < 6; i++) {
       const fx =
@@ -377,7 +419,21 @@ function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
     return
   }
 
-  // 5. Mission 2, Mission 4 (Hellscape) & Mission 6: Rising smoke plumes + falling ash & hot volcanic embers
+  // 5. Mission 2, Mission 4 (Hellscape) & Mission 6: Animated distant ruin flames + smoke + hot embers
+  if (ambFx) {
+    ctx.save()
+    ctx.globalAlpha = 0.48
+    const f = Math.floor(t * 8) % 4
+    for (let i = 0; i < 3; i++) {
+      const fx = Math.floor(
+        (((64 + i * 170 - cam * 0.22) % (VIEW_W + 60)) + (VIEW_W + 60)) %
+          (VIEW_W + 60) -
+          30
+      )
+      ctx.drawImage(ambFx, f * 48, 0, 48, 48, fx, GROUND_Y - 46 - (i % 2) * 14, 34, 34)
+    }
+    ctx.restore()
+  }
   for (let i = 0; i < 6; i++) {
     const baseX =
       ((((i * 94 + 32 - cam * 0.22) % (VIEW_W + 60)) + (VIEW_W + 60)) %

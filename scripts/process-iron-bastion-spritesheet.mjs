@@ -50,6 +50,11 @@ const SOURCES = {
   bossPlague: path.join(UPLOAD_DIR, 'media_1798524085733_3a2c14d9.jpg'),
   playerCrouchWalk: path.join(UPLOAD_DIR, 'media_1798524085736_83af4887.jpg'),
   ipSafePolish: path.join(UPLOAD_DIR, 'media_1798524085784_3e4fd7bc.jpg'),
+  ambientBackdropFx: path.join(UPLOAD_DIR, 'media_1798525170590_e615ff06.jpg'),
+  bossLeapSlams: path.join(UPLOAD_DIR, 'media_1798525170593_8e3ec654.jpg'),
+  playerJumpLegs: path.join(UPLOAD_DIR, 'media_1798525170599_7df41c2d.jpg'),
+  playerMeleeGrenade: path.join(UPLOAD_DIR, 'media_1798525170608_7b4ebb65.jpg'),
+  playerHitDeath: path.join(UPLOAD_DIR, 'media_1798525170615_72569b74.jpg'),
 }
 
 /**
@@ -1842,6 +1847,86 @@ await processSheet({
     rowRange(3, 0, 3), // Strider Mech clean chevron plate
   ],
   getBandMode: (r) => (r === 3 ? 'bottom' : 'center'),
+})
+
+// 42. Animated Parallax Backdrop Ambient FX (8x2, 48x48)
+await processSheet({
+  srcPath: SOURCES.ambientBackdropFx,
+  outName: 'ambient_backdrop_fx_sheet.png',
+  cols: 8,
+  rows: 2,
+  cellSize: 48,
+  baselineY: 46,
+  maxDim: 44,
+  forceUniform: true,
+  scaleGroups: [
+    rowRange(0, 0, 3), // Distant ruin fire plume
+    rowRange(0, 4, 7), // Distant AA flak burst
+    rowRange(1, 0, 3), // Winged bio-flyer / rift-bat
+    rowRange(1, 4, 7), // Swirling toxic fly swarm & spore cloud
+  ],
+  getVAnchor: (r, c) => (r === 0 && c <= 3 ? 'bottom' : 'center'),
+})
+
+// 43. Bosses M1-M3 Distinct Aerial Leap-Slam & Ground Impact (6x1, 96x96)
+await processSheet({
+  srcPath: SOURCES.bossLeapSlams,
+  outName: 'boss_leap_slams_sheet.png',
+  cols: 6,
+  rows: 1,
+  cellSize: 96,
+  baselineY: 93,
+  maxDim: 90,
+  forceUniform: true,
+  scaleGroups: [
+    rowRange(0, 0, 1), // M1 Dread Carapace leap + smash
+    rowRange(0, 2, 3), // M2 Iron Abomination leap + stomp
+    rowRange(0, 4, 5), // M3 Arch-Augur dive + psychic burst
+  ],
+})
+
+// 44. Player Jump Takeoff / Apex / Fall / Land Legs Strip (4x1, 64x64)
+await processSheet({
+  srcPath: SOURCES.playerJumpLegs,
+  outName: 'player_jump_legs_sheet.png',
+  cols: 4,
+  rows: 1,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 33,
+  forceUniform: true,
+  scaleGroups: [allCells(1, 4)],
+  getBandMode: () => 'top',
+})
+
+// 45. Player 6-Frame Melee Slash & 6-Frame Grenade Throw Upper-Body Pack (6x2, 64x64)
+await processSheet({
+  srcPath: SOURCES.playerMeleeGrenade,
+  outName: 'player_melee_grenade_sheet.png',
+  cols: 6,
+  rows: 2,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 56,
+  forceUniform: true,
+  scaleGroups: [
+    rowRange(0, 0, 5), // 6-frame melee slash
+    rowRange(1, 0, 5), // 6-frame grenade throw
+  ],
+  getBandMode: () => 'bottom',
+})
+
+// 46. Player 6-Frame Hit-Flinch & Arcade KO Tumble Sequence (6x1, 64x64)
+await processSheet({
+  srcPath: SOURCES.playerHitDeath,
+  outName: 'player_hit_death_sheet.png',
+  cols: 6,
+  rows: 1,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 58,
+  forceUniform: true,
+  scaleGroups: [allCells(1, 6)],
 })
 
 // Remove legacy placeholder drone_sheet.png if present
