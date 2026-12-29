@@ -258,9 +258,16 @@ const NavBar: React.FunctionComponent = () => {
     >
       <nav className="mx-auto flex h-14 max-w-screen-lg items-center gap-3 px-4">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="font-display min-w-0 truncate text-base text-ink">
+          <Link
+            href={`/${locale}`}
+            onClick={() => {
+              setMenuOpen(false)
+              setOpenGroup(null)
+            }}
+            className={`font-display min-w-0 truncate rounded-sm text-base text-ink transition-colors hover:text-accent ${focusRing}`}
+          >
             {t('title')}
-          </span>
+          </Link>
           <CatMascot size="sm" />
         </div>
 

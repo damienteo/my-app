@@ -10,13 +10,13 @@ import {
 } from '../../src/config/navLinks'
 
 describe('navLinks configuration', () => {
-  it('groups Blog, Daily Checks, Portfolio, Animals, and Iron Bastion in order under Personal', () => {
+  it('groups Blog, Daily Checks, Portfolio, Animals, and Typing Game in order under Personal', () => {
     expect(personalNavLinks.map((item) => item.url)).toEqual([
       'blog',
       'daily-checks',
       'portfolio',
       'animals',
-      'iron-bastion',
+      'typing-game',
     ])
 
     const personalEntry = navEntries.find(
@@ -27,7 +27,7 @@ describe('navLinks configuration', () => {
       personalEntry && isNavGroup(personalEntry)
         ? personalEntry.items.map((item) => item.url)
         : []
-    ).toEqual(['blog', 'daily-checks', 'portfolio', 'animals', 'iron-bastion'])
+    ).toEqual(['blog', 'daily-checks', 'portfolio', 'animals', 'typing-game'])
   })
 
   it('groups CPF Forecast, SG Life Expectancy, Japan Tax, Nenkin Forecast, Transcribe, and Translate in order under Tools', () => {
@@ -67,13 +67,13 @@ describe('navLinks configuration', () => {
       'personal',
       'tools',
       'travel',
-      'typing-game',
+      'iron-bastion',
     ])
 
     expect(primaryNavLinks.map((item) => item.url)).toEqual([
       'about',
       'travel',
-      'typing-game',
+      'iron-bastion',
     ])
 
     const allUrls = navLinks.map((item) => item.url)
