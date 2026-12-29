@@ -1,10 +1,13 @@
 import {
   GROUND_Y,
+  type AmbushZone,
+  type BarricadeState,
   type BossState,
   type ComradeState,
   type CrateState,
   type EnemyState,
   type EnemyType,
+  type HazardZone,
   type Platform,
   type TankState,
 } from './types'
@@ -31,10 +34,8 @@ export const LEVEL4_PLATFORMS: Platform[] = [
   { x: 2840, y: 168, w: 112, h: 10, oneWay: true },
   { x: 3140, y: 144, w: 116, h: 10, oneWay: true },
 
-  // Zone 4 — Brass Lord of Skulls Arena (2-tier spiked brass bridges)
-  { x: 3775, y: 172, w: 96, h: 10, oneWay: true },
-  { x: 3935, y: 126, w: 116, h: 10, oneWay: true },
-  { x: 4090, y: 172, w: 96, h: 10, oneWay: true },
+  // Zone 4 — Brass Siege-Colossus Arena: Single long elevated bridge (y=168) with destructible cover bunkers
+  { x: 3790, y: 168, w: 360, h: 10, oneWay: true },
 ]
 
 function makeL4Enemy(
@@ -131,7 +132,7 @@ export function createLevel4Tanks(startId: number): {
     {
       id: id++,
       kind: 'flame_tank',
-      x: 1400,
+      x: 1800,
       y: GROUND_Y - 36,
       vx: 0,
       vy: 0,
@@ -295,6 +296,140 @@ export function createLevel4Crates(startId: number): {
     },
   ]
   return { crates, nextId: id }
+}
+
+export function createLevel4Barricades(startId: number): {
+  barricades: BarricadeState[]
+  nextId: number
+} {
+  let id = startId
+  const barricades: BarricadeState[] = [
+    // Fortified bunker guarding the Flame-Siege Tank at x=1800
+    {
+      id: id++,
+      kind: 'bunker',
+      x: 1720,
+      y: GROUND_Y - 34,
+      w: 36,
+      h: 34,
+      hp: 30,
+      maxHp: 30,
+      destroyed: false,
+      hitFlash: 0,
+    },
+    {
+      id: id++,
+      kind: 'barrel',
+      x: 1762,
+      y: GROUND_Y - 26,
+      w: 24,
+      h: 26,
+      hp: 6,
+      maxHp: 6,
+      destroyed: false,
+      hitFlash: 0,
+    },
+    // Boss arena destructible cover bunkers on the ground floor
+    {
+      id: id++,
+      kind: 'bunker',
+      x: 3840,
+      y: GROUND_Y - 34,
+      w: 34,
+      h: 34,
+      hp: 24,
+      maxHp: 24,
+      destroyed: false,
+      hitFlash: 0,
+    },
+    {
+      id: id++,
+      kind: 'bunker',
+      x: 4040,
+      y: GROUND_Y - 34,
+      w: 34,
+      h: 34,
+      hp: 24,
+      maxHp: 24,
+      destroyed: false,
+      hitFlash: 0,
+    },
+  ]
+  return { barricades, nextId: id }
+}
+
+export function createLevel4Hazards(startId: number): {
+  hazards: HazardZone[]
+  nextId: number
+} {
+  let id = startId
+  const hazards: HazardZone[] = [
+    {
+      id: id++,
+      kind: 'lava_vent',
+      x: 560,
+      y: GROUND_Y - 46,
+      w: 58,
+      h: 46,
+      cyclePeriod: 3.8,
+      telegraphDuration: 1.1,
+      activeDuration: 1.4,
+      phaseOffset: 0,
+      phase: 'idle',
+    },
+    {
+      id: id++,
+      kind: 'lava_vent',
+      x: 1200,
+      y: GROUND_Y - 46,
+      w: 58,
+      h: 46,
+      cyclePeriod: 3.8,
+      telegraphDuration: 1.1,
+      activeDuration: 1.4,
+      phaseOffset: 1.4,
+      phase: 'idle',
+    },
+    {
+      id: id++,
+      kind: 'lava_vent',
+      x: 2580,
+      y: GROUND_Y - 46,
+      w: 62,
+      h: 46,
+      cyclePeriod: 3.6,
+      telegraphDuration: 1.1,
+      activeDuration: 1.4,
+      phaseOffset: 0.7,
+      phase: 'idle',
+    },
+  ]
+  return { hazards, nextId: id }
+}
+
+export function createLevel4Ambushes(): AmbushZone[] {
+  return [
+    {
+      id: 'm4_pincer_frenzy',
+      triggerX: 1320,
+      lockX: 1150,
+      title: 'PINCER AMBUSH — WATCH BLOOD FRENZY!',
+      currentWave: 0,
+      active: false,
+      cleared: false,
+      waves: [
+        {
+          spawns: [
+            { type: 'skitterer', x: 1175, y: GROUND_Y },
+            { type: 'skitterer', x: 1210, y: GROUND_Y },
+            { type: 'skitterer', x: 1560, y: GROUND_Y },
+            { type: 'skitterer', x: 1595, y: GROUND_Y },
+            { type: 'spitter', x: 1230, y: 162 },
+          ],
+        },
+      ],
+    },
+  ]
 }
 
 export function createLevel4Boss(): BossState {

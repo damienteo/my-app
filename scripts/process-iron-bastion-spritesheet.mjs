@@ -33,7 +33,17 @@ const SOURCES = {
   backdropL4Hell: path.join(UPLOAD_DIR, 'media_1798520582475_0917dd02.jpg'),
   hellTiles: path.join(UPLOAD_DIR, 'media_1798520582422_2cc5ef98.jpg'),
   bloodLegion: path.join(UPLOAD_DIR, 'media_1798520582453_080d9db7.jpg'),
-  boss4: path.join(UPLOAD_DIR, 'media_1798520582409_d77e6bde.jpg'),
+  boss4: path.join(UPLOAD_DIR, 'media_1798522851929_7a2dccc7.jpg'),
+  backdropL5Homeworld: path.join(UPLOAD_DIR, 'media_1798522564392_e28dee0d.jpg'),
+  homeworldTiles: path.join(UPLOAD_DIR, 'media_1798522564383_191682cf.jpg'),
+  bastionUnits: path.join(UPLOAD_DIR, 'media_1798520651441_a57fdf94.jpg'),
+  boss5: path.join(UPLOAD_DIR, 'media_1798522820391_f19478eb.jpg'),
+  allies: path.join(UPLOAD_DIR, 'media_1798522905944_5d85173f.jpg'),
+  daemons: path.join(UPLOAD_DIR, 'media_1798522082554_fe70f6fa.jpg'),
+  playerWeaponsExtra: path.join(UPLOAD_DIR, 'media_1798522265372_d5b31ab4.jpg'),
+  hazardsBarricades: path.join(UPLOAD_DIR, 'media_1798522265385_179a7ff0.jpg'),
+  vehiclesAim: path.join(UPLOAD_DIR, 'media_1798522265388_0f536a30.jpg'),
+  vfxExtra: path.join(UPLOAD_DIR, 'media_1798522265392_f161a2b2.jpg'),
 }
 
 /**
@@ -638,7 +648,7 @@ await processSheet({
 // 8. Level 2 Crimson Citadel Pixelated Backdrop (320x180 nearest-neighbor WebP, matching backdrop.webp!)
 const backdropL2Path = path.join(OUT_DIR, 'backdrop_level2.webp')
 await sharp(SOURCES.backdropL2)
-  .resize(320, 180, { kernel: sharp.kernel.nearest })
+  .resize(480, 270, { kernel: sharp.kernel.nearest })
   .webp({ quality: 88 })
   .toFile(backdropL2Path)
 console.log(
@@ -819,7 +829,7 @@ await processSheet({
 // 13. Mission 1 Overgrown Jungle City Pixelated Backdrop (replaces backdrop.webp at 320x180 nearest-neighbor!)
 const backdropL1Path = path.join(OUT_DIR, 'backdrop.webp')
 await sharp(SOURCES.backdropL1Jungle)
-  .resize(320, 180, { kernel: sharp.kernel.nearest })
+  .resize(480, 270, { kernel: sharp.kernel.nearest })
   .webp({ quality: 88 })
   .toFile(backdropL1Path)
 console.log(
@@ -981,7 +991,7 @@ await processSheet({
 // 17. Mission 3 Astral Voidship Pixelated Backdrop (320x180 nearest-neighbor WebP)
 const backdropL3Path = path.join(OUT_DIR, 'backdrop_level3.webp')
 await sharp(SOURCES.backdropL3Void)
-  .resize(320, 180, { kernel: sharp.kernel.nearest })
+  .resize(480, 270, { kernel: sharp.kernel.nearest })
   .webp({ quality: 88 })
   .toFile(backdropL3Path)
 console.log(
@@ -1196,7 +1206,7 @@ await processSheet({
 // 23. Mission 4 Hellscape Blood Foundry Pixelated Backdrop (320x180 nearest-neighbor WebP)
 const backdropL4Path = path.join(OUT_DIR, 'backdrop_level4.webp')
 await sharp(SOURCES.backdropL4Hell)
-  .resize(320, 180, { kernel: sharp.kernel.nearest })
+  .resize(480, 270, { kernel: sharp.kernel.nearest })
   .webp({ quality: 88 })
   .toFile(backdropL4Path)
 console.log(
@@ -1355,6 +1365,286 @@ await processSheet({
   baselineY: 93,
   maxDim: 90,
   scaleGroups: [allCells(1, 6)],
+})
+
+// 27. Mission 5 Homeworld Invasion Backdrop (pixel-art 320x180)
+console.log('Processing backdrop_level5.webp (Mission 5 Homeworld Invasion)...')
+await sharp(SOURCES.backdropL5Homeworld)
+  .resize(480, 270, { fit: 'cover', kernel: sharp.kernel.lanczos3 })
+  .webp({ quality: 90 })
+  .toFile(path.join(OUT_DIR, 'backdrop_level5.webp'))
+console.log(
+  `  -> Saved backdrop_level5.webp (320x180, ${(fs.statSync(path.join(OUT_DIR, 'backdrop_level5.webp')).size / 1024).toFixed(1)} KB)`
+)
+
+// 28. Mission 5 Homeworld Fortress Tileset & Props (8x2, 512x128)
+console.log('Processing homeworld_tiles_sheet.png (Mission 5 Fortress Ramparts)...')
+{
+  const { data, info } = await sharp(SOURCES.homeworldTiles)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  const { width: W, height: H, channels: C } = info
+  const { rowBands, colBands } = detectGrid(data, W, H, C, 8, 2, true)
+  const composites = []
+
+  // Row 0 Col 0..3: Solid Imperial parapet concrete, crater, ammo hatch, warp-cracked stone
+  for (let c = 0; c < 4; c++) {
+    const inset = 4
+    const x0 = colBands[c].start + inset
+    const y0 = rowBands[0].start + inset
+    const cw = Math.max(1, colBands[c].end - colBands[c].start - inset * 2)
+    const ch = Math.max(1, rowBands[0].end - rowBands[0].start - inset * 2)
+    const bgR = data[(y0 * W + x0) * C]
+    const bgG = data[(y0 * W + x0) * C + 1]
+    const bgB = data[(y0 * W + x0) * C + 2]
+    let groundTop = Math.round(ch * 0.5)
+    for (let y = 0; y < ch; y++) {
+      let solid = 0
+      for (let x = 0; x < cw; x++) {
+        const idx = ((y0 + y) * W + (x0 + x)) * C
+        const dr = data[idx] - bgR
+        const dg = data[idx + 1] - bgG
+        const db = data[idx + 2] - bgB
+        if (Math.sqrt(dr * dr + dg * dg + db * db) > 24) solid++
+      }
+      if (solid > cw * 0.4) {
+        groundTop = y
+        break
+      }
+    }
+    const tilePng = await sharp(SOURCES.homeworldTiles)
+      .extract({
+        left: x0,
+        top: y0 + groundTop,
+        width: cw,
+        height: Math.max(1, ch - groundTop),
+      })
+      .resize(64, 64, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+      .png()
+      .toBuffer()
+    composites.push({ input: tilePng, left: c * 64, top: 0 })
+  }
+
+  // Row 0 Col 4..6: Seamless steel fortress rampart catwalk segments
+  let bMinY = 9999
+  let bMaxY = 0
+  const bCleaned = []
+  for (let c = 4; c <= 6; c++) {
+    const cl = cleanCell(data, W, C, colBands[c], rowBands[0])
+    bCleaned.push(cl)
+    if (!cl.empty) {
+      if (cl.minY < bMinY) bMinY = cl.minY
+      if (cl.minY + cl.cropH > bMaxY) bMaxY = cl.minY + cl.cropH
+    }
+  }
+  const bH = Math.max(1, bMaxY - bMinY)
+  for (let i = 0; i < 3; i++) {
+    const cl = bCleaned[i]
+    const segPng = await sharp(cl.cell, {
+      raw: { width: cl.cw, height: cl.ch, channels: 4 },
+    })
+      .extract({
+        left: 0,
+        top: bMinY,
+        width: cl.cw,
+        height: Math.min(cl.ch - bMinY, bH),
+      })
+      .resize(64, 42, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+      .png()
+      .toBuffer()
+    const cellBuf = await sharp({
+      create: {
+        width: 64,
+        height: 64,
+        channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      },
+    })
+      .composite([{ input: segPng, left: 0, top: 0 }])
+      .png()
+      .toBuffer()
+    composites.push({ input: cellBuf, left: (4 + i) * 64, top: 0 })
+  }
+
+  // Row 0 Col 7: Gold Aquila fortress pillar
+  {
+    const cl = cleanCell(data, W, C, colBands[7], rowBands[0])
+    const sc = Math.min(1, 60 / Math.max(1, cl.cropW), 60 / Math.max(1, cl.cropH))
+    const { buf } = await renderNormalizedCell(cl, 64, 62, sc, 'center', 'bottom')
+    composites.push({ input: buf, left: 7 * 64, top: 0 })
+  }
+
+  // Row 1 Col 0..7: Imperial siege defense props
+  for (let c = 0; c < 8; c++) {
+    const cl = cleanCell(data, W, C, colBands[c], rowBands[1])
+    const sc = Math.min(1, 60 / Math.max(1, cl.cropW), 60 / Math.max(1, cl.cropH))
+    const { buf } = await renderNormalizedCell(cl, 64, 62, sc, 'center', 'bottom')
+    composites.push({ input: buf, left: c * 64, top: 64 })
+  }
+
+  const hwOut = path.join(OUT_DIR, 'homeworld_tiles_sheet.png')
+  await sharp({
+    create: {
+      width: 512,
+      height: 128,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite(composites)
+    .png({ compressionLevel: 9 })
+    .toFile(hwOut)
+  console.log(
+    `  -> Saved homeworld_tiles_sheet.png (512x128, ${(fs.statSync(hwOut).size / 1024).toFixed(1)} KB)`
+  )
+}
+
+// 29. Mission 5 Chaos Undivided + Allied Imperial Reinforcements (8x4, 64x64)
+await processSheet({
+  srcPath: SOURCES.bastionUnits,
+  outName: 'bastion_sheet.png',
+  cols: 8,
+  rows: 4,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 58,
+  forceUniform: true,
+  scaleGroups: [
+    rowRange(0, 0, 7), // Plague Marine
+    rowRange(1, 0, 7), // Black Legion Chaos Chosen / Terminator
+    rowRange(2, 0, 7), // Allied Imperial PDF Trooper
+    rowRange(3, 0, 3), // Allied Chimera Support APC
+    rowRange(3, 4, 7), // Allied Commissar Officer
+  ],
+  getBandMode: (r, c) => (r === 3 && c <= 3 ? 'bottom' : 'center'),
+})
+
+// 30. Mission 5 Final Boss: Arch-Warlord of the Rift (6x1 centered strip, 96x96)
+await processSheet({
+  srcPath: SOURCES.boss5,
+  outName: 'boss5_sheet.png',
+  cols: 6,
+  rows: 1,
+  cellSize: 96,
+  baselineY: 93,
+  maxDim: 90,
+  forceUniform: true,
+  scaleGroups: [allCells(1, 6)],
+})
+
+// 30b. Grimdark Allied Bastion Reinforcements (8x2, 64x64)
+await processSheet({
+  srcPath: SOURCES.allies,
+  outName: 'allies_sheet.png',
+  cols: 8,
+  rows: 2,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 58,
+  forceUniform: true,
+  scaleGroups: [
+    rowRange(0, 0, 7), // Allied Bastion Heavy Trooper
+    rowRange(1, 0, 3), // Allied Riveted Bastion APC
+    rowRange(1, 4, 7), // Allied Bastion Siege-Captain
+  ],
+  getBandMode: (r, c) => (r === 1 && c <= 3 ? 'bottom' : 'center'),
+})
+
+// 31. Mission 6 Daemons of Chaos Horde Sheet (8x4, 64x64)
+await processSheet({
+  srcPath: SOURCES.daemons,
+  outName: 'daemons_sheet.png',
+  cols: 8,
+  rows: 4,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 58,
+  forceUniform: true,
+  scaleGroups: [
+    rowRange(0, 0, 7), // Khorne Bloodletter
+    rowRange(1, 0, 7), // Slaanesh Daemonette
+    rowRange(2, 0, 7), // Nurgle Plaguebearer
+    rowRange(3, 0, 7), // Winged Chaos Daemon Prince
+  ],
+})
+
+// 32. Player Melta & Krak Rocket Full Aiming + Crouch-Shoot + Jump-Down Shoot (8x2, 64x64)
+await processSheet({
+  srcPath: SOURCES.playerWeaponsExtra,
+  outName: 'player_weapons_extra_sheet.png',
+  cols: 8,
+  rows: 2,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 58,
+  scaleGroups: [
+    rowRange(0, 0, 5), // Melta decoupled upper torsos (uniform waist scale)
+    rowRange(0, 6, 7), // Melta full-body crouch & jump-down
+    rowRange(1, 0, 5), // Krak Rocket decoupled upper torsos (uniform waist scale)
+    rowRange(1, 6, 7), // Krak Rocket full-body crouch & jump-down
+  ],
+  // Anchor decoupled torsos by bottom waist band so wide muzzle blasts don't shift body left!
+  getBandMode: (r, c) => (c <= 5 ? 'bottom' : 'center'),
+})
+
+// 33. Multi-Angle Vehicle Aiming: Hover Gunship & Flame-Siege Tank (8x2, 64x64)
+await processSheet({
+  srcPath: SOURCES.vehiclesAim,
+  outName: 'vehicles_aim_sheet.png',
+  cols: 8,
+  rows: 2,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 60,
+  scaleGroups: [
+    rowRange(0, 0, 7), // M3 Hover Gunship 4-angle aiming + plasma + boost + hit + parked
+    rowRange(1, 0, 7), // M4 Flame-Siege Tank 4-angle aiming + cannon + plow + hit + parked
+  ],
+  // Anchor by bottom tread/thruster band so long flame jets don't yank hull backwards!
+  getBandMode: () => 'bottom',
+})
+
+// 34. Faction Projectiles & Telegraph VFX Sheet (8x2, 48x48)
+await processSheet({
+  srcPath: SOURCES.vfxExtra,
+  outName: 'vfx_extra_sheet.png',
+  cols: 8,
+  rows: 2,
+  cellSize: 48,
+  baselineY: 46,
+  maxDim: 44,
+  scaleGroups: [
+    rowRange(0, 0, 1), // Tzeentch Warp Bolt
+    rowRange(0, 2, 3), // Nurgle Toxic Bile Glob
+    rowRange(0, 4, 5), // Khorne Hellfire Wave
+    rowRange(0, 6, 7), // Warmaster Warp Lightning Orb
+    rowRange(1, 0, 1), // Orbital Drop-Pod Target Reticle & Laser
+    rowRange(1, 2, 3), // Nurgle Spore Miasma Cloud
+    rowRange(1, 4, 5), // Tzeentch Teleport-Blink Sigil
+    rowRange(1, 6, 7), // Khorne Blood-Frenzy Rage Aura
+  ],
+  getVAnchor: (r, c) => (r === 0 || (r === 1 && c >= 4 && c <= 5) ? 'center' : 'bottom'),
+})
+
+// 35. Interactive Level-Design Set-Pieces: Destructible Barricades & Hazards (8x2, 64x64)
+await processSheet({
+  srcPath: SOURCES.hazardsBarricades,
+  outName: 'hazards_barricades_sheet.png',
+  cols: 8,
+  rows: 2,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 60,
+  scaleGroups: [
+    rowRange(0, 0, 2), // Sandbag & Steel Trench Barricade (3 damage states)
+    rowRange(0, 3, 5), // Chaos Iron Pillbox Bunker (3 damage states)
+    rowRange(0, 6, 7), // Explosive Promethium Fuel Barrels (2 states)
+    rowRange(1, 0, 2), // Active Lava Geyser (3 eruption frames)
+    rowRange(1, 3, 5), // Bubbling Toxic Acid Pool (3 frames)
+    rowRange(1, 6, 7), // Moving Industrial Hover-Elevator Platform (2 frames)
+  ],
+  getVAnchor: (r, c) => (r === 1 && c >= 6 ? 'center' : 'bottom'),
 })
 
 // Remove legacy placeholder drone_sheet.png if present

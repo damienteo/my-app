@@ -1,10 +1,13 @@
 import {
   GROUND_Y,
+  type AmbushZone,
+  type BarricadeState,
   type BossState,
   type ComradeState,
   type CrateState,
   type EnemyState,
   type EnemyType,
+  type HazardZone,
   type Platform,
   type TankState,
 } from './types'
@@ -33,10 +36,11 @@ export const LEVEL3_PLATFORMS: Platform[] = [
   { x: 2840, y: 164, w: 112, h: 10, oneWay: true },
   { x: 3120, y: 128, w: 116, h: 10, oneWay: true },
 
-  // Zone 4 — Lord of Change Astral Nave (2-tier floating hover-catwalks)
-  { x: 3695, y: 170, w: 96, h: 10, oneWay: true },
-  { x: 3855, y: 124, w: 116, h: 10, oneWay: true },
-  { x: 4010, y: 170, w: 96, h: 10, oneWay: true },
+  // Zone 4 — Arch-Augur Boss Arena: 4 floating energy islands (y=178 & y=128) over plasma-pulsing floor
+  { x: 3690, y: 178, w: 84, h: 10, oneWay: true },
+  { x: 3810, y: 128, w: 84, h: 10, oneWay: true },
+  { x: 3930, y: 128, w: 84, h: 10, oneWay: true },
+  { x: 4035, y: 178, w: 84, h: 10, oneWay: true },
 ]
 
 function makeL3Enemy(
@@ -132,7 +136,7 @@ export function createLevel3Tanks(startId: number): {
       id: id++,
       kind: 'hover',
       jetTimer: 0,
-      x: 1380,
+      x: 700,
       y: GROUND_Y - 38,
       vx: 0,
       vy: 0,
@@ -297,6 +301,128 @@ export function createLevel3Crates(startId: number): {
     },
   ]
   return { crates, nextId: id }
+}
+
+export function createLevel3Barricades(startId: number): {
+  barricades: BarricadeState[]
+  nextId: number
+} {
+  let id = startId
+  const barricades: BarricadeState[] = [
+    {
+      id: id++,
+      kind: 'barrel',
+      x: 1260,
+      y: GROUND_Y - 26,
+      w: 24,
+      h: 26,
+      hp: 6,
+      maxHp: 6,
+      destroyed: false,
+      hitFlash: 0,
+    },
+    {
+      id: id++,
+      kind: 'bunker',
+      x: 2980,
+      y: GROUND_Y - 34,
+      w: 36,
+      h: 34,
+      hp: 26,
+      maxHp: 26,
+      destroyed: false,
+      hitFlash: 0,
+    },
+  ]
+  return { barricades, nextId: id }
+}
+
+export function createLevel3Hazards(startId: number): {
+  hazards: HazardZone[]
+  nextId: number
+} {
+  let id = startId
+  // 3 electrified plasma-leak deck stretches + pulsing boss floor forcing low-G aerial platforming!
+  const hazards: HazardZone[] = [
+    {
+      id: id++,
+      kind: 'plasma_deck',
+      x: 440,
+      y: GROUND_Y - 8,
+      w: 170,
+      h: 10,
+      cyclePeriod: 4.5,
+      telegraphDuration: 1.2,
+      activeDuration: 2.0,
+      phaseOffset: 0,
+      phase: 'idle',
+    },
+    {
+      id: id++,
+      kind: 'plasma_deck',
+      x: 1560,
+      y: GROUND_Y - 8,
+      w: 190,
+      h: 10,
+      cyclePeriod: 4.2,
+      telegraphDuration: 1.2,
+      activeDuration: 2.0,
+      phaseOffset: 1.0,
+      phase: 'idle',
+    },
+    {
+      id: id++,
+      kind: 'plasma_deck',
+      x: 2560,
+      y: GROUND_Y - 8,
+      w: 200,
+      h: 10,
+      cyclePeriod: 4.2,
+      telegraphDuration: 1.2,
+      activeDuration: 2.0,
+      phaseOffset: 2.0,
+      phase: 'idle',
+    },
+    // Boss arena pulsing plasma floor
+    {
+      id: id++,
+      kind: 'plasma_deck',
+      x: 3720,
+      y: GROUND_Y - 8,
+      w: 360,
+      h: 10,
+      cyclePeriod: 5.5,
+      telegraphDuration: 1.5,
+      activeDuration: 1.8,
+      phaseOffset: 2.5,
+      phase: 'idle',
+    },
+  ]
+  return { hazards, nextId: id }
+}
+
+export function createLevel3Ambushes(): AmbushZone[] {
+  return [
+    {
+      id: 'm3_void_shaft',
+      triggerX: 2140,
+      lockX: 1980,
+      title: 'RIFT SURGE — CLEAR THE VOID-MAGES!',
+      currentWave: 0,
+      active: false,
+      cleared: false,
+      waves: [
+        {
+          spawns: [
+            { type: 'brute', x: 2060, y: 120 },
+            { type: 'brute', x: 2380, y: GROUND_Y },
+            { type: 'spitter', x: 2120, y: 120 },
+            { type: 'skitterer', x: 2010, y: GROUND_Y },
+          ],
+        },
+      ],
+    },
+  ]
 }
 
 export function createLevel3Boss(): BossState {

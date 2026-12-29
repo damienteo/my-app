@@ -1,10 +1,13 @@
 import {
   GROUND_Y,
+  type AmbushZone,
+  type BarricadeState,
   type BossState,
   type ComradeState,
   type CrateState,
   type EnemyState,
   type EnemyType,
+  type HazardZone,
   type Platform,
   type TankState,
 } from './types'
@@ -36,10 +39,9 @@ export const LEVEL2_PLATFORMS: Platform[] = [
   { x: 2940, y: 128, w: 116, h: 10, oneWay: true },
   { x: 3140, y: 162, w: 112, h: 10, oneWay: true },
 
-  // Zone 4 — Iron Abomination Boss Courtyard 2-tier catwalks (for dodging charges & aerial fire)
-  { x: 3695, y: 172, w: 96, h: 10, oneWay: true },
-  { x: 3855, y: 128, w: 112, h: 10, oneWay: true },
-  { x: 4010, y: 172, w: 96, h: 10, oneWay: true },
+  // Zone 4 — Iron Abomination Boss Forge: Asymmetrical 2-tier (y=172 left, y=132 right) + central lava vent
+  { x: 3695, y: 172, w: 120, h: 10, oneWay: true },
+  { x: 3960, y: 132, w: 128, h: 10, oneWay: true },
 ]
 
 function makeL2Enemy(
@@ -135,7 +137,7 @@ export function createLevel2Tanks(startId: number): {
       id: id++,
       kind: 'walker',
       jetTimer: 0,
-      x: 1420,
+      x: 950,
       y: GROUND_Y - 40,
       vx: 0,
       vy: 0,
@@ -300,6 +302,140 @@ export function createLevel2Crates(startId: number): {
     },
   ]
   return { crates, nextId: id }
+}
+
+export function createLevel2Barricades(startId: number): {
+  barricades: BarricadeState[]
+  nextId: number
+} {
+  let id = startId
+  const barricades: BarricadeState[] = [
+    {
+      id: id++,
+      kind: 'bunker',
+      x: 680,
+      y: GROUND_Y - 34,
+      w: 36,
+      h: 34,
+      hp: 26,
+      maxHp: 26,
+      destroyed: false,
+      hitFlash: 0,
+    },
+    {
+      id: id++,
+      kind: 'barrel',
+      x: 1790,
+      y: GROUND_Y - 26,
+      w: 24,
+      h: 26,
+      hp: 6,
+      maxHp: 6,
+      destroyed: false,
+      hitFlash: 0,
+    },
+    {
+      id: id++,
+      kind: 'bunker',
+      x: 2640,
+      y: GROUND_Y - 34,
+      w: 36,
+      h: 34,
+      hp: 30,
+      maxHp: 30,
+      destroyed: false,
+      hitFlash: 0,
+    },
+  ]
+  return { barricades, nextId: id }
+}
+
+export function createLevel2Hazards(startId: number): {
+  hazards: HazardZone[]
+  nextId: number
+} {
+  let id = startId
+  // Intermittent volcanic lava vents on the ground floor forcing players onto steel catwalks
+  const hazards: HazardZone[] = [
+    {
+      id: id++,
+      kind: 'lava_vent',
+      x: 420,
+      y: GROUND_Y - 44,
+      w: 52,
+      h: 44,
+      cyclePeriod: 4.2,
+      telegraphDuration: 1.2,
+      activeDuration: 1.4,
+      phaseOffset: 0,
+      phase: 'idle',
+    },
+    {
+      id: id++,
+      kind: 'lava_vent',
+      x: 1320,
+      y: GROUND_Y - 44,
+      w: 52,
+      h: 44,
+      cyclePeriod: 4.0,
+      telegraphDuration: 1.2,
+      activeDuration: 1.4,
+      phaseOffset: 1.2,
+      phase: 'idle',
+    },
+    {
+      id: id++,
+      kind: 'lava_vent',
+      x: 2490,
+      y: GROUND_Y - 44,
+      w: 56,
+      h: 44,
+      cyclePeriod: 3.8,
+      telegraphDuration: 1.2,
+      activeDuration: 1.4,
+      phaseOffset: 0.6,
+      phase: 'idle',
+    },
+    // Boss Arena Central Floor Lava Vent!
+    {
+      id: id++,
+      kind: 'lava_vent',
+      x: 3860,
+      y: GROUND_Y - 46,
+      w: 64,
+      h: 46,
+      cyclePeriod: 5.0,
+      telegraphDuration: 1.4,
+      activeDuration: 1.6,
+      phaseOffset: 2.0,
+      phase: 'idle',
+    },
+  ]
+  return { hazards, nextId: id }
+}
+
+export function createLevel2Ambushes(): AmbushZone[] {
+  return [
+    {
+      id: 'm2_forge_lock',
+      triggerX: 1960,
+      lockX: 1800,
+      title: 'FORGE LOCKDOWN — FLANK THE APOSTATES!',
+      currentWave: 0,
+      active: false,
+      cleared: false,
+      waves: [
+        {
+          spawns: [
+            { type: 'spitter', x: 1880, y: 134 },
+            { type: 'spitter', x: 2060, y: 166 },
+            { type: 'brute', x: 2210, y: GROUND_Y },
+            { type: 'skitterer', x: 1830, y: GROUND_Y },
+          ],
+        },
+      ],
+    },
+  ]
 }
 
 export function createLevel2Boss(): BossState {

@@ -2,14 +2,24 @@ import {
   SpriteSheetCharacterRenderer,
   type CharacterRenderer,
 } from './characterRenderer'
+import {
+  getBossName,
+  getPlayerMuzzle,
+  getPlayerShellEject,
+  getTankCannonMuzzle,
+  getTankMuzzle,
+} from './engine'
 import { getLoadedSprite } from './spriteAssets'
 import { CRATE_PALETTE, drawPixelSprite, SUPPLY_CRATE } from './sprites'
 import {
   GROUND_Y,
   VIEW_H,
   VIEW_W,
+  type AllyState,
+  type BarricadeState,
   type CrateState,
   type GameState,
+  type HazardZone,
   type PickupState,
   type PlayerState,
   type ProjectileState,
@@ -252,15 +262,18 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
   const isL2 = state.level === 2
   const isL3 = state.level === 3
   const isL4 = state.level === 4
+  const isL5 = state.level === 5
   const cam = state.cameraX
   const bg = getLoadedSprite(
-    isL4
-      ? 'backdropLevel4'
-      : isL3
-        ? 'backdropLevel3'
-        : isL2
-          ? 'backdropLevel2'
-          : 'backdrop'
+    isL5
+      ? 'backdropLevel5'
+      : isL4
+        ? 'backdropLevel4'
+        : isL3
+          ? 'backdropLevel3'
+          : isL2
+            ? 'backdropLevel2'
+            : 'backdrop'
   )
   if (bg) {
     const tileW = VIEW_W
@@ -280,26 +293,39 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
       }
       ctx.restore()
     }
-    ctx.fillStyle = isL4
-      ? 'rgba(26, 6, 4, 0.20)'
-      : isL3
-        ? 'rgba(10, 8, 28, 0.22)'
-        : isL2
-          ? 'rgba(18, 6, 10, 0.20)'
-          : 'rgba(12, 10, 14, 0.24)'
+    const haze = ctx.createLinearGradient(0, 30, 0, GROUND_Y)
+    haze.addColorStop(
+      0,
+      isL5
+        ? 'rgba(14, 10, 24, 0.14)'
+        : isL4
+          ? 'rgba(26, 6, 4, 0.18)'
+          : 'rgba(10, 10, 18, 0.14)'
+    )
+    haze.addColorStop(
+      1,
+      isL5
+        ? 'rgba(14, 12, 22, 0.36)'
+        : isL4
+          ? 'rgba(22, 8, 8, 0.34)'
+          : isL3
+            ? 'rgba(10, 8, 28, 0.30)'
+            : 'rgba(14, 10, 14, 0.30)'
+    )
+    ctx.fillStyle = haze
     ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
   } else if (isL2) {
     drawLevel2Backdrop(ctx, state)
   } else {
     const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y)
-    sky.addColorStop(0, isL4 ? '#1c0505' : isL3 ? '#0f1030' : '#18222e')
-    sky.addColorStop(0.5, isL4 ? '#5c110d' : isL3 ? '#3b1566' : '#3b2c35')
-    sky.addColorStop(1, isL4 ? '#c2410c' : isL3 ? '#0e7490' : '#9a4128')
+    sky.addColorStop(0, isL5 ? '#120d22' : isL4 ? '#1c0505' : isL3 ? '#0f1030' : '#18222e')
+    sky.addColorStop(0.5, isL5 ? '#2d1c3d' : isL4 ? '#5c110d' : isL3 ? '#3b1566' : '#3b2c35')
+    sky.addColorStop(1, isL5 ? '#7c2d12' : isL4 ? '#c2410c' : isL3 ? '#0e7490' : '#9a4128')
     ctx.fillStyle = sky
     ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
   }
 
-  drawLivingAtmosphere(ctx, state, isL2 || isL4)
+  drawLivingAtmosphere(ctx, state, isL2 || isL4 || isL5)
 }
 
 function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
@@ -307,13 +333,14 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
   const isL2 = state.level === 2
   const isL3 = state.level === 3
   const isL4 = state.level === 4
+  const isL5 = state.level === 5
 
   // Ground trench / dark iron floor
-  ctx.fillStyle = isL4 ? '#1a0c0c' : isL3 ? '#151828' : isL2 ? '#231c1e' : '#302622'
+  ctx.fillStyle = isL5 ? '#1d1c22' : isL4 ? '#1a0c0c' : isL3 ? '#151828' : isL2 ? '#231c1e' : '#302622'
   ctx.fillRect(0, GROUND_Y, VIEW_W, VIEW_H - GROUND_Y)
-  ctx.fillStyle = isL4 ? '#451a14' : isL2 ? '#4a3d42' : '#574a42'
+  ctx.fillStyle = isL5 ? '#47454f' : isL4 ? '#451a14' : isL2 ? '#4a3d42' : '#574a42'
   ctx.fillRect(0, GROUND_Y, VIEW_W, 6)
-  ctx.fillStyle = isL4 ? '#9a3412' : isL2 ? '#716167' : '#78685c'
+  ctx.fillStyle = isL5 ? '#71717a' : isL4 ? '#9a3412' : isL2 ? '#716167' : '#78685c'
   ctx.fillRect(0, GROUND_Y, VIEW_W, 2)
   ctx.fillStyle = '#161113'
   ctx.fillRect(0, GROUND_Y + 18, VIEW_W, VIEW_H - GROUND_Y - 18)
@@ -324,13 +351,29 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
   const chaosPropsSheet = getLoadedSprite('chaosPropsSheet')
   const voidSheet = getLoadedSprite('voidshipTilesSheet')
   const hellSheet = getLoadedSprite('hellTilesSheet')
+  const homeworldSheet = getLoadedSprite('homeworldTilesSheet')
 
-  const startTile = Math.floor(cam / 32) * 32
-  for (let wx = startTile; wx < cam + VIEW_W + 32; wx += 32) {
+  // Square 46x46 ground cross-section tiles (matches VIEW_H - GROUND_Y = 46px with 1:1 aspect ratio!)
+  const tileStep = VIEW_H - GROUND_Y
+  const startTile = Math.floor(cam / tileStep) * tileStep
+  for (let wx = startTile; wx < cam + VIEW_W + tileStep; wx += tileStep) {
     const sx = Math.floor(wx - cam)
-    const idx = Math.abs(Math.floor(wx / 32))
+    const idx = Math.abs(Math.floor(wx / tileStep))
 
-    if (isL4 && hellSheet) {
+    if (isL5 && homeworldSheet) {
+      const tileCol = idx % 4
+      ctx.drawImage(
+        homeworldSheet,
+        tileCol * 64,
+        0,
+        64,
+        64,
+        sx,
+        GROUND_Y,
+        tileStep,
+        tileStep
+      )
+    } else if (isL4 && hellSheet) {
       // Mission 4: Cracked obsidian, glowing lava cracks, brass iron grate (Row 0 Col 0..3)
       const tileCol = idx % 4
       ctx.drawImage(
@@ -341,8 +384,8 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
         64,
         sx,
         GROUND_Y,
-        32,
-        VIEW_H - GROUND_Y
+        tileStep,
+        tileStep
       )
     } else if (isL3 && voidSheet) {
       const tileCol = idx % 4
@@ -354,10 +397,10 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
         64,
         sx,
         GROUND_Y,
-        32,
-        VIEW_H - GROUND_Y
+        tileStep,
+        tileStep
       )
-    } else if (!isL2 && !isL3 && !isL4 && jungleSheet) {
+    } else if (!isL2 && !isL3 && !isL4 && !isL5 && jungleSheet) {
       // Mission 1: Overgrown Jungle City & Alien Bio-Growth ground cross-section (Row 0 Col 0..3)
       const tileCol = idx % 4
       ctx.drawImage(
@@ -368,8 +411,8 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
         64,
         sx,
         GROUND_Y,
-        32,
-        VIEW_H - GROUND_Y
+        tileStep,
+        tileStep
       )
     } else if (tilesSheet) {
       // Mission 2: Crimson Citadel dark steel & glowing forge-grate cross-section (Row 0 Col 4..7)
@@ -382,12 +425,12 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
         64,
         sx,
         GROUND_Y,
-        32,
-        VIEW_H - GROUND_Y
+        tileStep,
+        tileStep
       )
     } else if (propsSheet) {
       const tileCol = isL2 ? (idx % 2 === 0 ? 2 : 3) : idx % 4
-      ctx.drawImage(propsSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, 32, 32)
+      ctx.drawImage(propsSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
     } else {
       ctx.fillStyle = '#1f181a'
       ctx.fillRect(sx, GROUND_Y, 1, 7)
@@ -397,12 +440,22 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
       ctx.fillRect(sx + 19, GROUND_Y + 10, 10, 4)
     }
 
-    // Distinct biome midground props:
-    // Mission 1 -> Overgrown Jungle City (jungle_tiles_sheet.png Row 1)
-    // Mission 2 -> Volcanic Chaos Forge (chaos_props_sheet.png Row 0)
-    // Mission 3 -> Astral Voidship (voidship_tiles_sheet.png Row 1)
-    // Mission 4 -> Khorne Blood Foundry (hell_tiles_sheet.png Row 1)
-    if (isL4 && hellSheet) {
+    // Distinct biome midground props
+    if (isL5 && homeworldSheet) {
+      if (idx % 9 === 1) {
+        const c = idx % 18 === 1 ? 0 : 7
+        ctx.drawImage(homeworldSheet, c * 64, 64, 64, 64, sx - 6, GROUND_Y - 40, 42, 42)
+      } else if (idx % 9 === 3) {
+        const c = idx % 18 === 3 ? 1 : 4
+        ctx.drawImage(homeworldSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - 56, 58, 58)
+      } else if (idx % 9 === 5) {
+        const c = idx % 18 === 5 ? 2 : 6
+        ctx.drawImage(homeworldSheet, c * 64, 64, 64, 64, sx - 8, GROUND_Y - 44, 46, 46)
+      } else if (idx % 9 === 7) {
+        const c = idx % 18 === 7 ? 3 : 5
+        ctx.drawImage(homeworldSheet, c * 64, 64, 64, 64, sx - 8, GROUND_Y - 42, 44, 44)
+      }
+    } else if (isL4 && hellSheet) {
       if (idx % 12 === 1) {
         const c = idx % 24 === 1 ? 0 : 7
         ctx.drawImage(hellSheet, c * 64, 64, 64, 64, sx - 6, GROUND_Y - 38, 40, 40)
@@ -497,12 +550,51 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
     }
   }
 
-  // Platforms: M1 overgrown concrete viaducts, M2 riveted steel forge catwalks, M3 cyan energy hover-catwalks, M4 spiked brass chain-bridges!
+  // Platforms: M1..M5 biome-specific elevated decks & ramparts!
   for (const p of state.platforms) {
     const sx = Math.floor(p.x - cam)
     if (sx + p.w < -12 || sx > VIEW_W + 12) continue
 
-    if (isL4 && hellSheet) {
+    if (isL5 && homeworldSheet) {
+      ctx.drawImage(
+        homeworldSheet,
+        7 * 64,
+        0,
+        64,
+        64,
+        sx + 4,
+        p.y + 8,
+        18,
+        Math.min(54, GROUND_Y - p.y - 6)
+      )
+      ctx.drawImage(
+        homeworldSheet,
+        7 * 64,
+        0,
+        64,
+        64,
+        sx + p.w - 22,
+        p.y + 8,
+        18,
+        Math.min(54, GROUND_Y - p.y - 6)
+      )
+      const segW = 32
+      for (let ox = 0; ox < p.w; ox += segW) {
+        const drawW = Math.min(segW, p.w - ox)
+        const col = ox === 0 ? 4 : ox + segW >= p.w ? 6 : 5
+        ctx.drawImage(
+          homeworldSheet,
+          col * 64,
+          0,
+          64,
+          44,
+          sx + ox,
+          p.y - 2,
+          drawW,
+          22
+        )
+      }
+    } else if (isL4 && hellSheet) {
       ctx.drawImage(
         hellSheet,
         7 * 64,
@@ -892,15 +984,21 @@ function drawProjectile(
     return
   }
   if (pr.kind === 'warp_bolt') {
+    const vfxExtra = getLoadedSprite('vfxExtraSheet')
     ctx.save()
     ctx.translate(sx, sy)
     ctx.rotate(angle)
-    ctx.fillStyle = '#c026d3'
-    ctx.fillRect(-8, -4, 16, 8)
-    ctx.fillStyle = '#38bdf8'
-    ctx.fillRect(-6, -2, 12, 4)
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(-3, -1, 6, 2)
+    if (vfxExtra) {
+      const f = Math.floor(elapsedTime * 14 + pr.id) % 2
+      ctx.drawImage(vfxExtra, f * 48, 0, 48, 48, -14, -14, 28, 28)
+    } else {
+      ctx.fillStyle = '#c026d3'
+      ctx.fillRect(-8, -4, 16, 8)
+      ctx.fillStyle = '#38bdf8'
+      ctx.fillRect(-6, -2, 12, 4)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(-3, -1, 6, 2)
+    }
     ctx.restore()
     return
   }
@@ -1092,10 +1190,10 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
     }
   } else {
     const weaponNames: Record<PlayerState['weapon'], string> = {
-      las: 'LAS',
+      las: 'PULSE',
       heavy: 'AUTO',
-      melta: 'MELTA',
-      rocket: 'KRAK',
+      melta: 'THERM',
+      rocket: 'RKT',
       plasma: 'PLASMA',
     }
     const weaponCols: Record<PlayerState['weapon'], number> = {
@@ -1168,17 +1266,23 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
   )
   ctx.fillStyle = '#94a3b8'
   const stageLabel =
-    state.level === 4
-      ? 'M4 HELLSCAPE'
-      : state.level === 3
-        ? 'M3 VOIDSHIP'
-        : state.level === 2
-          ? 'M2 CITADEL'
-          : 'M1 BASILICA'
+    state.level === 5
+      ? 'M5 BASTION'
+      : state.level === 4
+        ? 'M4 HELLSCAPE'
+        : state.level === 3
+          ? 'M3 VOIDSHIP'
+          : state.level === 2
+            ? 'M2 CITADEL'
+            : 'M1 BASILICA'
   ctx.fillText(`${stageLabel}  ${pct}%`, VIEW_W - 8, 25)
   ctx.textAlign = 'left'
 
-  if (!state.bossArenaLocked && state.status === 'playing') {
+  if (
+    !state.bossArenaLocked &&
+    state.activeAmbushLockX === null &&
+    state.status === 'playing'
+  ) {
     const enemiesOnScreen = state.enemies.some(
       (e) =>
         e.alive && e.x > state.cameraX + 20 && e.x < state.cameraX + VIEW_W - 10
@@ -1215,14 +1319,7 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
     const barW = 260
     const barX = (VIEW_W - barW) / 2
     const barY = VIEW_H - 22
-    const bossName =
-      state.level === 4
-        ? 'LORD OF SKULLS'
-        : state.level === 3
-          ? 'LORD OF CHANGE'
-          : state.level === 2
-            ? 'IRON ABOMINATION'
-            : 'DREAD CARAPACE'
+    const bossName = getBossName(state.level)
     ctx.fillStyle = 'rgba(10, 12, 18, 0.88)'
     ctx.fillRect(barX - 4, barY - 12, barW + 8, 22)
     if (hud) {
@@ -1250,10 +1347,428 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
   }
 }
 
+function drawBarricade(
+  ctx: CanvasRenderingContext2D,
+  bar: BarricadeState,
+  cam: number
+) {
+  const sx = Math.floor(bar.x - cam)
+  if (sx + bar.w < -24 || sx > VIEW_W + 24) return
+  const sheet = getLoadedSprite('hazardsBarricadesSheet')
+  if (sheet) {
+    let col = 0
+    if (bar.kind === 'sandbag') {
+      col = bar.destroyed ? 2 : bar.hp <= bar.maxHp * 0.5 ? 1 : 0
+    } else if (bar.kind === 'bunker') {
+      col = bar.destroyed ? 5 : bar.hp <= bar.maxHp * 0.5 ? 4 : 3
+    } else {
+      if (bar.destroyed) return
+      col = bar.hp <= bar.maxHp * 0.5 ? 7 : 6
+    }
+    const drawSz = bar.kind === 'bunker' ? 48 : 42
+    ctx.save()
+    if (bar.hitFlash > 0) ctx.filter = 'brightness(2.5)'
+    ctx.drawImage(
+      sheet,
+      col * 64,
+      0,
+      64,
+      64,
+      Math.round(sx + bar.w / 2 - drawSz / 2),
+      Math.round(bar.y + bar.h - drawSz + 2),
+      drawSz,
+      drawSz
+    )
+    ctx.restore()
+    return
+  }
+  if (bar.destroyed) return
+  ctx.fillStyle = bar.kind === 'barrel' ? '#dc2626' : '#57534e'
+  ctx.fillRect(sx, bar.y, bar.w, bar.h)
+}
+
+function drawHazard(
+  ctx: CanvasRenderingContext2D,
+  hz: HazardZone,
+  cam: number,
+  t: number
+) {
+  if (hz.phase === 'idle' && hz.kind !== 'acid_pool') return
+  const sx = Math.floor(hz.x - cam)
+  if (sx + hz.w < -24 || sx > VIEW_W + 24) return
+  const hzSheet = getLoadedSprite('hazardsBarricadesSheet')
+  const vfxExtra = getLoadedSprite('vfxExtraSheet')
+
+  if (hz.kind === 'orbital_strike') {
+    if (vfxExtra) {
+      const col = hz.phase === 'active' ? 1 : 0
+      const pulse = hz.phase === 'telegraph' ? 0.55 + Math.sin(t * 24) * 0.35 : 1
+      ctx.save()
+      ctx.globalAlpha = pulse
+      ctx.drawImage(
+        vfxExtra,
+        col * 48,
+        48,
+        48,
+        48,
+        Math.round(sx + hz.w / 2 - 36),
+        GROUND_Y - 72,
+        72,
+        72
+      )
+      ctx.restore()
+    } else {
+      ctx.fillStyle =
+        hz.phase === 'active'
+          ? 'rgba(249, 115, 22, 0.7)'
+          : 'rgba(239, 68, 68, 0.35)'
+      ctx.fillRect(sx, hz.y, hz.w, hz.h)
+    }
+    return
+  }
+
+  if (hz.kind === 'lava_vent' && hzSheet) {
+    const col =
+      hz.phase === 'telegraph'
+        ? 0
+        : Math.floor(t * 10) % 2 === 0
+          ? 1
+          : 2
+    const drawSz = 56
+    ctx.drawImage(
+      hzSheet,
+      col * 64,
+      64,
+      64,
+      64,
+      Math.round(sx + hz.w / 2 - drawSz / 2),
+      GROUND_Y - drawSz + 6,
+      drawSz,
+      drawSz
+    )
+    return
+  }
+
+  if (hz.kind === 'acid_pool' && hzSheet) {
+    const col =
+      hz.phase === 'idle'
+        ? 3
+        : hz.phase === 'telegraph'
+          ? 4
+          : Math.floor(t * 9) % 2 === 0
+            ? 4
+            : 5
+    const tileW = 44
+    for (let ox = 0; ox < hz.w; ox += tileW) {
+      ctx.drawImage(
+        hzSheet,
+        col * 64,
+        64,
+        64,
+        64,
+        sx + ox,
+        GROUND_Y - 38,
+        Math.min(tileW, hz.w - ox) + 8,
+        44
+      )
+    }
+    return
+  }
+
+  const blink = Math.floor(t * 16) % 2 === 0
+  ctx.fillStyle =
+    hz.phase === 'active'
+      ? blink
+        ? 'rgba(56, 189, 248, 0.78)'
+        : 'rgba(217, 70, 239, 0.75)'
+      : 'rgba(250, 204, 21, 0.42)'
+  ctx.fillRect(sx, hz.y, hz.w, hz.h)
+  if (hz.phase === 'active') {
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(sx, hz.y + 1, hz.w, 2)
+  }
+}
+
+function drawAlly(
+  ctx: CanvasRenderingContext2D,
+  ally: AllyState,
+  cam: number,
+  t: number
+) {
+  if (!ally.alive && ally.deathTimer <= 0) return
+  const sx = Math.floor(ally.x - cam)
+  if (sx + ally.width < -30 || sx > VIEW_W + 30) return
+  const sheet = getLoadedSprite('alliesSheet') ?? getLoadedSprite('bastionSheet')
+  if (!sheet) return
+  const isAlliesSheet = Boolean(getLoadedSprite('alliesSheet'))
+  const row =
+    ally.kind === 'trooper'
+      ? isAlliesSheet
+        ? 0
+        : 2
+      : isAlliesSheet
+        ? 1
+        : 3
+  let col = 0
+  if (ally.kind === 'trooper') {
+    if (!ally.alive) col = 7
+    else if (ally.hitFlash > 0) col = 6
+    else if (ally.fireCooldown > 0.55) col = Math.floor(t * 12) % 2 === 0 ? 4 : 5
+    else if (Math.abs(ally.vx) > 2) col = Math.floor(ally.animTime * 10) % 4
+    else col = 4
+  } else if (ally.kind === 'apc') {
+    if (!ally.alive) col = 3
+    else if (ally.fireCooldown > 0.28) col = 2
+    else col = Math.floor(ally.animTime * 6) % 2
+  } else {
+    if (!ally.alive) col = 7
+    else if (ally.fireCooldown > 0.45) col = 6
+    else if (Math.abs(ally.vx) > 2) col = 4
+    else col = 5
+  }
+
+  const drawSz = ally.kind === 'apc' ? 62 : 46
+  const anchorX = sx + ally.width / 2
+  const anchorY = ally.y + ally.height
+  ctx.save()
+  if (!ally.alive) ctx.globalAlpha = Math.min(1, ally.deathTimer)
+  if (ally.hitFlash > 0) ctx.filter = 'brightness(2.5)'
+  ctx.translate(Math.round(anchorX), Math.round(anchorY))
+  if (ally.facing === -1) ctx.scale(-1, 1)
+  ctx.drawImage(sheet, col * 64, row * 64, 64, 64, -drawSz / 2, -drawSz, drawSz, drawSz)
+  ctx.restore()
+
+  if (ally.alive) {
+    ctx.fillStyle = '#09090b'
+    ctx.fillRect(sx, ally.y - 6, ally.width, 3)
+    ctx.fillStyle = '#38bdf8'
+    ctx.fillRect(
+      sx + 1,
+      ally.y - 5,
+      Math.max(0, Math.round((ally.width - 2) * (ally.hp / ally.maxHp))),
+      1
+    )
+  }
+}
+
+function drawDebugOverlay(ctx: CanvasRenderingContext2D, state: GameState) {
+  const cam = state.cameraX
+  const drawCross = (x: number, y: number, color: string, size = 3) => {
+    ctx.strokeStyle = color
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(Math.round(x) - size, Math.round(y))
+    ctx.lineTo(Math.round(x) + size, Math.round(y))
+    ctx.moveTo(Math.round(x), Math.round(y) - size)
+    ctx.lineTo(Math.round(x), Math.round(y) + size)
+    ctx.stroke()
+  }
+
+  ctx.save()
+  ctx.lineWidth = 1
+
+  // 1. Ground line & one-way platform collision ledges
+  ctx.strokeStyle = 'rgba(250, 204, 21, 0.7)'
+  ctx.beginPath()
+  ctx.moveTo(0, GROUND_Y + 0.5)
+  ctx.lineTo(VIEW_W, GROUND_Y + 0.5)
+  ctx.stroke()
+  for (const plat of state.platforms) {
+    const px = Math.floor(plat.x - cam)
+    if (px + plat.w < 0 || px > VIEW_W) continue
+    ctx.strokeStyle = '#facc15'
+    ctx.strokeRect(px + 0.5, plat.y + 0.5, plat.w - 1, plat.h - 1)
+  }
+
+  // 2. Player hitbox, sprite bounds, bottom-center anchor, muzzle spawn & shell eject
+  const p = state.player
+  if (p.inTankId === null) {
+    const px = Math.floor(p.x - cam)
+    const py = Math.floor(p.y)
+    const anchorX = px + p.width / 2
+    const anchorY = py + p.height
+    const drawSize = 46
+
+    // Cyan dashed sprite bounding box
+    ctx.setLineDash([2, 2])
+    ctx.strokeStyle = '#22d3ee'
+    ctx.strokeRect(
+      Math.round(anchorX - drawSize / 2) + 0.5,
+      Math.round(anchorY - drawSize) + 0.5,
+      drawSize,
+      drawSize
+    )
+    ctx.setLineDash([])
+
+    // Lime collision hitbox
+    ctx.strokeStyle = '#4ade80'
+    ctx.strokeRect(px + 0.5, py + 0.5, p.width - 1, p.height - 1)
+
+    // Magenta bottom-center anchor
+    drawCross(anchorX, anchorY, '#e879f9', 3)
+
+    // Exact projectile muzzle spawn point & aim ray (shared with engine.ts!)
+    const m = getPlayerMuzzle(p)
+    const sh = getPlayerShellEject(p)
+    const shoulderX = m.shoulderX - cam
+    const shoulderY = m.shoulderY
+    const muzzleX = m.muzzleX - cam
+    const muzzleY = m.muzzleY
+
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)'
+    ctx.beginPath()
+    ctx.moveTo(shoulderX, shoulderY)
+    ctx.lineTo(muzzleX + m.dirX * 12, muzzleY + m.dirY * 12)
+    ctx.stroke()
+    drawCross(muzzleX, muzzleY, '#fde047', 3)
+    drawCross(sh.x - cam, sh.y, '#fb923c', 2)
+
+    ctx.fillStyle = 'rgba(9, 9, 11, 0.8)'
+    ctx.fillRect(px - 22, py - 22, 92, 10)
+    ctx.fillStyle = '#fef08a'
+    ctx.font = 'bold 6px monospace'
+    ctx.fillText(
+      `${p.lowerState}/${p.upperState} ${p.weapon} ${p.aim}`,
+      px - 20,
+      py - 15
+    )
+  }
+
+  // 3. Vehicles (hitbox, sprite bounds, anchor, turret & cannon muzzle spawns)
+  for (const t of state.tanks) {
+    if (t.destroyed) continue
+    const tx = Math.floor(t.x - cam)
+    const ty = Math.floor(t.y)
+    if (tx + t.width < -20 || tx > VIEW_W + 20) continue
+    const drawSize =
+      t.kind === 'flame_tank'
+        ? 68
+        : t.kind === 'walker'
+          ? 66
+          : t.kind === 'hover'
+            ? 60
+            : 64
+    const anchorX = tx + t.width / 2
+    const anchorY = ty + t.height + (t.kind === 'hover' ? 0 : 2)
+
+    ctx.setLineDash([2, 2])
+    ctx.strokeStyle = '#22d3ee'
+    ctx.strokeRect(
+      Math.round(anchorX - drawSize / 2) + 0.5,
+      Math.round(anchorY - drawSize) + 0.5,
+      drawSize,
+      drawSize
+    )
+    ctx.setLineDash([])
+    ctx.strokeStyle = '#4ade80'
+    ctx.strokeRect(tx + 0.5, ty + 0.5, t.width - 1, t.height - 1)
+    drawCross(anchorX, anchorY, '#e879f9', 3)
+
+    // Primary turret muzzle + main cannon muzzle (shared with engine.ts!)
+    const mg = getTankMuzzle(t)
+    const can = getTankCannonMuzzle(t)
+    drawCross(mg.x - cam, mg.y, '#fde047', 3)
+    drawCross(can.x - cam, can.y, '#fb923c', 3)
+  }
+
+  // 4. Enemies (hitbox, sprite bounds, anchor, ranged muzzle)
+  for (const e of state.enemies) {
+    if (!e.alive) continue
+    const ex = Math.floor(e.x - cam)
+    const ey = Math.floor(e.y)
+    if (ex + e.width < -20 || ex > VIEW_W + 20) continue
+    const drawSize =
+      e.type === 'brute' ? 56 : e.type === 'skitterer' ? 42 : 44
+    const anchorX = ex + e.width / 2
+    const anchorY = ey + e.height
+
+    ctx.setLineDash([2, 2])
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.7)'
+    ctx.strokeRect(
+      Math.round(anchorX - drawSize / 2) + 0.5,
+      Math.round(anchorY - drawSize) + 0.5,
+      drawSize,
+      drawSize
+    )
+    ctx.setLineDash([])
+    ctx.strokeStyle = e.inCover ? '#a855f7' : '#f87171'
+    ctx.strokeRect(ex + 0.5, ey + 0.5, e.width - 1, e.height - 1)
+    drawCross(anchorX, anchorY, '#e879f9', 2)
+    if (e.type === 'spitter') {
+      drawCross(ex + e.width / 2 + e.facing * 15, ey + 7, '#fde047', 2)
+    }
+  }
+
+  // 5. Boss hitbox, sprite bounds & anchor
+  const boss = state.boss
+  if (boss.active && !boss.defeated) {
+    const bx = Math.floor(boss.x - cam)
+    const by = Math.floor(boss.y)
+    const drawSize = state.level === 3 ? 104 : 98
+    const anchorX = bx + boss.width / 2
+    const anchorY = by + boss.height + 2
+    ctx.setLineDash([2, 2])
+    ctx.strokeStyle = '#22d3ee'
+    ctx.strokeRect(
+      Math.round(anchorX - drawSize / 2) + 0.5,
+      Math.round(anchorY - drawSize) + 0.5,
+      drawSize,
+      drawSize
+    )
+    ctx.setLineDash([])
+    ctx.strokeStyle = '#ef4444'
+    ctx.strokeRect(bx + 2.5, by - 9.5, boss.width - 4, boss.height + 10)
+    drawCross(anchorX, anchorY, '#e879f9', 4)
+    ctx.fillStyle = '#fca5a5'
+    ctx.font = 'bold 6px monospace'
+    ctx.fillText(`BOSS:${boss.state} P${boss.phase}`, bx, by - 12)
+  }
+
+  // 6. Crates & Projectiles
+  for (const c of state.crates) {
+    if (c.broken) continue
+    const cx = Math.floor(c.x - cam)
+    if (cx + c.w < 0 || cx > VIEW_W) continue
+    ctx.strokeStyle = '#fbbf24'
+    ctx.strokeRect(cx + 0.5, c.y + 0.5, c.w - 1, c.h - 1)
+  }
+  for (const pr of state.projectiles) {
+    const px = Math.floor(pr.x - cam)
+    const py = Math.floor(pr.y)
+    ctx.strokeStyle = pr.fromPlayer ? '#fde047' : '#f43f5e'
+    ctx.strokeRect(
+      px - pr.radius + 0.5,
+      py - pr.radius + 0.5,
+      pr.radius * 2,
+      pr.radius * 2
+    )
+  }
+
+  // Legend pill
+  ctx.fillStyle = 'rgba(9, 9, 11, 0.85)'
+  ctx.fillRect(4, VIEW_H - 13, 310, 10)
+  ctx.font = 'bold 6px monospace'
+  ctx.fillStyle = '#4ade80'
+  ctx.fillText('GRN:Hitbox', 8, VIEW_H - 6)
+  ctx.fillStyle = '#22d3ee'
+  ctx.fillText('CYN:Sprite', 56, VIEW_H - 6)
+  ctx.fillStyle = '#e879f9'
+  ctx.fillText('MAG:Anchor', 104, VIEW_H - 6)
+  ctx.fillStyle = '#fde047'
+  ctx.fillText('YEL:Muzzle', 156, VIEW_H - 6)
+  ctx.fillStyle = '#fb923c'
+  ctx.fillText('ORG:Shell/Cannon', 206, VIEW_H - 6)
+  ctx.fillStyle = '#94a3b8'
+  ctx.fillText('[F3/`]', 280, VIEW_H - 6)
+
+  ctx.restore()
+}
+
 export function renderGame(
   ctx: CanvasRenderingContext2D,
   state: GameState,
-  characterRenderer: CharacterRenderer = defaultCharacterRenderer
+  characterRenderer: CharacterRenderer = defaultCharacterRenderer,
+  debug = false
 ) {
   const scaleX = ctx.canvas.width / VIEW_W
   const scaleY = ctx.canvas.height / VIEW_H
@@ -1275,7 +1790,10 @@ export function renderGame(
   drawWorldTerrain(ctx, state)
 
   const cam = state.cameraX
+  for (const hz of state.hazards) drawHazard(ctx, hz, cam, state.elapsedTime)
+  for (const bar of state.barricades) drawBarricade(ctx, bar, cam)
   for (const crate of state.crates) drawCrate(ctx, crate, cam)
+  for (const ally of state.allies) drawAlly(ctx, ally, cam, state.elapsedTime)
   for (const comrade of state.comrades) {
     characterRenderer.drawComrade(
       ctx,
@@ -1371,6 +1889,10 @@ export function renderGame(
     ctx.fillText(ft.text, Math.floor(ft.x - cam), Math.floor(ft.y))
   }
   ctx.globalAlpha = 1
+
+  if (debug) {
+    drawDebugOverlay(ctx, state)
+  }
 
   ctx.restore()
   drawHud(ctx, state)

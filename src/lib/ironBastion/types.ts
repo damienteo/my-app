@@ -5,7 +5,7 @@ export const FIXED_DT = 1 / 60
 
 export type GameStatus = 'title' | 'playing' | 'paused' | 'victory' | 'gameover'
 
-export type LevelId = 1 | 2 | 3 | 4
+export type LevelId = 1 | 2 | 3 | 4 | 5
 
 export type LowerBodyState =
   'idle' | 'run' | 'jump' | 'fall' | 'land' | 'crouch' | 'crouch_walk'
@@ -163,8 +163,102 @@ export interface EnemyState {
   hitFlash: number
   animTime: number
   alive: boolean
+  deathTimer?: number
   inCover?: boolean
   coverTimer?: number
+  variant?:
+    | 'default'
+    | 'plague'
+    | 'chosen'
+    | 'bloodletter'
+    | 'daemonette'
+    | 'plaguebearer'
+    | 'daemon_prince'
+}
+
+export type BarricadeKind = 'sandbag' | 'bunker' | 'barrel'
+
+export interface BarricadeState {
+  id: number
+  kind: BarricadeKind
+  x: number
+  y: number
+  w: number
+  h: number
+  hp: number
+  maxHp: number
+  destroyed: boolean
+  hitFlash: number
+}
+
+export type HazardKind =
+  | 'lava_vent'
+  | 'acid_pool'
+  | 'plasma_deck'
+  | 'orbital_strike'
+
+export interface HazardZone {
+  id: number
+  kind: HazardKind
+  x: number
+  y: number
+  w: number
+  h: number
+  cyclePeriod: number
+  telegraphDuration: number
+  activeDuration: number
+  phaseOffset: number
+  phase: 'idle' | 'telegraph' | 'active'
+  /** Only cycles during Boss Phase 2 (e.g. M5 Warlord Rift-Storm outer platforms). */
+  bossPhase2Only?: boolean
+}
+
+export type AllyKind = 'trooper' | 'officer' | 'apc'
+
+export interface AllyState {
+  id: number
+  kind: AllyKind
+  x: number
+  y: number
+  vx: number
+  vy: number
+  width: number
+  height: number
+  hp: number
+  maxHp: number
+  facing: 1 | -1
+  grounded: boolean
+  fireCooldown: number
+  hitFlash: number
+  animTime: number
+  alive: boolean
+  deathTimer: number
+  dropType: DropType
+}
+
+export interface AmbushWaveSpawn {
+  type: EnemyType
+  x: number
+  y: number
+  variant?: EnemyState['variant']
+}
+
+export interface AmbushWaveDef {
+  banner?: string
+  spawns: AmbushWaveSpawn[]
+  allies?: Array<{ kind: AllyKind; x: number }>
+  orbitalHazards?: number[]
+}
+
+export interface AmbushZone {
+  id: string
+  triggerX: number
+  lockX: number
+  title: string
+  waves: AmbushWaveDef[]
+  currentWave: number
+  active: boolean
+  cleared: boolean
 }
 
 export interface BossState {
@@ -285,6 +379,7 @@ export interface GameState {
   cameraX: number
   bossArenaLockX: number
   bossArenaLocked: boolean
+  activeAmbushLockX: number | null
   checkpointX: number
   checkpointReached: boolean
   elapsedTime: number
@@ -300,6 +395,10 @@ export interface GameState {
   nextId: number
   prevInput: InputState
   platforms: Platform[]
+  barricades: BarricadeState[]
+  hazards: HazardZone[]
+  ambushes: AmbushZone[]
+  allies: AllyState[]
   player: PlayerState
   tanks: TankState[]
   enemies: EnemyState[]

@@ -1,10 +1,13 @@
 import {
   GROUND_Y,
+  type AmbushZone,
+  type BarricadeState,
   type BossState,
   type ComradeState,
   type CrateState,
   type EnemyState,
   type EnemyType,
+  type HazardZone,
   type Platform,
   type TankState,
 } from './types'
@@ -31,10 +34,9 @@ export const LEVEL1_PLATFORMS: Platform[] = [
   { x: 2820, y: 168, w: 110, h: 10, oneWay: true },
   { x: 3080, y: 152, w: 104, h: 10, oneWay: true },
 
-  // Zone 4 — Cathedral courtyard boss arena 2-tier catwalks (for dodging charges & aerial fire)
-  { x: 3615, y: 172, w: 96, h: 10, oneWay: true },
-  { x: 3775, y: 128, w: 112, h: 10, oneWay: true },
-  { x: 3930, y: 172, w: 96, h: 10, oneWay: true },
+  // Zone 4 — Dread Carapace Boss Courtyard: wide flat floor with 2 high outer perches (y=156)
+  { x: 3600, y: 156, w: 88, h: 10, oneWay: true },
+  { x: 3960, y: 156, w: 88, h: 10, oneWay: true },
 ]
 
 function makeEnemy(
@@ -298,6 +300,128 @@ export function createLevel1Crates(startId: number): {
     },
   ]
   return { crates, nextId: id }
+}
+
+export function createLevel1Barricades(startId: number): {
+  barricades: BarricadeState[]
+  nextId: number
+} {
+  let id = startId
+  const barricades: BarricadeState[] = [
+    // Destructible sandbag barricades protecting spore pods while skitterers leap over
+    {
+      id: id++,
+      kind: 'sandbag',
+      x: 1290,
+      y: GROUND_Y - 28,
+      w: 32,
+      h: 28,
+      hp: 18,
+      maxHp: 18,
+      destroyed: false,
+      hitFlash: 0,
+    },
+    {
+      id: id++,
+      kind: 'barrel',
+      x: 1840,
+      y: GROUND_Y - 26,
+      w: 24,
+      h: 26,
+      hp: 6,
+      maxHp: 6,
+      destroyed: false,
+      hitFlash: 0,
+    },
+    {
+      id: id++,
+      kind: 'sandbag',
+      x: 2595,
+      y: GROUND_Y - 28,
+      w: 32,
+      h: 28,
+      hp: 22,
+      maxHp: 22,
+      destroyed: false,
+      hitFlash: 0,
+    },
+    // Fortified bunker hiding the reserve Tankette
+    {
+      id: id++,
+      kind: 'bunker',
+      x: 2940,
+      y: GROUND_Y - 34,
+      w: 36,
+      h: 34,
+      hp: 26,
+      maxHp: 26,
+      destroyed: false,
+      hitFlash: 0,
+    },
+  ]
+  return { barricades, nextId: id }
+}
+
+export function createLevel1Hazards(startId: number): {
+  hazards: HazardZone[]
+  nextId: number
+} {
+  let id = startId
+  // Bubbling bio-acid pools along the jungle ruins
+  const hazards: HazardZone[] = [
+    {
+      id: id++,
+      kind: 'acid_pool',
+      x: 650,
+      y: GROUND_Y - 6,
+      w: 88,
+      h: 8,
+      cyclePeriod: 4.5,
+      telegraphDuration: 1.2,
+      activeDuration: 2.0,
+      phaseOffset: 0,
+      phase: 'idle',
+    },
+    {
+      id: id++,
+      kind: 'acid_pool',
+      x: 2410,
+      y: GROUND_Y - 6,
+      w: 92,
+      h: 8,
+      cyclePeriod: 4.5,
+      telegraphDuration: 1.2,
+      activeDuration: 2.0,
+      phaseOffset: 1.5,
+      phase: 'idle',
+    },
+  ]
+  return { hazards, nextId: id }
+}
+
+export function createLevel1Ambushes(): AmbushZone[] {
+  return [
+    {
+      id: 'm1_breach',
+      triggerX: 2100,
+      lockX: 1960,
+      title: 'BREACH AMBUSH — DESTROY BOTH PODS!',
+      currentWave: 0,
+      active: false,
+      cleared: false,
+      waves: [
+        {
+          spawns: [
+            { type: 'pod', x: 2000, y: GROUND_Y },
+            { type: 'pod', x: 2370, y: GROUND_Y },
+            { type: 'skitterer', x: 2040, y: GROUND_Y },
+            { type: 'skitterer', x: 2340, y: GROUND_Y },
+            { type: 'spitter', x: 2060, y: 146 },
+          ],
+        },
+      ],
+    },
+  ]
 }
 
 export function createLevel1Boss(): BossState {

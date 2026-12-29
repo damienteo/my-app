@@ -1,8 +1,11 @@
 import {
+  createLevel1Ambushes,
+  createLevel1Barricades,
   createLevel1Boss,
   createLevel1Comrades,
   createLevel1Crates,
   createLevel1Enemies,
+  createLevel1Hazards,
   createLevel1Tanks,
   LEVEL1_BOSS_LOCK_X,
   LEVEL1_BOSS_TRIGGER_X,
@@ -11,10 +14,13 @@ import {
   LEVEL1_WIDTH,
 } from './level1'
 import {
+  createLevel2Ambushes,
+  createLevel2Barricades,
   createLevel2Boss,
   createLevel2Comrades,
   createLevel2Crates,
   createLevel2Enemies,
+  createLevel2Hazards,
   createLevel2Tanks,
   LEVEL2_BOSS_LOCK_X,
   LEVEL2_BOSS_TRIGGER_X,
@@ -23,10 +29,13 @@ import {
   LEVEL2_WIDTH,
 } from './level2'
 import {
+  createLevel3Ambushes,
+  createLevel3Barricades,
   createLevel3Boss,
   createLevel3Comrades,
   createLevel3Crates,
   createLevel3Enemies,
+  createLevel3Hazards,
   createLevel3Tanks,
   LEVEL3_BOSS_LOCK_X,
   LEVEL3_BOSS_TRIGGER_X,
@@ -35,10 +44,13 @@ import {
   LEVEL3_WIDTH,
 } from './level3'
 import {
+  createLevel4Ambushes,
+  createLevel4Barricades,
   createLevel4Boss,
   createLevel4Comrades,
   createLevel4Crates,
   createLevel4Enemies,
+  createLevel4Hazards,
   createLevel4Tanks,
   LEVEL4_BOSS_LOCK_X,
   LEVEL4_BOSS_TRIGGER_X,
@@ -47,10 +59,28 @@ import {
   LEVEL4_WIDTH,
 } from './level4'
 import {
+  createLevel5Ambushes,
+  createLevel5Barricades,
+  createLevel5Boss,
+  createLevel5Comrades,
+  createLevel5Crates,
+  createLevel5Enemies,
+  createLevel5Hazards,
+  createLevel5Tanks,
+  LEVEL5_BOSS_LOCK_X,
+  LEVEL5_BOSS_TRIGGER_X,
+  LEVEL5_CHECKPOINT_X,
+  LEVEL5_PLATFORMS,
+  LEVEL5_WIDTH,
+  makeL5Enemy,
+} from './level5'
+import {
   FIXED_DT,
   GROUND_Y,
   VIEW_W,
   type AimDirection,
+  type AllyKind,
+  type BarricadeState,
   type DropType,
   type EnemyState,
   type GameState,
@@ -221,88 +251,146 @@ function createInitialPlayer(x = 48): PlayerState {
   }
 }
 
+export function getBossName(level: LevelId): string {
+  if (level === 5) return 'ARCH-WARLORD OF THE RIFT'
+  if (level === 4) return 'BRASS SIEGE-COLOSSUS'
+  if (level === 3) return 'ARCH-AUGUR OF THE RIFT'
+  if (level === 2) return 'IRON ABOMINATION'
+  return 'DREAD CARAPACE'
+}
+
 export function createInitialState(
   status: GameState['status'] = 'title',
   level: LevelId = 1
 ): GameState {
   let nextId = 1
   const enemyBundle =
-    level === 4
-      ? createLevel4Enemies(nextId)
-      : level === 3
-        ? createLevel3Enemies(nextId)
-        : level === 2
-          ? createLevel2Enemies(nextId)
-          : createLevel1Enemies(nextId)
+    level === 5
+      ? createLevel5Enemies(nextId)
+      : level === 4
+        ? createLevel4Enemies(nextId)
+        : level === 3
+          ? createLevel3Enemies(nextId)
+          : level === 2
+            ? createLevel2Enemies(nextId)
+            : createLevel1Enemies(nextId)
   nextId = enemyBundle.nextId
   const tankBundle =
-    level === 4
-      ? createLevel4Tanks(nextId)
-      : level === 3
-        ? createLevel3Tanks(nextId)
-        : level === 2
-          ? createLevel2Tanks(nextId)
-          : createLevel1Tanks(nextId)
+    level === 5
+      ? createLevel5Tanks(nextId)
+      : level === 4
+        ? createLevel4Tanks(nextId)
+        : level === 3
+          ? createLevel3Tanks(nextId)
+          : level === 2
+            ? createLevel2Tanks(nextId)
+            : createLevel1Tanks(nextId)
   nextId = tankBundle.nextId
   const comradeBundle =
-    level === 4
-      ? createLevel4Comrades(nextId)
-      : level === 3
-        ? createLevel3Comrades(nextId)
-        : level === 2
-          ? createLevel2Comrades(nextId)
-          : createLevel1Comrades(nextId)
+    level === 5
+      ? createLevel5Comrades(nextId)
+      : level === 4
+        ? createLevel4Comrades(nextId)
+        : level === 3
+          ? createLevel3Comrades(nextId)
+          : level === 2
+            ? createLevel2Comrades(nextId)
+            : createLevel1Comrades(nextId)
   nextId = comradeBundle.nextId
   const crateBundle =
-    level === 4
-      ? createLevel4Crates(nextId)
-      : level === 3
-        ? createLevel3Crates(nextId)
-        : level === 2
-          ? createLevel2Crates(nextId)
-          : createLevel1Crates(nextId)
+    level === 5
+      ? createLevel5Crates(nextId)
+      : level === 4
+        ? createLevel4Crates(nextId)
+        : level === 3
+          ? createLevel3Crates(nextId)
+          : level === 2
+            ? createLevel2Crates(nextId)
+            : createLevel1Crates(nextId)
   nextId = crateBundle.nextId
+  const barricadeBundle =
+    level === 5
+      ? createLevel5Barricades(nextId)
+      : level === 4
+        ? createLevel4Barricades(nextId)
+        : level === 3
+          ? createLevel3Barricades(nextId)
+          : level === 2
+            ? createLevel2Barricades(nextId)
+            : createLevel1Barricades(nextId)
+  nextId = barricadeBundle.nextId
+  const hazardBundle =
+    level === 5
+      ? createLevel5Hazards(nextId)
+      : level === 4
+        ? createLevel4Hazards(nextId)
+        : level === 3
+          ? createLevel3Hazards(nextId)
+          : level === 2
+            ? createLevel2Hazards(nextId)
+            : createLevel1Hazards(nextId)
+  nextId = hazardBundle.nextId
+  const ambushes =
+    level === 5
+      ? createLevel5Ambushes()
+      : level === 4
+        ? createLevel4Ambushes()
+        : level === 3
+          ? createLevel3Ambushes()
+          : level === 2
+            ? createLevel2Ambushes()
+            : createLevel1Ambushes()
 
   const levelWidth =
-    level === 4
-      ? LEVEL4_WIDTH
-      : level === 3
-        ? LEVEL3_WIDTH
-        : level === 2
-          ? LEVEL2_WIDTH
-          : LEVEL1_WIDTH
+    level === 5
+      ? LEVEL5_WIDTH
+      : level === 4
+        ? LEVEL4_WIDTH
+        : level === 3
+          ? LEVEL3_WIDTH
+          : level === 2
+            ? LEVEL2_WIDTH
+            : LEVEL1_WIDTH
   const bossArenaLockX =
-    level === 4
-      ? LEVEL4_BOSS_LOCK_X
-      : level === 3
-        ? LEVEL3_BOSS_LOCK_X
-        : level === 2
-          ? LEVEL2_BOSS_LOCK_X
-          : LEVEL1_BOSS_LOCK_X
+    level === 5
+      ? LEVEL5_BOSS_LOCK_X
+      : level === 4
+        ? LEVEL4_BOSS_LOCK_X
+        : level === 3
+          ? LEVEL3_BOSS_LOCK_X
+          : level === 2
+            ? LEVEL2_BOSS_LOCK_X
+            : LEVEL1_BOSS_LOCK_X
   const checkpointX =
-    level === 4
-      ? LEVEL4_CHECKPOINT_X
-      : level === 3
-        ? LEVEL3_CHECKPOINT_X
-        : level === 2
-          ? LEVEL2_CHECKPOINT_X
-          : LEVEL1_CHECKPOINT_X
+    level === 5
+      ? LEVEL5_CHECKPOINT_X
+      : level === 4
+        ? LEVEL4_CHECKPOINT_X
+        : level === 3
+          ? LEVEL3_CHECKPOINT_X
+          : level === 2
+            ? LEVEL2_CHECKPOINT_X
+            : LEVEL1_CHECKPOINT_X
   const platforms =
-    level === 4
-      ? LEVEL4_PLATFORMS
-      : level === 3
-        ? LEVEL3_PLATFORMS
-        : level === 2
-          ? LEVEL2_PLATFORMS
-          : LEVEL1_PLATFORMS
+    level === 5
+      ? LEVEL5_PLATFORMS
+      : level === 4
+        ? LEVEL4_PLATFORMS
+        : level === 3
+          ? LEVEL3_PLATFORMS
+          : level === 2
+            ? LEVEL2_PLATFORMS
+            : LEVEL1_PLATFORMS
   const boss =
-    level === 4
-      ? createLevel4Boss()
-      : level === 3
-        ? createLevel3Boss()
-        : level === 2
-          ? createLevel2Boss()
-          : createLevel1Boss()
+    level === 5
+      ? createLevel5Boss()
+      : level === 4
+        ? createLevel4Boss()
+        : level === 3
+          ? createLevel3Boss()
+          : level === 2
+            ? createLevel2Boss()
+            : createLevel1Boss()
 
   return {
     status,
@@ -311,6 +399,7 @@ export function createInitialState(
     cameraX: 0,
     bossArenaLockX,
     bossArenaLocked: false,
+    activeAmbushLockX: null,
     checkpointX,
     checkpointReached: false,
     elapsedTime: 0,
@@ -323,18 +412,24 @@ export function createInitialState(
     shakeIntensity: 0,
     bannerText:
       status === 'playing'
-        ? level === 4
-          ? 'MISSION 4 — THE BLOOD FOUNDRY'
-          : level === 3
-            ? 'MISSION 3 — VOID BARGE OF FATE'
-            : level === 2
-              ? 'MISSION 2 — CITADEL OF ASH'
-              : 'MISSION 1 — SHATTERED BASILICA'
+        ? level === 5
+          ? 'MISSION 5 — THE LAST BASTION'
+          : level === 4
+            ? 'MISSION 4 — THE BLOOD FOUNDRY'
+            : level === 3
+              ? 'MISSION 3 — VOID BARGE OF FATE'
+              : level === 2
+                ? 'MISSION 2 — CITADEL OF ASH'
+                : 'MISSION 1 — SHATTERED BASILICA'
         : null,
     bannerTimer: status === 'playing' ? 2.4 : 0,
     nextId,
     prevInput: { ...EMPTY_INPUT },
     platforms,
+    barricades: barricadeBundle.barricades,
+    hazards: hazardBundle.hazards,
+    ambushes,
+    allies: [],
     player: createInitialPlayer(48),
     tanks: tankBundle.tanks,
     enemies: enemyBundle.enemies,
@@ -356,21 +451,25 @@ export function respawnAtCheckpoint(state: GameState): GameState {
   }
   const fresh = createInitialState('playing', state.level)
   const cpX =
-    state.level === 4
-      ? LEVEL4_CHECKPOINT_X
-      : state.level === 3
-        ? LEVEL3_CHECKPOINT_X
-        : state.level === 2
-          ? LEVEL2_CHECKPOINT_X
-          : LEVEL1_CHECKPOINT_X
+    state.level === 5
+      ? LEVEL5_CHECKPOINT_X
+      : state.level === 4
+        ? LEVEL4_CHECKPOINT_X
+        : state.level === 3
+          ? LEVEL3_CHECKPOINT_X
+          : state.level === 2
+            ? LEVEL2_CHECKPOINT_X
+            : LEVEL1_CHECKPOINT_X
   const width =
-    state.level === 4
-      ? LEVEL4_WIDTH
-      : state.level === 3
-        ? LEVEL3_WIDTH
-        : state.level === 2
-          ? LEVEL2_WIDTH
-          : LEVEL1_WIDTH
+    state.level === 5
+      ? LEVEL5_WIDTH
+      : state.level === 4
+        ? LEVEL4_WIDTH
+        : state.level === 3
+          ? LEVEL3_WIDTH
+          : state.level === 2
+            ? LEVEL2_WIDTH
+            : LEVEL1_WIDTH
   fresh.checkpointReached = true
   fresh.score = state.score
   fresh.kills = state.kills
@@ -385,25 +484,22 @@ export function respawnAtCheckpoint(state: GameState): GameState {
   fresh.enemies = fresh.enemies.filter((e) => e.x >= cpX - 40)
   fresh.comrades = fresh.comrades.filter((c) => c.x >= cpX)
   fresh.crates = fresh.crates.filter((c) => c.x >= cpX)
+  fresh.barricades = fresh.barricades.filter((b) => b.x >= cpX)
+  for (const amb of fresh.ambushes) {
+    if (amb.triggerX < cpX) amb.cleared = true
+  }
   fresh.tanks = [
     {
       ...fresh.tanks[0],
       x: cpX + 70,
-      y: GROUND_Y - 34,
-      hp: 8,
+      y: GROUND_Y - fresh.tanks[0].height,
+      hp: fresh.tanks[0].maxHp,
       shells: 8,
       occupied: false,
       destroyed: false,
     },
   ]
-  fresh.bannerText =
-    state.level === 4
-      ? 'CHECKPOINT — FACE THE LORD OF SKULLS'
-      : state.level === 3
-        ? 'CHECKPOINT — BREACH THE ASTRAL NAVE'
-        : state.level === 2
-          ? 'CHECKPOINT — STORM THE CITADEL'
-          : 'CHECKPOINT — ADVANCE TO CATHEDRAL'
+  fresh.bannerText = `CHECKPOINT — FACE ${getBossName(state.level)}`
   fresh.bannerTimer = 2.0
   return fresh
 }
@@ -476,11 +572,11 @@ function applyPickup(state: GameState, type: DropType, x: number, y: number) {
   } else if (type === 'melta') {
     p.weapon = 'melta'
     p.ammo = 28
-    addFloatingText(state, x, y - 10, 'MELTA SCATTER!', '#fb923c')
+    addFloatingText(state, x, y - 10, 'THERMAL SCATTER!', '#fb923c')
   } else if (type === 'rocket') {
     p.weapon = 'rocket'
     p.ammo = 18
-    addFloatingText(state, x, y - 10, 'KRAK LAUNCHER!', '#f87171')
+    addFloatingText(state, x, y - 10, 'SIEGE ROCKET!', '#f87171')
   } else if (type === 'plasma') {
     p.weapon = 'plasma'
     p.ammo = 36
@@ -614,6 +710,65 @@ function dealSplashDamage(
       damageCrate(state, c, damage)
     }
   }
+  for (const b of state.barricades) {
+    if (b.destroyed) continue
+    const dx = b.x + b.w / 2 - cx
+    const dy = b.y + b.h / 2 - cy
+    if (dx * dx + dy * dy <= (radius + b.w * 0.5) ** 2) {
+      damageBarricade(state, b, damage)
+    }
+  }
+}
+
+function damageBarricade(
+  state: GameState,
+  barricade: BarricadeState,
+  dmg: number
+) {
+  if (barricade.destroyed) return
+  barricade.hp -= dmg
+  barricade.hitFlash = 0.1
+  if (barricade.hp <= 0) {
+    barricade.destroyed = true
+    pushSound(state, 'explosion')
+    addShake(state, 0.22, barricade.kind === 'barrel' ? 6 : 3.5)
+    spawnExplosion(
+      state,
+      barricade.x + barricade.w / 2,
+      barricade.y + barricade.h / 2,
+      barricade.kind === 'barrel' ? 58 : 42,
+      'fireball'
+    )
+    spawnBurst(
+      state,
+      barricade.x + barricade.w / 2,
+      barricade.y + barricade.h / 2,
+      14,
+      barricade.kind === 'barrel'
+        ? ['#f97316', '#facc15', '#ef4444']
+        : ['#a8a29e', '#78716c', '#52525b'],
+      50,
+      165
+    )
+    if (barricade.kind === 'barrel') {
+      addFloatingText(
+        state,
+        barricade.x - 10,
+        barricade.y - 10,
+        'BOOM!',
+        '#f97316'
+      )
+      dealSplashDamage(
+        state,
+        barricade.x + barricade.w / 2,
+        barricade.y + barricade.h / 2,
+        74,
+        14
+      )
+    }
+  } else {
+    pushSound(state, 'hit')
+  }
 }
 
 function damageCrate(
@@ -651,6 +806,7 @@ function damageEnemy(
   enemy.hitFlash = 0.1
   if (enemy.hp <= 0) {
     enemy.alive = false
+    enemy.deathTimer = 0.9
     state.kills += 1
     const points =
       enemy.type === 'brute'
@@ -718,7 +874,7 @@ function damageBoss(state: GameState, dmg: number) {
     boss.stateTimer = 0.85
     pushSound(state, 'boss_roar')
     addShake(state, 0.35, 6)
-    state.bannerText = 'DREAD CARAPACE ENRAGED!'
+    state.bannerText = `${getBossName(state.level)} ENRAGED!`
     state.bannerTimer = 1.8
   }
 
@@ -761,19 +917,31 @@ function elevationToWorldAngle(facing: 1 | -1, elev: number): number {
   return facing === 1 ? elev : Math.PI - elev
 }
 
-function firePlayerWeapon(state: GameState) {
-  const p = state.player
+export function getPlayerMuzzle(p: PlayerState): {
+  shoulderX: number
+  shoulderY: number
+  muzzleX: number
+  muzzleY: number
+  dirX: number
+  dirY: number
+  worldAngle: number
+} {
   const facing = p.facing
   const worldAngle = elevationToWorldAngle(facing, p.aimElevation)
   const dirX = Math.cos(worldAngle)
   const dirY = Math.sin(worldAngle)
-  const shoulderX = p.x + p.width / 2 + facing * 3
-  // Exact per-weapon barrel height matching the tucked 2-layer torso sprites:
-  // - Rocket launcher sits on the shoulder (p.y + 2)
-  // - Las-carbine & Melta sit at chest rifle height (p.y + 5 / 6)
-  // - Heavy minigun sits underslung at hip height (p.y + 9)
+  const isStraightDown = p.aim === 'down'
+  const shoulderX = p.x + p.width / 2 + facing * (isStraightDown ? 0 : 3)
+
+  // Measured per-weapon & per-stance barrel heights (aligned with sliced sprites!)
   const shoulderY = p.crouching
-    ? p.y + 11
+    ? p.weapon === 'rocket'
+      ? p.y + 6
+      : p.weapon === 'melta' || p.weapon === 'plasma'
+        ? p.y + 10
+        : p.weapon === 'heavy'
+          ? p.y + 13
+          : p.y + 11
     : p.weapon === 'rocket'
       ? p.y + 2
       : p.weapon === 'heavy'
@@ -781,8 +949,79 @@ function firePlayerWeapon(state: GameState) {
         : p.weapon === 'melta'
           ? p.y + 6
           : p.y + 5
-  const muzzleX = shoulderX + dirX * 16
-  const muzzleY = shoulderY + dirY * 16
+  const barrelLen =
+    p.weapon === 'rocket' ? 18 : p.weapon === 'heavy' ? 17 : 15
+  return {
+    shoulderX,
+    shoulderY,
+    muzzleX: shoulderX + dirX * barrelLen,
+    muzzleY: shoulderY + dirY * barrelLen,
+    dirX,
+    dirY,
+    worldAngle,
+  }
+}
+
+export function getPlayerShellEject(p: PlayerState): { x: number; y: number } {
+  const m = getPlayerMuzzle(p)
+  return {
+    x: m.shoulderX + p.facing * 2,
+    y: m.shoulderY + 2,
+  }
+}
+
+export function getTankMuzzle(tank: TankState): {
+  x: number
+  y: number
+  angle: number
+} {
+  const angle = elevationToWorldAngle(tank.facing, tank.turretElevation)
+  if (tank.kind === 'walker') {
+    return {
+      x: tank.x + tank.width / 2 + Math.cos(angle) * 16,
+      y: tank.y + 12 + Math.sin(angle) * 12,
+      angle,
+    }
+  }
+  if (tank.kind === 'hover') {
+    return {
+      x: tank.x + tank.width / 2 + Math.cos(angle) * 18,
+      y: tank.y + 14 + Math.sin(angle) * 10,
+      angle,
+    }
+  }
+  if (tank.kind === 'flame_tank') {
+    return {
+      x: tank.x + tank.width / 2 + Math.cos(angle) * 18,
+      y: tank.y + 6 + Math.sin(angle) * 12,
+      angle,
+    }
+  }
+  // Bastion Tankette roof vulcan turret
+  return {
+    x: tank.x + tank.width / 2 + Math.cos(angle) * 14,
+    y: tank.y + 8 + Math.sin(angle) * 10,
+    angle,
+  }
+}
+
+export function getTankCannonMuzzle(tank: TankState): { x: number; y: number } {
+  if (tank.kind === 'walker') {
+    return { x: tank.x + tank.width / 2 + tank.facing * 12, y: tank.y + 3 }
+  }
+  if (tank.kind === 'hover') {
+    return { x: tank.x + tank.width / 2 + tank.facing * 20, y: tank.y + 15 }
+  }
+  if (tank.kind === 'flame_tank') {
+    return { x: tank.x + tank.width / 2 + tank.facing * 20, y: tank.y + 7 }
+  }
+  return { x: tank.x + tank.width / 2 + tank.facing * 18, y: tank.y + 5 }
+}
+
+function firePlayerWeapon(state: GameState) {
+  const p = state.player
+  const facing = p.facing
+  const { muzzleX, muzzleY, dirX, dirY, worldAngle } = getPlayerMuzzle(p)
 
   // Classic Metal Slug auto-bayonet when an enemy or tied comrade is right in front
   const meleeX = facing === 1 ? p.x + p.width - 2 : p.x - 24
@@ -873,10 +1112,11 @@ function firePlayerWeapon(state: GameState) {
       gravity: 0,
       life: 1.0,
     })
-    // Eject bouncing brass shell casing particle
+    // Eject bouncing brass shell casing particle from actual weapon breech
+    const shell = getPlayerShellEject(p)
     state.particles.push({
-      x: p.x + p.width / 2,
-      y: p.y + 8,
+      x: shell.x,
+      y: shell.y,
       vx: -facing * (42 + (state.nextId % 28)),
       vy: -88 - (state.nextId % 30),
       size: 2,
@@ -953,7 +1193,7 @@ function firePlayerWeapon(state: GameState) {
   if (p.weapon !== 'las' && p.ammo <= 0) {
     p.weapon = 'las'
     p.ammo = Infinity
-    addFloatingText(state, p.x, p.y - 10, 'LAS-CARBINE', '#fca5a5')
+    addFloatingText(state, p.x, p.y - 10, 'PULSE CARBINE', '#fca5a5')
   }
 }
 
@@ -991,9 +1231,7 @@ function fireTankWeapons(
   if (shoot && tank.fireCooldown <= 0) {
     tank.fireCooldown = 0.08
     pushSound(state, 'tank_fire')
-    const baseAngle = elevationToWorldAngle(tank.facing, tank.turretElevation)
-    const muzzleX = tank.x + tank.width / 2 + Math.cos(baseAngle) * 14
-    const muzzleY = tank.y + 4 + Math.sin(baseAngle) * 10
+    const { x: muzzleX, y: muzzleY, angle: baseAngle } = getTankMuzzle(tank)
     const spread = ((state.nextId % 3) - 1) * 0.03
     const shotAngle = baseAngle + spread
     const isFlame = tank.kind === 'flame_tank'
@@ -1018,8 +1256,7 @@ function fireTankWeapons(
     tank.recoil = 5
     pushSound(state, 'tank_cannon')
     addShake(state, 0.16, 4.5)
-    const muzzleX = tank.x + tank.width / 2 + tank.facing * 16
-    const muzzleY = tank.y + 11
+    const { x: muzzleX, y: muzzleY } = getTankCannonMuzzle(tank)
     state.projectiles.push({
       id: state.nextId++,
       fromPlayer: true,
@@ -1065,7 +1302,12 @@ function updateEnemies(state: GameState, dt: number) {
       : state.player.y + state.player.height / 2
 
   for (const e of state.enemies) {
-    if (!e.alive) continue
+    if (!e.alive) {
+      if ((e.deathTimer ?? 0) > 0) {
+        e.deathTimer = Math.max(0, (e.deathTimer ?? 0) - dt)
+      }
+      continue
+    }
     e.hitFlash = Math.max(0, e.hitFlash - dt)
     e.animTime += dt
 
@@ -1523,6 +1765,29 @@ function updateProjectiles(state: GameState, dt: number) {
         }
       }
 
+      // Destructible Barricades / Bunkers / Explosive Barrels
+      if (!hit) {
+        for (const bar of state.barricades) {
+          if (
+            !bar.destroyed &&
+            rectsOverlap(
+              pr.x - prPad,
+              pr.y - prPad,
+              prPad * 2,
+              prPad * 2,
+              bar.x,
+              bar.y,
+              bar.w,
+              bar.h
+            )
+          ) {
+            if (!pr.explosive) damageBarricade(state, bar, pr.damage)
+            hit = true
+            break
+          }
+        }
+      }
+
       // Crates
       if (!hit) {
         for (const crate of state.crates) {
@@ -1598,21 +1863,57 @@ function updateProjectiles(state: GameState, dt: number) {
         hit = true
       }
     } else if (!hit && !pr.fromPlayer) {
-      const targetBox = getActiveTank(state) ?? state.player
-      if (
-        rectsOverlap(
-          pr.x - pr.radius,
-          pr.y - pr.radius,
-          pr.radius * 2,
-          pr.radius * 2,
-          targetBox.x + 2,
-          targetBox.y + 2,
-          targetBox.width - 4,
-          targetBox.height - 2
-        )
-      ) {
-        damagePlayer(state, pr.damage)
-        hit = true
+      // Enemy projectiles can also hit Allied Bastion Troopers / Officers / Support APCs!
+      for (const ally of state.allies) {
+        if (
+          ally.alive &&
+          rectsOverlap(
+            pr.x - pr.radius,
+            pr.y - pr.radius,
+            pr.radius * 2,
+            pr.radius * 2,
+            ally.x,
+            ally.y,
+            ally.width,
+            ally.height
+          )
+        ) {
+          ally.hp -= pr.damage
+          ally.hitFlash = 0.12
+          if (ally.hp <= 0) {
+            ally.alive = false
+            ally.deathTimer = 1.6
+            pushSound(state, ally.kind === 'apc' ? 'explosion' : 'enemy_die')
+            spawnPickup(state, ally.x + 6, ally.y + 4, ally.dropType)
+            addFloatingText(
+              state,
+              ally.x - 10,
+              ally.y - 8,
+              ally.kind === 'apc' ? 'APC LOST!' : 'ALLY DOWN!',
+              '#fca5a5'
+            )
+          }
+          hit = true
+          break
+        }
+      }
+      if (!hit) {
+        const targetBox = getActiveTank(state) ?? state.player
+        if (
+          rectsOverlap(
+            pr.x - pr.radius,
+            pr.y - pr.radius,
+            pr.radius * 2,
+            pr.radius * 2,
+            targetBox.x + 2,
+            targetBox.y + 2,
+            targetBox.width - 4,
+            targetBox.height - 2
+          )
+        ) {
+          damagePlayer(state, pr.damage)
+          hit = true
+        }
       }
     }
 
@@ -1662,6 +1963,356 @@ function updateProjectiles(state: GameState, dt: number) {
   state.projectiles = remaining
 }
 
+function spawnAllyUnit(state: GameState, kind: AllyKind, x: number) {
+  const isApc = kind === 'apc'
+  const isOfficer = kind === 'officer'
+  const w = isApc ? 54 : 22
+  const h = isApc ? 36 : 30
+  const hp = isApc ? 28 : isOfficer ? 14 : 9
+  state.allies.push({
+    id: state.nextId++,
+    kind,
+    x,
+    y: GROUND_Y - h,
+    vx: 0,
+    vy: 0,
+    width: w,
+    height: h,
+    hp,
+    maxHp: hp,
+    facing: 1,
+    grounded: true,
+    fireCooldown: 0.4,
+    hitFlash: 0,
+    animTime: 0,
+    alive: true,
+    deathTimer: 0,
+    dropType: isApc ? 'medkit' : isOfficer ? 'medkit' : 'ammo',
+  })
+}
+
+function updateBarricadesAndHazards(state: GameState, dt: number) {
+  const activeTank = getActiveTank(state)
+  const p = state.player
+
+  // 1. Barricades: hitFlash decay, boss smashing through them, solid horizontal block for ground units
+  for (const bar of state.barricades) {
+    if (bar.destroyed) continue
+    bar.hitFlash = Math.max(0, bar.hitFlash - dt)
+
+    if (
+      state.boss.active &&
+      !state.boss.defeated &&
+      rectsOverlap(
+        state.boss.x,
+        state.boss.y,
+        state.boss.width,
+        state.boss.height,
+        bar.x,
+        bar.y,
+        bar.w,
+        bar.h
+      )
+    ) {
+      damageBarricade(state, bar, 999)
+      continue
+    }
+
+    const mover = activeTank ?? p
+    if (
+      mover.y + mover.height > bar.y + 6 &&
+      mover.y < bar.y + bar.h &&
+      mover.x + mover.width > bar.x &&
+      mover.x < bar.x + bar.w
+    ) {
+      if (mover.x + mover.width / 2 < bar.x + bar.w / 2) {
+        mover.x = bar.x - mover.width
+      } else {
+        mover.x = bar.x + bar.w
+      }
+    }
+  }
+
+  // 2. Telegraphed Floor Hazards (lava_vent, acid_pool, plasma_deck, orbital_strike)
+  const targetBox = activeTank ?? p
+  const onFoot = !activeTank
+  for (const hz of state.hazards) {
+    if (hz.bossPhase2Only) {
+      if (!state.boss.active || state.boss.phase < 2 || state.boss.defeated) {
+        hz.phase = 'idle'
+        continue
+      }
+    }
+    const cycleT = (state.elapsedTime + hz.phaseOffset) % hz.cyclePeriod
+    const idleDur = Math.max(
+      0.4,
+      hz.cyclePeriod - hz.telegraphDuration - hz.activeDuration
+    )
+    if (cycleT < idleDur) {
+      hz.phase = 'idle'
+    } else if (cycleT < idleDur + hz.telegraphDuration) {
+      hz.phase = 'telegraph'
+    } else {
+      hz.phase = 'active'
+    }
+
+    if (
+      hz.phase === 'active' &&
+      (onFoot || hz.kind === 'orbital_strike') &&
+      rectsOverlap(
+        targetBox.x + 2,
+        targetBox.y + 4,
+        targetBox.width - 4,
+        targetBox.height - 4,
+        hz.x,
+        hz.y,
+        hz.w,
+        hz.h
+      )
+    ) {
+      damagePlayer(state, 1)
+    }
+  }
+}
+
+function updateAmbushes(state: GameState, anchorX: number) {
+  state.activeAmbushLockX = null
+  for (const amb of state.ambushes) {
+    if (amb.cleared) continue
+
+    if (
+      !amb.active &&
+      anchorX >= amb.triggerX &&
+      anchorX <= amb.lockX + VIEW_W
+    ) {
+      amb.active = true
+      amb.currentWave = 0
+      triggerAmbushWave(state, amb, 0)
+    }
+
+    if (amb.active) {
+      state.activeAmbushLockX = amb.lockX
+      const aliveInZone = state.enemies.some(
+        (e) =>
+          e.alive &&
+          e.x >= amb.lockX - 60 &&
+          e.x <= amb.lockX + VIEW_W + 60
+      )
+      if (!aliveInZone) {
+        const nextWave = amb.currentWave + 1
+        if (nextWave < amb.waves.length) {
+          amb.currentWave = nextWave
+          triggerAmbushWave(state, amb, nextWave)
+        } else {
+          amb.active = false
+          amb.cleared = true
+          state.activeAmbushLockX = null
+          state.bannerText = 'SECTOR CLEAR — MOVE OUT!'
+          state.bannerTimer = 2.0
+          pushSound(state, 'checkpoint')
+          state.hazards = state.hazards.filter(
+            (h) => h.kind !== 'orbital_strike'
+          )
+        }
+      }
+      break
+    }
+  }
+}
+
+function triggerAmbushWave(
+  state: GameState,
+  amb: GameState['ambushes'][number],
+  waveIdx: number
+) {
+  const wave = amb.waves[waveIdx]
+  if (!wave) return
+  state.bannerText = wave.banner ?? amb.title
+  state.bannerTimer = 2.4
+  pushSound(state, 'boss_roar')
+  addShake(state, 0.22, 3.5)
+
+  for (const sp of wave.spawns) {
+    const enemy =
+      state.level === 5
+        ? makeL5Enemy(state.nextId++, sp.type, sp.x, sp.y, sp.variant ?? 'default')
+        : {
+            id: state.nextId++,
+            type: sp.type,
+            x: sp.x,
+            y: sp.y - (sp.type === 'brute' ? 38 : sp.type === 'pod' ? 28 : 24),
+            vx: 0,
+            vy: 0,
+            width: sp.type === 'brute' ? 34 : sp.type === 'pod' ? 26 : 22,
+            height: sp.type === 'brute' ? 38 : sp.type === 'pod' ? 28 : 24,
+            hp:
+              sp.type === 'brute'
+                ? 18
+                : sp.type === 'pod'
+                  ? 11
+                  : sp.type === 'spitter'
+                    ? 5
+                    : 2.5,
+            maxHp:
+              sp.type === 'brute'
+                ? 18
+                : sp.type === 'pod'
+                  ? 11
+                  : sp.type === 'spitter'
+                    ? 5
+                    : 2.5,
+            facing: -1 as const,
+            grounded: true,
+            activated: true,
+            aiTimer: 0.2,
+            attackCooldown: 0.9,
+            hitFlash: 0,
+            animTime: 0,
+            alive: true,
+            variant: sp.variant,
+          }
+    enemy.activated = true
+    state.enemies.push(enemy)
+    spawnBurst(state, sp.x, sp.y - 16, 8, ['#f97316', '#fde047'], 40, 120)
+  }
+
+  if (wave.allies) {
+    for (const a of wave.allies) {
+      spawnAllyUnit(state, a.kind, a.x)
+    }
+  }
+
+  if (wave.orbitalHazards) {
+    for (let i = 0; i < wave.orbitalHazards.length; i++) {
+      const ox = wave.orbitalHazards[i]
+      state.hazards.push({
+        id: state.nextId++,
+        kind: 'orbital_strike',
+        x: ox - 28,
+        y: GROUND_Y - 72,
+        w: 56,
+        h: 72,
+        cyclePeriod: 4.0,
+        telegraphDuration: 1.4,
+        activeDuration: 0.7,
+        phaseOffset: i * 1.9,
+        phase: 'idle',
+      })
+    }
+  }
+}
+
+function updateAllies(state: GameState, dt: number) {
+  const hasOfficer = state.allies.some((a) => a.alive && a.kind === 'officer')
+  const fireRateBonus = hasOfficer ? 0.8 : 1.0
+
+  for (const ally of state.allies) {
+    if (!ally.alive) {
+      if (ally.deathTimer > 0) ally.deathTimer = Math.max(0, ally.deathTimer - dt)
+      continue
+    }
+    ally.animTime += dt
+    ally.hitFlash = Math.max(0, ally.hitFlash - dt)
+    ally.fireCooldown = Math.max(0, ally.fireCooldown - dt)
+
+    let targetX: number | null = null
+    let targetY: number | null = null
+    let bestDist = 360
+    for (const e of state.enemies) {
+      if (!e.alive) continue
+      const d = Math.abs(e.x - ally.x)
+      if (d < bestDist) {
+        bestDist = d
+        targetX = e.x + e.width / 2
+        targetY = e.y + e.height / 2
+      }
+    }
+    if (
+      targetX === null &&
+      state.boss.active &&
+      !state.boss.defeated &&
+      Math.abs(state.boss.x - ally.x) < 420
+    ) {
+      targetX = state.boss.x + state.boss.width / 2
+      targetY = state.boss.y + state.boss.height / 2
+    }
+
+    const desiredX =
+      state.activeAmbushLockX !== null
+        ? state.activeAmbushLockX + (ally.kind === 'apc' ? 88 : 135)
+        : Math.max(state.cameraX + 55, state.player.x - 45)
+    const diffX = desiredX - ally.x
+    if (Math.abs(diffX) > 22) {
+      const spd = ally.kind === 'apc' ? 56 : 78
+      ally.vx = Math.sign(diffX) * spd
+      ally.x += ally.vx * dt
+      ally.facing = ally.vx >= 0 ? 1 : -1
+    } else {
+      ally.vx = 0
+      if (targetX !== null) {
+        ally.facing = targetX >= ally.x ? 1 : -1
+      }
+    }
+
+    if (targetX !== null && targetY !== null && ally.fireCooldown <= 0) {
+      ally.fireCooldown =
+        (ally.kind === 'apc' ? 0.45 : ally.kind === 'officer' ? 0.65 : 0.85) *
+        fireRateBonus
+      const mx = ally.x + ally.width / 2 + ally.facing * (ally.kind === 'apc' ? 20 : 12)
+      const my = ally.y + (ally.kind === 'apc' ? 10 : 12)
+      const ang = Math.atan2(targetY - my, targetX - mx)
+      state.projectiles.push({
+        id: state.nextId++,
+        fromPlayer: true,
+        kind: ally.kind === 'apc' ? 'tank_bullet' : 'las',
+        x: mx,
+        y: my,
+        vx: Math.cos(ang) * 310,
+        vy: Math.sin(ang) * 310,
+        damage: ally.kind === 'apc' ? 1.2 : 0.75,
+        radius: 3,
+        gravity: 0,
+        life: 1.0,
+      })
+    }
+
+    for (const e of state.enemies) {
+      if (
+        e.alive &&
+        e.type !== 'pod' &&
+        ally.hitFlash <= 0 &&
+        rectsOverlap(
+          ally.x,
+          ally.y,
+          ally.width,
+          ally.height,
+          e.x,
+          e.y,
+          e.width,
+          e.height
+        )
+      ) {
+        ally.hp -= 1
+        ally.hitFlash = 0.45
+        if (ally.hp <= 0) {
+          ally.alive = false
+          ally.deathTimer = 1.6
+          pushSound(state, ally.kind === 'apc' ? 'explosion' : 'enemy_die')
+          spawnPickup(state, ally.x + 6, ally.y + 4, ally.dropType)
+          addFloatingText(
+            state,
+            ally.x - 10,
+            ally.y - 8,
+            ally.kind === 'apc' ? 'APC LOST!' : 'ALLY DOWN!',
+            '#fca5a5'
+          )
+        }
+        break
+      }
+    }
+  }
+}
+
 export function stepGame(
   state: GameState,
   input: InputState,
@@ -1700,15 +2351,16 @@ export function stepGame(
   p.muzzleFlashTimer = Math.max(0, p.muzzleFlashTimer - dt)
 
   const activeTank = getActiveTank(state)
-  const minX = state.bossArenaLocked
-    ? state.bossArenaLockX + 4
-    : state.cameraX + 2
-  const maxX = state.bossArenaLocked
-    ? state.bossArenaLockX +
-      VIEW_W -
-      (activeTank ? activeTank.width : p.width) -
-      4
-    : state.levelWidth - (activeTank ? activeTank.width : p.width) - 4
+  const lockLeft = state.bossArenaLocked
+    ? state.bossArenaLockX
+    : state.activeAmbushLockX !== null
+      ? state.activeAmbushLockX
+      : state.cameraX
+  const minX = lockLeft + 4
+  const maxX =
+    state.bossArenaLocked || state.activeAmbushLockX !== null
+      ? lockLeft + VIEW_W - (activeTank ? activeTank.width : p.width) - 4
+      : state.levelWidth - (activeTank ? activeTank.width : p.width) - 4
 
   if (activeTank) {
     // Driving the Bastion Tankette
@@ -1839,7 +2491,7 @@ export function stepGame(
             : nearbyTank.kind === 'hover'
               ? 'ASTRO-SLUG GUNSHIP!'
               : nearbyTank.kind === 'walker'
-                ? 'SENTINEL WALKER!'
+                ? 'STRIDER MECH!'
                 : 'BASTION TANKETTE!',
           '#60a5fa'
         )
@@ -1964,8 +2616,13 @@ export function stepGame(
     }
   }
 
-  // Checkpoint activation
+  // Camera-lock ambushes, destructible barricades, hazards & allied reinforcements
   const anchorX = activeTank ? activeTank.x : p.x
+  updateAmbushes(state, anchorX)
+  updateBarricadesAndHazards(state, dt)
+  updateAllies(state, dt)
+
+  // Checkpoint activation
   if (!state.checkpointReached && anchorX >= state.checkpointX) {
     state.checkpointReached = true
     p.hp = Math.min(p.maxHp, p.hp + 2)
@@ -1984,13 +2641,15 @@ export function stepGame(
 
   // Boss arena trigger
   const bossTriggerX =
-    state.level === 4
-      ? LEVEL4_BOSS_TRIGGER_X
-      : state.level === 3
-        ? LEVEL3_BOSS_TRIGGER_X
-        : state.level === 2
-          ? LEVEL2_BOSS_TRIGGER_X
-          : LEVEL1_BOSS_TRIGGER_X
+    state.level === 5
+      ? LEVEL5_BOSS_TRIGGER_X
+      : state.level === 4
+        ? LEVEL4_BOSS_TRIGGER_X
+        : state.level === 3
+          ? LEVEL3_BOSS_TRIGGER_X
+          : state.level === 2
+            ? LEVEL2_BOSS_TRIGGER_X
+            : LEVEL1_BOSS_TRIGGER_X
   if (!state.bossArenaLocked && anchorX >= bossTriggerX) {
     state.bossArenaLocked = true
     state.boss.active = true
@@ -1998,14 +2657,7 @@ export function stepGame(
     state.boss.stateTimer = 1.2
     pushSound(state, 'boss_roar')
     addShake(state, 0.4, 6)
-    state.bannerText =
-      state.level === 4
-        ? 'WARNING — LORD OF SKULLS'
-        : state.level === 3
-          ? 'WARNING — LORD OF CHANGE'
-          : state.level === 2
-            ? 'WARNING — IRON ABOMINATION'
-            : 'WARNING — DREAD CARAPACE'
+    state.bannerText = `WARNING — ${getBossName(state.level)}`
     state.bannerTimer = 2.4
   }
 
@@ -2013,6 +2665,9 @@ export function stepGame(
   if (state.bossArenaLocked) {
     state.cameraX +=
       (state.bossArenaLockX - state.cameraX) * Math.min(1, dt * 6)
+  } else if (state.activeAmbushLockX !== null) {
+    state.cameraX +=
+      (state.activeAmbushLockX - state.cameraX) * Math.min(1, dt * 6)
   } else {
     const desiredCamera = clamp(anchorX - 150, 0, state.levelWidth - VIEW_W)
     if (desiredCamera > state.cameraX) {

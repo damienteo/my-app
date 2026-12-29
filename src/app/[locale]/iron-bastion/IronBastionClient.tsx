@@ -64,6 +64,8 @@ const IronBastionClient: React.FC = () => {
   const mutedRef = useRef<boolean>(false)
 
   const [muted, setMuted] = useState(false)
+  const [debugMode, setDebugMode] = useState(false)
+  const debugRef = useRef<boolean>(false)
   const [selectedLevel, setSelectedLevel] = useState<LevelId>(1)
   const [summary, setSummary] = useState<SummarySnapshot>(() =>
     toSnapshot(createInitialState('title', 1))
@@ -138,6 +140,13 @@ const IronBastionClient: React.FC = () => {
     })
   }, [])
 
+  const toggleDebug = useCallback(() => {
+    setDebugMode((prev) => {
+      debugRef.current = !prev
+      return !prev
+    })
+  }, [])
+
   // Keyboard controls
   useEffect(() => {
     const keyMap: Record<string, keyof InputState> = {
@@ -160,6 +169,11 @@ const IronBastionClient: React.FC = () => {
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'F3' || e.code === 'Backquote') {
+        e.preventDefault()
+        toggleDebug()
+        return
+      }
       if (e.code === 'KeyP' || e.code === 'Escape') {
         if (
           gameRef.current.status === 'playing' ||
@@ -202,7 +216,7 @@ const IronBastionClient: React.FC = () => {
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
     }
-  }, [startFreshRun, togglePause])
+  }, [startFreshRun, toggleDebug, togglePause])
 
   // Fixed-timestep 60 FPS game loop
   useEffect(() => {
@@ -237,7 +251,7 @@ const IronBastionClient: React.FC = () => {
       if (canvas) {
         const ctx = canvas.getContext('2d')
         if (ctx) {
-          renderGame(ctx, state)
+          renderGame(ctx, state, undefined, debugRef.current)
         }
       }
 
@@ -267,8 +281,7 @@ const IronBastionClient: React.FC = () => {
 
   return (
     <PageContainer title={t('title')}>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-sm text-muted">{t('subtitle')}</p>
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {/* Quick Level Switcher */}
           <div
@@ -276,7 +289,7 @@ const IronBastionClient: React.FC = () => {
             aria-label={t('levelSelectLabel')}
             className="inline-flex rounded-lg border border-raised bg-surface p-0.5"
           >
-            {([1, 2, 3, 4] as const).map((lvl) => (
+            {([1, 2, 3, 4, 5] as const).map((lvl) => (
               <button
                 key={lvl}
                 type="button"
@@ -288,16 +301,31 @@ const IronBastionClient: React.FC = () => {
                     : 'text-muted hover:text-ink'
                 }`}
               >
-                {lvl === 4
-                  ? t('level4Short')
-                  : lvl === 3
-                    ? t('level3Short')
-                    : lvl === 2
-                      ? t('level2Short')
-                      : t('level1Short')}
+                {lvl === 5
+                  ? t('level5Short')
+                  : lvl === 4
+                    ? t('level4Short')
+                    : lvl === 3
+                      ? t('level3Short')
+                      : lvl === 2
+                        ? t('level2Short')
+                        : t('level1Short')}
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={toggleDebug}
+            aria-pressed={debugMode}
+            title="Toggle Hitbox & Muzzle Debug Overlay (F3 or `)"
+            className={`rounded-lg border px-2.5 py-1.5 font-mono text-xs font-medium transition ${focusRing} ${
+              debugMode
+                ? 'border-amber-400 bg-amber-500/20 text-amber-300'
+                : 'border-raised bg-surface text-muted hover:border-accent hover:text-ink'
+            }`}
+          >
+            DEBUG
+          </button>
           <button
             type="button"
             onClick={toggleMute}
@@ -339,28 +367,32 @@ const IronBastionClient: React.FC = () => {
         {summary.status === 'title' ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/72 p-4 text-center backdrop-blur-[2px]">
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.25em] text-amber-400">
-              {selectedLevel === 4
-                ? t('mission4Badge')
-                : selectedLevel === 3
-                  ? t('mission3Badge')
-                  : selectedLevel === 2
-                    ? t('mission2Badge')
-                    : t('missionBadge')}
+              {selectedLevel === 5
+                ? t('mission5Badge')
+                : selectedLevel === 4
+                  ? t('mission4Badge')
+                  : selectedLevel === 3
+                    ? t('mission3Badge')
+                    : selectedLevel === 2
+                      ? t('mission2Badge')
+                      : t('missionBadge')}
             </p>
             <h2 className="mt-1 font-mono text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
               {t('title')}
             </h2>
             <p className="mt-2 max-w-md text-xs text-slate-300 sm:text-sm">
-              {selectedLevel === 4
-                ? t('briefing4')
-                : selectedLevel === 3
-                  ? t('briefing3')
-                  : selectedLevel === 2
-                    ? t('briefing2')
-                    : t('briefing')}
+              {selectedLevel === 5
+                ? t('briefing5')
+                : selectedLevel === 4
+                  ? t('briefing4')
+                  : selectedLevel === 3
+                    ? t('briefing3')
+                    : selectedLevel === 2
+                      ? t('briefing2')
+                      : t('briefing')}
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              {([1, 2, 3, 4] as const).map((lvl) => (
+              {([1, 2, 3, 4, 5] as const).map((lvl) => (
                 <button
                   key={lvl}
                   type="button"
@@ -371,13 +403,15 @@ const IronBastionClient: React.FC = () => {
                       : 'border-white/20 bg-black/40 text-slate-300 hover:border-white/40'
                   }`}
                 >
-                  {lvl === 4
-                    ? t('level4Title')
-                    : lvl === 3
-                      ? t('level3Title')
-                      : lvl === 2
-                        ? t('level2Title')
-                        : t('level1Title')}
+                  {lvl === 5
+                    ? t('level5Title')
+                    : lvl === 4
+                      ? t('level4Title')
+                      : lvl === 3
+                        ? t('level3Title')
+                        : lvl === 2
+                          ? t('level2Title')
+                          : t('level1Title')}
                 </button>
               ))}
             </div>
@@ -455,13 +489,15 @@ const IronBastionClient: React.FC = () => {
         {summary.status === 'victory' ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/75 p-4 text-center">
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-emerald-400">
-              {summary.level === 4
-                ? t('mission4Badge')
-                : summary.level === 3
-                  ? t('mission3Badge')
-                  : summary.level === 2
-                    ? t('mission2Badge')
-                    : t('missionBadge')}
+              {summary.level === 5
+                ? t('mission5Badge')
+                : summary.level === 4
+                  ? t('mission4Badge')
+                  : summary.level === 3
+                    ? t('mission3Badge')
+                    : summary.level === 2
+                      ? t('mission2Badge')
+                      : t('missionBadge')}
             </p>
             <h2 className="mt-1 font-mono text-2xl font-extrabold text-amber-300 sm:text-3xl">
               {t('victoryTitle')}
@@ -476,7 +512,7 @@ const IronBastionClient: React.FC = () => {
               })}
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-3">
-              {summary.level < 4 ? (
+              {summary.level < 5 ? (
                 <button
                   type="button"
                   onClick={() => startFreshRun((summary.level + 1) as LevelId)}
