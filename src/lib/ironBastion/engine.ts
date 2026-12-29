@@ -11,6 +11,18 @@ import {
   LEVEL1_WIDTH,
 } from './level1'
 import {
+  createLevel2Boss,
+  createLevel2Comrades,
+  createLevel2Crates,
+  createLevel2Enemies,
+  createLevel2Tanks,
+  LEVEL2_BOSS_LOCK_X,
+  LEVEL2_BOSS_TRIGGER_X,
+  LEVEL2_CHECKPOINT_X,
+  LEVEL2_PLATFORMS,
+  LEVEL2_WIDTH,
+} from './level2'
+import {
   FIXED_DT,
   GROUND_Y,
   VIEW_W,
@@ -19,6 +31,8 @@ import {
   type EnemyState,
   type GameState,
   type InputState,
+  type LevelId,
+  type LowerBodyState,
   type Platform,
   type PlayerState,
   type SoundEvent,
@@ -68,6 +82,27 @@ function pushSound(state: GameState, sound: SoundEvent) {
 function addShake(state: GameState, duration: number, intensity: number) {
   state.shakeTimer = Math.max(state.shakeTimer, duration)
   state.shakeIntensity = Math.max(state.shakeIntensity, intensity)
+}
+
+function triggerHitstop(state: GameState, duration = 0.032) {
+  state.hitstopTimer = Math.max(state.hitstopTimer, duration)
+}
+
+function spawnDustPuff(state: GameState, x: number, y: number, count = 4) {
+  for (let i = 0; i < count; i++) {
+    const spread = (i - (count - 1) / 2) * 18
+    state.particles.push({
+      x: x + (i - 1) * 3,
+      y: y - 2,
+      vx: spread,
+      vy: -22 - (i % 3) * 12,
+      size: 2 + (i % 2),
+      color: i % 2 === 0 ? '#a8a29e' : '#78716c',
+      life: 0.24 + (i % 2) * 0.08,
+      maxLife: 0.32,
+      gravity: 40,
+    })
+  }
 }
 
 function addFloatingText(
@@ -124,7 +159,17 @@ function createInitialPlayer(x = 48): PlayerState {
     aimElevation: 0,
     grounded: true,
     coyoteTimer: 0,
+    jumpBufferTimer: 0,
     crouching: false,
+    lowerState: 'idle',
+    lowerAnimTime: 0,
+    upperState: 'idle',
+    upperAnimTime: 0,
+    landTimer: 0,
+    squashX: 1,
+    squashY: 1,
+    recoilOffset: 0,
+    scarfDrag: 0,
     hp: 5,
     maxHp: 5,
     invulnTimer: 0,
@@ -142,42 +187,59 @@ function createInitialPlayer(x = 48): PlayerState {
 }
 
 export function createInitialState(
-  status: GameState['status'] = 'title'
+  status: GameState['status'] = 'title',
+  level: LevelId = 1
 ): GameState {
   let nextId = 1
-  const enemyBundle = createLevel1Enemies(nextId)
+  const isL2 = level === 2
+  const enemyBundle = isL2
+    ? createLevel2Enemies(nextId)
+    : createLevel1Enemies(nextId)
   nextId = enemyBundle.nextId
-  const tankBundle = createLevel1Tanks(nextId)
+  const tankBundle = isL2
+    ? createLevel2Tanks(nextId)
+    : createLevel1Tanks(nextId)
   nextId = tankBundle.nextId
-  const comradeBundle = createLevel1Comrades(nextId)
+  const comradeBundle = isL2
+    ? createLevel2Comrades(nextId)
+    : createLevel1Comrades(nextId)
   nextId = comradeBundle.nextId
-  const crateBundle = createLevel1Crates(nextId)
+  const crateBundle = isL2
+    ? createLevel2Crates(nextId)
+    : createLevel1Crates(nextId)
   nextId = crateBundle.nextId
 
   return {
     status,
-    levelWidth: LEVEL1_WIDTH,
+    level,
+    levelWidth: isL2 ? LEVEL2_WIDTH : LEVEL1_WIDTH,
     cameraX: 0,
-    bossArenaLockX: LEVEL1_BOSS_LOCK_X,
+    bossArenaLockX: isL2 ? LEVEL2_BOSS_LOCK_X : LEVEL1_BOSS_LOCK_X,
     bossArenaLocked: false,
-    checkpointX: LEVEL1_CHECKPOINT_X,
+    checkpointX: isL2 ? LEVEL2_CHECKPOINT_X : LEVEL1_CHECKPOINT_X,
     checkpointReached: false,
     elapsedTime: 0,
+    hitstopTimer: 0,
     score: 0,
     kills: 0,
     comradesRescued: 0,
     totalComrades: comradeBundle.comrades.length,
     shakeTimer: 0,
     shakeIntensity: 0,
-    bannerText: status === 'playing' ? 'MISSION 1 — SHATTERED BASILICA' : null,
+    bannerText:
+      status === 'playing'
+        ? isL2
+          ? 'MISSION 2 — CITADEL OF ASH'
+          : 'MISSION 1 — SHATTERED BASILICA'
+        : null,
     bannerTimer: status === 'playing' ? 2.4 : 0,
     nextId,
     prevInput: { ...EMPTY_INPUT },
-    platforms: LEVEL1_PLATFORMS,
+    platforms: isL2 ? LEVEL2_PLATFORMS : LEVEL1_PLATFORMS,
     player: createInitialPlayer(48),
     tanks: tankBundle.tanks,
     enemies: enemyBundle.enemies,
-    boss: createLevel1Boss(),
+    boss: isL2 ? createLevel2Boss() : createLevel1Boss(),
     comrades: comradeBundle.comrades,
     crates: crateBundle.crates,
     pickups: [],
@@ -190,29 +252,29 @@ export function createInitialState(
 
 export function respawnAtCheckpoint(state: GameState): GameState {
   if (!state.checkpointReached) {
-    return createInitialState('playing')
+    return createInitialState('playing', state.level)
   }
-  const fresh = createInitialState('playing')
+  const fresh = createInitialState('playing', state.level)
+  const cpX = state.level === 2 ? LEVEL2_CHECKPOINT_X : LEVEL1_CHECKPOINT_X
+  const width = state.level === 2 ? LEVEL2_WIDTH : LEVEL1_WIDTH
   fresh.checkpointReached = true
   fresh.score = state.score
   fresh.kills = state.kills
   fresh.comradesRescued = state.comradesRescued
   fresh.elapsedTime = state.elapsedTime
-  fresh.player = createInitialPlayer(LEVEL1_CHECKPOINT_X)
+  fresh.player = createInitialPlayer(cpX)
   fresh.player.weapon = 'heavy'
   fresh.player.ammo = 90
   fresh.player.grenades = 6
   fresh.player.invulnTimer = 1.5
-  fresh.cameraX = clamp(LEVEL1_CHECKPOINT_X - 120, 0, LEVEL1_WIDTH - VIEW_W)
-  // Clear enemies behind checkpoint so player walks cleanly into boss gate
-  fresh.enemies = fresh.enemies.filter((e) => e.x >= LEVEL1_CHECKPOINT_X - 40)
-  fresh.comrades = fresh.comrades.filter((c) => c.x >= LEVEL1_CHECKPOINT_X)
-  fresh.crates = fresh.crates.filter((c) => c.x >= LEVEL1_CHECKPOINT_X)
-  // Place a fresh reserve tankette near the checkpoint
+  fresh.cameraX = clamp(cpX - 120, 0, width - VIEW_W)
+  fresh.enemies = fresh.enemies.filter((e) => e.x >= cpX - 40)
+  fresh.comrades = fresh.comrades.filter((c) => c.x >= cpX)
+  fresh.crates = fresh.crates.filter((c) => c.x >= cpX)
   fresh.tanks = [
     {
       ...fresh.tanks[0],
-      x: LEVEL1_CHECKPOINT_X + 70,
+      x: cpX + 70,
       y: GROUND_Y - 34,
       hp: 8,
       shells: 8,
@@ -220,7 +282,10 @@ export function respawnAtCheckpoint(state: GameState): GameState {
       destroyed: false,
     },
   ]
-  fresh.bannerText = 'CHECKPOINT — ADVANCE TO CATHEDRAL'
+  fresh.bannerText =
+    state.level === 2
+      ? 'CHECKPOINT — STORM THE CITADEL'
+      : 'CHECKPOINT — ADVANCE TO CATHEDRAL'
   fresh.bannerTimer = 2.0
   return fresh
 }
@@ -484,7 +549,10 @@ function damageEnemy(state: GameState, enemy: EnemyState, dmg: number) {
     addFloatingText(state, enemy.x, enemy.y - 6, `+${points}`, '#e2e8f0')
     if (enemy.type === 'brute') {
       addShake(state, 0.16, 4)
+      triggerHitstop(state, 0.045)
       spawnPickup(state, enemy.x + 8, enemy.y + 8, 'ammo')
+    } else if (enemy.type === 'pod') {
+      triggerHitstop(state, 0.035)
     }
   } else {
     pushSound(state, 'hit')
@@ -593,8 +661,11 @@ function firePlayerWeapon(state: GameState) {
     }
   }
   if (meleeHit) {
-    p.meleeTimer = 0.16
+    p.meleeTimer = 0.18
     p.fireCooldown = 0.2
+    p.upperState = 'melee'
+    p.upperAnimTime = 0
+    triggerHitstop(state, 0.03)
     pushSound(state, 'melee')
     return
   }
@@ -605,6 +676,9 @@ function firePlayerWeapon(state: GameState) {
 
   const weapon: WeaponType = p.weapon
   p.muzzleFlashTimer = 0.06
+  p.upperState = 'shoot'
+  p.upperAnimTime = 0
+  p.recoilOffset = weapon === 'melta' || weapon === 'rocket' ? 4 : 2.2
 
   if (weapon === 'las') {
     p.fireCooldown = 0.17
@@ -641,17 +715,18 @@ function firePlayerWeapon(state: GameState) {
       gravity: 0,
       life: 1.0,
     })
-    // Eject brass shell casing particle
+    // Eject bouncing brass shell casing particle
     state.particles.push({
       x: p.x + p.width / 2,
       y: p.y + 8,
-      vx: -facing * (35 + (state.nextId % 25)),
-      vy: -75 - (state.nextId % 30),
+      vx: -facing * (42 + (state.nextId % 28)),
+      vy: -88 - (state.nextId % 30),
       size: 2,
       color: '#facc15',
-      life: 0.45,
-      maxLife: 0.45,
-      gravity: 380,
+      life: 0.9,
+      maxLife: 0.9,
+      gravity: 420,
+      bounce: true,
     })
   } else if (weapon === 'melta') {
     p.fireCooldown = 0.34
@@ -708,6 +783,8 @@ function throwGrenade(state: GameState) {
   if (p.grenades <= 0 || p.grenadeCooldown > 0) return
   p.grenades -= 1
   p.grenadeCooldown = 0.35
+  p.upperState = 'grenade'
+  p.upperAnimTime = 0
   pushSound(state, 'grenade')
   state.projectiles.push({
     id: state.nextId++,
@@ -837,29 +914,54 @@ function updateEnemies(state: GameState, dt: number) {
     } else if (e.type === 'spitter') {
       e.attackCooldown -= dt
       if (e.attackCooldown <= 0 && Math.abs(dx) < 320) {
-        e.attackCooldown = 1.9
+        e.attackCooldown = state.level === 2 ? 1.65 : 1.9
         const angle = Math.atan2(
           playerCenterY - (e.y + 10),
           playerCenterX - (e.x + e.width / 2)
         )
+        const isL2 = state.level === 2
         state.projectiles.push({
           id: state.nextId++,
           fromPlayer: false,
-          kind: 'acid',
+          kind: isL2 ? 'heretic_bolt' : 'acid',
           x: e.x + e.width / 2,
           y: e.y + 10,
-          vx: Math.cos(angle) * 165,
-          vy: Math.sin(angle) * 165,
+          vx: Math.cos(angle) * (isL2 ? 210 : 165),
+          vy: Math.sin(angle) * (isL2 ? 210 : 165),
           damage: 1,
           radius: 4,
-          gravity: 35,
+          gravity: isL2 ? 0 : 35,
           life: 2.6,
         })
       }
     } else if (e.type === 'brute') {
       e.aiTimer += dt
       const charging = Math.abs(dx) < 190 && e.aiTimer > 1.2
-      e.vx = e.facing * (charging ? 88 : 42)
+      e.vx = e.facing * (charging ? (state.level === 2 ? 64 : 88) : 42)
+      if (state.level === 2) {
+        // Traitor Legionnaire fires heavy crimson bolts while advancing!
+        e.attackCooldown -= dt
+        if (e.attackCooldown <= 0 && Math.abs(dx) < 280) {
+          e.attackCooldown = 1.8
+          const angle = Math.atan2(
+            playerCenterY - (e.y + 16),
+            playerCenterX - (e.x + e.width / 2)
+          )
+          state.projectiles.push({
+            id: state.nextId++,
+            fromPlayer: false,
+            kind: 'heretic_bolt',
+            x: e.x + e.width / 2 + e.facing * 14,
+            y: e.y + 16,
+            vx: Math.cos(angle) * 235,
+            vy: Math.sin(angle) * 235,
+            damage: 1,
+            radius: 4,
+            gravity: 0,
+            life: 2.2,
+          })
+        }
+      }
       const prevBottom = e.y + e.height
       e.vy += GRAVITY * dt
       e.x += e.vx * dt
@@ -1236,6 +1338,7 @@ function updateProjectiles(state: GameState, dt: number) {
         const radius = pr.kind === 'tank_shell' ? 56 : 44
         pushSound(state, 'explosion')
         addShake(state, 0.16, pr.kind === 'tank_shell' ? 5 : 3.5)
+        triggerHitstop(state, pr.kind === 'tank_shell' ? 0.04 : 0.025)
         spawnBurst(
           state,
           pr.x,
@@ -1275,6 +1378,14 @@ export function stepGame(
   dt: number = FIXED_DT
 ): GameState {
   if (state.status !== 'playing') {
+    state.prevInput = { ...input }
+    return state
+  }
+
+  // Brief 1–3 frame hitstop freeze on heavy impacts/kills for punchy arcade feel
+  if (state.hitstopTimer > 0) {
+    state.hitstopTimer = Math.max(0, state.hitstopTimer - dt)
+    state.shakeTimer = Math.max(0, state.shakeTimer - dt)
     state.prevInput = { ...input }
     return state
   }
@@ -1380,21 +1491,32 @@ export function stepGame(
     }
 
     if (p.inTankId === null) {
+      const prevFacing = p.facing
+      const wasGrounded = p.grounded
       const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0)
       p.crouching = input.down && p.grounded
       const speed = p.crouching ? PLAYER_CROUCH_SPEED : PLAYER_SPEED
       p.vx = moveDir * speed
       if (moveDir !== 0) {
         p.facing = moveDir as 1 | -1
+        if (p.grounded && prevFacing !== p.facing) {
+          spawnDustPuff(state, p.x + p.width / 2, p.y + p.height, 4)
+        }
         p.animTime += dt * (p.crouching ? 7 : 12)
       } else {
         p.animTime += dt * 3
       }
 
-      // Smooth Metal Slug aiming sweep:
-      // Up alone -> straight up (-90°), Up + Left/Right -> diagonal up (-45°),
-      // Airborne Down + Left/Right -> diagonal down (+45°), Airborne Down alone -> straight down (+90°),
-      // Sweeping between forward and up/down interpolates smoothly so rapid weapons spray diagonal fans!
+      // Secondary-drag scarf/ribbon lags smoothly behind velocity
+      const targetDrag = clamp(-p.vx * 0.045, -6, 6)
+      p.scarfDrag += (targetDrag - p.scarfDrag) * Math.min(1, dt * 10)
+      p.recoilOffset = Math.max(0, p.recoilOffset - dt * 24)
+      // Spring-damp squash & stretch back to (1, 1)
+      p.squashX += (1 - p.squashX) * Math.min(1, dt * 14)
+      p.squashY += (1 - p.squashY) * Math.min(1, dt * 14)
+      p.landTimer = Math.max(0, p.landTimer - dt)
+
+      // Smooth Metal Slug aiming sweep (8-way + smooth diagonal fan!)
       let targetElev = 0
       if (input.up) {
         targetElev = moveDir !== 0 ? -Math.PI / 4 : -Math.PI / 2
@@ -1404,18 +1526,33 @@ export function stepGame(
       p.aimElevation = moveTowardsAngle(p.aimElevation, targetElev, 7.2 * dt)
       p.aim = elevationToAim(p.aimElevation)
 
+      // Jump buffering (0.11s) + Coyote time (0.10s) for snappy arcade controls
+      if (jumpPressed) {
+        p.jumpBufferTimer = 0.11
+      } else {
+        p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - dt)
+      }
+
       if (p.grounded) {
-        p.coyoteTimer = 0.09
+        p.coyoteTimer = 0.1
       } else {
         p.coyoteTimer = Math.max(0, p.coyoteTimer - dt)
       }
 
       const dropThrough =
         input.down && jumpPressed && p.y + p.height < GROUND_Y - 2
-      if (jumpPressed && !dropThrough && (p.grounded || p.coyoteTimer > 0)) {
+      if (
+        p.jumpBufferTimer > 0 &&
+        !dropThrough &&
+        (p.grounded || p.coyoteTimer > 0)
+      ) {
         p.vy = PLAYER_JUMP_VY
         p.grounded = false
         p.coyoteTimer = 0
+        p.jumpBufferTimer = 0
+        p.squashX = 0.84
+        p.squashY = 1.2
+        spawnDustPuff(state, p.x + p.width / 2, p.y + p.height, 5)
       }
 
       const prevBottom = p.y + p.height
@@ -1423,6 +1560,43 @@ export function stepGame(
       p.x = clamp(p.x + p.vx * dt, minX, maxX)
       p.y += p.vy * dt
       resolveVerticalPlatforms(p, prevBottom, state.platforms, dropThrough)
+
+      // Landing squash + dust puff
+      if (!wasGrounded && p.grounded) {
+        p.landTimer = 0.11
+        p.squashX = 1.22
+        p.squashY = 0.78
+        spawnDustPuff(state, p.x + p.width / 2, p.y + p.height, 6)
+      }
+
+      // Independent Lower-Body State Machine
+      let nextLower: LowerBodyState = 'idle'
+      if (!p.grounded) {
+        nextLower = p.vy < 0 ? 'jump' : 'fall'
+      } else if (p.landTimer > 0) {
+        nextLower = 'land'
+      } else if (p.crouching) {
+        nextLower = Math.abs(p.vx) > 4 ? 'crouch_walk' : 'crouch'
+      } else if (Math.abs(p.vx) > 4) {
+        nextLower = 'run'
+      }
+      if (nextLower !== p.lowerState) {
+        p.lowerState = nextLower
+        p.lowerAnimTime = 0
+      } else {
+        p.lowerAnimTime += dt
+      }
+
+      // Independent Upper-Body State Machine (advances & returns to idle after action)
+      p.upperAnimTime += dt
+      if (
+        (p.upperState === 'shoot' && p.upperAnimTime >= 0.17) ||
+        (p.upperState === 'melee' && p.upperAnimTime >= 0.18) ||
+        (p.upperState === 'grenade' && p.upperAnimTime >= 0.19)
+      ) {
+        p.upperState = 'idle'
+        p.upperAnimTime = 0
+      }
 
       if (input.shoot && p.fireCooldown <= 0) {
         firePlayerWeapon(state)
@@ -1452,14 +1626,19 @@ export function stepGame(
   }
 
   // Boss arena trigger
-  if (!state.bossArenaLocked && anchorX >= LEVEL1_BOSS_TRIGGER_X) {
+  const bossTriggerX =
+    state.level === 2 ? LEVEL2_BOSS_TRIGGER_X : LEVEL1_BOSS_TRIGGER_X
+  if (!state.bossArenaLocked && anchorX >= bossTriggerX) {
     state.bossArenaLocked = true
     state.boss.active = true
     state.boss.state = 'intro'
     state.boss.stateTimer = 1.2
     pushSound(state, 'boss_roar')
     addShake(state, 0.4, 6)
-    state.bannerText = 'WARNING — DREAD CARAPACE'
+    state.bannerText =
+      state.level === 2
+        ? 'WARNING — IRON ABOMINATION'
+        : 'WARNING — DREAD CARAPACE'
     state.bannerTimer = 2.4
   }
 
@@ -1556,7 +1735,7 @@ export function stepGame(
   updateBoss(state, dt)
   updateProjectiles(state, dt)
 
-  // Particles & floating texts
+  // Particles (with ground-bouncing brass shell casings!) & floating texts
   const nextParticles: GameState['particles'] = []
   for (const pt of state.particles) {
     pt.life -= dt
@@ -1564,6 +1743,11 @@ export function stepGame(
     pt.vy += pt.gravity * dt
     pt.x += pt.vx * dt
     pt.y += pt.vy * dt
+    if (pt.bounce && pt.y >= GROUND_Y - pt.size) {
+      pt.y = GROUND_Y - pt.size
+      pt.vy = -Math.abs(pt.vy) * 0.45
+      pt.vx *= 0.72
+    }
     nextParticles.push(pt)
   }
   state.particles = nextParticles

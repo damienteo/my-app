@@ -5,6 +5,13 @@ export const FIXED_DT = 1 / 60
 
 export type GameStatus = 'title' | 'playing' | 'paused' | 'victory' | 'gameover'
 
+export type LevelId = 1 | 2
+
+export type LowerBodyState =
+  'idle' | 'run' | 'jump' | 'fall' | 'land' | 'crouch' | 'crouch_walk'
+
+export type UpperBodyState = 'idle' | 'shoot' | 'melee' | 'grenade'
+
 export type WeaponType = 'las' | 'heavy' | 'melta' | 'rocket'
 
 export type DropType =
@@ -77,7 +84,17 @@ export interface PlayerState {
   aimElevation: number
   grounded: boolean
   coyoteTimer: number
+  jumpBufferTimer: number
   crouching: boolean
+  lowerState: LowerBodyState
+  lowerAnimTime: number
+  upperState: UpperBodyState
+  upperAnimTime: number
+  landTimer: number
+  squashX: number
+  squashY: number
+  recoilOffset: number
+  scarfDrag: number
   hp: number
   maxHp: number
   invulnTimer: number
@@ -200,6 +217,7 @@ export type ProjectileKind =
   | 'tank_shell'
   | 'acid'
   | 'boss_mortar'
+  | 'heretic_bolt'
 
 export interface ProjectileState {
   id: number
@@ -226,6 +244,7 @@ export interface ParticleState {
   life: number
   maxLife: number
   gravity: number
+  bounce?: boolean
 }
 
 export interface FloatingTextState {
@@ -238,6 +257,7 @@ export interface FloatingTextState {
 
 export interface GameState {
   status: GameStatus
+  level: LevelId
   levelWidth: number
   cameraX: number
   bossArenaLockX: number
@@ -245,6 +265,7 @@ export interface GameState {
   checkpointX: number
   checkpointReached: boolean
   elapsedTime: number
+  hitstopTimer: number
   score: number
   kills: number
   comradesRescued: number

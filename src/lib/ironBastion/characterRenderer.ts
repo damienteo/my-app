@@ -1,0 +1,998 @@
+import {
+  LOWER_BODY_ANIMS,
+  sampleAnimFrame,
+  UPPER_BODY_ANIMS,
+} from './animation'
+import type {
+  BossState,
+  ComradeState,
+  EnemyState,
+  LevelId,
+  PlayerState,
+  TankState,
+} from './types'
+
+/**
+ * Clean abstraction for character rendering so procedural multi-part rigs can
+ * be swapped for custom sprite sheets later without touching gameplay logic.
+ */
+export interface CharacterRenderer {
+  drawPlayer(
+    ctx: CanvasRenderingContext2D,
+    player: PlayerState,
+    sx: number,
+    sy: number,
+    elapsedTime: number
+  ): void
+  drawEnemy(
+    ctx: CanvasRenderingContext2D,
+    enemy: EnemyState,
+    level: LevelId,
+    sx: number,
+    sy: number,
+    elapsedTime: number
+  ): void
+  drawBoss(
+    ctx: CanvasRenderingContext2D,
+    boss: BossState,
+    level: LevelId,
+    sx: number,
+    sy: number,
+    elapsedTime: number
+  ): void
+  drawTank(
+    ctx: CanvasRenderingContext2D,
+    tank: TankState,
+    player: PlayerState,
+    sx: number,
+    sy: number,
+    elapsedTime: number
+  ): void
+  drawComrade(
+    ctx: CanvasRenderingContext2D,
+    comrade: ComradeState,
+    sx: number,
+    sy: number,
+    elapsedTime: number
+  ): void
+}
+
+const OUTLINE = '#120d14'
+
+function createBuffer(size: number): {
+  canvas: HTMLCanvasElement
+  ctx: CanvasRenderingContext2D
+} | null {
+  if (typeof document === 'undefined') return null
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  ctx.imageSmoothingEnabled = false
+  return { canvas, ctx }
+}
+
+/** Draw an outlined pixel rectangle (integer snapped) on the low-res buffer. */
+function pxBox(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fill: string,
+  highlight?: string
+) {
+  const rx = Math.round(x)
+  const ry = Math.round(y)
+  const rw = Math.round(w)
+  const rh = Math.round(h)
+  ctx.fillStyle = OUTLINE
+  ctx.fillRect(rx - 1, ry - 1, rw + 2, rh + 2)
+  ctx.fillStyle = fill
+  ctx.fillRect(rx, ry, rw, rh)
+  if (highlight && rh >= 2) {
+    ctx.fillStyle = highlight
+    ctx.fillRect(rx, ry, rw, 1)
+  }
+}
+
+/** Draw an articulated 2-segment limb (thigh + shin + boot/claw) cleanly. */
+function drawLimb(
+  ctx: CanvasRenderingContext2D,
+  hipX: number,
+  hipY: number,
+  angle: number,
+  kneeBend: number,
+  len1: number,
+  len2: number,
+  color1: string,
+  color2: string,
+  bootColor: string,
+  thick = 4
+) {
+  const kneeX = hipX + Math.sin(angle) * len1
+  const kneeY = hipY + Math.cos(angle) * len1
+  const shinAngle = angle - kneeBend * 0.65
+  const footX = kneeX + Math.sin(shinAngle) * len2
+  const footY = kneeY + Math.cos(shinAngle) * len2
+
+  // Thigh
+  pxBox(
+    ctx,
+    (hipX + kneeX) / 2 - thick / 2,
+    (hipY + kneeY) / 2 - len1 / 2,
+    thick,
+    len1,
+    color1
+  )
+  // Shin / kneepad
+  pxBox(
+    ctx,
+    (kneeX + footX) / 2 - thick / 2,
+    (kneeY + footY) / 2 - len2 / 2,
+    thick,
+    len2,
+    color2
+  )
+  // Boot / claw
+  pxBox(ctx, footX - thick / 2, footY - 1, thick + 2, 3, bootColor)
+}
+
+/**
+ * Procedural multi-part pixel-art renderer backed by low-res offscreen
+ * canvases (48x48, 64x64, 96x96) scaled nearest-neighbor for crisp arcade art.
+ */
+export class ProceduralCharacterRenderer implements CharacterRenderer {
+  private buf48: {
+    canvas: HTMLCanvasElement
+    ctx: CanvasRenderingContext2D
+  } | null = null
+  private buf64: {
+    canvas: HTMLCanvasElement
+    ctx: CanvasRenderingContext2D
+  } | null = null
+  private buf96: {
+    canvas: HTMLCanvasElement
+    ctx: CanvasRenderingContext2D
+  } | null = null
+
+  private getBuf(size: 48 | 64 | 96) {
+    if (size === 48) {
+      this.buf48 ??= createBuffer(48)
+      return this.buf48
+    }
+    if (size === 64) {
+      this.buf64 ??= createBuffer(64)
+      return this.buf64
+    }
+    this.buf96 ??= createBuffer(96)
+    return this.buf96
+  }
+
+  private blit(
+    mainCtx: CanvasRenderingContext2D,
+    buf: HTMLCanvasElement,
+    anchorX: number,
+    anchorY: number,
+    drawSize: number,
+    options?: {
+      flipX?: boolean
+      squashX?: number
+      squashY?: number
+      flash?: boolean
+    }
+  ) {
+    mainCtx.save()
+    mainCtx.imageSmoothingEnabled = false
+    mainCtx.translate(Math.round(anchorX), Math.round(anchorY))
+    const sx = (options?.squashX ?? 1) * (options?.flipX ? -1 : 1)
+    const sy = options?.squashY ?? 1
+    mainCtx.scale(sx, sy)
+    if (options?.flash) {
+      mainCtx.filter = 'brightness(3.2) contrast(1.2)'
+    }
+    mainCtx.drawImage(buf, -drawSize / 2, -drawSize, drawSize, drawSize)
+    mainCtx.restore()
+  }
+
+  // -------------------------------------------------------------------------
+  // DECOUPLED UPPER/LOWER BODY PLAYER TROOPER (48x48 offscreen rig)
+  // -------------------------------------------------------------------------
+  drawPlayer(
+    mainCtx: CanvasRenderingContext2D,
+    p: PlayerState,
+    sx: number,
+    sy: number,
+    elapsedTime: number
+  ) {
+    if (p.inTankId !== null) return
+    if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 16) % 2 === 0) return
+
+    const buf = this.getBuf(48)
+    if (!buf) return
+    const { canvas, ctx } = buf
+    ctx.clearRect(0, 0, 48, 48)
+
+    const lower = sampleAnimFrame(
+      LOWER_BODY_ANIMS[p.lowerState],
+      p.lowerAnimTime,
+      p.lowerState !== 'land' && p.lowerState !== 'jump'
+    )
+    const upper = sampleAnimFrame(
+      UPPER_BODY_ANIMS[p.upperState],
+      p.upperAnimTime,
+      p.upperState === 'idle'
+    )
+
+    const hipX = 22
+    const hipY = 33 + (p.crouching ? 5 : 0)
+
+    // 1. LOWER BODY LAYER (independent legs: idle, 6-frame run, jump, fall, land, crouch)
+    drawLimb(
+      ctx,
+      hipX - 2,
+      hipY,
+      lower.leftLegAngle,
+      lower.kneeBend,
+      6,
+      6,
+      '#7d6844',
+      '#435c37',
+      '#1f1a18',
+      4
+    )
+    drawLimb(
+      ctx,
+      hipX + 2,
+      hipY,
+      lower.rightLegAngle,
+      lower.kneeBend,
+      6,
+      6,
+      '#ad9467',
+      '#49663c',
+      '#2c2522',
+      4
+    )
+
+    // 2. SECONDARY-DRAG SCARF / PURITY RIBBON (trails behind movement & flutters)
+    const torsoX = hipX + lower.torsoOffsetX + Math.round(upper.recoilX * 0.4)
+    const torsoY = hipY - 12 + lower.torsoOffsetY
+    const flutter = Math.sin(elapsedTime * 15) * 2
+    const drag = Math.max(-7, Math.min(7, p.scarfDrag))
+    pxBox(
+      ctx,
+      torsoX - 10 + drag * 0.5,
+      torsoY + 1 + flutter * 0.5,
+      6,
+      3,
+      '#991b1b',
+      '#ef4444'
+    )
+    pxBox(ctx, torsoX - 14 + drag, torsoY + 3 + flutter, 5, 2, '#7f1d1d')
+
+    // 3. DECOUPLED UPPER BODY LAYER (backpack, torso, head, aiming arms & weapon)
+    // Field backpack
+    pxBox(ctx, torsoX - 8, torsoY + 1, 5, 10, '#5c4b32', '#8a724d')
+
+    // Flak armor torso & belt pouches
+    pxBox(ctx, torsoX - 4, torsoY, 10, 11, '#435c37', '#688a55')
+    pxBox(ctx, torsoX - 4, torsoY + 9, 10, 3, '#3b322e', '#7d6844')
+    // Shoulder pauldron
+    pxBox(ctx, torsoX - 3, torsoY + 1, 5, 4, '#2e4228', '#688a55')
+
+    // Head + steel trench helmet + white brow emblem + expressive eyes
+    const headY = torsoY - 9 + lower.headOffsetY
+    pxBox(ctx, torsoX - 3, headY + 3, 8, 6, '#d99c6e', '#f0be95')
+    // Eyes & grit expression
+    ctx.fillStyle = '#1c1917'
+    ctx.fillRect(Math.round(torsoX + 2), Math.round(headY + 5), 2, 1)
+    ctx.fillRect(Math.round(torsoX + 1), Math.round(headY + 7), 3, 1)
+    // Steel dome helmet
+    pxBox(ctx, torsoX - 5, headY - 1, 12, 5, '#3b5231', '#658352')
+    // White brow emblem
+    ctx.fillStyle = '#f1f5f9'
+    ctx.fillRect(Math.round(torsoX + 1), Math.round(headY + 1), 4, 1)
+
+    // Articulated Weapon & Arms (rotates smoothly to aimElevation, independent of legs!)
+    const shoulderX = torsoX + 2
+    const shoulderY = torsoY + 5 + upper.armLiftY
+    const recoil = upper.recoilX - p.recoilOffset
+
+    ctx.save()
+    ctx.translate(Math.round(shoulderX), Math.round(shoulderY))
+
+    if (p.upperState === 'grenade') {
+      // Grenade throw arc
+      const throwAng = -1.4 + upper.throwPhase * 1.6
+      ctx.rotate(throwAng)
+      pxBox(ctx, 0, -2, 8, 3, '#ad9467')
+      pxBox(ctx, 7, -3, 4, 4, '#4d7c0f', '#a3e635')
+    } else {
+      ctx.rotate(p.aimElevation)
+      const weaponColor =
+        p.weapon === 'heavy'
+          ? '#ca8a04'
+          : p.weapon === 'melta'
+            ? '#ea580c'
+            : p.weapon === 'rocket'
+              ? '#b91c1c'
+              : '#435c37'
+      const weaponHi =
+        p.weapon === 'heavy'
+          ? '#fde047'
+          : p.weapon === 'melta'
+            ? '#fdba74'
+            : p.weapon === 'rocket'
+              ? '#fca5a5'
+              : '#658352'
+
+      // Forearm & gloved hands
+      pxBox(ctx, -1 + recoil * 0.5, -1, 7, 3, '#ad9467', '#cfb685')
+      // Chunky weapon chassis + barrel
+      const gunLen = p.weapon === 'heavy' ? 16 : p.weapon === 'rocket' ? 15 : 13
+      pxBox(ctx, 2 + recoil, -3, gunLen - 3, 5, weaponColor, weaponHi)
+      pxBox(ctx, gunLen - 2 + recoil, -2, 5, 3, '#475569', '#cbd5e1')
+
+      // Bayonet blade lunge during melee state
+      if (p.upperState === 'melee' && upper.slashPhase > 0.2) {
+        pxBox(
+          ctx,
+          gunLen + 1 + upper.slashPhase * 5,
+          -2,
+          7,
+          2,
+          '#e2e8f0',
+          '#ffffff'
+        )
+      }
+    }
+    ctx.restore()
+
+    this.blit(mainCtx, canvas, sx + p.width / 2, sy + p.height + 2, 40, {
+      flipX: p.facing === -1,
+      squashX: p.squashX,
+      squashY: p.squashY,
+    })
+  }
+
+  // -------------------------------------------------------------------------
+  // ARTICULATED LEVEL 1 (SWARM) & LEVEL 2 (HERETIC LEGION) ENEMIES
+  // -------------------------------------------------------------------------
+  drawEnemy(
+    mainCtx: CanvasRenderingContext2D,
+    e: EnemyState,
+    level: LevelId,
+    sx: number,
+    sy: number,
+    elapsedTime: number
+  ) {
+    if (!e.alive) return
+    const flash = e.hitFlash > 0
+
+    if (level === 2) {
+      this.drawLevel2Enemy(mainCtx, e, sx, sy, elapsedTime, flash)
+      return
+    }
+    this.drawLevel1Enemy(mainCtx, e, sx, sy, elapsedTime, flash)
+  }
+
+  private drawLevel1Enemy(
+    mainCtx: CanvasRenderingContext2D,
+    e: EnemyState,
+    sx: number,
+    sy: number,
+    elapsedTime: number,
+    flash: boolean
+  ) {
+    if (e.type === 'skitterer') {
+      const buf = this.getBuf(48)
+      if (!buf) return
+      const { canvas, ctx } = buf
+      ctx.clearRect(0, 0, 48, 48)
+
+      const stride = Math.sin(e.animTime * 15)
+      const bob = Math.abs(stride) * 3
+      // Articulated raptor legs
+      drawLimb(
+        ctx,
+        20,
+        34 - bob,
+        stride * 0.75,
+        0.5,
+        5,
+        5,
+        '#d6c4bc',
+        '#b09895',
+        '#19141f',
+        3
+      )
+      drawLimb(
+        ctx,
+        28,
+        34 - bob,
+        -stride * 0.75,
+        0.5,
+        5,
+        5,
+        '#e8d8d0',
+        '#b09895',
+        '#19141f',
+        3
+      )
+      // Whipping spiked tail
+      const tailWag = Math.sin(e.animTime * 16) * 3
+      pxBox(ctx, 32, 26 - bob + tailWag * 0.5, 8, 3, '#6b277d', '#ad5bc2')
+      pxBox(ctx, 39, 24 - bob + tailWag, 5, 2, '#e8d8d0')
+      // Hunched ivory torso + ridged plum carapace
+      pxBox(ctx, 16, 25 - bob, 16, 8, '#e8d8d0', '#fcf5ef')
+      pxBox(ctx, 15, 21 - bob, 18, 6, '#581c87', '#a855f7')
+      // Snapping head + yellow eye + scything claws
+      pxBox(ctx, 9, 22 - bob, 9, 7, '#e8d8d0', '#fcf5ef')
+      pxBox(ctx, 8, 20 - bob, 10, 4, '#4c1d95', '#a855f7')
+      ctx.fillStyle = '#facc15'
+      ctx.fillRect(11, Math.round(24 - bob), 2, 2)
+      pxBox(ctx, 7, 30 - bob + stride * 2, 6, 3, '#19141f', '#483f54')
+
+      this.blit(mainCtx, canvas, sx + e.width / 2, sy + e.height + 2, 34, {
+        flipX: e.facing === 1,
+        flash,
+      })
+    } else if (e.type === 'spitter') {
+      const buf = this.getBuf(48)
+      if (!buf) return
+      const { canvas, ctx } = buf
+      ctx.clearRect(0, 0, 48, 48)
+
+      const breath = Math.sin(e.animTime * 5) * 1.5
+      drawLimb(ctx, 22, 35, -0.2, 0.4, 5, 5, '#d6c4bc', '#6b277d', '#19141f', 3)
+      drawLimb(ctx, 27, 35, 0.2, 0.4, 5, 5, '#e8d8d0', '#6b277d', '#19141f', 3)
+      pxBox(ctx, 18, 22 + breath, 12, 13, '#e8d8d0', '#fcf5ef')
+      pxBox(ctx, 19, 17 + breath, 12, 9, '#4c1d95', '#9333ea')
+      // Glowing toxic-green bio-cannon arm
+      pxBox(ctx, 8, 25 + breath, 12, 5, '#3f6212', '#84cc16')
+      ctx.fillStyle = '#ecfccb'
+      ctx.fillRect(10, Math.round(26 + breath), 6, 2)
+
+      this.blit(mainCtx, canvas, sx + e.width / 2, sy + e.height + 2, 36, {
+        flipX: e.facing === 1,
+        flash,
+      })
+    } else if (e.type === 'brute') {
+      const buf = this.getBuf(64)
+      if (!buf) return
+      const { canvas, ctx } = buf
+      ctx.clearRect(0, 0, 64, 64)
+
+      const stride = Math.sin(e.animTime * 7)
+      const bob = Math.abs(stride) * 2.5
+      drawLimb(
+        ctx,
+        26,
+        46 - bob,
+        stride * 0.55,
+        0.4,
+        7,
+        7,
+        '#6b277d',
+        '#d6c4bc',
+        '#19141f',
+        6
+      )
+      drawLimb(
+        ctx,
+        38,
+        46 - bob,
+        -stride * 0.55,
+        0.4,
+        7,
+        7,
+        '#6b277d',
+        '#e8d8d0',
+        '#19141f',
+        6
+      )
+      // Hulking ivory torso + massive horned plum carapace
+      pxBox(ctx, 20, 22 - bob, 24, 24, '#e6d4cb', '#fcf5ef')
+      pxBox(ctx, 17, 13 - bob, 30, 15, '#4c1d95', '#9333ea')
+      // Horn crest
+      pxBox(ctx, 18, 7 - bob, 6, 8, '#7e22ce', '#c084fc')
+      // Fierce red eye
+      ctx.fillStyle = '#ef4444'
+      ctx.fillRect(21, Math.round(23 - bob), 4, 2)
+      // Swinging black scything talons
+      const armSwing = Math.sin(e.animTime * 7) * 4
+      pxBox(ctx, 10, 27 - bob + armSwing, 12, 5, '#e6d4cb')
+      pxBox(ctx, 4, 30 - bob + armSwing, 9, 8, '#19141f', '#483f54')
+
+      this.blit(mainCtx, canvas, sx + e.width / 2, sy + e.height + 2, 52, {
+        flipX: e.facing === 1,
+        flash,
+      })
+      this.drawMiniHpBar(mainCtx, sx, sy - 10, e.width, e.hp / e.maxHp)
+    } else {
+      // Spore Pod
+      const buf = this.getBuf(48)
+      if (!buf) return
+      const { canvas, ctx } = buf
+      ctx.clearRect(0, 0, 48, 48)
+      const pulse = Math.sin(elapsedTime * 6 + e.id) * 1.5
+      pxBox(ctx, 14, 24 - pulse, 20, 18 + pulse, '#3b154d', '#7e22ce')
+      pxBox(ctx, 17, 16 - pulse, 14, 10, '#4d7c0f', '#a3e635')
+      ctx.fillStyle = '#ecfccb'
+      ctx.fillRect(20, Math.round(18 - pulse), 6, 4)
+
+      this.blit(mainCtx, canvas, sx + e.width / 2, sy + e.height + 2, 38, {
+        flash,
+      })
+    }
+  }
+
+  private drawLevel2Enemy(
+    mainCtx: CanvasRenderingContext2D,
+    e: EnemyState,
+    sx: number,
+    sy: number,
+    elapsedTime: number,
+    flash: boolean
+  ) {
+    if (e.type === 'skitterer') {
+      // Ash Zealot Charger (Cultist in horned skull-mask + iron cleaver!)
+      const buf = this.getBuf(48)
+      if (!buf) return
+      const { canvas, ctx } = buf
+      ctx.clearRect(0, 0, 48, 48)
+
+      const stride = Math.sin(e.animTime * 14)
+      const bob = Math.abs(stride) * 2.5
+      drawLimb(
+        ctx,
+        21,
+        34 - bob,
+        stride * 0.7,
+        0.4,
+        5,
+        5,
+        '#3f3f46',
+        '#27272a',
+        '#18181b',
+        3
+      )
+      drawLimb(
+        ctx,
+        26,
+        34 - bob,
+        -stride * 0.7,
+        0.4,
+        5,
+        5,
+        '#52525b',
+        '#27272a',
+        '#18181b',
+        3
+      )
+      // Tattered crimson loincloth with drag
+      pxBox(ctx, 22, 31 - bob, 7, 6, '#7f1d1d', '#dc2626')
+      // Bare/strapped torso + spiked shoulder pad
+      pxBox(ctx, 19, 21 - bob, 10, 11, '#c7875c', '#ebb386')
+      pxBox(ctx, 25, 20 - bob, 6, 5, '#27272a', '#71717a')
+      // Horned skull-mask head
+      pxBox(ctx, 19, 13 - bob, 9, 8, '#e7e5e4', '#ffffff')
+      pxBox(ctx, 18, 9 - bob, 2, 5, '#a8a29e')
+      pxBox(ctx, 26, 9 - bob, 2, 5, '#a8a29e')
+      ctx.fillStyle = '#09090b'
+      ctx.fillRect(20, Math.round(16 - bob), 2, 2)
+      ctx.fillRect(24, Math.round(16 - bob), 2, 2)
+      // Raised notched iron cleaver
+      const chop = Math.sin(e.animTime * 14) * 3
+      pxBox(ctx, 10, 17 - bob + chop, 10, 4, '#64748b', '#e2e8f0')
+
+      this.blit(mainCtx, canvas, sx + e.width / 2, sy + e.height + 2, 38, {
+        flipX: e.facing === 1,
+        flash,
+      })
+    } else if (e.type === 'spitter') {
+      // Ash Zealot Gunner (Hooded crimson cultist with boxy autogun)
+      const buf = this.getBuf(48)
+      if (!buf) return
+      const { canvas, ctx } = buf
+      ctx.clearRect(0, 0, 48, 48)
+
+      const breath = Math.sin(e.animTime * 4)
+      drawLimb(
+        ctx,
+        22,
+        34,
+        -0.15,
+        0.2,
+        5,
+        5,
+        '#27272a',
+        '#18181b',
+        '#09090b',
+        3
+      )
+      drawLimb(ctx, 26, 34, 0.15, 0.2, 5, 5, '#3f3f46', '#18181b', '#09090b', 3)
+      // Tattered crimson cloak & hood
+      pxBox(ctx, 18, 20 + breath, 12, 14, '#7f1d1d', '#b91c1c')
+      pxBox(ctx, 19, 13 + breath, 10, 8, '#450a0a', '#991b1b')
+      // Skull faceplate
+      pxBox(ctx, 19, 15 + breath, 5, 5, '#d6d3d1')
+      // Boxy autogun
+      pxBox(ctx, 8, 23 + breath, 12, 4, '#334155', '#94a3b8')
+
+      this.blit(mainCtx, canvas, sx + e.width / 2, sy + e.height + 2, 38, {
+        flipX: e.facing === 1,
+        flash,
+      })
+    } else if (e.type === 'brute') {
+      // Traitor Legionnaire (Horned obsidian & gold heavy power-armored marine!)
+      const buf = this.getBuf(64)
+      if (!buf) return
+      const { canvas, ctx } = buf
+      ctx.clearRect(0, 0, 64, 64)
+
+      const stride = Math.sin(e.animTime * 6)
+      const bob = Math.abs(stride) * 2
+      // Heavy greaves with gold trim
+      drawLimb(
+        ctx,
+        26,
+        46 - bob,
+        stride * 0.5,
+        0.3,
+        7,
+        7,
+        '#18181b',
+        '#ca8a04',
+        '#09090b',
+        6
+      )
+      drawLimb(
+        ctx,
+        37,
+        46 - bob,
+        -stride * 0.5,
+        0.3,
+        7,
+        7,
+        '#27272a',
+        '#ca8a04',
+        '#09090b',
+        6
+      )
+      // Flowing crimson tabard
+      pxBox(ctx, 29, 40 - bob, 7, 10, '#991b1b', '#ef4444')
+      // Massive spiked power pack & obsidian-gold breastplate
+      pxBox(ctx, 38, 18 - bob, 8, 15, '#27272a', '#71717a')
+      pxBox(ctx, 21, 20 - bob, 20, 22, '#18181b', '#eab308')
+      // Huge spiked pauldrons
+      pxBox(ctx, 17, 18 - bob, 9, 9, '#27272a', '#eab308')
+      pxBox(ctx, 36, 18 - bob, 9, 9, '#27272a', '#eab308')
+      // Horned helmet + glowing crimson lenses
+      pxBox(ctx, 25, 11 - bob, 11, 9, '#27272a', '#52525b')
+      pxBox(ctx, 22, 5 - bob, 3, 7, '#e7e5e4', '#ffffff')
+      pxBox(ctx, 35, 5 - bob, 3, 7, '#e7e5e4', '#ffffff')
+      ctx.fillStyle = '#ef4444'
+      ctx.fillRect(26, Math.round(15 - bob), 5, 2)
+      // Heavy bolt rifle & crimson chainsword
+      pxBox(ctx, 8, 26 - bob, 16, 6, '#334155', '#cbd5e1')
+      pxBox(ctx, 10, 34 - bob, 14, 4, '#991b1b', '#f87171')
+
+      this.blit(mainCtx, canvas, sx + e.width / 2, sy + e.height + 2, 54, {
+        flipX: e.facing === 1,
+        flash,
+      })
+      this.drawMiniHpBar(mainCtx, sx, sy - 10, e.width, e.hp / e.maxHp)
+    } else {
+      // Warp Brazier Shrine
+      const buf = this.getBuf(48)
+      if (!buf) return
+      const { canvas, ctx } = buf
+      ctx.clearRect(0, 0, 48, 48)
+      const flick = Math.sin(elapsedTime * 12 + e.id) * 2
+      pxBox(ctx, 14, 28, 20, 14, '#27272a', '#ca8a04')
+      pxBox(ctx, 17, 16 - flick, 14, 13 + flick, '#dc2626', '#facc15')
+
+      this.blit(mainCtx, canvas, sx + e.width / 2, sy + e.height + 2, 38, {
+        flash,
+      })
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // MULTI-PART ARTICULATED BOSSES (96x96 offscreen rig)
+  // -------------------------------------------------------------------------
+  drawBoss(
+    mainCtx: CanvasRenderingContext2D,
+    boss: BossState,
+    level: LevelId,
+    sx: number,
+    sy: number,
+    elapsedTime: number
+  ) {
+    if (!boss.active || boss.defeated) return
+    const buf = this.getBuf(96)
+    if (!buf) return
+    const { canvas, ctx } = buf
+    ctx.clearRect(0, 0, 96, 96)
+
+    const enraged = boss.phase === 2
+    const breath = Math.sin(boss.animTime * (enraged ? 9 : 5)) * 2
+    const stride = Math.abs(boss.vx) > 10 ? Math.sin(boss.animTime * 10) : 0
+
+    if (boss.state === 'charge_windup') {
+      mainCtx.fillStyle = 'rgba(239, 68, 68, 0.25)'
+      mainCtx.fillRect(sx - 8, sy - 6, boss.width + 16, boss.height + 10)
+    }
+
+    if (level === 2) {
+      // LEVEL 2 BOSS: IRON ABOMINATION (Crimson-and-Brass Corrupted Dreadnought!)
+      const hull = enraged ? '#b91c1c' : '#7f1d1d'
+      const trim = enraged ? '#fde047' : '#ca8a04'
+
+      // Heavy stomping piston legs
+      drawLimb(
+        ctx,
+        36,
+        68,
+        stride * 0.45,
+        0.35,
+        11,
+        11,
+        hull,
+        trim,
+        '#18181b',
+        9
+      )
+      drawLimb(
+        ctx,
+        58,
+        68,
+        -stride * 0.45,
+        0.35,
+        11,
+        11,
+        hull,
+        trim,
+        '#18181b',
+        9
+      )
+
+      // Exhaust stacks on back
+      pxBox(ctx, 36, 12 + breath, 7, 14, '#27272a', '#71717a')
+      pxBox(ctx, 52, 12 + breath, 7, 14, '#27272a', '#71717a')
+
+      // Massive armored sarcophagus hull + brass trim + horned maw
+      pxBox(ctx, 26, 22 + breath, 44, 42, hull, trim)
+      pxBox(ctx, 32, 28 + breath, 32, 16, '#18181b', '#52525b')
+      // Glowing furnace core eyes / vents
+      ctx.fillStyle = enraged ? '#fef08a' : '#f97316'
+      ctx.fillRect(38, Math.round(33 + breath), 16, 6)
+      // Horns flanking faceplate
+      pxBox(ctx, 27, 14 + breath, 5, 12, '#e7e5e4')
+      pxBox(ctx, 64, 14 + breath, 5, 12, '#e7e5e4')
+
+      // Left arm: Twin Rotary Autocannon
+      pxBox(ctx, 6, 36 + breath, 22, 10, '#334155', '#94a3b8')
+      pxBox(ctx, 2, 34 + breath, 8, 5, '#475569', '#e2e8f0')
+      pxBox(ctx, 2, 42 + breath, 8, 5, '#475569', '#e2e8f0')
+
+      // Right arm: Writhing metallic scourge tentacles
+      const whip = Math.sin(elapsedTime * 11) * 5
+      pxBox(ctx, 68, 34 + breath, 12, 6, '#3f3f46', '#a1a1aa')
+      pxBox(ctx, 76, 30 + breath + whip, 12, 4, '#52525b', '#e4e4e7')
+      pxBox(ctx, 78, 42 + breath - whip, 12, 4, '#52525b', '#e4e4e7')
+    } else {
+      // LEVEL 1 BOSS: DREAD CARAPACE (4-Armed Biomechanical Tyrant!)
+      const chitin = enraged ? '#991b1b' : '#4c1d95'
+      const chitinHi = enraged ? '#ef4444' : '#a855f7'
+
+      drawLimb(
+        ctx,
+        38,
+        68,
+        stride * 0.5,
+        0.4,
+        11,
+        11,
+        chitin,
+        '#e6d4cb',
+        '#19141f',
+        8
+      )
+      drawLimb(
+        ctx,
+        56,
+        68,
+        -stride * 0.5,
+        0.4,
+        11,
+        11,
+        chitin,
+        '#e6d4cb',
+        '#19141f',
+        8
+      )
+      // Barbed tail
+      pxBox(ctx, 62, 58 + breath, 18, 6, '#e6d4cb', chitin)
+      // Ribbed bone torso + glowing bio-core
+      pxBox(ctx, 30, 26 + breath, 36, 40, '#e6d4cb', '#fcf5ef')
+      pxBox(
+        ctx,
+        41,
+        38 + breath,
+        14,
+        14,
+        enraged ? '#ea580c' : '#4d7c0f',
+        enraged ? '#fef08a' : '#bef264'
+      )
+      // Sweeping horned crown & armored pauldrons
+      pxBox(ctx, 24, 18 + breath, 48, 16, chitin, chitinHi)
+      pxBox(ctx, 32, 6 + breath, 8, 16, chitin, chitinHi)
+      pxBox(ctx, 54, 8 + breath, 8, 14, chitin, chitinHi)
+      // Roaring fanged maw
+      pxBox(ctx, 28, 22 + breath, 16, 10, '#fcf5ef')
+      ctx.fillStyle = '#fde047'
+      ctx.fillRect(31, Math.round(24 + breath), 5, 2)
+      // Curved black scythe-talons + whipping bone-lash
+      const slash = Math.sin(elapsedTime * 9) * 5
+      pxBox(ctx, 10, 32 + breath + slash, 18, 7, '#19141f', '#483f54')
+      pxBox(ctx, 6, 48 + breath - slash, 22, 4, '#d6c4bc', '#fcf5ef')
+    }
+
+    this.blit(mainCtx, canvas, sx + boss.width / 2, sy + boss.height + 2, 96, {
+      flipX: boss.facing === 1,
+      flash: boss.hitFlash > 0,
+    })
+  }
+
+  // -------------------------------------------------------------------------
+  // ARTICULATED BASTION TANKETTE (64x64 offscreen rig)
+  // -------------------------------------------------------------------------
+  drawTank(
+    mainCtx: CanvasRenderingContext2D,
+    tank: TankState,
+    player: PlayerState,
+    sx: number,
+    sy: number,
+    elapsedTime: number
+  ) {
+    if (tank.destroyed) return
+    const buf = this.getBuf(64)
+    if (!buf) return
+    const { canvas, ctx } = buf
+    ctx.clearRect(0, 0, 64, 64)
+
+    const bounce =
+      Math.abs(tank.vx) > 2 ? Math.sin(tank.treadPhase * 1.6) * 1.5 : 0
+    const recoil = Math.round(tank.recoil)
+
+    // Caterpillar treads + rolling spoked wheels
+    pxBox(ctx, 10, 44, 44, 12, '#18181b', '#3f3f46')
+    const wheelShift = Math.floor(tank.treadPhase) % 2
+    for (let wx = 14; wx <= 44; wx += 10) {
+      pxBox(ctx, wx + wheelShift, 47, 6, 6, '#475569', '#94a3b8')
+    }
+    // Chunky riveted hull + olive armor + gold insignia
+    pxBox(ctx, 12, 32 + bounce, 40, 14, '#334155', '#64748b')
+    pxBox(ctx, 16, 36 + bounce, 32, 4, '#435c37', '#658352')
+    pxBox(ctx, 27, 35 + bounce, 10, 6, '#ca8a04', '#fde047')
+    // Rounded SV-001 dome turret + glowing amber spotlight
+    pxBox(ctx, 18, 20 + bounce, 26, 14, '#475569', '#94a3b8')
+    pxBox(
+      ctx,
+      36,
+      17 + bounce,
+      6,
+      5,
+      tank.occupied ? '#f59e0b' : '#475569',
+      '#fef08a'
+    )
+    // Rear exhaust pipes
+    pxBox(ctx, 11, 22 + bounce, 5, 10, '#3f3f46', '#71717a')
+    // Stubby Siege Cannon with recoil
+    pxBox(ctx, 42 - recoil, 25 + bounce, 16, 7, '#475569', '#cbd5e1')
+
+    // Smoothly rotating top stubber barrel
+    ctx.save()
+    ctx.translate(32, Math.round(20 + bounce))
+    ctx.rotate(tank.turretElevation)
+    pxBox(ctx, 2, -2, 13, 3, '#64748b', '#e2e8f0')
+    ctx.restore()
+
+    this.blit(mainCtx, canvas, sx + tank.width / 2, sy + tank.height + 2, 60, {
+      flipX: tank.facing === -1,
+      flash: tank.hitFlash > 0,
+    })
+
+    if (
+      !tank.occupied &&
+      player.inTankId === null &&
+      Math.abs(tank.x + tank.width / 2 - (player.x + player.width / 2)) < 68
+    ) {
+      const pulse = Math.floor(elapsedTime * 4) % 2 === 0
+      mainCtx.fillStyle = '#09090b'
+      mainCtx.font = 'bold 8px monospace'
+      mainCtx.fillText('[E] BOARD', sx + 7, sy - 2)
+      mainCtx.fillStyle = pulse ? '#38bdf8' : '#e0f2fe'
+      mainCtx.fillText('[E] BOARD', sx + 6, sy - 3)
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // ARTICULATED RESCUED COMRADE (Metal Slug Bearded POW!)
+  // -------------------------------------------------------------------------
+  drawComrade(
+    mainCtx: CanvasRenderingContext2D,
+    c: ComradeState,
+    sx: number,
+    sy: number,
+    elapsedTime: number
+  ) {
+    if (c.gone) return
+    const buf = this.getBuf(48)
+    if (!buf) return
+    const { canvas, ctx } = buf
+    ctx.clearRect(0, 0, 48, 48)
+
+    const running = c.freed && c.saluteTimer <= 0
+    const stride = running ? Math.sin(elapsedTime * 16) * 0.7 : 0
+    const breath = !running ? Math.sin(elapsedTime * 4) : 0
+
+    drawLimb(ctx, 21, 33, stride, 0.3, 5, 5, '#ad9467', '#7d6844', '#1f1a18', 3)
+    drawLimb(
+      ctx,
+      26,
+      33,
+      -stride,
+      0.3,
+      5,
+      5,
+      '#cfb685',
+      '#7d6844',
+      '#2c2522',
+      3
+    )
+    // Torn olive vest
+    pxBox(ctx, 19, 21 + breath, 10, 12, '#435c37', '#658352')
+    // Golden-brown beard & messy hair
+    pxBox(ctx, 19, 12 + breath, 10, 9, '#d99c6e', '#f0be95')
+    pxBox(ctx, 18, 10 + breath, 11, 5, '#b45309', '#f59e0b')
+    pxBox(ctx, 20, 17 + breath, 9, 5, '#d97706', '#fbbf24')
+
+    if (!c.freed) {
+      pxBox(ctx, 18, 25 + breath, 12, 2, '#92400e', '#f59e0b')
+      pxBox(ctx, 18, 29 + breath, 12, 2, '#92400e', '#f59e0b')
+    } else if (c.saluteTimer > 0) {
+      // Energetic salute arm!
+      pxBox(ctx, 28, 13 + breath, 4, 8, '#d99c6e', '#f0be95')
+    }
+
+    this.blit(mainCtx, canvas, sx + 8, sy + 24 + 2, 36, {
+      flipX: running,
+    })
+
+    if (!c.freed && Math.floor(elapsedTime * 3) % 2 === 0) {
+      mainCtx.fillStyle = '#09090b'
+      mainCtx.font = 'bold 7px monospace'
+      mainCtx.fillText('HELP!', sx - 3, sy - 6)
+      mainCtx.fillStyle = '#fde047'
+      mainCtx.fillText('HELP!', sx - 4, sy - 7)
+    }
+  }
+
+  private drawMiniHpBar(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    ratio: number
+  ) {
+    ctx.fillStyle = '#09090b'
+    ctx.fillRect(x, y, w, 5)
+    ctx.fillStyle = '#ef4444'
+    ctx.fillRect(x + 1, y + 1, Math.max(0, Math.round((w - 2) * ratio)), 3)
+  }
+}

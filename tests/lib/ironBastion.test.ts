@@ -123,4 +123,23 @@ describe('Iron Bastion game engine', () => {
     )
     expect(diagonalShots.length).toBeGreaterThan(0)
   })
+
+  it('decouples upper-body shooting from lower-body running and supports Level 2 heretic legion', () => {
+    const l2 = createInitialState('playing', 2)
+    expect(l2.level).toBe(2)
+    expect(l2.bannerText).toContain('CITADEL OF ASH')
+
+    // Run right AND shoot simultaneously -> lowerState='run', upperState='shoot'
+    stepGame(l2, { ...EMPTY_INPUT, right: true, shoot: true }, FIXED_DT)
+    expect(l2.player.lowerState).toBe('run')
+    expect(l2.player.upperState).toBe('shoot')
+
+    // Verify Level 2 ranged cultist gunner fires heretic_bolt
+    const gunner = l2.enemies.find((e) => e.type === 'spitter')!
+    gunner.activated = true
+    gunner.attackCooldown = 0
+    l2.player.x = gunner.x - 100
+    stepGame(l2, EMPTY_INPUT, FIXED_DT)
+    expect(l2.projectiles.some((p) => p.kind === 'heretic_bolt')).toBe(true)
+  })
 })

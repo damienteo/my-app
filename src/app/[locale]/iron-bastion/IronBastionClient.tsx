@@ -20,12 +20,14 @@ import {
   type GameState,
   type GameStatus,
   type InputState,
+  type LevelId,
 } from '@/src/lib/ironBastion/types'
 import PageContainer from '../components/layout/PageContainer'
 import { focusRing, surfaceCard } from '../components/common/classes'
 
 interface SummarySnapshot {
   status: GameStatus
+  level: LevelId
   score: number
   kills: number
   comradesRescued: number
@@ -37,6 +39,7 @@ interface SummarySnapshot {
 function toSnapshot(state: GameState): SummarySnapshot {
   return {
     status: state.status,
+    level: state.level,
     score: state.score,
     kills: state.kills,
     comradesRescued: state.comradesRescued,
@@ -61,14 +64,16 @@ const IronBastionClient: React.FC = () => {
   const mutedRef = useRef<boolean>(false)
 
   const [muted, setMuted] = useState(false)
+  const [selectedLevel, setSelectedLevel] = useState<LevelId>(1)
   const [summary, setSummary] = useState<SummarySnapshot>(() =>
-    toSnapshot(createInitialState('title'))
+    toSnapshot(createInitialState('title', 1))
   )
 
   const syncSummary = useCallback((state: GameState) => {
     setSummary((prev) => {
       if (
         prev.status === state.status &&
+        prev.level === state.level &&
         prev.score === state.score &&
         prev.checkpointReached === state.checkpointReached
       ) {
@@ -78,13 +83,35 @@ const IronBastionClient: React.FC = () => {
     })
   }, [])
 
-  const startFreshRun = useCallback(() => {
-    const fresh = createInitialState('playing')
-    gameRef.current = fresh
-    inputRef.current = { ...EMPTY_INPUT }
-    syncSummary(fresh)
-    trackEvent('tool_use', { tool: 'iron_bastion', action: 'start' })
-  }, [syncSummary])
+  const startFreshRun = useCallback(
+    (levelOverride?: LevelId) => {
+      const targetLevel = levelOverride ?? selectedLevel
+      setSelectedLevel(targetLevel)
+      const fresh = createInitialState('playing', targetLevel)
+      gameRef.current = fresh
+      inputRef.current = { ...EMPTY_INPUT }
+      syncSummary(fresh)
+      trackEvent('tool_use', {
+        tool: 'iron_bastion',
+        action: `start_level_${targetLevel}`,
+      })
+    },
+    [selectedLevel, syncSummary]
+  )
+
+  const selectTitleLevel = useCallback(
+    (level: LevelId) => {
+      setSelectedLevel(level)
+      const preview = createInitialState(
+        gameRef.current.status === 'title' ? 'title' : 'playing',
+        level
+      )
+      gameRef.current = preview
+      inputRef.current = { ...EMPTY_INPUT }
+      syncSummary(preview)
+    },
+    [syncSummary]
+  )
 
   const continueFromCheckpoint = useCallback(() => {
     const next = respawnAtCheckpoint(gameRef.current)
@@ -242,7 +269,29 @@ const IronBastionClient: React.FC = () => {
     <PageContainer title={t('title')}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted">{t('subtitle')}</p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Quick Level Switcher */}
+          <div
+            role="group"
+            aria-label={t('levelSelectLabel')}
+            className="inline-flex rounded-lg border border-raised bg-surface p-0.5"
+          >
+            {([1, 2] as const).map((lvl) => (
+              <button
+                key={lvl}
+                type="button"
+                onClick={() => selectTitleLevel(lvl)}
+                aria-pressed={selectedLevel === lvl}
+                className={`rounded-md px-2.5 py-1 font-mono text-xs font-semibold transition ${focusRing} ${
+                  selectedLevel === lvl
+                    ? 'bg-red-600 text-white'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                {lvl === 1 ? t('level1Short') : t('level2Short')}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             onClick={toggleMute}
@@ -262,7 +311,7 @@ const IronBastionClient: React.FC = () => {
           {summary.status !== 'title' ? (
             <button
               type="button"
-              onClick={startFreshRun}
+              onClick={() => startFreshRun()}
               className={`rounded-lg border border-raised bg-surface px-3 py-1.5 text-xs font-medium text-ink transition hover:border-accent ${focusRing}`}
             >
               {t('restart')}
@@ -280,22 +329,38 @@ const IronBastionClient: React.FC = () => {
           className="block aspect-video w-full select-none [image-rendering:pixelated]"
         />
 
-        {/* Title Overlay */}
+        {/* Title Overlay with Level Select */}
         {summary.status === 'title' ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/70 p-4 text-center backdrop-blur-[2px]">
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/72 p-4 text-center backdrop-blur-[2px]">
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.25em] text-amber-400">
-              {t('missionBadge')}
+              {selectedLevel === 2 ? t('mission2Badge') : t('missionBadge')}
             </p>
             <h2 className="mt-1 font-mono text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
               {t('title')}
             </h2>
             <p className="mt-2 max-w-md text-xs text-slate-300 sm:text-sm">
-              {t('briefing')}
+              {selectedLevel === 2 ? t('briefing2') : t('briefing')}
             </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {([1, 2] as const).map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => selectTitleLevel(lvl)}
+                  className={`rounded-xl border px-3.5 py-2 font-mono text-xs font-bold transition ${focusRing} ${
+                    selectedLevel === lvl
+                      ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                      : 'border-white/20 bg-black/40 text-slate-300 hover:border-white/40'
+                  }`}
+                >
+                  {lvl === 1 ? t('level1Title') : t('level2Title')}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
-              onClick={startFreshRun}
-              className={`mt-5 rounded-xl bg-red-600 px-6 py-2.5 font-mono text-sm font-bold text-white shadow-lg transition hover:bg-red-500 ${focusRing}`}
+              onClick={() => startFreshRun(selectedLevel)}
+              className={`mt-4 rounded-xl bg-red-600 px-6 py-2.5 font-mono text-sm font-bold text-white shadow-lg transition hover:bg-red-500 ${focusRing}`}
             >
               {t('startMission')}
             </button>
@@ -318,7 +383,7 @@ const IronBastionClient: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={startFreshRun}
+                onClick={() => startFreshRun()}
                 className={`rounded-xl border border-raised bg-surface px-5 py-2 font-mono text-xs font-bold text-ink transition hover:border-accent ${focusRing}`}
               >
                 {t('restart')}
@@ -353,7 +418,7 @@ const IronBastionClient: React.FC = () => {
               ) : null}
               <button
                 type="button"
-                onClick={startFreshRun}
+                onClick={() => startFreshRun()}
                 className={`rounded-xl bg-red-600 px-5 py-2 font-mono text-xs font-bold text-white transition hover:bg-red-500 ${focusRing}`}
               >
                 {t('retryLevel')}
@@ -366,7 +431,7 @@ const IronBastionClient: React.FC = () => {
         {summary.status === 'victory' ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/75 p-4 text-center">
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-emerald-400">
-              {t('missionBadge')}
+              {summary.level === 2 ? t('mission2Badge') : t('missionBadge')}
             </p>
             <h2 className="mt-1 font-mono text-2xl font-extrabold text-amber-300 sm:text-3xl">
               {t('victoryTitle')}
@@ -380,13 +445,24 @@ const IronBastionClient: React.FC = () => {
                 time: formatSeconds(summary.elapsedTime),
               })}
             </p>
-            <button
-              type="button"
-              onClick={startFreshRun}
-              className={`mt-5 rounded-xl bg-amber-500 px-6 py-2.5 font-mono text-xs font-bold text-slate-950 transition hover:bg-amber-400 ${focusRing}`}
-            >
-              {t('playAgain')}
-            </button>
+            <div className="mt-5 flex flex-wrap justify-center gap-3">
+              {summary.level === 1 ? (
+                <button
+                  type="button"
+                  onClick={() => startFreshRun(2)}
+                  className={`rounded-xl bg-red-600 px-6 py-2.5 font-mono text-xs font-bold text-white transition hover:bg-red-500 ${focusRing}`}
+                >
+                  {t('nextMission')}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => startFreshRun(summary.level)}
+                className={`rounded-xl bg-amber-500 px-6 py-2.5 font-mono text-xs font-bold text-slate-950 transition hover:bg-amber-400 ${focusRing}`}
+              >
+                {t('playAgain')}
+              </button>
+            </div>
           </div>
         ) : null}
       </div>
