@@ -2135,6 +2135,17 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
         23
       )
     }
+    // Compact 1-slot Weapon Reserve indicator ([Q] SWAP) when carrying a stashed weapon!
+    if (p.reserveWeapon && (p.reserveAmmo ?? 0) > 0) {
+      ctx.fillStyle = '#94a3b8'
+      ctx.fillText('[Q] RES:', 224, 11)
+      ctx.fillStyle = p.reserveWeapon === 'plasma' ? '#38bdf8' : '#fde047'
+      ctx.fillText(
+        `${weaponNames[p.reserveWeapon]} [${p.reserveAmmo}]`,
+        224,
+        25
+      )
+    }
   }
 
   ctx.fillStyle = '#fde047'

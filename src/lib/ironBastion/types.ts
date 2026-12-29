@@ -61,6 +61,7 @@ export interface InputState {
   jump: boolean
   grenade: boolean
   tank: boolean
+  swapWeapon?: boolean
 }
 
 export interface Platform {
@@ -104,6 +105,8 @@ export interface PlayerState {
   invulnTimer: number
   weapon: WeaponType
   ammo: number
+  reserveWeapon?: WeaponType | null
+  reserveAmmo?: number
   grenades: number
   maxGrenades: number
   fireCooldown: number
@@ -392,9 +395,17 @@ export interface PendingSpawn {
 
 export type MissionRank = 'S' | 'A' | 'B' | 'C'
 
+export interface ChallengeMutators {
+  noVehicles: boolean
+  lowGravity: boolean
+  ironman1Hp: boolean
+}
+
 export interface GameState {
   status: GameStatus
   level: LevelId
+  bossRush?: boolean
+  mutators?: ChallengeMutators
   levelWidth: number
   cameraX: number
   bossArenaLockX: number

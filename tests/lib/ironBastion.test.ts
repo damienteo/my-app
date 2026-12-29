@@ -1,4 +1,5 @@
 import {
+  createBossRushState,
   createInitialState,
   EMPTY_INPUT,
   respawnAtCheckpoint,
@@ -366,5 +367,26 @@ describe('Iron Bastion game engine', () => {
     expect(l1.player.inTankId).toBeNull()
     expect(tank.kamikaze).toBe(true)
     expect(tank.vx).toBeGreaterThan(200)
+  })
+
+  it('supports 1-slot Weapon Reserve swap, Challenge Mutators, and Boss Rush mode', () => {
+    // Challenge Mutators: 1-HP Ironman + No Vehicles
+    const iron = createInitialState('playing', 1, {
+      mutators: { noVehicles: true, lowGravity: true, ironman1Hp: true },
+    })
+    expect(iron.player.maxHp).toBe(1)
+    expect(iron.tanks).toHaveLength(0)
+
+    // Boss Rush starts directly in Boss 1 Arena with Heavy primary + Plasma reserve
+    const rush = createBossRushState(1)
+    expect(rush.bossRush).toBe(true)
+    expect(rush.boss.active).toBe(true)
+    expect(rush.player.weapon).toBe('heavy')
+    expect(rush.player.reserveWeapon).toBe('plasma')
+
+    // Pressing Q swaps primary (heavy) <-> reserve (plasma)
+    stepGame(rush, { ...EMPTY_INPUT, swapWeapon: true }, FIXED_DT)
+    expect(rush.player.weapon).toBe('plasma')
+    expect(rush.player.reserveWeapon).toBe('heavy')
   })
 })

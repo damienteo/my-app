@@ -101,6 +101,7 @@ import {
   type GameState,
   type InputState,
   type LevelId,
+  type ChallengeMutators,
   type LowerBodyState,
   type Platform,
   type PlayerState,
@@ -294,6 +295,8 @@ function createInitialPlayer(x = 48): PlayerState {
     invulnTimer: 0,
     weapon: 'las',
     ammo: Infinity,
+    reserveWeapon: null,
+    reserveAmmo: 0,
     grenades: 6,
     maxGrenades: 10,
     fireCooldown: 0,
@@ -316,7 +319,8 @@ export function getBossName(level: LevelId): string {
 
 export function createInitialState(
   status: GameState['status'] = 'title',
-  level: LevelId = 1
+  level: LevelId = 1,
+  options?: { mutators?: ChallengeMutators; bossRush?: boolean }
 ): GameState {
   let nextId = 1
   const enemyBundle =
@@ -473,9 +477,19 @@ export function createInitialState(
 
   // Clone platforms so moving Hover-Elevator platforms don't mutate module constants
   const clonedPlatforms = platforms.map((pl) => ({ ...pl }))
-  return {
+  const mutators = options?.mutators
+  const player = createInitialPlayer(48)
+  if (mutators?.ironman1Hp) {
+    player.hp = 1
+    player.maxHp = 1
+  }
+  const initialTanks = mutators?.noVehicles ? [] : tankBundle.tanks
+
+  const state: GameState = {
     status,
     level,
+    bossRush: options?.bossRush ?? false,
+    mutators,
     levelWidth,
     cameraX: 0,
     bossArenaLockX,
@@ -520,8 +534,8 @@ export function createInitialState(
     ambushes,
     pendingSpawns: [],
     allies: [],
-    player: createInitialPlayer(48),
-    tanks: tankBundle.tanks,
+    player,
+    tanks: initialTanks,
     enemies: enemyBundle.enemies,
     boss,
     comrades: comradeBundle.comrades,
@@ -533,13 +547,49 @@ export function createInitialState(
     floatingTexts: [],
     soundQueue: [],
   }
+
+  if (options?.bossRush) {
+    state.player.x = state.bossArenaLockX + 36
+    state.player.weapon = 'heavy'
+    state.player.ammo = 140
+    state.player.reserveWeapon = 'plasma'
+    state.player.reserveAmmo = 36
+    state.player.grenades = 6
+    state.cameraX = state.bossArenaLockX
+    state.bossArenaLocked = true
+    state.boss.active = true
+    state.boss.state = 'intro'
+    state.boss.stateTimer = 1.0
+    state.enemies = []
+    state.comrades = []
+    state.ambushes = []
+    state.tanks = []
+    state.bannerText = `BOSS RUSH ${level}/6 — ${getBossName(level)}`
+    state.bannerTimer = 2.4
+  }
+
+  return state
+}
+
+export function createBossRushState(
+  level: LevelId = 1,
+  mutators?: ChallengeMutators
+): GameState {
+  return createInitialState('playing', level, { mutators, bossRush: true })
 }
 
 export function respawnAtCheckpoint(state: GameState): GameState {
-  if (!state.checkpointReached) {
-    return createInitialState('playing', state.level)
+  if (state.bossRush) {
+    return createBossRushState(state.level, state.mutators)
   }
-  const fresh = createInitialState('playing', state.level)
+  if (!state.checkpointReached) {
+    return createInitialState('playing', state.level, {
+      mutators: state.mutators,
+    })
+  }
+  const fresh = createInitialState('playing', state.level, {
+    mutators: state.mutators,
+  })
   const cpX =
     state.level === 6
       ? LEVEL5_CHECKPOINT_X
@@ -677,6 +727,13 @@ function spawnPickup(state: GameState, x: number, y: number, type: DropType) {
   })
 }
 
+function stashCurrentWeapon(p: PlayerState, incoming: WeaponType) {
+  if (p.weapon !== 'las' && p.weapon !== incoming && p.ammo > 0) {
+    p.reserveWeapon = p.weapon
+    p.reserveAmmo = p.ammo
+  }
+}
+
 function applyPickup(state: GameState, type: DropType, x: number, y: number) {
   const p = state.player
   const tank = getActiveTank(state)
@@ -684,6 +741,7 @@ function applyPickup(state: GameState, type: DropType, x: number, y: number) {
   state.score += 150
 
   if (type === 'heavy') {
+    stashCurrentWeapon(p, 'heavy')
     p.weapon = 'heavy'
     p.ammo = 120
     p.squashX = 1.22
@@ -691,6 +749,7 @@ function applyPickup(state: GameState, type: DropType, x: number, y: number) {
     spawnBurst(state, x, y, 6, ['#fde047', '#ffffff'], 35, 95, 160)
     addFloatingText(state, x, y - 10, 'HEAVY AUTOCANNON!', '#facc15')
   } else if (type === 'thermic') {
+    stashCurrentWeapon(p, 'thermic')
     p.weapon = 'thermic'
     p.ammo = 28
     p.squashX = 1.22
@@ -698,6 +757,7 @@ function applyPickup(state: GameState, type: DropType, x: number, y: number) {
     spawnBurst(state, x, y, 6, ['#fb923c', '#fde047'], 35, 95, 160)
     addFloatingText(state, x, y - 10, 'THERMAL SCATTER!', '#fb923c')
   } else if (type === 'rocket') {
+    stashCurrentWeapon(p, 'rocket')
     p.weapon = 'rocket'
     p.ammo = 18
     p.squashX = 1.22
@@ -705,6 +765,7 @@ function applyPickup(state: GameState, type: DropType, x: number, y: number) {
     spawnBurst(state, x, y, 6, ['#f87171', '#fde047'], 35, 95, 160)
     addFloatingText(state, x, y - 10, 'SIEGE ROCKET!', '#f87171')
   } else if (type === 'plasma') {
+    stashCurrentWeapon(p, 'plasma')
     p.weapon = 'plasma'
     p.ammo = 36
     p.squashX = 1.22
@@ -1812,6 +1873,23 @@ function updateBoss(state: GameState, dt: number) {
       ) {
         state.score += 2000
       }
+      if (state.bossRush && state.level < 6) {
+        // Boss Rush: seamlessly advance to next boss with +2 HP & ammo refill!
+        const nextLvl = (state.level + 1) as LevelId
+        const nextRush = createBossRushState(nextLvl, state.mutators)
+        nextRush.score = state.score + 2500
+        nextRush.kills = state.kills
+        nextRush.elapsedTime = state.elapsedTime
+        nextRush.damageTaken = state.damageTaken
+        nextRush.deaths = state.deaths
+        nextRush.player.hp = Math.min(
+          nextRush.player.maxHp,
+          state.player.hp + (state.mutators?.ironman1Hp ? 0 : 2)
+        )
+        Object.assign(state, nextRush)
+        pushSound(state, 'checkpoint')
+        return
+      }
       state.status = 'victory'
       pushSound(state, 'victory')
     }
@@ -2836,6 +2914,7 @@ export function stepGame(
   const jumpPressed = input.jump && !state.prevInput.jump
   const grenadePressed = input.grenade && !state.prevInput.grenade
   const tankPressed = input.tank && !state.prevInput.tank
+  const swapPressed = Boolean(input.swapWeapon && !state.prevInput.swapWeapon)
 
   state.elapsedTime += dt
   state.shakeTimer = Math.max(0, state.shakeTimer - dt)
@@ -2932,6 +3011,29 @@ export function stepGame(
   p.grenadeCooldown = Math.max(0, p.grenadeCooldown - dt)
   p.meleeTimer = Math.max(0, p.meleeTimer - dt)
   p.muzzleFlashTimer = Math.max(0, p.muzzleFlashTimer - dt)
+
+  // 1-Slot Weapon Reserve Swap ([Q] / SWAP button)
+  if (swapPressed && p.reserveWeapon && (p.reserveAmmo ?? 0) > 0) {
+    const prevW = p.weapon
+    const prevA = p.ammo
+    p.weapon = p.reserveWeapon
+    p.ammo = p.reserveAmmo ?? 0
+    if (prevW !== 'las' && prevA > 0) {
+      p.reserveWeapon = prevW
+      p.reserveAmmo = prevA
+    } else {
+      p.reserveWeapon = null
+      p.reserveAmmo = 0
+    }
+    pushSound(state, 'pickup')
+    addFloatingText(
+      state,
+      p.x,
+      p.y - 12,
+      `SWAP: ${p.weapon.toUpperCase()}`,
+      '#38bdf8'
+    )
+  }
 
   const activeTank = getActiveTank(state)
   const lockLeft = state.bossArenaLocked
@@ -3078,7 +3180,10 @@ export function stepGame(
 
         const prevBottom = activeTank.y + activeTank.height
         const wasGrounded = activeTank.grounded
-        const effGravity = state.level === 3 ? GRAVITY * 0.72 : GRAVITY
+        const effGravity =
+          state.level === 3 || state.mutators?.lowGravity
+            ? GRAVITY * 0.72
+            : GRAVITY
         activeTank.vy += effGravity * dt
         activeTank.x = clamp(activeTank.x + activeTank.vx * dt, minX, maxX)
         activeTank.y += activeTank.vy * dt

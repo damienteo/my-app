@@ -7,6 +7,7 @@ import { trackEvent } from '@/lib/gtag'
 import { playSoundEvent } from '@/src/lib/ironBastion/audio'
 import {
   computeMissionRank,
+  createBossRushState,
   createInitialState,
   EMPTY_INPUT,
   respawnAtCheckpoint,
@@ -18,6 +19,7 @@ import {
   FIXED_DT,
   VIEW_H,
   VIEW_W,
+  type ChallengeMutators,
   type GameState,
   type GameStatus,
   type InputState,
@@ -74,6 +76,11 @@ const IronBastionClient: React.FC = () => {
   const [debugMode, setDebugMode] = useState(false)
   const debugRef = useRef<boolean>(false)
   const [selectedLevel, setSelectedLevel] = useState<LevelId>(1)
+  const [mutators, setMutators] = useState<ChallengeMutators>({
+    noVehicles: false,
+    lowGravity: false,
+    ironman1Hp: false,
+  })
   const [bestRanks, setBestRanks] = useState<
     Partial<Record<LevelId, MissionRank>>
   >({})
@@ -82,12 +89,15 @@ const IronBastionClient: React.FC = () => {
   )
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(RANK_STORAGE_KEY)
-      if (raw) setBestRanks(JSON.parse(raw))
-    } catch {
-      // Ignore storage errors in private browsing
-    }
+    const raf = window.requestAnimationFrame(() => {
+      try {
+        const raw = window.localStorage.getItem(RANK_STORAGE_KEY)
+        if (raw) setBestRanks(JSON.parse(raw))
+      } catch {
+        // Ignore storage errors in private browsing
+      }
+    })
+    return () => window.cancelAnimationFrame(raf)
   }, [])
 
   const syncSummary = useCallback((state: GameState) => {
@@ -122,7 +132,7 @@ const IronBastionClient: React.FC = () => {
     (levelOverride?: LevelId) => {
       const targetLevel = levelOverride ?? selectedLevel
       setSelectedLevel(targetLevel)
-      const fresh = createInitialState('playing', targetLevel)
+      const fresh = createInitialState('playing', targetLevel, { mutators })
       gameRef.current = fresh
       inputRef.current = { ...EMPTY_INPUT }
       syncSummary(fresh)
@@ -131,8 +141,20 @@ const IronBastionClient: React.FC = () => {
         action: `start_level_${targetLevel}`,
       })
     },
-    [selectedLevel, syncSummary]
+    [mutators, selectedLevel, syncSummary]
   )
+
+  const startBossRush = useCallback(() => {
+    setSelectedLevel(1)
+    const rush = createBossRushState(1, mutators)
+    gameRef.current = rush
+    inputRef.current = { ...EMPTY_INPUT }
+    syncSummary(rush)
+    trackEvent('tool_use', {
+      tool: 'iron_bastion',
+      action: 'start_boss_rush',
+    })
+  }, [mutators, syncSummary])
 
   const selectTitleLevel = useCallback(
     (level: LevelId) => {
@@ -199,6 +221,7 @@ const IronBastionClient: React.FC = () => {
       KeyL: 'grenade',
       KeyC: 'grenade',
       KeyE: 'tank',
+      KeyQ: 'swapWeapon',
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -482,13 +505,49 @@ const IronBastionClient: React.FC = () => {
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              onClick={() => startFreshRun(selectedLevel)}
-              className={`mt-4 rounded-xl bg-red-600 px-6 py-2.5 font-mono text-sm font-bold text-white shadow-lg transition hover:bg-red-500 ${focusRing}`}
-            >
-              {t('startMission')}
-            </button>
+            {/* Challenge Mutator Toggles */}
+            <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+              {(
+                [
+                  ['noVehicles', 'NO VEHICLES'],
+                  ['lowGravity', 'LOW-G'],
+                  ['ironman1Hp', '1-HP IRONMAN'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() =>
+                    setMutators((prev) => ({ ...prev, [key]: !prev[key] }))
+                  }
+                  aria-pressed={mutators[key]}
+                  className={`rounded-lg border px-2.5 py-1 font-mono text-[10px] font-bold transition ${focusRing} ${
+                    mutators[key]
+                      ? 'border-rose-400 bg-rose-500/25 text-rose-200'
+                      : 'border-white/15 bg-black/40 text-slate-400 hover:border-white/30 hover:text-slate-200'
+                  }`}
+                >
+                  {mutators[key] ? '✓ ' : ''}
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => startFreshRun(selectedLevel)}
+                className={`rounded-xl bg-red-600 px-6 py-2.5 font-mono text-sm font-bold text-white shadow-lg transition hover:bg-red-500 ${focusRing}`}
+              >
+                {t('startMission')}
+              </button>
+              <button
+                type="button"
+                onClick={startBossRush}
+                className={`rounded-xl border border-amber-400/50 bg-amber-500/20 px-4 py-2.5 font-mono text-xs font-bold text-amber-200 shadow-lg transition hover:bg-amber-500/30 ${focusRing}`}
+              >
+                BOSS RUSH (1–6)
+              </button>
+            </div>
           </div>
         ) : null}
 

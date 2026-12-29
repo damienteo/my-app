@@ -400,7 +400,12 @@ export function createLevel5Ambushes(): AmbushZone[] {
           spawns: [
             { type: 'skitterer', x: 2140, y: GROUND_Y, variant: 'bloodletter' },
             { type: 'skitterer', x: 2175, y: GROUND_Y, variant: 'daemonette' },
-            { type: 'skitterer', x: 2210, y: GROUND_Y, variant: 'plaguebearer' },
+            {
+              type: 'skitterer',
+              x: 2210,
+              y: GROUND_Y,
+              variant: 'plaguebearer',
+            },
             { type: 'spitter', x: 2110, y: 172, variant: 'plague' },
             { type: 'spitter', x: 2165, y: GROUND_Y, variant: 'chosen' },
           ],
@@ -431,7 +436,12 @@ export function createLevel5Ambushes(): AmbushZone[] {
             { type: 'spitter', x: 1805, y: 172, variant: 'chosen' },
             { type: 'skitterer', x: 2190, y: GROUND_Y, variant: 'bloodletter' },
             { type: 'skitterer', x: 1745, y: GROUND_Y, variant: 'daemonette' },
-            { type: 'skitterer', x: 2130, y: GROUND_Y, variant: 'plaguebearer' },
+            {
+              type: 'skitterer',
+              x: 2130,
+              y: GROUND_Y,
+              variant: 'plaguebearer',
+            },
           ],
         },
       ],
