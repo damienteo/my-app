@@ -1587,6 +1587,28 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     if (ipPolish && e.type === 'spitter' && (level === 3 || level === 4)) {
       const pRow = level === 3 ? 0 : 1
       if (isDyingCorpse) {
+        const deathsM36 = getLoadedSprite('enemyDeathsM36Sheet')
+        if (deathsM36) {
+          const progress = Math.max(
+            0,
+            Math.min(0.999, 1 - (e.deathTimer ?? 0) / 0.9)
+          )
+          const dCol = Math.min(3, Math.floor(progress * 4.5))
+          mainCtx.save()
+          mainCtx.globalAlpha = Math.min(1, (e.deathTimer ?? 0) * 2.2)
+          this.drawSheetFrame(
+            mainCtx,
+            deathsM36,
+            dCol,
+            pRow,
+            anchorX,
+            anchorY,
+            46,
+            { flipX, baselineY: 59 }
+          )
+          mainCtx.restore()
+          return
+        }
         mainCtx.save()
         mainCtx.globalAlpha = Math.min(1, (e.deathTimer ?? 0) * 1.4)
         this.drawSheetFrame(mainCtx, ipPolish, 7, pRow, anchorX, anchorY, 46, {
@@ -1596,6 +1618,28 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         return
       }
       const firingNow = e.attackCooldown > 1.35
+      const telegraphing =
+        e.activated && e.attackCooldown > 0 && e.attackCooldown < 0.28
+      const rangedWindup = getLoadedSprite('rangedWindupSheet')
+      if (
+        level === 3 &&
+        rangedWindup &&
+        !flash &&
+        (telegraphing || firingNow)
+      ) {
+        // Dedicated M3 Void Sorcerer wind-up (Col 4) & bolt-thrust recoil (Col 5)
+        this.drawSheetFrame(
+          mainCtx,
+          rangedWindup,
+          telegraphing ? 4 : 5,
+          0,
+          anchorX,
+          anchorY,
+          46,
+          { flipX, baselineY: 59 }
+        )
+        return
+      }
       let col = Math.floor(e.animTime * 8) % 4
       if (flash) col = 6
       else if (firingNow) col = e.attackCooldown > 1.55 ? 4 : 5
@@ -1637,6 +1681,28 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       }
       if (m6Sheet) {
         if (isDyingCorpse) {
+          const deathsM36 = getLoadedSprite('enemyDeathsM36Sheet')
+          if (deathsM36 && v === 'bloodletter') {
+            const progress = Math.max(
+              0,
+              Math.min(0.999, 1 - (e.deathTimer ?? 0) / 0.9)
+            )
+            const dCol = Math.min(3, Math.floor(progress * 4.5))
+            mainCtx.save()
+            mainCtx.globalAlpha = Math.min(1, (e.deathTimer ?? 0) * 2.2)
+            this.drawSheetFrame(
+              mainCtx,
+              deathsM36,
+              dCol,
+              3,
+              anchorX,
+              anchorY,
+              drawSz,
+              { flipX, baselineY: 59 }
+            )
+            mainCtx.restore()
+            return
+          }
           mainCtx.save()
           mainCtx.globalAlpha = Math.min(1, (e.deathTimer ?? 0) * 1.4)
           this.drawSheetFrame(
@@ -1700,6 +1766,29 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
 
     // Play dedicated 4-frame knockback/collapse death animations across M1–M6!
     if (isDyingCorpse) {
+      const m2ApostateDeath = getLoadedSprite('enemyDeathM2ApostateSheet')
+      if (level === 2 && e.type === 'brute' && m2ApostateDeath) {
+        // IP-clean 4-frame crimson-iron armored apostate death collapse (zero winged chest crest)
+        const progress = Math.max(
+          0,
+          Math.min(0.999, 1 - (e.deathTimer ?? 0) / 0.9)
+        )
+        const dCol = Math.min(3, Math.floor(progress * 4.5))
+        mainCtx.save()
+        mainCtx.globalAlpha = Math.min(1, (e.deathTimer ?? 0) * 2.2)
+        this.drawSheetFrame(
+          mainCtx,
+          m2ApostateDeath,
+          dCol,
+          0,
+          anchorX,
+          anchorY,
+          56,
+          { flipX, baselineY: 59 }
+        )
+        mainCtx.restore()
+        return
+      }
       const deathsM12 = getLoadedSprite('enemyDeathsM12Sheet')
       const m12Row =
         level === 1 && e.type === 'skitterer'
@@ -1893,6 +1982,27 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
             3
           )
         }
+        return
+      }
+
+      const rangedWindup = getLoadedSprite('rangedWindupSheet')
+      if (
+        level === 5 &&
+        rangedWindup &&
+        !flash &&
+        (telegraphing || firingNow)
+      ) {
+        // Dedicated M5 Plague Blight-Gunner tank-crank wind-up (Col 6) & pressurized bile spray (Col 7)
+        this.drawSheetFrame(
+          mainCtx,
+          rangedWindup,
+          telegraphing ? 6 : 7,
+          0,
+          anchorX,
+          anchorY,
+          46,
+          { flipX, baselineY: 59 }
+        )
         return
       }
 

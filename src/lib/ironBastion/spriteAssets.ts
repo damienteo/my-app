@@ -27,6 +27,7 @@ export type SpriteAssetKey =
   | 'daemonsSheet'
   | 'ipSafePolishSheet'
   | 'enemyDeathsM12Sheet'
+  | 'enemyDeathM2ApostateSheet'
   | 'enemyDeathsM36Sheet'
   | 'rusherLeapSheet'
   | 'rusherLeapM4Sheet'
@@ -91,6 +92,7 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   daemonsSheet: '/iron-bastion/daemons_sheet.webp',
   ipSafePolishSheet: '/iron-bastion/ip_safe_polish_sheet.webp',
   enemyDeathsM12Sheet: '/iron-bastion/enemy_deaths_m12_sheet.webp',
+  enemyDeathM2ApostateSheet: '/iron-bastion/enemy_death_m2_apostate_fix.webp',
   enemyDeathsM36Sheet: '/iron-bastion/enemy_deaths_m36_sheet.webp',
   rusherLeapSheet: '/iron-bastion/rusher_leap_sheet.webp',
   rusherLeapM4Sheet: '/iron-bastion/rusher_leap_m4_sheet.webp',
@@ -184,6 +186,7 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
     'chaosPropsSheet',
     'hereticsSheet',
     'enemyDeathsM12Sheet',
+    'enemyDeathM2ApostateSheet',
     'rusherLeapSheet',
     'walkerSheet',
     'bossesSheet',
@@ -245,7 +248,7 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
  * Bump this version string whenever existing `.webp` files are overwritten in R2
  * so browsers and Cloudflare CDN bypass `Cache-Control: immutable` cleanly.
  */
-export const IRON_BASTION_ASSET_VERSION = '3'
+export const IRON_BASTION_ASSET_VERSION = '4'
 
 const DEFAULT_ASSET_BASE =
   process.env.NODE_ENV === 'production'
