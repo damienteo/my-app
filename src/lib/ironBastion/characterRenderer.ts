@@ -1265,9 +1265,14 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     // Dock TORSO layer seamlessly onto the legs' waist with independent recoil & idle breath
     const breathY =
       p.lowerState === 'idle' ? Math.sin(elapsedTime * 5) * 0.7 : 0
+    // Offset torso slightly forward so the chest/waist sits squarely over the hips
+    // (compensating for the backpack on the back of torso frames) and cap recoil
+    // kick to 1px so rapid fire never disconnects the waist from the legs.
+    const isDownAim = p.aim === 'down' || p.aim === 'down-diag'
+    const torsoForwardX = p.facing * (isDownAim ? 1.5 : 2.5)
     const torsoKickX =
       p.recoilOffset > 0.25
-        ? -p.facing * Math.min(2.5, p.recoilOffset * 0.7)
+        ? -p.facing * Math.min(1.0, p.recoilOffset * 0.3)
         : 0
     const torsoAnchorY =
       anchorY - (waistHeight - WAIST_OVERLAP_PX) * scale * p.squashY + breathY
@@ -1277,7 +1282,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       sheet,
       torsoCol,
       torsoRow,
-      anchorX + torsoKickX,
+      anchorX + torsoForwardX + torsoKickX,
       torsoAnchorY,
       drawSize,
       {
