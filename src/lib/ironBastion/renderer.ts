@@ -1,4 +1,29 @@
 import {
+  BOSS_ENRAGED_PALETTE,
+  BOSS_TYRANT,
+  BRUTE_1,
+  BRUTE_2,
+  COMRADE_FREED,
+  COMRADE_TIED,
+  CRATE_PALETTE,
+  drawPixelSprite,
+  SKITTERER_1,
+  SKITTERER_2,
+  SPITTER_1,
+  SPORE_POD_1,
+  SUPPLY_CRATE,
+  SWARM_PALETTE,
+  TANK_PALETTE,
+  TANKETTE_BODY,
+  TROOPER_AIM_UP,
+  TROOPER_CROUCH,
+  TROOPER_JUMP,
+  TROOPER_PALETTE,
+  TROOPER_RUN_1,
+  TROOPER_RUN_2,
+  type Palette,
+} from './sprites'
+import {
   GROUND_Y,
   VIEW_H,
   VIEW_W,
@@ -13,90 +38,185 @@ import {
   type TankState,
 } from './types'
 
-function drawGothicBackground(ctx: CanvasRenderingContext2D, state: GameState) {
+const COMRADE_PALETTE: Palette = {
+  ...TROOPER_PALETTE,
+  y: '#92400e',
+  Y: '#d97706',
+}
+
+function getTrooperPalette(weapon: PlayerState['weapon']): Palette {
+  if (weapon === 'heavy') return { ...TROOPER_PALETTE, W: '#ca8a04' }
+  if (weapon === 'melta') return { ...TROOPER_PALETTE, W: '#ea580c' }
+  if (weapon === 'rocket') return { ...TROOPER_PALETTE, W: '#b91c1c' }
+  return TROOPER_PALETTE
+}
+
+function drawStormSkyAndRuins(ctx: CanvasRenderingContext2D, state: GameState) {
   const t = state.elapsedTime
   const cam = state.cameraX
 
-  // 1. Burning siege sky gradient
+  // 1. Moody 16-bit slate-crimson siege sky (inspired by classic Metal Slug storm skies)
   const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y)
-  sky.addColorStop(0, '#120a14')
-  sky.addColorStop(0.45, '#2b121b')
-  sky.addColorStop(0.78, '#6b221f')
-  sky.addColorStop(1, '#a13e22')
+  sky.addColorStop(0, '#18222e')
+  sky.addColorStop(0.32, '#2d3a47')
+  sky.addColorStop(0.62, '#4d3a3c')
+  sky.addColorStop(0.86, '#7c3a2d')
+  sky.addColorStop(1, '#a94b2b')
   ctx.fillStyle = sky
   ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
 
-  // Sweeping anti-air searchlights
+  // Painterly layered storm clouds with warm amber undersides
+  const cloudOffset = -(cam * 0.05 + t * 2.5) % 180
+  for (let x = cloudOffset - 180; x < VIEW_W + 180; x += 180) {
+    const cx = Math.floor(x)
+    ctx.fillStyle = '#253240'
+    ctx.fillRect(cx + 10, 26, 96, 16)
+    ctx.fillRect(cx + 28, 18, 62, 12)
+    ctx.fillRect(cx + 112, 34, 58, 12)
+    // Amber rim-light on underside of clouds
+    ctx.fillStyle = '#8b684f'
+    ctx.fillRect(cx + 14, 40, 88, 3)
+    ctx.fillRect(cx + 116, 44, 50, 2)
+  }
+
+  // Sweeping searchlights in the misty distance
   ctx.save()
   ctx.globalAlpha = 0.08
-  ctx.fillStyle = '#fde68a'
+  ctx.fillStyle = '#fef3c7'
   for (let i = 0; i < 3; i++) {
     const baseX =
-      ((((i * 190 - cam * 0.08) % (VIEW_W + 160)) + VIEW_W + 160) %
+      ((((i * 185 - cam * 0.08) % (VIEW_W + 160)) + VIEW_W + 160) %
         (VIEW_W + 160)) -
       80
-    const sway = Math.sin(t * 0.55 + i * 2.1) * 48
+    const sway = Math.sin(t * 0.5 + i * 2.1) * 44
     ctx.beginPath()
     ctx.moveTo(baseX - 6, GROUND_Y)
-    ctx.lineTo(baseX + sway - 28, 0)
-    ctx.lineTo(baseX + sway + 28, 0)
+    ctx.lineTo(baseX + sway - 26, 0)
+    ctx.lineTo(baseX + sway + 26, 0)
     ctx.lineTo(baseX + 6, GROUND_Y)
     ctx.closePath()
     ctx.fill()
   }
   ctx.restore()
 
-  // 2. Far parallax — shattered gothic cathedral spires
-  const farOffset = -(cam * 0.16) % 160
-  ctx.fillStyle = '#1d1019'
-  for (let x = farOffset - 160; x < VIEW_W + 160; x += 160) {
-    // Cathedral nave + broken spire
-    ctx.fillRect(Math.floor(x + 16), 96, 54, GROUND_Y - 96)
-    ctx.beginPath()
-    ctx.moveTo(x + 28, 96)
-    ctx.lineTo(x + 42, 46)
-    ctx.lineTo(x + 56, 96)
-    ctx.fill()
-    // Broken fortress tower
-    ctx.fillRect(Math.floor(x + 92), 116, 46, GROUND_Y - 116)
-    ctx.fillRect(Math.floor(x + 96), 104, 12, 14)
-    ctx.fillRect(Math.floor(x + 120), 108, 12, 10)
-    // Glowing ruined rose window slit
-    ctx.fillStyle = '#7c2d12'
-    ctx.fillRect(Math.floor(x + 38), 118, 8, 14)
-    ctx.fillStyle = '#1d1019'
-  }
-
-  // 3. Mid parallax — ruined gothic arches & burning ramparts
-  const midOffset = -(cam * 0.38) % 120
-  for (let x = midOffset - 120; x < VIEW_W + 120; x += 120) {
+  // 2. Far misty gothic skyline + iconic tilted ruined bell-tower
+  const farOffset = -(cam * 0.14) % 240
+  for (let x = farOffset - 240; x < VIEW_W + 240; x += 240) {
     const bx = Math.floor(x)
-    ctx.fillStyle = '#291b22'
-    ctx.fillRect(bx, 152, 22, GROUND_Y - 152)
-    ctx.fillRect(bx + 76, 146, 26, GROUND_Y - 146)
-    // Arch top
-    ctx.fillRect(bx + 18, 152, 62, 12)
-    ctx.fillStyle = '#3b272f'
-    ctx.fillRect(bx + 2, 154, 18, 4)
-    ctx.fillRect(bx + 78, 148, 22, 4)
-    // Distant fire flicker in rubble
-    const flicker = 2 + Math.floor(Math.sin(t * 11 + bx) * 2)
-    ctx.fillStyle = '#ea580c'
-    ctx.fillRect(bx + 42, GROUND_Y - 8 - flicker, 8, 8 + flicker)
-    ctx.fillStyle = '#facc15'
-    ctx.fillRect(bx + 44, GROUND_Y - 5 - flicker, 4, 5 + flicker)
+
+    // Distant gothic cathedral silhouette
+    ctx.fillStyle = '#27313d'
+    ctx.fillRect(bx + 12, 82, 68, GROUND_Y - 82)
+    ctx.fillStyle = '#33404f'
+    ctx.fillRect(bx + 16, 86, 60, 4)
+    // Pointed spires
+    ctx.fillStyle = '#27313d'
+    ctx.beginPath()
+    ctx.moveTo(bx + 20, 82)
+    ctx.lineTo(bx + 32, 38)
+    ctx.lineTo(bx + 44, 82)
+    ctx.fill()
+    ctx.beginPath()
+    ctx.moveTo(bx + 48, 82)
+    ctx.lineTo(bx + 60, 50)
+    ctx.lineTo(bx + 72, 82)
+    ctx.fill()
+    // Arched lancet window cutouts
+    ctx.fillStyle = '#5c3b34'
+    ctx.fillRect(bx + 28, 102, 8, 18)
+    ctx.fillRect(bx + 52, 102, 8, 18)
+    ctx.fillStyle = '#a14d2e'
+    ctx.fillRect(bx + 30, 106, 4, 12)
+
+    // Tilted ruined watchtower in the fog
+    ctx.save()
+    ctx.translate(bx + 178, 138)
+    ctx.rotate(0.18)
+    ctx.fillStyle = '#2f3d4b'
+    ctx.fillRect(-20, -64, 40, 120)
+    ctx.fillStyle = '#3e4f61'
+    ctx.fillRect(-22, -68, 44, 8)
+    ctx.fillRect(-16, -54, 10, 18)
+    ctx.fillRect(6, -54, 10, 18)
+    ctx.fillStyle = '#1e2731'
+    ctx.fillRect(-12, -48, 8, 14)
+    ctx.restore()
   }
 
-  // Drifting embers / ash particles
-  ctx.fillStyle = '#fdba74'
-  for (let i = 0; i < 18; i++) {
+  // Atmospheric battle-haze band separating far skyline from mid ruins
+  const haze = ctx.createLinearGradient(0, 125, 0, GROUND_Y)
+  haze.addColorStop(0, 'rgba(56, 70, 82, 0)')
+  haze.addColorStop(0.65, 'rgba(92, 62, 54, 0.34)')
+  haze.addColorStop(1, 'rgba(130, 65, 42, 0.45)')
+  ctx.fillStyle = haze
+  ctx.fillRect(0, 125, VIEW_W, GROUND_Y - 125)
+
+  // 3. Mid-ground weathered gothic viaduct arches with brickwork, cracks & vines
+  const midOffset = -(cam * 0.36) % 144
+  for (let x = midOffset - 144; x < VIEW_W + 144; x += 144) {
+    const mx = Math.floor(x)
+
+    // Left & right weathered stone pillars
+    ctx.fillStyle = '#2c2627'
+    ctx.fillRect(mx, 132, 28, GROUND_Y - 132)
+    ctx.fillRect(mx + 96, 126, 32, GROUND_Y - 126)
+    // Arch bridge lintel
+    ctx.fillRect(mx + 24, 134, 76, 20)
+    // Arch inner curved corners (stepped pixel arch!)
+    ctx.fillRect(mx + 28, 154, 10, 8)
+    ctx.fillRect(mx + 28, 162, 5, 8)
+    ctx.fillRect(mx + 86, 154, 10, 8)
+    ctx.fillRect(mx + 91, 162, 5, 8)
+
+    // Stone masonry highlights & brick mortar
+    ctx.fillStyle = '#473e3c'
+    ctx.fillRect(mx + 2, 132, 24, 4)
+    ctx.fillRect(mx + 98, 126, 28, 4)
+    ctx.fillRect(mx + 28, 134, 68, 3)
+    ctx.fillStyle = '#3b3332'
+    for (let by = 144; by < GROUND_Y - 4; by += 12) {
+      ctx.fillRect(mx + 3, by, 20, 2)
+      ctx.fillRect(mx + 100, by - 4, 22, 2)
+    }
+
+    // Hanging olive moss / vines on arch lip
+    ctx.fillStyle = '#365314'
+    ctx.fillRect(mx + 42, 152, 6, 8)
+    ctx.fillRect(mx + 44, 160, 3, 6)
+    ctx.fillRect(mx + 74, 152, 5, 11)
+    ctx.fillStyle = '#4d7c0f'
+    ctx.fillRect(mx + 43, 153, 3, 4)
+
+    // Tattered crimson banner hanging from pillar
+    ctx.fillStyle = '#7f1d1d'
+    ctx.fillRect(mx + 8, 148, 10, 26)
+    ctx.fillStyle = '#991b1b'
+    ctx.fillRect(mx + 10, 150, 6, 20)
+    ctx.fillStyle = '#ca8a04'
+    ctx.fillRect(mx + 11, 154, 4, 4)
+
+    // Distant burning rubble fire + rising smoke
+    const flicker = 2 + Math.floor(Math.sin(t * 12 + mx) * 2)
+    ctx.fillStyle = '#ea580c'
+    ctx.fillRect(mx + 56, GROUND_Y - 9 - flicker, 10, 9 + flicker)
+    ctx.fillStyle = '#facc15'
+    ctx.fillRect(mx + 58, GROUND_Y - 6 - flicker, 6, 6 + flicker)
+    // Smoke puff drifting up
+    const smokeY = GROUND_Y - 18 - ((t * 14 + mx) % 36)
+    ctx.fillStyle = 'rgba(71, 67, 68, 0.45)'
+    ctx.fillRect(mx + 57, Math.floor(smokeY), 8, 6)
+  }
+
+  // Drifting glowing embers
+  for (let i = 0; i < 20; i++) {
     const ex =
-      (((i * 73 + t * (14 + (i % 4) * 5) - cam * 0.25) % VIEW_W) + VIEW_W) %
+      (((i * 73 + t * (16 + (i % 4) * 5) - cam * 0.25) % VIEW_W) + VIEW_W) %
       VIEW_W
     const ey =
-      (((i * 41 - t * (10 + (i % 3) * 4)) % (GROUND_Y - 20)) +
-        (GROUND_Y - 20)) %
-      (GROUND_Y - 20)
+      (((i * 41 - t * (12 + (i % 3) * 4)) % (GROUND_Y - 18)) +
+        (GROUND_Y - 18)) %
+      (GROUND_Y - 18)
+    ctx.fillStyle = i % 2 === 0 ? '#fdba74' : '#f97316'
     ctx.fillRect(Math.floor(ex), Math.floor(ey), i % 3 === 0 ? 2 : 1, 1)
   }
 }
@@ -104,73 +224,139 @@ function drawGothicBackground(ctx: CanvasRenderingContext2D, state: GameState) {
 function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
   const cam = state.cameraX
 
-  // Ground trench floor
-  ctx.fillStyle = '#3a2d28'
+  // Foreground bent rusted iron streetlamps (classic Metal Slug ruin detail)
+  const lampStart = Math.floor(cam / 190) * 190
+  for (let wx = lampStart; wx < cam + VIEW_W + 190; wx += 190) {
+    const sx = Math.floor(wx - cam) + 32
+    ctx.fillStyle = '#1f2937'
+    ctx.fillRect(sx, GROUND_Y - 72, 4, 72)
+    ctx.fillStyle = '#4b5563'
+    ctx.fillRect(sx + 1, GROUND_Y - 70, 2, 68)
+    // Base pedestal
+    ctx.fillStyle = '#374151'
+    ctx.fillRect(sx - 3, GROUND_Y - 14, 10, 14)
+    ctx.fillStyle = '#6b7280'
+    ctx.fillRect(sx - 2, GROUND_Y - 14, 8, 2)
+    // Bent broken top arm
+    ctx.fillStyle = '#374151'
+    ctx.fillRect(sx + 2, GROUND_Y - 78, 5, 7)
+    ctx.fillRect(sx + 6, GROUND_Y - 82, 8, 4)
+    ctx.fillStyle = '#6b7280'
+    ctx.fillRect(sx + 12, GROUND_Y - 84, 5, 3)
+  }
+
+  // Textured muddy trench + cracked stone curb ground
+  ctx.fillStyle = '#302622'
   ctx.fillRect(0, GROUND_Y, VIEW_W, VIEW_H - GROUND_Y)
-  ctx.fillStyle = '#524139'
-  ctx.fillRect(0, GROUND_Y, VIEW_W, 5)
-  ctx.fillStyle = '#241b18'
-  ctx.fillRect(0, GROUND_Y + 14, VIEW_W, VIEW_H - GROUND_Y - 14)
+  ctx.fillStyle = '#574a42'
+  ctx.fillRect(0, GROUND_Y, VIEW_W, 6)
+  ctx.fillStyle = '#78685c'
+  ctx.fillRect(0, GROUND_Y, VIEW_W, 2)
+  ctx.fillStyle = '#1d1614'
+  ctx.fillRect(0, GROUND_Y + 18, VIEW_W, VIEW_H - GROUND_Y - 18)
 
-  // Trench wooden duckboards, sandbags, & barbed wire posts
-  const startTile = Math.floor(cam / 48) * 48
-  for (let wx = startTile; wx < cam + VIEW_W + 48; wx += 48) {
+  const startTile = Math.floor(cam / 32) * 32
+  for (let wx = startTile; wx < cam + VIEW_W + 32; wx += 32) {
     const sx = Math.floor(wx - cam)
-    // Duckboard plank notches
-    ctx.fillStyle = '#634f44'
-    ctx.fillRect(sx + 4, GROUND_Y + 1, 18, 3)
-    ctx.fillRect(sx + 28, GROUND_Y + 1, 14, 3)
+    // Cracked stone curb joints & wood duckboards
+    ctx.fillStyle = '#29211d'
+    ctx.fillRect(sx, GROUND_Y, 1, 7)
+    ctx.fillRect(sx + 16, GROUND_Y + 2, 1, 5)
+    ctx.fillStyle = '#463830'
+    ctx.fillRect(sx + 3, GROUND_Y + 8, 12, 4)
+    ctx.fillRect(sx + 19, GROUND_Y + 10, 10, 4)
+    ctx.fillStyle = '#251d1a'
+    ctx.fillRect(sx + 6, GROUND_Y + 20, 14, 5)
 
-    // Occasional barbed wire & sandbag props in background edge
-    if ((wx / 48) % 3 === 0) {
-      ctx.fillStyle = '#78716c'
-      ctx.fillRect(sx + 8, GROUND_Y - 6, 12, 6)
-      ctx.fillRect(sx + 18, GROUND_Y - 5, 10, 5)
-      ctx.fillRect(sx + 12, GROUND_Y - 10, 10, 4)
+    // Sandbag emplacements & coiled barbed wire along ground line
+    const idx = Math.abs(Math.floor(wx / 32))
+    if (idx % 5 === 0) {
+      // Shaded stitched sandbag stack
+      ctx.fillStyle = '#57534e'
+      ctx.fillRect(sx + 2, GROUND_Y - 6, 13, 6)
+      ctx.fillRect(sx + 14, GROUND_Y - 6, 12, 6)
+      ctx.fillRect(sx + 7, GROUND_Y - 11, 13, 5)
       ctx.fillStyle = '#a8a29e'
-      ctx.fillRect(sx + 9, GROUND_Y - 6, 10, 1)
-    } else if ((wx / 48) % 4 === 1) {
-      // Barbed wire X-post
-      ctx.strokeStyle = '#57534e'
+      ctx.fillRect(sx + 3, GROUND_Y - 6, 11, 2)
+      ctx.fillRect(sx + 15, GROUND_Y - 6, 10, 2)
+      ctx.fillRect(sx + 8, GROUND_Y - 11, 11, 2)
+      ctx.fillStyle = '#292524'
+      ctx.fillRect(sx + 14, GROUND_Y - 6, 1, 6)
+    } else if (idx % 5 === 2) {
+      // Barbed wire X-frame
+      ctx.strokeStyle = '#6b7280'
       ctx.lineWidth = 1
       ctx.beginPath()
-      ctx.moveTo(sx + 10, GROUND_Y)
-      ctx.lineTo(sx + 20, GROUND_Y - 11)
-      ctx.moveTo(sx + 20, GROUND_Y)
-      ctx.lineTo(sx + 10, GROUND_Y - 11)
+      ctx.moveTo(sx + 6, GROUND_Y)
+      ctx.lineTo(sx + 18, GROUND_Y - 12)
+      ctx.moveTo(sx + 18, GROUND_Y)
+      ctx.lineTo(sx + 6, GROUND_Y - 12)
+      ctx.stroke()
+      ctx.strokeStyle = '#9ca3af'
+      ctx.beginPath()
+      ctx.arc(sx + 12, GROUND_Y - 6, 4, 0, Math.PI * 2)
       ctx.stroke()
     }
   }
 
-  // Platforms (ruined gothic stone ledges)
+  // Ruined gothic stone bridge platforms with cracked bricks & moss
   for (const p of state.platforms) {
     const sx = Math.floor(p.x - cam)
-    if (sx + p.w < -10 || sx > VIEW_W + 10) continue
-    ctx.fillStyle = '#44403c'
-    ctx.fillRect(sx, p.y, p.w, p.h)
-    ctx.fillStyle = '#78716c'
+    if (sx + p.w < -12 || sx > VIEW_W + 12) continue
+
+    // Dark outline
+    ctx.fillStyle = '#141110'
+    ctx.fillRect(sx - 1, p.y - 1, p.w + 2, p.h + 4)
+
+    // Main weathered stone slab
+    ctx.fillStyle = '#4b4540'
+    ctx.fillRect(sx, p.y, p.w, p.h + 2)
+    // Top beveled highlight
+    ctx.fillStyle = '#8b8178'
     ctx.fillRect(sx, p.y, p.w, 3)
+    ctx.fillStyle = '#696059'
+    ctx.fillRect(sx, p.y + 3, p.w, 2)
+    // Bottom shadow lip
     ctx.fillStyle = '#292524'
-    ctx.fillRect(sx, p.y + p.h - 2, p.w, 2)
-    // Stone brick dividers
-    for (let bx = sx + 14; bx < sx + p.w - 4; bx += 16) {
-      ctx.fillRect(bx, p.y + 3, 1, p.h - 5)
+    ctx.fillRect(sx, p.y + p.h - 1, p.w, 3)
+
+    // Individual stone blocks & cracks
+    for (let bx = sx + 12; bx < sx + p.w - 4; bx += 14) {
+      ctx.fillStyle = '#292524'
+      ctx.fillRect(bx, p.y, 1, p.h)
+      ctx.fillStyle = '#a8a29e'
+      ctx.fillRect(bx + 1, p.y + 1, 4, 1)
     }
-    // Broken support pillars underneath edges
+
+    // Hanging moss tufts & steel I-beam brackets underneath
+    ctx.fillStyle = '#3f6212'
+    ctx.fillRect(sx + 16, p.y + p.h, 6, 4)
+    ctx.fillRect(sx + p.w - 24, p.y + p.h, 8, 5)
     ctx.fillStyle = '#292524'
-    ctx.fillRect(sx + 4, p.y + p.h, 6, 10)
-    ctx.fillRect(sx + p.w - 10, p.y + p.h, 6, 10)
+    ctx.fillRect(sx + 5, p.y + p.h + 2, 7, 11)
+    ctx.fillRect(sx + p.w - 12, p.y + p.h + 2, 7, 11)
+    ctx.fillStyle = '#57534e'
+    ctx.fillRect(sx + 6, p.y + p.h + 2, 2, 9)
+    ctx.fillRect(sx + p.w - 11, p.y + p.h + 2, 2, 9)
   }
 
-  // Checkpoint iron banner
+  // Checkpoint gothic iron standard
   const cpx = Math.floor(state.checkpointX - cam)
   if (cpx > -30 && cpx < VIEW_W + 30) {
+    ctx.fillStyle = '#1f2937'
+    ctx.fillRect(cpx - 1, GROUND_Y - 50, 5, 50)
     ctx.fillStyle = '#9ca3af'
-    ctx.fillRect(cpx, GROUND_Y - 46, 3, 46)
-    ctx.fillStyle = state.checkpointReached ? '#22c55e' : '#991b1b'
-    ctx.fillRect(cpx + 3, GROUND_Y - 44, 20, 14)
+    ctx.fillRect(cpx, GROUND_Y - 49, 3, 49)
+    // Iron finial eagle/crossbar
+    ctx.fillStyle = '#eab308'
+    ctx.fillRect(cpx - 4, GROUND_Y - 52, 11, 3)
+    // Pennant cloth
+    ctx.fillStyle = state.checkpointReached ? '#16a34a' : '#991b1b'
+    ctx.fillRect(cpx + 3, GROUND_Y - 46, 22, 16)
+    ctx.fillStyle = state.checkpointReached ? '#4ade80' : '#dc2626'
+    ctx.fillRect(cpx + 5, GROUND_Y - 44, 18, 12)
     ctx.fillStyle = '#facc15'
-    ctx.fillRect(cpx + 9, GROUND_Y - 40, 8, 6)
+    ctx.fillRect(cpx + 11, GROUND_Y - 40, 6, 5)
   }
 }
 
@@ -178,18 +364,7 @@ function drawCrate(ctx: CanvasRenderingContext2D, c: CrateState, cam: number) {
   if (c.broken) return
   const sx = Math.floor(c.x - cam)
   if (sx + c.w < -10 || sx > VIEW_W + 10) return
-
-  ctx.fillStyle = '#78350f'
-  ctx.fillRect(sx, c.y, c.w, c.h)
-  ctx.fillStyle = '#b45309'
-  ctx.fillRect(sx + 2, c.y + 2, c.w - 4, c.h - 4)
-  ctx.fillStyle = '#451a03'
-  ctx.fillRect(sx + 2, c.y + 9, c.w - 4, 2)
-  ctx.fillRect(sx + 10, c.y + 2, 2, c.h - 4)
-  // Rivets
-  ctx.fillStyle = '#d6d3d1'
-  ctx.fillRect(sx + 1, c.y + 1, 2, 2)
-  ctx.fillRect(sx + c.w - 3, c.y + 1, 2, 2)
+  drawPixelSprite(ctx, 'crate', SUPPLY_CRATE, CRATE_PALETTE, sx, c.y + 4)
 }
 
 function drawComrade(
@@ -202,33 +377,32 @@ function drawComrade(
   const sx = Math.floor(c.x - cam)
   if (sx < -24 || sx > VIEW_W + 24) return
 
-  // Boots & coat
-  ctx.fillStyle = '#1f2937'
-  ctx.fillRect(sx + 3, c.y + 18, 4, 6)
-  ctx.fillRect(sx + 9, c.y + 18, 4, 6)
-  ctx.fillStyle = '#4d5d42'
-  ctx.fillRect(sx + 2, c.y + 8, 12, 11)
-  // Head + helmet
-  ctx.fillStyle = '#fcd34d'
-  ctx.fillRect(sx + 4, c.y + 3, 8, 5)
-  ctx.fillStyle = '#365314'
-  ctx.fillRect(sx + 2, c.y, 12, 4)
-
   if (!c.freed) {
-    // Rope bindings
-    ctx.fillStyle = '#d97706'
-    ctx.fillRect(sx + 1, c.y + 11, 14, 2)
-    ctx.fillRect(sx + 1, c.y + 15, 14, 2)
-    // "HELP!" bobbing indicator
+    drawPixelSprite(
+      ctx,
+      'comrade_tied',
+      COMRADE_TIED,
+      COMRADE_PALETTE,
+      sx,
+      c.y + 8
+    )
     if (Math.floor(t * 3) % 2 === 0) {
-      ctx.fillStyle = '#fde047'
+      ctx.fillStyle = '#09090b'
       ctx.font = 'bold 7px monospace'
-      ctx.fillText('HELP!', sx - 4, c.y - 4)
+      ctx.fillText('HELP!', sx - 3, c.y + 4)
+      ctx.fillStyle = '#fde047'
+      ctx.fillText('HELP!', sx - 4, c.y + 3)
     }
-  } else if (c.saluteTimer > 0) {
-    // Salute arm raised
-    ctx.fillStyle = '#4d5d42'
-    ctx.fillRect(sx + 13, c.y + 2, 3, 8)
+  } else {
+    drawPixelSprite(
+      ctx,
+      'comrade_freed',
+      COMRADE_FREED,
+      COMRADE_PALETTE,
+      sx,
+      c.y + 8,
+      { flipX: c.saluteTimer <= 0 }
+    )
   }
 }
 
@@ -242,23 +416,28 @@ function drawPickup(
   const bob = Math.round(Math.sin(t * 7 + pk.id) * 2)
   const sy = Math.floor(pk.y + bob)
 
-  const badge: Record<PickupState['type'], { bg: string; letter: string }> = {
-    heavy: { bg: '#eab308', letter: 'H' },
-    melta: { bg: '#f97316', letter: 'M' },
-    rocket: { bg: '#ef4444', letter: 'R' },
-    medkit: { bg: '#22c55e', letter: '+' },
-    ammo: { bg: '#3b82f6', letter: 'A' },
-    shells: { bg: '#06b6d4', letter: 'S' },
+  const badge: Record<
+    PickupState['type'],
+    { bg: string; hi: string; letter: string }
+  > = {
+    heavy: { bg: '#ca8a04', hi: '#fde047', letter: 'H' },
+    melta: { bg: '#ea580c', hi: '#fdba74', letter: 'M' },
+    rocket: { bg: '#dc2626', hi: '#fca5a5', letter: 'R' },
+    medkit: { bg: '#16a34a', hi: '#86efac', letter: '+' },
+    ammo: { bg: '#2563eb', hi: '#93c5fd', letter: 'A' },
+    shells: { bg: '#0891b2', hi: '#67e8f9', letter: 'S' },
   }
   const style = badge[pk.type]
 
-  ctx.fillStyle = '#111827'
-  ctx.fillRect(sx - 1, sy - 1, 16, 14)
+  ctx.fillStyle = '#09090b'
+  ctx.fillRect(sx - 1, sy - 1, 18, 15)
   ctx.fillStyle = style.bg
-  ctx.fillRect(sx, sy, 14, 12)
-  ctx.fillStyle = '#0f172a'
+  ctx.fillRect(sx, sy, 16, 13)
+  ctx.fillStyle = style.hi
+  ctx.fillRect(sx + 1, sy + 1, 14, 2)
+  ctx.fillStyle = '#09090b'
   ctx.font = 'bold 9px monospace'
-  ctx.fillText(style.letter, sx + 4, sy + 9)
+  ctx.fillText(style.letter, sx + 5, sy + 10)
 }
 
 function drawTank(
@@ -270,57 +449,44 @@ function drawTank(
 ) {
   if (tank.destroyed) return
   const sx = Math.floor(tank.x - cam)
-  if (sx + tank.width < -20 || sx > VIEW_W + 20) return
+  if (sx + tank.width < -24 || sx > VIEW_W + 24) return
   const sy = Math.floor(tank.y)
   const f = tank.facing
   const flash = tank.hitFlash > 0
+  const bounce =
+    Math.abs(tank.vx) > 2 ? Math.round(Math.sin(tank.treadPhase * 1.4)) : 0
 
-  ctx.save()
-  // Treads (chunky Metal Slug caterpillar wheels)
-  ctx.fillStyle = '#1f2937'
-  ctx.fillRect(sx + 2, sy + 22, tank.width - 4, 12)
-  ctx.fillStyle = '#4b5563'
-  const wheelOffset = Math.floor(tank.treadPhase) % 6
-  for (let wx = sx + 6; wx < sx + tank.width - 8; wx += 10) {
-    ctx.fillRect(wx + (wheelOffset % 2), sy + 25, 6, 6)
-  }
+  drawPixelSprite(
+    ctx,
+    'tankette',
+    TANKETTE_BODY,
+    TANK_PALETTE,
+    sx - 2,
+    sy + 11 + bounce,
+    { flipX: f === -1, flash, scale: 1.5 }
+  )
 
-  // Squat armored hull
-  ctx.fillStyle = flash ? '#ffffff' : '#4b5563'
-  ctx.fillRect(sx + 4, sy + 10, tank.width - 8, 14)
-  ctx.fillStyle = flash ? '#ffffff' : '#6b7280'
-  ctx.fillRect(sx + 6, sy + 11, tank.width - 12, 4)
-
-  // Imperial-inspired gold stripe & iron emblem
-  ctx.fillStyle = '#ca8a04'
-  ctx.fillRect(sx + 10, sy + 17, tank.width - 20, 2)
-
-  // Rounded dome turret
-  ctx.fillStyle = flash ? '#ffffff' : '#374151'
-  ctx.fillRect(sx + 13, sy + 2, 26, 10)
-  // Glowing amber visor slit
-  ctx.fillStyle = tank.occupied ? '#f59e0b' : '#475569'
-  ctx.fillRect(sx + (f === 1 ? 29 : 16), sy + 5, 7, 3)
-
-  // Side Siege Cannon barrel (with recoil!)
+  // Dynamic Siege Cannon barrel with recoil
   const recoilShift = Math.round(tank.recoil) * -f
-  ctx.fillStyle = '#9ca3af'
-  if (f === 1) {
-    ctx.fillRect(sx + tank.width - 8 + recoilShift, sy + 11, 14, 5)
-    ctx.fillStyle = '#111827'
-    ctx.fillRect(sx + tank.width + 4 + recoilShift, sy + 12, 3, 3)
-  } else {
-    ctx.fillRect(sx - 6 + recoilShift, sy + 11, 14, 5)
-    ctx.fillStyle = '#111827'
-    ctx.fillRect(sx - 7 + recoilShift, sy + 12, 3, 3)
-  }
+  ctx.fillStyle = '#120d14'
+  const bx = f === 1 ? sx + tank.width - 8 + recoilShift : sx - 10 + recoilShift
+  ctx.fillRect(bx - 1, sy + 16 + bounce, 18, 7)
+  ctx.fillStyle = '#64748b'
+  ctx.fillRect(bx, sy + 17 + bounce, 16, 5)
+  ctx.fillStyle = '#cbd5e1'
+  ctx.fillRect(bx + 1, sy + 17 + bounce, 14, 2)
 
   // Top swivel stubber barrel
-  ctx.fillStyle = '#d1d5db'
+  ctx.fillStyle = '#120d14'
   if (tank.turretAim === 'up') {
-    ctx.fillRect(sx + 25, sy - 9, 3, 12)
+    ctx.fillRect(sx + 24, sy - 4 + bounce, 5, 14)
+    ctx.fillStyle = '#cbd5e1'
+    ctx.fillRect(sx + 25, sy - 3 + bounce, 3, 12)
   } else {
-    ctx.fillRect(sx + (f === 1 ? 35 : 8), sy + 4, 10, 3)
+    const gx = f === 1 ? sx + 34 : sx + 6
+    ctx.fillRect(gx - 1, sy + 9 + bounce, 14, 5)
+    ctx.fillStyle = '#cbd5e1'
+    ctx.fillRect(gx, sy + 10 + bounce, 12, 3)
   }
 
   // Prompt when unoccupied and player is nearby
@@ -330,10 +496,57 @@ function drawTank(
     Math.abs(tank.x + tank.width / 2 - (player.x + player.width / 2)) < 68
   ) {
     const pulse = Math.floor(t * 4) % 2 === 0
+    ctx.fillStyle = '#09090b'
+    ctx.font = 'bold 8px monospace'
+    ctx.fillText('[E] BOARD', sx + 7, sy + 2)
     ctx.fillStyle = pulse ? '#38bdf8' : '#e0f2fe'
-    ctx.font = 'bold 7px monospace'
-    ctx.fillText('[E] BOARD', sx + 6, sy - 6)
+    ctx.fillText('[E] BOARD', sx + 6, sy + 1)
   }
+}
+
+function drawMuzzleFlash(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  aim: PlayerState['aim'],
+  facing: 1 | -1,
+  weapon: PlayerState['weapon']
+) {
+  const outer = weapon === 'las' ? '#ef4444' : '#f97316'
+  const mid = weapon === 'las' ? '#fca5a5' : '#facc15'
+  const core = '#ffffff'
+
+  ctx.save()
+  ctx.translate(Math.floor(x), Math.floor(y))
+  if (aim === 'up') ctx.rotate(-Math.PI / 2)
+  else if (aim === 'down') ctx.rotate(Math.PI / 2)
+  else if (facing === -1) ctx.scale(-1, 1)
+
+  // Classic jagged SNK multi-spike muzzle burst!
+  ctx.fillStyle = outer
+  ctx.beginPath()
+  ctx.moveTo(0, -4)
+  ctx.lineTo(14, -7)
+  ctx.lineTo(9, -2)
+  ctx.lineTo(18, 0)
+  ctx.lineTo(9, 2)
+  ctx.lineTo(14, 7)
+  ctx.lineTo(0, 4)
+  ctx.closePath()
+  ctx.fill()
+
+  ctx.fillStyle = mid
+  ctx.beginPath()
+  ctx.moveTo(0, -2)
+  ctx.lineTo(11, -4)
+  ctx.lineTo(13, 0)
+  ctx.lineTo(11, 4)
+  ctx.lineTo(0, 2)
+  ctx.closePath()
+  ctx.fill()
+
+  ctx.fillStyle = core
+  ctx.fillRect(0, -1, 6, 3)
   ctx.restore()
 }
 
@@ -347,74 +560,55 @@ function drawPlayer(
 
   const sx = Math.floor(p.x - cam)
   const sy = Math.floor(p.y)
-  const f = p.facing
-  const walkStep =
-    p.grounded && Math.abs(p.vx) > 5 ? Math.sin(p.animTime) * 3 : 0
-  const crouchOff = p.crouching ? 6 : 0
+  const flipX = p.facing === -1
+  const palette = getTrooperPalette(p.weapon)
 
-  // Boots
-  ctx.fillStyle = '#1c1917'
-  ctx.fillRect(sx + 2 + Math.round(walkStep), sy + 20, 5, 6)
-  ctx.fillRect(sx + 9 - Math.round(walkStep), sy + 20, 5, 6)
-
-  // Grimdark olive-drab trenchcoat & flak armor chestplate
-  ctx.fillStyle = '#3f4f3a'
-  ctx.fillRect(sx + 2, sy + 9 + crouchOff, 12, 12 - crouchOff)
-  ctx.fillStyle = '#52525b'
-  ctx.fillRect(sx + 3, sy + 10 + crouchOff, 10, 6)
-  // Red shoulder trim
-  ctx.fillStyle = '#991b1b'
-  ctx.fillRect(sx + 2, sy + 9 + crouchOff, 3, 3)
-  ctx.fillRect(sx + 11, sy + 9 + crouchOff, 3, 3)
-
-  // Head + steel trench helmet + glowing crimson visor goggles
-  ctx.fillStyle = '#d6d3d1'
-  ctx.fillRect(sx + 4, sy + 4 + crouchOff, 8, 5)
-  ctx.fillStyle = '#334155'
-  ctx.fillRect(sx + 1, sy + 1 + crouchOff, 14, 4)
-  ctx.fillStyle = '#ef4444'
-  ctx.fillRect(sx + (f === 1 ? 8 : 4), sy + 5 + crouchOff, 4, 2)
-
-  // Weapon sprite
-  const gunColor =
-    p.weapon === 'heavy'
-      ? '#eab308'
-      : p.weapon === 'melta'
-        ? '#f97316'
-        : p.weapon === 'rocket'
-          ? '#dc2626'
-          : '#94a3b8'
-  ctx.fillStyle = gunColor
+  let sprite = TROOPER_RUN_1
+  let key = `trooper_${p.weapon}_run1`
   if (p.aim === 'up') {
-    ctx.fillRect(sx + 7, sy - 6 + crouchOff, 3, 12)
-  } else if (p.aim === 'down') {
-    ctx.fillRect(sx + 7, sy + 18, 3, 10)
-  } else {
-    const gunX = f === 1 ? sx + 10 : sx - 6
-    ctx.fillRect(gunX, sy + 11 + crouchOff, 12, 3)
+    sprite = TROOPER_AIM_UP
+    key = `trooper_${p.weapon}_up`
+  } else if (p.crouching) {
+    sprite = TROOPER_CROUCH
+    key = `trooper_${p.weapon}_crouch`
+  } else if (!p.grounded) {
+    sprite = TROOPER_JUMP
+    key = `trooper_${p.weapon}_jump`
+  } else if (Math.abs(p.vx) > 5 && Math.floor(p.animTime) % 2 === 1) {
+    sprite = TROOPER_RUN_2
+    key = `trooper_${p.weapon}_run2`
   }
+
+  drawPixelSprite(ctx, key, sprite, palette, sx - 4, sy + 6, { flipX })
 
   // Muzzle flash
   if (p.muzzleFlashTimer > 0) {
-    ctx.fillStyle = p.weapon === 'las' ? '#f87171' : '#fde047'
-    if (p.aim === 'up') {
-      ctx.fillRect(sx + 5, sy - 11 + crouchOff, 7, 5)
-    } else if (p.aim === 'down') {
-      ctx.fillRect(sx + 5, sy + 28, 7, 5)
-    } else {
-      ctx.fillRect(f === 1 ? sx + 22 : sx - 11, sy + 10 + crouchOff, 6, 5)
-    }
+    const mx =
+      p.aim === 'up' || p.aim === 'down'
+        ? sx + 8
+        : p.facing === 1
+          ? sx + 20
+          : sx - 4
+    const my =
+      p.aim === 'up'
+        ? sy + 3
+        : p.aim === 'down'
+          ? sy + 26
+          : p.crouching
+            ? sy + 18
+            : sy + 14
+    drawMuzzleFlash(ctx, mx, my, p.aim, p.facing, p.weapon)
   }
 
-  // Bayonet slash arc
+  // Bright steel bayonet slash arc
   if (p.meleeTimer > 0) {
-    ctx.strokeStyle = '#e2e8f0'
-    ctx.lineWidth = 2
+    ctx.strokeStyle = '#f8fafc'
+    ctx.lineWidth = 2.5
     ctx.beginPath()
-    if (f === 1) {
-      ctx.arc(sx + 14, sy + 13, 14, -0.9, 0.9)
+    if (p.facing === 1) {
+      ctx.arc(sx + 14, sy + 13, 15, -1.0, 1.0)
     } else {
-      ctx.arc(sx + 2, sy + 13, 14, Math.PI - 0.9, Math.PI + 0.9)
+      ctx.arc(sx + 2, sy + 13, 15, Math.PI - 1.0, Math.PI + 1.0)
     }
     ctx.stroke()
   }
@@ -423,71 +617,61 @@ function drawPlayer(
 function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyState, cam: number) {
   if (!e.alive) return
   const sx = Math.floor(e.x - cam)
-  if (sx + e.width < -20 || sx > VIEW_W + 20) return
+  if (sx + e.width < -24 || sx > VIEW_W + 24) return
   const sy = Math.floor(e.y)
   const flash = e.hitFlash > 0
-  const f = e.facing
+  const flipX = e.facing === -1
 
   if (e.type === 'skitterer') {
-    const legBob = Math.round(Math.sin(e.animTime * 16) * 2)
-    // Chitinous purple carapace + ivory body
-    ctx.fillStyle = flash ? '#ffffff' : '#e7e5e4'
-    ctx.fillRect(sx + 3, sy + 6, 16, 8)
-    ctx.fillStyle = flash ? '#ffffff' : '#6b21a8'
-    ctx.fillRect(sx + 2, sy + 2, 18, 6)
-    // Scything front claws & legs
-    ctx.fillStyle = '#a855f7'
-    ctx.fillRect(sx + 4 + legBob, sy + 14, 3, 4)
-    ctx.fillRect(sx + 14 - legBob, sy + 14, 3, 4)
-    // Glowing eye
-    ctx.fillStyle = '#facc15'
-    ctx.fillRect(sx + (f === 1 ? 16 : 3), sy + 6, 3, 2)
+    const frame = Math.floor(e.animTime * 10) % 2 === 0
+    drawPixelSprite(
+      ctx,
+      frame ? 'skitterer_1' : 'skitterer_2',
+      frame ? SKITTERER_1 : SKITTERER_2,
+      SWARM_PALETTE,
+      sx - 2,
+      sy + 5,
+      { flipX, flash }
+    )
   } else if (e.type === 'spitter') {
-    // Hunched bio-acid spitter
-    ctx.fillStyle = flash ? '#ffffff' : '#581c87'
-    ctx.fillRect(sx + 3, sy + 4, 16, 14)
-    ctx.fillStyle = flash ? '#ffffff' : '#84cc16'
-    ctx.fillRect(sx + 7, sy + 8, 8, 6) // glowing venom sac
-    ctx.fillStyle = '#d6d3d1'
-    ctx.fillRect(sx + 4, sy + 18, 4, 6)
-    ctx.fillRect(sx + 14, sy + 18, 4, 6)
-    ctx.fillStyle = '#bef264'
-    ctx.fillRect(sx + (f === 1 ? 16 : 2), sy + 6, 4, 3)
+    const bob = Math.round(Math.sin(e.animTime * 5))
+    drawPixelSprite(
+      ctx,
+      'spitter_1',
+      SPITTER_1,
+      SWARM_PALETTE,
+      sx - 1,
+      sy + 9 + bob,
+      { flipX, flash }
+    )
   } else if (e.type === 'brute') {
-    // Hulking armored Carapace Brute
-    const stride = Math.round(Math.sin(e.animTime * 8) * 3)
-    ctx.fillStyle = flash ? '#ffffff' : '#d6d3d1'
-    ctx.fillRect(sx + 4, sy + 10, 26, 20)
-    // Heavy horned purple carapace crest
-    ctx.fillStyle = flash ? '#ffffff' : '#4c1d95'
-    ctx.fillRect(sx + 2, sy + 2, 30, 14)
-    ctx.fillStyle = '#7e22ce'
-    ctx.fillRect(sx + 6, sy, 22, 5)
-    // Scything talons
-    ctx.fillStyle = '#f5f5f4'
-    ctx.fillRect(sx + (f === 1 ? 26 : 0), sy + 14, 8, 5)
-    // Legs
-    ctx.fillStyle = '#581c87'
-    ctx.fillRect(sx + 5 + stride, sy + 28, 7, 8)
-    ctx.fillRect(sx + 21 - stride, sy + 28, 7, 8)
-    // Glowing red eyes
-    ctx.fillStyle = '#ef4444'
-    ctx.fillRect(sx + (f === 1 ? 24 : 6), sy + 10, 4, 3)
-
-    // Mini HP bar for brutes
+    const frame = Math.floor(e.animTime * 6) % 2 === 0
+    drawPixelSprite(
+      ctx,
+      frame ? 'brute_1' : 'brute_2',
+      frame ? BRUTE_1 : BRUTE_2,
+      SWARM_PALETTE,
+      sx - 6,
+      sy + 5,
+      { flipX, flash, scale: 1.5 }
+    )
+    // Brute HP bar
     const ratio = Math.max(0, e.hp / e.maxHp)
-    ctx.fillStyle = '#1f2937'
-    ctx.fillRect(sx + 2, sy - 6, 30, 3)
+    ctx.fillStyle = '#09090b'
+    ctx.fillRect(sx + 1, sy - 6, 32, 5)
     ctx.fillStyle = '#ef4444'
-    ctx.fillRect(sx + 2, sy - 6, Math.round(30 * ratio), 3)
+    ctx.fillRect(sx + 2, sy - 5, Math.round(30 * ratio), 3)
   } else if (e.type === 'pod') {
-    const pulse = Math.round(Math.sin(e.animTime * 6) * 2)
-    ctx.fillStyle = flash ? '#ffffff' : '#4c1d95'
-    ctx.fillRect(sx + 2, sy + 6 - pulse, 22, 22 + pulse)
-    ctx.fillStyle = '#84cc16'
-    ctx.fillRect(sx + 8, sy + 11, 10, 10)
-    ctx.fillStyle = '#d9f99d'
-    ctx.fillRect(sx + 10, sy + 13, 6, 6)
+    const pulse = Math.round(Math.sin(e.animTime * 6))
+    drawPixelSprite(
+      ctx,
+      'spore_pod',
+      SPORE_POD_1,
+      SWARM_PALETTE,
+      sx + 2,
+      sy + 12 + pulse,
+      { flash }
+    )
   }
 }
 
@@ -497,47 +681,26 @@ function drawBoss(ctx: CanvasRenderingContext2D, boss: BossState, cam: number) {
   const sy = Math.floor(boss.y)
   const flash = boss.hitFlash > 0
   const enraged = boss.phase === 2
-  const f = boss.facing
   const breath = Math.round(Math.sin(boss.animTime * (enraged ? 9 : 5)) * 2)
 
-  // Telegraph aura when winding up a charge
   if (boss.state === 'charge_windup') {
     ctx.fillStyle = 'rgba(239, 68, 68, 0.25)'
-    ctx.fillRect(sx - 6, sy - 6, boss.width + 12, boss.height + 10)
+    ctx.fillRect(sx - 8, sy - 6, boss.width + 16, boss.height + 10)
   }
 
-  // Towering bone-ivory torso & legs
-  ctx.fillStyle = flash ? '#ffffff' : '#d6d3d1'
-  ctx.fillRect(sx + 10, sy + 20 + breath, 48, 42)
-  ctx.fillRect(sx + 12, sy + 58, 14, 20)
-  ctx.fillRect(sx + 42, sy + 58, 14, 20)
-
-  // Armored dorsal carapace & horned crest
-  ctx.fillStyle = flash ? '#ffffff' : enraged ? '#7f1d1d' : '#4c1d95'
-  ctx.fillRect(sx + 6, sy + 6 + breath, 56, 26)
-  ctx.fillStyle = flash ? '#ffffff' : enraged ? '#dc2626' : '#7e22ce'
-  ctx.fillRect(sx + 14, sy + breath, 40, 12)
-  // Bone spikes along crest
-  ctx.fillStyle = '#f5f5f4'
-  ctx.fillRect(sx + 16, sy - 6 + breath, 6, 8)
-  ctx.fillRect(sx + 31, sy - 8 + breath, 6, 10)
-  ctx.fillRect(sx + 46, sy - 6 + breath, 6, 8)
-
-  // Glowing bio-core weak point
-  ctx.fillStyle = enraged ? '#f97316' : '#84cc16'
-  ctx.fillRect(sx + 25, sy + 34 + breath, 18, 14)
-  ctx.fillStyle = enraged ? '#fef08a' : '#ecfccb'
-  ctx.fillRect(sx + 29, sy + 37 + breath, 10, 8)
-
-  // Massive scything front talons
-  ctx.fillStyle = '#f5f5f4'
-  const clawX = f === -1 ? sx - 10 : sx + boss.width - 10
-  ctx.fillRect(clawX, sy + 30 + breath, 20, 8)
-  ctx.fillRect(clawX + (f === -1 ? -4 : 16), sy + 38 + breath, 8, 14)
-
-  // Fierce eyes
-  ctx.fillStyle = '#fde047'
-  ctx.fillRect(sx + (f === -1 ? 14 : 44), sy + 18 + breath, 10, 4)
+  drawPixelSprite(
+    ctx,
+    enraged ? 'boss_enraged' : 'boss_p1',
+    BOSS_TYRANT,
+    enraged ? BOSS_ENRAGED_PALETTE : SWARM_PALETTE,
+    sx - 4,
+    sy + 12 + breath,
+    {
+      flipX: boss.facing === 1,
+      flash,
+      scale: 2,
+    }
+  )
 }
 
 function drawProjectile(
@@ -549,32 +712,51 @@ function drawProjectile(
   const sy = Math.floor(pr.y)
 
   if (pr.kind === 'las') {
+    ctx.fillStyle = '#991b1b'
+    ctx.fillRect(sx - 7, sy - 2, 14, 4)
     ctx.fillStyle = '#ef4444'
-    ctx.fillRect(sx - 5, sy - 1, 10, 2)
-    ctx.fillStyle = '#fecaca'
+    ctx.fillRect(sx - 6, sy - 1, 12, 2)
+    ctx.fillStyle = '#ffffff'
     ctx.fillRect(sx - 3, sy - 1, 6, 1)
   } else if (pr.kind === 'heavy' || pr.kind === 'tank_bullet') {
+    ctx.fillStyle = '#b45309'
+    ctx.fillRect(sx - 5, sy - 2, 10, 4)
     ctx.fillStyle = '#facc15'
-    ctx.fillRect(sx - 4, sy - 2, 8, 4)
+    ctx.fillRect(sx - 4, sy - 1, 8, 2)
     ctx.fillStyle = '#ffffff'
-    ctx.fillRect(sx - 2, sy - 1, 4, 2)
+    ctx.fillRect(sx - 1, sy - 1, 4, 2)
   } else if (pr.kind === 'melta') {
-    ctx.fillStyle = '#f97316'
-    ctx.fillRect(sx - 4, sy - 4, 8, 8)
-    ctx.fillStyle = '#fef08a'
-    ctx.fillRect(sx - 2, sy - 2, 4, 4)
+    ctx.fillStyle = '#ea580c'
+    ctx.fillRect(sx - 5, sy - 5, 10, 10)
+    ctx.fillStyle = '#facc15'
+    ctx.fillRect(sx - 3, sy - 3, 6, 6)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(sx - 1, sy - 1, 3, 3)
   } else if (pr.kind === 'rocket' || pr.kind === 'tank_shell') {
-    ctx.fillStyle = '#e5e7eb'
+    ctx.fillStyle = '#111827'
+    ctx.fillRect(sx - 6, sy - 4, 12, 8)
+    ctx.fillStyle = '#cbd5e1'
     ctx.fillRect(sx - 5, sy - 3, 10, 6)
+    ctx.fillStyle = '#ef4444'
+    ctx.fillRect(sx + (pr.vx >= 0 ? 2 : -5), sy - 2, 3, 4)
     ctx.fillStyle = '#f97316'
-    ctx.fillRect(sx - (pr.vx >= 0 ? 8 : -5), sy - 2, 4, 4)
+    ctx.fillRect(sx - (pr.vx >= 0 ? 9 : -6), sy - 2, 4, 4)
   } else if (pr.kind === 'grenade') {
+    ctx.fillStyle = '#111827'
+    ctx.fillRect(sx - 4, sy - 4, 8, 8)
     ctx.fillStyle = '#4d7c0f'
     ctx.fillRect(sx - 3, sy - 3, 6, 6)
     ctx.fillStyle = '#facc15'
     ctx.fillRect(sx - 1, sy - 4, 2, 2)
   } else {
-    // Acid / boss mortar
+    // Glowing bio-acid glob
+    ctx.fillStyle = '#365314'
+    ctx.fillRect(
+      sx - pr.radius - 1,
+      sy - pr.radius - 1,
+      pr.radius * 2 + 2,
+      pr.radius * 2 + 2
+    )
     ctx.fillStyle = '#84cc16'
     ctx.fillRect(sx - pr.radius, sy - pr.radius, pr.radius * 2, pr.radius * 2)
     ctx.fillStyle = '#ecfccb'
@@ -589,20 +771,27 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
       ? (state.tanks.find((t) => t.id === p.inTankId && !t.destroyed) ?? null)
       : null
 
-  // Top translucent arcade HUD bar
-  ctx.fillStyle = 'rgba(10, 12, 18, 0.72)'
+  ctx.fillStyle = 'rgba(10, 12, 18, 0.76)'
   ctx.fillRect(0, 0, VIEW_W, 28)
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.18)'
+  ctx.fillRect(0, 28, VIEW_W, 1)
 
   // HP pips
   ctx.fillStyle = '#cbd5e1'
   ctx.font = 'bold 8px monospace'
   ctx.fillText('HP', 8, 11)
   for (let i = 0; i < p.maxHp; i++) {
+    ctx.fillStyle = '#09090b'
+    ctx.fillRect(23 + i * 10, 3, 10, 10)
     ctx.fillStyle = i < p.hp ? '#ef4444' : '#334155'
     ctx.fillRect(24 + i * 10, 4, 8, 8)
+    if (i < p.hp) {
+      ctx.fillStyle = '#fca5a5'
+      ctx.fillRect(25 + i * 10, 5, 6, 2)
+    }
   }
 
-  // Tank Armor pips (when boarded)
+  // Tank Armor pips or Weapon badge
   if (tank) {
     ctx.fillStyle = '#60a5fa'
     ctx.fillText('ARMOR', 8, 23)
@@ -611,7 +800,6 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
       ctx.fillRect(42 + i * 7, 16, 5, 7)
     }
   } else {
-    // Weapon badge
     const weaponNames: Record<PlayerState['weapon'], string> = {
       las: 'LAS-CARBINE',
       heavy: 'AUTOCANNON',
@@ -651,22 +839,24 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
   ctx.fillText(`SECTOR IX  ${pct}%`, VIEW_W - 8, 23)
   ctx.textAlign = 'left'
 
-  // Classic "GO ->" arcade arrow when no enemies are right ahead and not in boss fight
+  // Classic "GO ->" arcade arrow
   if (!state.bossArenaLocked && state.status === 'playing') {
     const enemiesOnScreen = state.enemies.some(
       (e) =>
         e.alive && e.x > state.cameraX + 20 && e.x < state.cameraX + VIEW_W - 10
     )
     if (!enemiesOnScreen && Math.floor(state.elapsedTime * 3) % 2 === 0) {
-      ctx.fillStyle = '#facc15'
+      ctx.fillStyle = '#09090b'
       ctx.font = 'bold 12px monospace'
+      ctx.fillText('GO →', VIEW_W - 47, 57)
+      ctx.fillStyle = '#facc15'
       ctx.fillText('GO →', VIEW_W - 48, 56)
     }
   }
 
-  // Dramatic mission/warning banner
+  // Mission / Boss warning banner
   if (state.bannerText && state.bannerTimer > 0) {
-    ctx.fillStyle = 'rgba(15, 10, 16, 0.8)'
+    ctx.fillStyle = 'rgba(15, 10, 16, 0.82)'
     ctx.fillRect(0, 62, VIEW_W, 24)
     ctx.fillStyle =
       state.bannerText.includes('WARNING') ||
@@ -684,7 +874,7 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
     const barW = 260
     const barX = (VIEW_W - barW) / 2
     const barY = VIEW_H - 22
-    ctx.fillStyle = 'rgba(10, 12, 18, 0.85)'
+    ctx.fillStyle = 'rgba(10, 12, 18, 0.88)'
     ctx.fillRect(barX - 4, barY - 12, barW + 8, 22)
     ctx.fillStyle = state.boss.phase === 2 ? '#f87171' : '#e2e8f0'
     ctx.font = 'bold 8px monospace'
@@ -717,7 +907,7 @@ export function renderGame(ctx: CanvasRenderingContext2D, state: GameState) {
     ctx.translate(sx, sy)
   }
 
-  drawGothicBackground(ctx, state)
+  drawStormSkyAndRuins(ctx, state)
   drawWorldTerrain(ctx, state)
 
   const cam = state.cameraX
