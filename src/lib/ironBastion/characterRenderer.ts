@@ -1606,18 +1606,17 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       }
     }
 
-    // Dedicated 4x2 Shielded Trooper sprite sheet for M2 Crimson Breachers & M6 Siege Bulwarks!
+    // Dedicated 4x1 Shielded Trooper sprite sheet for M2 Crimson Breachers & M6 Siege Bulwarks!
     if (e.alive && e.shielded && (level === 2 || level === 6)) {
       const shieldSheet = getLoadedSprite('shieldedTroopersSheet')
       if (shieldSheet) {
         const baseCol = level === 2 ? 0 : 2
         const col = e.hitFlash > 0 ? baseCol + 1 : baseCol
-        const row = Math.abs(e.vx) > 2 ? Math.floor(e.animTime * 6) % 2 : 0
         this.drawSheetFrame(
           mainCtx,
           shieldSheet,
           col,
-          row,
+          0,
           anchorX,
           anchorY,
           56,
@@ -2655,37 +2654,9 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       }
     }
 
-    // Mission 2 Rocket-Jumping Strider Assault Mech (canonical armless pod walker `walker_jump_land_sheet` + `walker_sheet`!)
+    // Mission 2 Rocket-Jumping Strider Assault Mech (canonical `walker_sheet` Row 1 Frames 6-7 for jump/land!)
     if (tank.kind === 'walker') {
-      const walkerJumpLand = getLoadedSprite('walkerJumpLandSheet')
       const landSq = tank.landSquash ?? 0
-      if (
-        walkerJumpLand &&
-        tank.occupied &&
-        (!tank.grounded || landSq > 0.02)
-      ) {
-        // Col 0: takeoff crouch + starter flames | Col 1: blazing jet ascent | Col 2: descent tuck | Col 3: heavy landing squat
-        const jCol =
-          landSq > 0.02
-            ? 3
-            : (tank.jetTimer ?? 0) > 0.28 && tank.vy < -280
-              ? 0
-              : tank.vy < 30
-                ? 1
-                : 2
-        this.drawSheetFrame(
-          mainCtx,
-          walkerJumpLand,
-          jCol,
-          0,
-          Math.round(sx + tank.width / 2),
-          Math.round(sy + tank.height),
-          66,
-          { flipX: tank.facing === -1, flash: tank.hitFlash > 0, baselineY: 59 }
-        )
-        this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 6, elapsedTime)
-        return
-      }
       const walkerSheet = getLoadedSprite('walkerSheet')
       if (walkerSheet) {
         let row = 0
@@ -2693,9 +2664,9 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         if (!tank.occupied) {
           row = 1
           col = 6 // Parked open cockpit hatch waiting to board
-        } else if (!tank.grounded) {
+        } else if (!tank.grounded || landSq > 0.02) {
           row = 0
-          col = tank.vy < 30 ? 5 : 6 // Rocket-jump blazing jetpack / airborne tucked descent
+          col = landSq > 0.02 ? 6 : tank.vy < 30 ? 5 : 6 // Row 1 Frames 6-7: blazing jet ascent & landing tuck
         } else if (tank.hitFlash > 0) {
           row = 1
           col = 5 // Hit spark recoil
@@ -2736,7 +2707,6 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         }
 
         const walkerDriftX = row === 0 && col === 6 ? tank.facing * 3 : 0
-        const landSq = tank.landSquash ?? 0
         const airTilt = !tank.grounded
           ? tank.vy < 0
             ? -tank.facing * 0.09
@@ -2950,27 +2920,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       }
     }
 
-    // Dedicated crisp 2-frame POW salute animation (frames 0-1 of powSaluteVehDamageSheet)
-    if (c.freed && c.saluteTimer > 0) {
-      const saluteSheet = getLoadedSprite('powSaluteVehDamageSheet')
-      if (saluteSheet) {
-        const sCol = c.saluteTimer > 0.25 ? 0 : 1
-        this.drawSheetFrame(
-          mainCtx,
-          saluteSheet,
-          sCol,
-          0,
-          sx + 8,
-          sy + 24,
-          44,
-          { flipX: false, baselineY: 59 }
-        )
-        mainCtx.restore()
-        return
-      }
-    }
-
-    // Col 0-1: tied struggling | Col 2-3: salute | Col 4-7: 4-frame smooth run
+    // Col 0-1: tied struggling | Col 2-3 (Frames 3-4): bearded POW salute | Col 4-7: 4-frame smooth run
     const col = !c.freed
       ? Math.floor(elapsedTime * 3.5 + c.id) % 2
       : c.saluteTimer > 0

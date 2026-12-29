@@ -204,7 +204,6 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
     'shieldedTroopersSheet',
     'rusherLeapSheet',
     'walkerSheet',
-    'walkerJumpLandSheet',
     'bossesSheet',
     'bossLeapSlamsSheet',
     'boss123TelegraphsSheet',
@@ -259,7 +258,6 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
     'shieldedTroopersSheet',
     'tankSheet',
     'walkerSheet',
-    'walkerJumpLandSheet',
     'boss5Sheet',
     'boss456TelegraphsSheet',
     'transitionSetpiecesSheet',
@@ -270,7 +268,7 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
  * Bump this version string whenever existing `.webp` files are overwritten in R2
  * so browsers and Cloudflare CDN bypass `Cache-Control: immutable` cleanly.
  */
-export const IRON_BASTION_ASSET_VERSION = '7'
+export const IRON_BASTION_ASSET_VERSION = '8'
 
 const DEFAULT_ASSET_BASE =
   process.env.NODE_ENV === 'production'

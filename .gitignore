@@ -38,3 +38,6 @@ yarn-error.log*
 
 # local travel upload resume checkpoint
 .travel-upload-checkpoint.json
+
+# temporary sprite visual review contact sheets
+/review-sheets/
