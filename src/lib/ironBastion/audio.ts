@@ -1,6 +1,8 @@
 import type { SoundEvent } from './types'
 
 let audioCtx: AudioContext | null = null
+let masterBus: AudioNode | null = null
+const lastPlayedAt: Partial<Record<SoundEvent, number>> = {}
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null
@@ -11,6 +13,18 @@ function getAudioContext(): AudioContext | null {
         .webkitAudioContext
     if (!Ctor) return null
     audioCtx = new Ctor()
+    // Route all SFX through a dynamics compressor + master gain to prevent clipping on multi-hits
+    const comp = audioCtx.createDynamicsCompressor()
+    comp.threshold.value = -14
+    comp.knee.value = 18
+    comp.ratio.value = 8
+    comp.attack.value = 0.003
+    comp.release.value = 0.12
+    const master = audioCtx.createGain()
+    master.gain.value = 0.85
+    comp.connect(master)
+    master.connect(audioCtx.destination)
+    masterBus = comp
   }
   if (audioCtx.state === 'suspended') {
     void audioCtx.resume().catch(() => {})
@@ -38,7 +52,7 @@ function playTone(
   gain.gain.setValueAtTime(gainPeak, now)
   gain.gain.exponentialRampToValueAtTime(0.001, now + duration)
   osc.connect(gain)
-  gain.connect(ctx.destination)
+  gain.connect(masterBus ?? ctx.destination)
   osc.start(now)
   osc.stop(now + duration)
 }
@@ -70,7 +84,7 @@ function playNoiseBurst(
 
   src.connect(filter)
   filter.connect(gain)
-  gain.connect(ctx.destination)
+  gain.connect(masterBus ?? ctx.destination)
   src.start(now)
   src.stop(now + duration)
 }
@@ -79,6 +93,12 @@ export function playSoundEvent(event: SoundEvent, muted: boolean) {
   if (muted) return
   const ctx = getAudioContext()
   if (!ctx) return
+
+  // Per-event 35ms cooldown prevents simultaneous splash/multi-pellet hits from clipping
+  const nowMs = performance.now()
+  const prevMs = lastPlayedAt[event] ?? 0
+  if (nowMs - prevMs < 35) return
+  lastPlayedAt[event] = nowMs
 
   switch (event) {
     case 'las':

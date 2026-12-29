@@ -206,17 +206,29 @@ const IronBastionClient: React.FC = () => {
 
     const onBlur = () => {
       inputRef.current = { ...EMPTY_INPUT }
+      if (gameRef.current.status === 'playing') {
+        gameRef.current.status = 'paused'
+        syncSummary(gameRef.current)
+      }
+    }
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        onBlur()
+      }
     }
 
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
+    document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [startFreshRun, toggleDebug, togglePause])
+  }, [startFreshRun, syncSummary, toggleDebug, togglePause])
 
   // Fixed-timestep 60 FPS game loop
   useEffect(() => {

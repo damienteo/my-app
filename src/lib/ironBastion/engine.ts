@@ -2763,10 +2763,26 @@ export function stepGame(
   state.pickups = remainingPickups
 
   updateEnemies(state, dt)
+  // Soft-lock guard: keep active ambush enemies inside the locked camera arena
+  if (state.activeAmbushLockX !== null) {
+    const minEx = state.activeAmbushLockX + 8
+    for (const e of state.enemies) {
+      if (e.alive && e.activated) {
+        const maxEx = state.activeAmbushLockX + VIEW_W - e.width - 8
+        e.x = clamp(e.x, minEx, maxEx)
+      }
+    }
+  }
+  // Prune fully faded dead enemies & fallen allies to prevent unbounded array growth
+  state.enemies = state.enemies.filter(
+    (e) => e.alive || (e.deathTimer ?? 0) > 0
+  )
+  state.allies = state.allies.filter((a) => a.alive || a.deathTimer > 0)
+
   updateBoss(state, dt)
   updateProjectiles(state, dt)
 
-  // Particles (with ground-bouncing brass shell casings!) & floating texts
+  // Particles (with ground-bouncing brass shell casings & hard 160-particle cap)
   const nextParticles: GameState['particles'] = []
   for (const pt of state.particles) {
     pt.life -= dt
@@ -2781,7 +2797,10 @@ export function stepGame(
     }
     nextParticles.push(pt)
   }
-  state.particles = nextParticles
+  state.particles =
+    nextParticles.length > 160
+      ? nextParticles.slice(nextParticles.length - 160)
+      : nextParticles
 
   const nextExplosions: GameState['explosions'] = []
   for (const ex of state.explosions) {
