@@ -3025,7 +3025,8 @@ export function renderGame(
       6,
       Math.min(VIEW_W - Math.ceil(textW) - 6, Math.floor(ft.x - cam))
     )
-    const drawY = Math.min(254, Math.max(36, Math.floor(ft.y)))
+    const maxCalloutY = state.boss.active && !state.boss.defeated ? 228 : 254
+    const drawY = Math.min(maxCalloutY, Math.max(36, Math.floor(ft.y)))
     ctx.globalAlpha = Math.min(1, ft.life * 1.4)
     ctx.fillStyle = '#09090b'
     ctx.fillText(ft.text, drawX + 1, drawY + 1)

@@ -51,8 +51,56 @@ interface SummarySnapshot {
 }
 
 const RANK_STORAGE_KEY = 'iron_bastion_ranks_v1'
+const RANK_STORAGE_SCHEMA_VERSION = 1
 const RANK_ORDER: Record<MissionRank, number> = { C: 1, B: 2, A: 3, S: 4 }
+const VALID_LEVEL_IDS = new Set<number>([1, 2, 3, 4, 5, 6])
+const VALID_RANKS = new Set<string>(['C', 'B', 'A', 'S'])
 const IS_DEV = process.env.NODE_ENV !== 'production'
+
+function loadBestRanks(): Partial<Record<LevelId, MissionRank>> {
+  try {
+    const raw = window.localStorage.getItem(RANK_STORAGE_KEY)
+    if (!raw) return {}
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {}
+    }
+    const obj = parsed as Record<string, unknown>
+    // Support both versioned envelope `{ version: 1, ranks: {...} }` and legacy flat `{ "1": "A" }`
+    const source =
+      obj.version === RANK_STORAGE_SCHEMA_VERSION &&
+      obj.ranks &&
+      typeof obj.ranks === 'object' &&
+      !Array.isArray(obj.ranks)
+        ? (obj.ranks as Record<string, unknown>)
+        : obj
+    const clean: Partial<Record<LevelId, MissionRank>> = {}
+    for (const [k, v] of Object.entries(source)) {
+      const lvl = Number(k)
+      if (
+        VALID_LEVEL_IDS.has(lvl) &&
+        typeof v === 'string' &&
+        VALID_RANKS.has(v)
+      ) {
+        clean[lvl as LevelId] = v as MissionRank
+      }
+    }
+    return clean
+  } catch {
+    return {}
+  }
+}
+
+function saveBestRanks(ranks: Partial<Record<LevelId, MissionRank>>): void {
+  try {
+    window.localStorage.setItem(
+      RANK_STORAGE_KEY,
+      JSON.stringify({ version: RANK_STORAGE_SCHEMA_VERSION, ranks })
+    )
+  } catch {
+    // Ignore storage quota or private-browsing errors
+  }
+}
 
 function toSnapshot(state: GameState): SummarySnapshot {
   return {
@@ -100,12 +148,7 @@ const IronBastionClient: React.FC = () => {
 
   useEffect(() => {
     const raf = window.requestAnimationFrame(() => {
-      try {
-        const raw = window.localStorage.getItem(RANK_STORAGE_KEY)
-        if (raw) setBestRanks(JSON.parse(raw))
-      } catch {
-        // Ignore storage errors in private browsing
-      }
+      setBestRanks(loadBestRanks())
     })
     return () => window.cancelAnimationFrame(raf)
   }, [])
@@ -117,11 +160,7 @@ const IronBastionClient: React.FC = () => {
         const cur = prev[state.level]
         if (cur && RANK_ORDER[cur] >= RANK_ORDER[earned]) return prev
         const next = { ...prev, [state.level]: earned }
-        try {
-          window.localStorage.setItem(RANK_STORAGE_KEY, JSON.stringify(next))
-        } catch {
-          // Ignore storage quota errors
-        }
+        saveBestRanks(next)
         return next
       })
     }
@@ -211,14 +250,26 @@ const IronBastionClient: React.FC = () => {
     const st = gameRef.current
     if (st.status === 'playing') {
       st.status = 'paused'
+      inputRef.current = { ...EMPTY_INPUT }
       setAudioSuspended(true)
       syncSummary(st)
     } else if (st.status === 'paused') {
       st.status = 'playing'
+      inputRef.current = { ...EMPTY_INPUT }
       setAudioSuspended(false)
       syncSummary(st)
     }
   }, [syncSummary])
+
+  const returnToMissionSelect = useCallback(() => {
+    stopAllAudio()
+    setAudioSuspended(false)
+    preloadBackdropForLevel(selectedLevel)
+    const titleState = createInitialState('title', selectedLevel, { mutators })
+    gameRef.current = titleState
+    inputRef.current = { ...EMPTY_INPUT }
+    syncSummary(titleState)
+  }, [mutators, selectedLevel, syncSummary])
 
   const toggleMute = useCallback(() => {
     setMuted((prev) => {
@@ -648,7 +699,7 @@ const IronBastionClient: React.FC = () => {
             <h2 className="font-mono text-2xl font-bold text-amber-300">
               {t('pausedTitle')}
             </h2>
-            <div className="mt-4 flex gap-3">
+            <div className="mt-4 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
                 onClick={togglePause}
@@ -662,6 +713,13 @@ const IronBastionClient: React.FC = () => {
                 className={`rounded-xl border border-raised bg-surface px-5 py-2 font-mono text-xs font-bold text-ink transition hover:border-accent ${focusRing}`}
               >
                 {t('restart')}
+              </button>
+              <button
+                type="button"
+                onClick={returnToMissionSelect}
+                className={`rounded-xl border border-white/20 bg-black/50 px-5 py-2 font-mono text-xs font-bold text-slate-200 transition hover:border-amber-400 hover:text-amber-200 ${focusRing}`}
+              >
+                MISSION SELECT
               </button>
             </div>
           </div>
