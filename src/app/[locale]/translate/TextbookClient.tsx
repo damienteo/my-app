@@ -772,8 +772,8 @@ export default function TextbookClient({
     <div className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-5 overflow-x-clip pb-16">
       {/* Header & Breadcrumbs */}
       <header className={`${surfaceCard} min-w-0 p-4 sm:p-5`}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+          <div className="min-w-0 md:flex-1">
             <p className="text-xs font-semibold tracking-wider text-accent-text uppercase">
               JP–EN Translator
             </p>
@@ -790,7 +790,7 @@ export default function TextbookClient({
           {selectedProject ? (
             <nav
               aria-label="Breadcrumb"
-              className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 text-xs text-muted"
+              className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 text-xs text-muted md:shrink-0 md:justify-end"
             >
               <button
                 type="button"
@@ -895,14 +895,14 @@ export default function TextbookClient({
               {projects.map((project) => (
                 <div
                   key={project.id}
-                  className={`${surfaceCard} flex flex-col justify-between gap-3 p-4`}
+                  className={`${surfaceCard} flex min-w-0 flex-col justify-between gap-3 p-4`}
                 >
-                  <div>
-                    <h3 className="text-base font-semibold text-ink">
+                  <div className="min-w-0">
+                    <h3 className="text-base font-semibold break-words text-ink">
                       {project.title}
                     </h3>
                     {project.description ? (
-                      <p className="mt-1 text-xs text-muted">
+                      <p className="mt-1 text-xs break-words text-muted">
                         {project.description}
                       </p>
                     ) : null}
@@ -976,14 +976,14 @@ export default function TextbookClient({
               No chapters in this project yet. Add your first chapter above.
             </div>
           ) : (
-            <div className="flex flex-col gap-2.5">
+            <div className="flex min-w-0 flex-col gap-2.5">
               {chapters.map((chapter, idx) => (
                 <div
                   key={chapter.id}
-                  className={`${surfaceCard} flex flex-wrap items-center justify-between gap-3 p-4`}
+                  className={`${surfaceCard} flex min-w-0 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between`}
                 >
-                  <div>
-                    <p className="text-sm font-semibold text-ink">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold break-words text-ink">
                       <span className="mr-2 font-mono text-xs text-muted">
                         #{idx + 1}
                       </span>
@@ -994,7 +994,7 @@ export default function TextbookClient({
                       {(chapter.pageCount ?? 0) === 1 ? '' : 's'}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2">
                     <button
                       type="button"
                       onClick={() => handleOpenChapter(chapter)}
@@ -1045,8 +1045,8 @@ export default function TextbookClient({
           <section
             className={`${surfaceCard} flex min-w-0 flex-col gap-3 p-4 sm:p-5`}
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0 flex-1">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0 sm:flex-1">
                 <h2 className="text-sm font-semibold text-ink">
                   Upload Pages (Up to {MAX_UPLOAD_FILES} images)
                 </h2>
@@ -1056,7 +1056,7 @@ export default function TextbookClient({
                   after translation.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
                 <button
                   type="button"
                   disabled={isProcessingBatch}
