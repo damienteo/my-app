@@ -268,7 +268,7 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
  * Bump this version string whenever existing `.webp` files are overwritten in R2
  * so browsers and Cloudflare CDN bypass `Cache-Control: immutable` cleanly.
  */
-export const IRON_BASTION_ASSET_VERSION = '9'
+export const IRON_BASTION_ASSET_VERSION = '10'
 
 const DEFAULT_ASSET_BASE =
   process.env.NODE_ENV === 'production'
