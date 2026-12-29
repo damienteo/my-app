@@ -53,11 +53,12 @@ function makeL2Enemy(
   // spitter   -> Ash Zealot Gunner (ranged cultist)
   // brute     -> Traitor Legionnaire (heavy horned power-armored marine!)
   // pod       -> Warp Brazier Shrine (spawns cultists)
+  // Mission 2: Tougher, smarter Chaos troops that take more hits & duck behind cover!
   const specs: Record<EnemyType, { w: number; h: number; hp: number }> = {
-    skitterer: { w: 20, h: 24, hp: 2 },
-    spitter: { w: 20, h: 24, hp: 3 },
-    brute: { w: 34, h: 38, hp: 16 },
-    pod: { w: 26, h: 28, hp: 10 },
+    skitterer: { w: 20, h: 24, hp: 3 },
+    spitter: { w: 20, h: 24, hp: 5 },
+    brute: { w: 34, h: 38, hp: 20 },
+    pod: { w: 26, h: 28, hp: 12 },
   }
   const spec = specs[type]
   return {
@@ -128,15 +129,18 @@ export function createLevel2Tanks(startId: number): {
   nextId: number
 } {
   let id = startId
+  // Mission 2 features the Rocket-Jumping Sentinel Assault Walker (`kind: 'walker'`)!
   const tanks: TankState[] = [
     {
       id: id++,
+      kind: 'walker',
+      jetTimer: 0,
       x: 1420,
-      y: GROUND_Y - 34,
+      y: GROUND_Y - 40,
       vx: 0,
       vy: 0,
-      width: 52,
-      height: 34,
+      width: 44,
+      height: 40,
       facing: 1,
       grounded: true,
       hp: 8,
@@ -155,12 +159,14 @@ export function createLevel2Tanks(startId: number): {
     },
     {
       id: id++,
+      kind: 'walker',
+      jetTimer: 0,
       x: 3000,
-      y: GROUND_Y - 34,
+      y: GROUND_Y - 40,
       vx: 0,
       vy: 0,
-      width: 52,
-      height: 34,
+      width: 44,
+      height: 40,
       facing: 1,
       grounded: true,
       hp: 8,
@@ -194,7 +200,7 @@ export function createLevel2Comrades(startId: number): {
       freed: false,
       saluteTimer: 0,
       gone: false,
-      dropType: 'heavy',
+      dropType: 'plasma',
     },
     {
       id: id++,
@@ -212,7 +218,7 @@ export function createLevel2Comrades(startId: number): {
       freed: false,
       saluteTimer: 0,
       gone: false,
-      dropType: 'melta',
+      dropType: 'plasma',
     },
     {
       id: id++,

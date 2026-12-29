@@ -43,11 +43,12 @@ function makeEnemy(
   x: number,
   y: number
 ): EnemyState {
+  // Mission 1: Weaker individual alien creatures that rush in larger swarm packs!
   const specs: Record<EnemyType, { w: number; h: number; hp: number }> = {
-    skitterer: { w: 22, h: 18, hp: 2 },
-    spitter: { w: 22, h: 24, hp: 4 },
-    brute: { w: 34, h: 36, hp: 14 },
-    pod: { w: 26, h: 28, hp: 10 },
+    skitterer: { w: 22, h: 18, hp: 1.5 },
+    spitter: { w: 22, h: 24, hp: 3 },
+    brute: { w: 34, h: 36, hp: 12 },
+    pod: { w: 26, h: 28, hp: 9 },
   }
   const spec = specs[type]
   return {
@@ -78,37 +79,45 @@ export function createLevel1Enemies(startId: number): {
 } {
   let id = startId
   const list: EnemyState[] = [
-    // Zone 1 — Outer Trenches
-    makeEnemy(id++, 'skitterer', 280, GROUND_Y),
+    // Zone 1 — Outer Jungle Trenches (large fast skitterer packs)
+    makeEnemy(id++, 'skitterer', 260, GROUND_Y),
+    makeEnemy(id++, 'skitterer', 305, GROUND_Y),
     makeEnemy(id++, 'skitterer', 360, GROUND_Y),
     makeEnemy(id++, 'spitter', 390, 176),
-    makeEnemy(id++, 'skitterer', 520, GROUND_Y),
-    makeEnemy(id++, 'skitterer', 580, GROUND_Y),
+    makeEnemy(id++, 'skitterer', 500, GROUND_Y),
+    makeEnemy(id++, 'skitterer', 545, GROUND_Y),
+    makeEnemy(id++, 'skitterer', 590, GROUND_Y),
     makeEnemy(id++, 'spitter', 690, 168),
-    makeEnemy(id++, 'skitterer', 780, GROUND_Y),
+    makeEnemy(id++, 'skitterer', 760, GROUND_Y),
+    makeEnemy(id++, 'skitterer', 810, GROUND_Y),
     makeEnemy(id++, 'spitter', 935, 148),
     makeEnemy(id++, 'brute', 990, GROUND_Y),
 
-    // Zone 2 — Bombed Motor Pool (Tankette at x=1450)
-    makeEnemy(id++, 'skitterer', 1180, GROUND_Y),
+    // Zone 2 — Overgrown Motor Pool (Tankette at x=1450)
+    makeEnemy(id++, 'skitterer', 1150, GROUND_Y),
+    makeEnemy(id++, 'skitterer', 1200, GROUND_Y),
     makeEnemy(id++, 'spitter', 1290, 172),
     makeEnemy(id++, 'pod', 1350, GROUND_Y),
-    makeEnemy(id++, 'skitterer', 1680, GROUND_Y),
-    makeEnemy(id++, 'skitterer', 1730, GROUND_Y),
+    makeEnemy(id++, 'skitterer', 1650, GROUND_Y),
+    makeEnemy(id++, 'skitterer', 1700, GROUND_Y),
+    makeEnemy(id++, 'skitterer', 1750, GROUND_Y),
     makeEnemy(id++, 'spitter', 1810, 162),
     makeEnemy(id++, 'brute', 1890, GROUND_Y),
     makeEnemy(id++, 'spitter', 2060, 146),
+    makeEnemy(id++, 'skitterer', 2090, GROUND_Y),
     makeEnemy(id++, 'brute', 2130, GROUND_Y),
 
-    // Zone 3 — Ruined Viaduct & Choir Loft
-    makeEnemy(id++, 'skitterer', 2320, GROUND_Y),
+    // Zone 3 — Infested Viaduct & Choir Loft
+    makeEnemy(id++, 'skitterer', 2290, GROUND_Y),
+    makeEnemy(id++, 'skitterer', 2340, GROUND_Y),
     makeEnemy(id++, 'spitter', 2430, 174),
     makeEnemy(id++, 'spitter', 2595, 138),
     makeEnemy(id++, 'pod', 2650, GROUND_Y),
     makeEnemy(id++, 'brute', 2740, GROUND_Y),
     makeEnemy(id++, 'spitter', 2875, 168),
-    makeEnemy(id++, 'skitterer', 2960, GROUND_Y),
-    makeEnemy(id++, 'skitterer', 3020, GROUND_Y),
+    makeEnemy(id++, 'skitterer', 2930, GROUND_Y),
+    makeEnemy(id++, 'skitterer', 2980, GROUND_Y),
+    makeEnemy(id++, 'skitterer', 3030, GROUND_Y),
     makeEnemy(id++, 'spitter', 3130, 152),
     makeEnemy(id++, 'brute', 3220, GROUND_Y),
     makeEnemy(id++, 'pod', 3290, GROUND_Y),

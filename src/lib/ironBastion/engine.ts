@@ -375,6 +375,10 @@ function applyPickup(state: GameState, type: DropType, x: number, y: number) {
     p.weapon = 'rocket'
     p.ammo = 18
     addFloatingText(state, x, y - 10, 'KRAK LAUNCHER!', '#f87171')
+  } else if (type === 'plasma') {
+    p.weapon = 'plasma'
+    p.ammo = 36
+    addFloatingText(state, x, y - 10, 'PLASMA RIFLE!', '#38bdf8')
   } else if (type === 'medkit') {
     p.hp = Math.min(p.maxHp, p.hp + 2)
     if (tank) tank.hp = Math.min(tank.maxHp, tank.hp + 2)
@@ -529,9 +533,15 @@ function damageCrate(
   }
 }
 
-function damageEnemy(state: GameState, enemy: EnemyState, dmg: number) {
+function damageEnemy(
+  state: GameState,
+  enemy: EnemyState,
+  dmg: number,
+  ignoreCover = false
+) {
   if (!enemy.alive) return
-  enemy.hp -= dmg
+  const effectiveDmg = enemy.inCover && !ignoreCover ? dmg * 0.5 : dmg
+  enemy.hp -= effectiveDmg
   enemy.hitFlash = 0.1
   if (enemy.hp <= 0) {
     enemy.alive = false
@@ -811,6 +821,27 @@ function firePlayerWeapon(state: GameState) {
       life: 1.4,
       explosive: true,
     })
+  } else if (weapon === 'plasma') {
+    // Piercing anti-armor Plasma Rifle: punches straight through Heretic cover & lines of enemies!
+    p.fireCooldown = 0.24
+    p.ammo -= 1
+    pushSound(state, 'melta')
+    addShake(state, 0.06, 2)
+    state.projectiles.push({
+      id: state.nextId++,
+      fromPlayer: true,
+      kind: 'plasma',
+      x: muzzleX,
+      y: muzzleY,
+      vx: vx * 1.35,
+      vy: vy * 1.35,
+      damage: 4,
+      radius: 5,
+      gravity: 0,
+      life: 1.2,
+      piercing: true,
+      hitIds: [],
+    })
   }
 
   if (p.weapon !== 'las' && p.ammo <= 0) {
@@ -941,7 +972,8 @@ function updateEnemies(state: GameState, dt: number) {
     e.facing = dx >= 0 ? 1 : -1
 
     if (e.type === 'skitterer') {
-      const speed = 78
+      // Mission 1 swarm rushes faster; Mission 2 cultists advance deliberately
+      const speed = state.level === 1 ? 94 : 74
       e.vx = e.facing * speed
       e.aiTimer += dt
       const playerAbove = playerCenterY < e.y - 8
@@ -961,9 +993,24 @@ function updateEnemies(state: GameState, dt: number) {
       e.y += e.vy * dt
       resolveVerticalPlatforms(e, prevBottom, state.platforms)
     } else if (e.type === 'spitter') {
+      // Mission 2 Ash Zealot Gunners use tactical cover (ducking between bursts!)
+      if (state.level === 2 && Math.abs(dx) < 340) {
+        e.coverTimer = (e.coverTimer ?? 0) + dt
+        e.inCover = e.coverTimer % 3.2 > 2.0
+        // Step back slightly if player rushes too close on the same level
+        if (
+          !e.inCover &&
+          Math.abs(dx) < 85 &&
+          Math.abs(playerCenterY - (e.y + e.height / 2)) < 26
+        ) {
+          e.x -= e.facing * 26 * dt
+        }
+      } else {
+        e.inCover = false
+      }
       e.attackCooldown -= dt
-      if (e.attackCooldown <= 0 && Math.abs(dx) < 320) {
-        e.attackCooldown = state.level === 2 ? 1.65 : 1.9
+      if (!e.inCover && e.attackCooldown <= 0 && Math.abs(dx) < 320) {
+        e.attackCooldown = state.level === 2 ? 1.55 : 1.9
         const muzzleX = e.x + e.width / 2 + e.facing * 15
         const muzzleY = e.y + 7
         const angle = Math.atan2(
@@ -977,8 +1024,8 @@ function updateEnemies(state: GameState, dt: number) {
           kind: isL2 ? 'heretic_bolt' : 'acid',
           x: muzzleX,
           y: muzzleY,
-          vx: Math.cos(angle) * (isL2 ? 210 : 165),
-          vy: Math.sin(angle) * (isL2 ? 210 : 165),
+          vx: Math.cos(angle) * (isL2 ? 215 : 165),
+          vy: Math.sin(angle) * (isL2 ? 215 : 165),
           damage: 1,
           radius: 4,
           gravity: isL2 ? 0 : 35,
@@ -987,13 +1034,22 @@ function updateEnemies(state: GameState, dt: number) {
       }
     } else if (e.type === 'brute') {
       e.aiTimer += dt
-      const charging = Math.abs(dx) < 190 && e.aiTimer > 1.2
-      e.vx = e.facing * (charging ? (state.level === 2 ? 64 : 88) : 42)
-      if (state.level === 2) {
+      if (state.level === 2 && Math.abs(dx) < 300) {
+        // Traitor Legionnaires brace in tactical cover periodically while advancing
+        e.coverTimer = (e.coverTimer ?? 0) + dt
+        e.inCover = e.coverTimer % 3.8 > 2.8
+      } else {
+        e.inCover = false
+      }
+      const charging = !e.inCover && Math.abs(dx) < 190 && e.aiTimer > 1.2
+      e.vx = e.inCover
+        ? 0
+        : e.facing * (charging ? (state.level === 2 ? 64 : 88) : 42)
+      if (state.level === 2 && !e.inCover) {
         // Traitor Legionnaire fires heavy crimson bolts while advancing!
         e.attackCooldown -= dt
         if (e.attackCooldown <= 0 && Math.abs(dx) < 280) {
-          e.attackCooldown = 1.8
+          e.attackCooldown = 1.65
           const muzzleX = e.x + e.width / 2 + e.facing * 18
           const muzzleY = e.y + 13
           const angle = Math.atan2(
@@ -1363,6 +1419,7 @@ function updateProjectiles(state: GameState, dt: number) {
         for (const enemy of state.enemies) {
           if (
             enemy.alive &&
+            !(pr.piercing && pr.hitIds?.includes(enemy.id)) &&
             rectsOverlap(
               pr.x - prPad,
               pr.y - prPad,
@@ -1374,9 +1431,15 @@ function updateProjectiles(state: GameState, dt: number) {
               enemy.height + 8
             )
           ) {
-            if (!pr.explosive) damageEnemy(state, enemy, pr.damage)
-            hit = true
-            break
+            if (!pr.explosive) {
+              damageEnemy(state, enemy, pr.damage, Boolean(pr.piercing))
+            }
+            if (pr.piercing) {
+              pr.hitIds?.push(enemy.id)
+            } else {
+              hit = true
+              break
+            }
           }
         }
       }
@@ -1547,9 +1610,31 @@ export function stepGame(
       )
       activeTank.turretAim = elevationToAim(activeTank.turretElevation)
 
+      const isWalker = activeTank.kind === 'walker'
+      activeTank.jetTimer = Math.max(0, (activeTank.jetTimer ?? 0) - dt)
+
       if (jumpPressed && activeTank.grounded) {
-        activeTank.vy = TANK_JUMP_VY
+        // Mission 2 Sentinel Walker rocket-jumps high onto double-decker forge platforms!
+        activeTank.vy = isWalker ? -385 : TANK_JUMP_VY
         activeTank.grounded = false
+        if (isWalker) {
+          activeTank.jetTimer = 0.36
+          pushSound(state, 'rocket')
+        }
+      }
+
+      if (isWalker && (activeTank.jetTimer ?? 0) > 0) {
+        state.particles.push({
+          x: activeTank.x + activeTank.width / 2 + (state.nextId % 5) - 2,
+          y: activeTank.y + activeTank.height - 6,
+          vx: ((state.nextId % 7) - 3) * 14,
+          vy: 140 + (state.nextId % 4) * 25,
+          size: 3,
+          color: state.nextId % 2 === 0 ? '#38bdf8' : '#f97316',
+          life: 0.16,
+          maxLife: 0.16,
+          gravity: 40,
+        })
       }
 
       const prevBottom = activeTank.y + activeTank.height
@@ -1589,7 +1674,9 @@ export function stepGame(
           state,
           nearbyTank.x + 6,
           nearbyTank.y - 10,
-          'BASTION TANKETTE!',
+          nearbyTank.kind === 'walker'
+            ? 'SENTINEL WALKER!'
+            : 'BASTION TANKETTE!',
           '#60a5fa'
         )
       }

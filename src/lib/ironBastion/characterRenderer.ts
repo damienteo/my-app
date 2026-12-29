@@ -1149,29 +1149,44 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       })
       return
     }
-    if (
-      p.crouching &&
-      p.aim === 'forward' &&
-      (p.upperState === 'shoot' || p.muzzleFlashTimer > 0) &&
-      p.weapon === 'las'
-    ) {
+    const extraSheet = getLoadedSprite('playerExtraSheet')
+    if (p.crouching && p.aim === 'forward') {
+      const firing = p.upperState === 'shoot' || p.muzzleFlashTimer > 0
       const kick =
-        p.recoilOffset > 0.2 ? -p.facing * Math.min(2, p.recoilOffset * 0.5) : 0
-      this.drawSheetFrame(
-        mainCtx,
-        sheet,
-        3,
-        1,
-        anchorX + kick,
-        anchorY,
-        drawSize,
-        {
-          flipX,
-          squashX: p.squashX,
-          squashY: p.squashY,
-        }
-      )
-      return
+        p.recoilOffset > 0.2 ? -p.facing * Math.min(1.5, p.recoilOffset * 0.4) : 0
+      if (p.weapon === 'las' && firing) {
+        this.drawSheetFrame(
+          mainCtx,
+          sheet,
+          3,
+          1,
+          anchorX + kick,
+          anchorY,
+          drawSize,
+          { flipX, squashX: p.squashX, squashY: p.squashY }
+        )
+        return
+      }
+      if (p.weapon !== 'las' && extraSheet) {
+        // Congruent full-body crouch-shoot frames from player_extra_sheet.png Row 1 Col 0..5
+        const baseCol =
+          p.weapon === 'melta' || p.weapon === 'plasma'
+            ? 2
+            : p.weapon === 'rocket'
+              ? 4
+              : 0
+        this.drawSheetFrame(
+          mainCtx,
+          extraSheet,
+          baseCol + (firing ? 1 : 0),
+          1,
+          anchorX + kick,
+          anchorY,
+          drawSize,
+          { flipX, squashX: p.squashX, squashY: p.squashY }
+        )
+        return
+      }
     }
 
     // 2. Select LOWER BODY (Legs) frame + exact waist height
@@ -1223,7 +1238,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     } else if (p.upperState === 'melee') {
       torsoRow = 3
       torsoCol = p.upperAnimTime < 0.09 ? 3 : 4
-    } else if (p.weapon === 'melta' && weaponsSheet) {
+    } else if ((p.weapon === 'melta' || p.weapon === 'plasma') && weaponsSheet) {
       torsoSheet = weaponsSheet
       torsoRow = 0
       if (p.aim === 'up' || p.aim === 'up-diag') {
@@ -1247,6 +1262,19 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       if (firing && weaponsSheet) {
         torsoSheet = weaponsSheet
         torsoRow = 1
+        if (p.aim === 'up') {
+          torsoCol = 6
+        } else if (p.aim === 'up-diag') {
+          torsoCol = 5
+        } else if (p.aim === 'down' || p.aim === 'down-diag') {
+          torsoCol = 7
+        } else {
+          torsoCol = 4
+        }
+      } else if (extraSheet) {
+        // Congruent non-firing Heavy Minigun poses from player_extra_sheet.png Row 0 Col 4..7
+        torsoSheet = extraSheet
+        torsoRow = 0
         if (p.aim === 'up') {
           torsoCol = 6
         } else if (p.aim === 'up-diag') {
@@ -1386,7 +1414,26 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       this.drawSheetFrame(mainCtx, sheet, col, 1, anchorX, anchorY, 44, {
         flipX,
         flash,
+        squashX: e.inCover ? 1.1 : 1,
+        squashY: e.inCover ? 0.78 : 1,
       })
+      if (e.inCover) {
+        // Subtle steel cover barricade shield indicator when ducked in cover
+        mainCtx.fillStyle = '#334155'
+        mainCtx.fillRect(
+          Math.round(anchorX + e.facing * 8 - 3),
+          Math.round(anchorY - 16),
+          6,
+          16
+        )
+        mainCtx.fillStyle = '#94a3b8'
+        mainCtx.fillRect(
+          Math.round(anchorX + e.facing * 8 - 2),
+          Math.round(anchorY - 15),
+          4,
+          3
+        )
+      }
     } else if (e.type === 'brute') {
       let col = Math.floor(e.animTime * 6) % 4
       if (flash) {
@@ -1397,6 +1444,8 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       this.drawSheetFrame(mainCtx, sheet, col, 2, anchorX, anchorY, 56, {
         flipX,
         flash,
+        squashX: e.inCover ? 1.08 : 1,
+        squashY: e.inCover ? 0.84 : 1,
       })
       this.drawEnemyHpBar(mainCtx, sx, sy - 10, e.width, e.hp / e.maxHp)
     } else {
@@ -1464,7 +1513,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
   }
 
   // -------------------------------------------------------------------------
-  // 2-LAYER BASTION TANKETTE (tank_sheet.png: Row 0 Hull + Row 1 4-Angle Turret)
+  // 2-LAYER BASTION TANKETTE (M1) & ROCKET-JUMPING SENTINEL WALKER (M2)
   // -------------------------------------------------------------------------
   override drawTank(
     mainCtx: CanvasRenderingContext2D,
@@ -1475,6 +1524,58 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     elapsedTime: number
   ) {
     if (tank.destroyed) return
+
+    // Mission 2 Rocket-Jumping Sentinel Assault Walker (articulated bipedal mech!)
+    if (tank.kind === 'walker') {
+      const anchorX = sx + tank.width / 2
+      const anchorY = sy + tank.height
+      const stride = Math.abs(tank.vx) > 2 ? Math.sin(tank.treadPhase * 0.9) : 0
+      const bob = Math.abs(stride) * 2
+      const jetting = (tank.jetTimer ?? 0) > 0 || !tank.grounded
+
+      mainCtx.save()
+      mainCtx.translate(Math.round(anchorX), Math.round(anchorY))
+      if (tank.facing === -1) mainCtx.scale(-1, 1)
+      if (tank.hitFlash > 0) mainCtx.filter = 'brightness(2.8)'
+
+      // Articulated bipedal chicken-walker legs
+      pxBox(mainCtx, -10 + stride * 5, -18 - bob, 7, 16, '#334155', '#94a3b8')
+      pxBox(mainCtx, -12 + stride * 5, -5, 11, 5, '#1e293b', '#64748b')
+      pxBox(mainCtx, 3 - stride * 5, -18 - bob, 7, 16, '#475569', '#cbd5e1')
+      pxBox(mainCtx, 1 - stride * 5, -5, 11, 5, '#1e293b', '#64748b')
+
+      // Rear jump-jet thruster pack (+ glowing blue-orange rocket exhaust!)
+      pxBox(mainCtx, -19, -36 - bob, 9, 16, '#27272a', '#71717a')
+      if (jetting) {
+        const flameH = 10 + Math.floor(Math.sin(elapsedTime * 45) * 4)
+        mainCtx.fillStyle = '#f97316'
+        mainCtx.fillRect(-18, -20 - bob, 7, flameH)
+        mainCtx.fillStyle = '#38bdf8'
+        mainCtx.fillRect(-16, -20 - bob, 3, Math.max(4, flameH - 3))
+      }
+
+      // Armored Sentinel cockpit hull + gold aquila trim + amber visor
+      pxBox(mainCtx, -12, -40 - bob, 26, 22, '#3b5231', '#688a55')
+      pxBox(mainCtx, -9, -37 - bob, 20, 6, '#1e293b', '#64748b')
+      mainCtx.fillStyle = tank.occupied ? '#38bdf8' : '#f59e0b'
+      mainCtx.fillRect(3, Math.round(-35 - bob), 9, 4)
+      pxBox(mainCtx, -6, -26 - bob, 12, 4, '#ca8a04', '#fde047')
+
+      // Heavy rotating twin-linked autocannon arm
+      mainCtx.save()
+      mainCtx.translate(10, Math.round(-28 - bob))
+      mainCtx.rotate(tank.turretElevation)
+      const kick = Math.round(tank.recoil * 0.7)
+      pxBox(mainCtx, -2 - kick, -4, 18, 8, '#334155', '#94a3b8')
+      pxBox(mainCtx, 14 - kick, -3, 8, 2, '#64748b', '#e2e8f0')
+      pxBox(mainCtx, 14 - kick, 1, 8, 2, '#64748b', '#e2e8f0')
+      mainCtx.restore()
+
+      mainCtx.restore()
+      this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 6, elapsedTime)
+      return
+    }
+
     const tankSheet = getLoadedSprite('tankSheet')
     if (tankSheet) {
       let hullCol = 0

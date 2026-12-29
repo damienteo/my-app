@@ -12,10 +12,16 @@ export type LowerBodyState =
 
 export type UpperBodyState = 'idle' | 'shoot' | 'melee' | 'grenade'
 
-export type WeaponType = 'las' | 'heavy' | 'melta' | 'rocket'
+export type WeaponType = 'las' | 'heavy' | 'melta' | 'rocket' | 'plasma'
 
 export type DropType =
-  'heavy' | 'melta' | 'rocket' | 'medkit' | 'ammo' | 'shells'
+  | 'heavy'
+  | 'melta'
+  | 'rocket'
+  | 'plasma'
+  | 'medkit'
+  | 'ammo'
+  | 'shells'
 
 export type AimDirection = 'forward' | 'up-diag' | 'up' | 'down-diag' | 'down'
 
@@ -112,6 +118,8 @@ export interface PlayerState {
 
 export interface TankState {
   id: number
+  kind?: 'tank' | 'walker'
+  jetTimer?: number
   x: number
   y: number
   vx: number
@@ -155,6 +163,8 @@ export interface EnemyState {
   hitFlash: number
   animTime: number
   alive: boolean
+  inCover?: boolean
+  coverTimer?: number
 }
 
 export interface BossState {
@@ -212,6 +222,7 @@ export type ProjectileKind =
   | 'heavy'
   | 'melta'
   | 'rocket'
+  | 'plasma'
   | 'grenade'
   | 'tank_bullet'
   | 'tank_shell'
@@ -232,6 +243,8 @@ export interface ProjectileState {
   gravity: number
   life: number
   explosive?: boolean
+  piercing?: boolean
+  hitIds?: number[]
 }
 
 export interface ParticleState {

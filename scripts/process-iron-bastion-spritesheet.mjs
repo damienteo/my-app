@@ -20,6 +20,10 @@ const SOURCES = {
   tiles: path.join(UPLOAD_DIR, 'media_1798511792796_61ecc818.jpg'),
   tank: path.join(UPLOAD_DIR, 'media_1798511792799_43c6755d.jpg'),
   playerWeapons: path.join(UPLOAD_DIR, 'media_1798511793057_e82fb49c.jpg'),
+  backdropL1Jungle: path.join(UPLOAD_DIR, 'media_1798519672436_c47629f0.jpg'),
+  jungleTiles: path.join(UPLOAD_DIR, 'media_1798519672417_5748cd89.jpg'),
+  chaosProps: path.join(UPLOAD_DIR, 'media_1798519672406_46e69698.jpg'),
+  playerExtra: path.join(UPLOAD_DIR, 'media_1798519672405_ff50801a.jpg'),
 }
 
 /**
@@ -801,6 +805,168 @@ await processSheet({
     `  -> Saved tiles_sheet.png (512x128, ${(fs.statSync(tilesOut).size / 1024).toFixed(1)} KB)`
   )
 }
+
+// 13. Mission 1 Overgrown Jungle City Pixelated Backdrop (replaces backdrop.webp at 320x180 nearest-neighbor!)
+const backdropL1Path = path.join(OUT_DIR, 'backdrop.webp')
+await sharp(SOURCES.backdropL1Jungle)
+  .resize(320, 180, { kernel: sharp.kernel.nearest })
+  .webp({ quality: 88 })
+  .toFile(backdropL1Path)
+console.log(
+  `  -> Saved backdrop.webp (320x180 Overgrown Jungle City, ${(fs.statSync(backdropL1Path).size / 1024).toFixed(1)} KB)`
+)
+
+// 14. Mission 1 Jungle City & Alien Bio-Growth Tileset & Props (8x2, 64x64)
+{
+  const { data, info } = await sharp(SOURCES.jungleTiles)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  const { width: W, height: H, channels: C } = info
+  const { rowBands, colBands } = detectGrid(data, W, H, C, 8, 2, true)
+  const composites = []
+
+  // Row 0 Col 0..3: Solid edge-to-edge mossy jungle city ground cross-section tiles
+  for (let c = 0; c < 4; c++) {
+    const inset = 4
+    const x0 = colBands[c].start + inset
+    const y0 = rowBands[0].start + inset
+    const cw = Math.max(1, colBands[c].end - colBands[c].start - inset * 2)
+    const ch = Math.max(1, rowBands[0].end - rowBands[0].start - inset * 2)
+    const bgR = data[(y0 * W + x0) * C]
+    const bgG = data[(y0 * W + x0) * C + 1]
+    const bgB = data[(y0 * W + x0) * C + 2]
+    let groundTop = Math.round(ch * 0.42)
+    for (let y = 0; y < ch; y++) {
+      let solid = 0
+      for (let x = 0; x < cw; x++) {
+        const idx = ((y0 + y) * W + (x0 + x)) * C
+        const dr = data[idx] - bgR
+        const dg = data[idx + 1] - bgG
+        const db = data[idx + 2] - bgB
+        if (Math.sqrt(dr * dr + dg * dg + db * db) > 24) solid++
+      }
+      if (solid > cw * 0.4) {
+        groundTop = y
+        break
+      }
+    }
+    const tilePng = await sharp(SOURCES.jungleTiles)
+      .extract({
+        left: x0,
+        top: y0 + groundTop,
+        width: cw,
+        height: Math.max(1, ch - groundTop),
+      })
+      .resize(64, 64, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+      .png()
+      .toBuffer()
+    composites.push({ input: tilePng, left: c * 64, top: 0 })
+  }
+
+  // Row 0 Col 4..6: Seamless overgrown concrete viaduct bridge segments
+  let bMinY = 9999
+  let bMaxY = 0
+  const bCleaned = []
+  for (let c = 4; c <= 6; c++) {
+    const cl = cleanCell(data, W, C, colBands[c], rowBands[0])
+    bCleaned.push(cl)
+    if (!cl.empty) {
+      if (cl.minY < bMinY) bMinY = cl.minY
+      if (cl.minY + cl.cropH > bMaxY) bMaxY = cl.minY + cl.cropH
+    }
+  }
+  const bH = Math.max(1, bMaxY - bMinY)
+  for (let i = 0; i < 3; i++) {
+    const cl = bCleaned[i]
+    const segPng = await sharp(cl.cell, {
+      raw: { width: cl.cw, height: cl.ch, channels: 4 },
+    })
+      .extract({
+        left: 0,
+        top: bMinY,
+        width: cl.cw,
+        height: Math.min(cl.ch - bMinY, bH),
+      })
+      .resize(64, 48, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+      .png()
+      .toBuffer()
+    const cellBuf = await sharp({
+      create: {
+        width: 64,
+        height: 64,
+        channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      },
+    })
+      .composite([{ input: segPng, left: 0, top: 0 }])
+      .png()
+      .toBuffer()
+    composites.push({ input: cellBuf, left: (4 + i) * 64, top: 0 })
+  }
+
+  // Row 0 Col 7: Vine-wrapped concrete pillar
+  {
+    const cl = cleanCell(data, W, C, colBands[7], rowBands[0])
+    const sc = Math.min(1, 60 / Math.max(1, cl.cropW), 60 / Math.max(1, cl.cropH))
+    const { buf } = await renderNormalizedCell(cl, 64, 62, sc, 'center', 'bottom')
+    composites.push({ input: buf, left: 7 * 64, top: 0 })
+  }
+
+  // Row 1 Col 0..7: Jungle city & alien bio-growth midground props
+  for (let c = 0; c < 8; c++) {
+    const cl = cleanCell(data, W, C, colBands[c], rowBands[1])
+    const sc = Math.min(1, 60 / Math.max(1, cl.cropW), 60 / Math.max(1, cl.cropH))
+    const { buf } = await renderNormalizedCell(cl, 64, 62, sc, 'center', 'bottom')
+    composites.push({ input: buf, left: c * 64, top: 64 })
+  }
+
+  const jungleOut = path.join(OUT_DIR, 'jungle_tiles_sheet.png')
+  await sharp({
+    create: {
+      width: 512,
+      height: 128,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite(composites)
+    .png({ compressionLevel: 9 })
+    .toFile(jungleOut)
+  console.log(
+    `  -> Saved jungle_tiles_sheet.png (512x128, ${(fs.statSync(jungleOut).size / 1024).toFixed(1)} KB)`
+  )
+}
+
+// 15. Mission 2 Dedicated Chaos Forge Props Sheet (8x1 centered strip, 64x64)
+await processSheet({
+  srcPath: SOURCES.chaosProps,
+  outName: 'chaos_props_sheet.png',
+  cols: 8,
+  rows: 1,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 60,
+  scaleGroups: [allCells(1, 8)],
+})
+
+// 16. Player Extra Congruent Weapon Poses (Row 0 Col 4-7 Heavy Minigun idle, Row 1 Col 0-5 Crouch-Shoot, Col 6-7 Tankette)
+await processSheet({
+  srcPath: SOURCES.playerExtra,
+  outName: 'player_extra_sheet.png',
+  cols: 8,
+  rows: 2,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 58,
+  forceUniform: true,
+  scaleGroups: [
+    rowRange(0, 4, 7), // Heavy Minigun non-firing torsos
+    rowRange(1, 0, 5), // Full-body crouch-shoot Heavy/Melta/Krak
+    rowRange(1, 6, 7), // Tankette downward fire & idle
+  ],
+  getBandMode: (r, c) => (r === 0 && c >= 4 ? 'bottom' : 'bottom'),
+})
 
 // Remove legacy placeholder drone_sheet.png if present
 const legacyDrone = path.join(OUT_DIR, 'drone_sheet.png')

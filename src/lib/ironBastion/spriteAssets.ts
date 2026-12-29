@@ -3,6 +3,7 @@ export type SpriteAssetKey =
   | 'backdropLevel2'
   | 'playerSheet'
   | 'playerWeaponsSheet'
+  | 'playerExtraSheet'
   | 'swarmSheet'
   | 'hereticsSheet'
   | 'bossesSheet'
@@ -10,6 +11,8 @@ export type SpriteAssetKey =
   | 'comradeSheet'
   | 'propsSheet'
   | 'tilesSheet'
+  | 'jungleTilesSheet'
+  | 'chaosPropsSheet'
   | 'tankSheet'
   | 'hudSheet'
 
@@ -18,6 +21,7 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   backdropLevel2: '/iron-bastion/backdrop_level2.webp',
   playerSheet: '/iron-bastion/player_sheet.png',
   playerWeaponsSheet: '/iron-bastion/player_weapons_sheet.png',
+  playerExtraSheet: '/iron-bastion/player_extra_sheet.png',
   swarmSheet: '/iron-bastion/swarm_sheet.png',
   hereticsSheet: '/iron-bastion/heretics_sheet.png',
   bossesSheet: '/iron-bastion/bosses_sheet.png',
@@ -25,6 +29,8 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   comradeSheet: '/iron-bastion/comrade_sheet.png',
   propsSheet: '/iron-bastion/props_sheet.png',
   tilesSheet: '/iron-bastion/tiles_sheet.png',
+  jungleTilesSheet: '/iron-bastion/jungle_tiles_sheet.png',
+  chaosPropsSheet: '/iron-bastion/chaos_props_sheet.png',
   tankSheet: '/iron-bastion/tank_sheet.png',
   hudSheet: '/iron-bastion/hud_sheet.png',
 }

@@ -302,14 +302,30 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
 
   const propsSheet = getLoadedSprite('propsSheet')
   const tilesSheet = getLoadedSprite('tilesSheet')
+  const jungleSheet = getLoadedSprite('jungleTilesSheet')
+  const chaosPropsSheet = getLoadedSprite('chaosPropsSheet')
 
   const startTile = Math.floor(cam / 32) * 32
   for (let wx = startTile; wx < cam + VIEW_W + 32; wx += 32) {
     const sx = Math.floor(wx - cam)
     const idx = Math.abs(Math.floor(wx / 32))
 
-    if (tilesSheet) {
-      // Seamless flat 2D side-view trench cross-section tiles (Row 0: M1 Col 1-3, M2 Col 4-7)
+    if (!isL2 && jungleSheet) {
+      // Mission 1: Overgrown Jungle City & Alien Bio-Growth ground cross-section (Row 0 Col 0..3)
+      const tileCol = idx % 4
+      ctx.drawImage(
+        jungleSheet,
+        tileCol * 64,
+        0,
+        64,
+        64,
+        sx,
+        GROUND_Y,
+        32,
+        VIEW_H - GROUND_Y
+      )
+    } else if (tilesSheet) {
+      // Mission 2: Crimson Citadel dark steel & glowing forge-grate cross-section (Row 0 Col 4..7)
       const tileCol = isL2 ? 4 + (idx % 4) : 1 + (idx % 3)
       ctx.drawImage(
         tilesSheet,
@@ -334,8 +350,39 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
       ctx.fillRect(sx + 19, GROUND_Y + 10, 10, 4)
     }
 
-    // Battlefield midground props along the trench floor
-    if (propsSheet) {
+    // Distinct biome midground props:
+    // Mission 1 -> Overgrown Jungle City & Alien Bio-Growth (jungle_tiles_sheet.png Row 1)
+    // Mission 2 -> Volcanic Chaos Forge Citadel (chaos_props_sheet.png Row 0)
+    if (!isL2 && jungleSheet) {
+      if (idx % 12 === 1) {
+        const c = idx % 24 === 1 ? 0 : 7
+        ctx.drawImage(jungleSheet, c * 64, 64, 64, 64, sx - 6, GROUND_Y - 32, 36, 36)
+      } else if (idx % 12 === 4) {
+        const c = idx % 24 === 4 ? 1 : 5
+        const sz = c === 1 ? 54 : 36
+        ctx.drawImage(jungleSheet, c * 64, 64, 64, 64, sx - 8, GROUND_Y - sz + 2, sz, sz)
+      } else if (idx % 12 === 7) {
+        const c = idx % 24 === 7 ? 3 : 2
+        ctx.drawImage(jungleSheet, c * 64, 64, 64, 64, sx - 12, GROUND_Y - 58, 60, 60)
+      } else if (idx % 12 === 10) {
+        const c = idx % 24 === 10 ? 4 : 6
+        ctx.drawImage(jungleSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - 50, 52, 52)
+      }
+    } else if (isL2 && chaosPropsSheet) {
+      if (idx % 12 === 1) {
+        const c = idx % 24 === 1 ? 0 : 6
+        ctx.drawImage(chaosPropsSheet, c * 64, 0, 64, 64, sx - 6, GROUND_Y - 34, 38, 38)
+      } else if (idx % 12 === 4) {
+        const c = idx % 24 === 4 ? 1 : 3
+        ctx.drawImage(chaosPropsSheet, c * 64, 0, 64, 64, sx - 10, GROUND_Y - 52, 54, 54)
+      } else if (idx % 12 === 7) {
+        const c = idx % 24 === 7 ? 5 : 4
+        ctx.drawImage(chaosPropsSheet, c * 64, 0, 64, 64, sx - 12, GROUND_Y - 56, 58, 58)
+      } else if (idx % 12 === 10) {
+        const c = idx % 24 === 10 ? 2 : 7
+        ctx.drawImage(chaosPropsSheet, c * 64, 0, 64, 64, sx - 10, GROUND_Y - 46, 48, 48)
+      }
+    } else if (propsSheet) {
       if (idx % 12 === 1) {
         ctx.drawImage(propsSheet, 0, 64, 64, 64, sx - 6, GROUND_Y - 30, 34, 34)
       } else if (idx % 12 === 4) {
@@ -367,48 +414,55 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
           size,
           size
         )
-      } else if (idx % 12 === 11 && tilesSheet) {
-        // Bunker blast door or gothic iron railing from tiles_sheet.png Row 1 Col 6-7
-        const bCol = idx % 24 === 11 ? 7 : 6
-        ctx.drawImage(
-          tilesSheet,
-          bCol * 64,
-          64,
-          64,
-          64,
-          sx - 6,
-          GROUND_Y - 38,
-          40,
-          40
-        )
       }
-    } else if (idx % 5 === 0) {
-      ctx.fillStyle = '#57534e'
-      ctx.fillRect(sx + 2, GROUND_Y - 6, 13, 6)
-      ctx.fillRect(sx + 14, GROUND_Y - 6, 12, 6)
-      ctx.fillRect(sx + 7, GROUND_Y - 11, 13, 5)
-      ctx.fillStyle = '#a8a29e'
-      ctx.fillRect(sx + 3, GROUND_Y - 6, 11, 2)
-      ctx.fillRect(sx + 15, GROUND_Y - 6, 10, 2)
-      ctx.fillRect(sx + 8, GROUND_Y - 11, 11, 2)
-    } else if (idx % 5 === 2) {
-      ctx.strokeStyle = '#6b7280'
-      ctx.lineWidth = 1
-      ctx.beginPath()
-      ctx.moveTo(sx + 6, GROUND_Y)
-      ctx.lineTo(sx + 18, GROUND_Y - 12)
-      ctx.moveTo(sx + 18, GROUND_Y)
-      ctx.lineTo(sx + 6, GROUND_Y - 12)
-      ctx.stroke()
     }
   }
 
-  // Platforms (seamless flat 2D side-view riveted steel girder catwalks!)
+  // Platforms: Mission 1 uses overgrown concrete viaducts; Mission 2 uses riveted steel forge catwalks!
   for (const p of state.platforms) {
     const sx = Math.floor(p.x - cam)
     if (sx + p.w < -12 || sx > VIEW_W + 12) continue
 
-    if (tilesSheet) {
+    if (!isL2 && jungleSheet) {
+      ctx.drawImage(
+        jungleSheet,
+        7 * 64,
+        0,
+        64,
+        64,
+        sx + 4,
+        p.y + 8,
+        18,
+        Math.min(54, GROUND_Y - p.y - 6)
+      )
+      ctx.drawImage(
+        jungleSheet,
+        7 * 64,
+        0,
+        64,
+        64,
+        sx + p.w - 22,
+        p.y + 8,
+        18,
+        Math.min(54, GROUND_Y - p.y - 6)
+      )
+      const segW = 32
+      for (let ox = 0; ox < p.w; ox += segW) {
+        const drawW = Math.min(segW, p.w - ox)
+        const col = ox === 0 ? 4 : ox + segW >= p.w ? 6 : 5
+        ctx.drawImage(
+          jungleSheet,
+          col * 64,
+          0,
+          64,
+          48,
+          sx + ox,
+          p.y - 2,
+          drawW,
+          24
+        )
+      }
+    } else if (tilesSheet) {
       // Support pillars underneath (Col 4 steel truss for L2, Col 5 stone pillar for L1)
       const pillarCol = isL2 ? 4 : 5
       ctx.drawImage(
@@ -559,8 +613,8 @@ function drawPickup(
   const sy = Math.floor(pk.y + bob)
 
   const vfx = getLoadedSprite('vfxSheet')
-  if (vfx) {
-    const colMap: Record<PickupState['type'], number> = {
+  if (vfx && pk.type !== 'plasma') {
+    const colMap: Record<Exclude<PickupState['type'], 'plasma'>, number> = {
       heavy: 2,
       melta: 3,
       rocket: 4,
@@ -589,6 +643,7 @@ function drawPickup(
     heavy: { bg: '#ca8a04', hi: '#fde047', letter: 'H' },
     melta: { bg: '#ea580c', hi: '#fdba74', letter: 'M' },
     rocket: { bg: '#dc2626', hi: '#fca5a5', letter: 'R' },
+    plasma: { bg: '#0284c7', hi: '#7dd3fc', letter: 'P' },
     medkit: { bg: '#16a34a', hi: '#86efac', letter: '+' },
     ammo: { bg: '#2563eb', hi: '#93c5fd', letter: 'A' },
     shells: { bg: '#0891b2', hi: '#67e8f9', letter: 'S' },
@@ -654,6 +709,19 @@ function drawProjectile(
   const sx = Math.floor(pr.x - cam)
   const sy = Math.floor(pr.y)
   const angle = Math.atan2(pr.vy, pr.vx)
+  if (pr.kind === 'plasma') {
+    ctx.save()
+    ctx.translate(sx, sy)
+    ctx.rotate(angle)
+    ctx.fillStyle = '#0284c7'
+    ctx.fillRect(-10, -4, 20, 8)
+    ctx.fillStyle = '#38bdf8'
+    ctx.fillRect(-8, -2, 16, 4)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(-4, -1, 9, 2)
+    ctx.restore()
+    return
+  }
   const vfx = getLoadedSprite('vfxSheet')
 
   if (vfx) {
@@ -846,12 +914,14 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
       heavy: 'AUTO',
       melta: 'MELTA',
       rocket: 'KRAK',
+      plasma: 'PLASMA',
     }
     const weaponCols: Record<PlayerState['weapon'], number> = {
       las: 1,
       heavy: 2,
       melta: 3,
       rocket: 4,
+      plasma: 3,
     }
     const ammoText = p.weapon === 'las' ? 'INF' : String(p.ammo)
     if (hud) {
