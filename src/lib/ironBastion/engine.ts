@@ -1882,32 +1882,32 @@ export const PLAYER_BARREL_OFFSETS: Record<
   Record<AimDirection, { dx: number; dy: number }>
 > = {
   idle_shoot: {
-    forward: { dx: 22, dy: 0 },
-    'up-diag': { dx: 20, dy: -15 },
-    up: { dx: 9, dy: -25 },
-    'down-diag': { dx: 12, dy: 9 },
-    down: { dx: 5, dy: 11 },
+    forward: { dx: 20, dy: 0 },
+    'up-diag': { dx: 18, dy: -13 },
+    up: { dx: 7, dy: -19 },
+    'down-diag': { dx: 12, dy: 8 },
+    down: { dx: 6, dy: 12 },
   },
   run_shoot: {
-    forward: { dx: 22, dy: -1 },
-    'up-diag': { dx: 20, dy: -16 },
-    up: { dx: 9, dy: -26 },
-    'down-diag': { dx: 12, dy: 8 },
-    down: { dx: 5, dy: 10 },
+    forward: { dx: 20, dy: -1 },
+    'up-diag': { dx: 18, dy: -14 },
+    up: { dx: 7, dy: -20 },
+    'down-diag': { dx: 12, dy: 7 },
+    down: { dx: 6, dy: 11 },
   },
   crouch_shoot: {
-    forward: { dx: 18, dy: 4 },
-    'up-diag': { dx: 16, dy: -10 },
-    up: { dx: 8, dy: -20 },
-    'down-diag': { dx: 12, dy: 14 },
-    down: { dx: 5, dy: 16 },
+    forward: { dx: 18, dy: 5 },
+    'up-diag': { dx: 16, dy: -9 },
+    up: { dx: 7, dy: -16 },
+    'down-diag': { dx: 12, dy: 13 },
+    down: { dx: 6, dy: 15 },
   },
   jump_shoot: {
-    forward: { dx: 17, dy: 0 },
-    'up-diag': { dx: 18, dy: -15 },
-    up: { dx: 9, dy: -25 },
-    'down-diag': { dx: 14, dy: 14 },
-    down: { dx: 15, dy: 18 },
+    forward: { dx: 13, dy: 1 },
+    'up-diag': { dx: 16, dy: -13 },
+    up: { dx: 7, dy: -19 },
+    'down-diag': { dx: 10, dy: 9 },
+    down: { dx: 8, dy: 13 },
   },
 }
 
@@ -1918,8 +1918,8 @@ const WEAPON_BARREL_DELTA: Record<
   las: { dx: 0, dy: 0 },
   heavy: { dx: 1, dy: 3 },
   thermic: { dx: -2, dy: 1 },
-  rocket: { dx: -4, dy: -3 },
-  plasma: { dx: -5, dy: 1 },
+  rocket: { dx: -5, dy: -3 },
+  plasma: { dx: -6, dy: 0 },
 }
 
 export function getPlayerMuzzle(p: PlayerState): {
