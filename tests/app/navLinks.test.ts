@@ -29,13 +29,14 @@ describe('navLinks configuration', () => {
     ).toEqual(['blog', 'daily-checks', 'portfolio', 'animals'])
   })
 
-  it('groups CPF Forecast, SG Life Expectancy, Japan Tax, Nenkin Forecast, and Transcribe in order under Tools', () => {
+  it('groups CPF Forecast, SG Life Expectancy, Japan Tax, Nenkin Forecast, Transcribe, and Translate in order under Tools', () => {
     expect(toolsNavLinks.map((item) => item.url)).toEqual([
       'cpf-forecast',
       'sg-life-expectancy',
       'japan-tax',
       'nenkin-forecast',
       'transcribe',
+      'translate',
     ])
 
     const toolsEntry = navEntries.find(
@@ -52,6 +53,7 @@ describe('navLinks configuration', () => {
       'japan-tax',
       'nenkin-forecast',
       'transcribe',
+      'translate',
     ])
   })
 

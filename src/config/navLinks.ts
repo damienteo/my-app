@@ -26,6 +26,7 @@ export const toolsNavLinks: NavLinkItem[] = [
   { url: 'japan-tax', text: 'japan tax' },
   { url: 'nenkin-forecast', text: 'nenkin forecast' },
   { url: 'transcribe', text: 'transcribe' },
+  { url: 'translate', text: 'translate' },
 ]
 
 export const primaryNavLinks: NavLinkItem[] = [

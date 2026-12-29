@@ -140,7 +140,10 @@ const NavBar: React.FunctionComponent = () => {
 
       if (pathname.startsWith('/blog/editor')) {
         router.push('/blog')
-      } else if (pathname.startsWith('/transcribe')) {
+      } else if (
+        pathname.startsWith('/transcribe') ||
+        pathname.startsWith('/translate')
+      ) {
         router.push('/about')
       }
       router.refresh()
@@ -222,7 +225,10 @@ const NavBar: React.FunctionComponent = () => {
         key={url}
         href={`/${locale}/${url}`}
         prefetch={
-          url === 'transcribe' || url === 'blog' || url === 'travel'
+          url === 'transcribe' ||
+          url === 'translate' ||
+          url === 'blog' ||
+          url === 'travel'
             ? false
             : undefined
         }
@@ -305,6 +311,7 @@ const NavBar: React.FunctionComponent = () => {
                           href={`/${locale}/${item.url}`}
                           prefetch={
                             item.url === 'transcribe' ||
+                            item.url === 'translate' ||
                             item.url === 'blog' ||
                             item.url === 'travel'
                               ? false
