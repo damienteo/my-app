@@ -26,7 +26,7 @@ export default async function TextbookPage({
   const auth = await requireMfa()
 
   if (!auth.ok) {
-    redirect(`/${locale}/transcribe/login?next=/textbook`)
+    redirect(`/${locale}/transcribe/login?next=/translate`)
   }
 
   return (
