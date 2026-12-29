@@ -11,7 +11,6 @@ export type SpriteAssetKey =
   | 'playerCrouchWalkSheet'
   | 'playerJumpLegsSheet'
   | 'playerMeleeGrenadeSheet'
-  | 'playerHitDeathSheet'
   | 'playerWeaponsSheet'
   | 'playerWeaponsExtraSheet'
   | 'playerExtraSheet'
@@ -63,7 +62,6 @@ export type SpriteAssetKey =
   | 'transitionSetpiecesSheet'
   | 'tankSheet'
   | 'walkerSheet'
-  | 'walkerJumpLandSheet'
   | 'vehiclesAimSheet'
   | 'vehiclesAimExtraSheet'
   | 'hoverChinTurretSheet'
@@ -82,7 +80,6 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   playerCrouchWalkSheet: '/iron-bastion/player_crouch_walk_sheet.webp',
   playerJumpLegsSheet: '/iron-bastion/player_jump_legs_sheet.webp',
   playerMeleeGrenadeSheet: '/iron-bastion/player_melee_grenade_sheet.webp',
-  playerHitDeathSheet: '/iron-bastion/player_hit_death_sheet.webp',
   playerWeaponsSheet: '/iron-bastion/player_weapons_sheet.webp',
   playerWeaponsExtraSheet: '/iron-bastion/player_weapons_extra_sheet.webp',
   playerExtraSheet: '/iron-bastion/player_extra_sheet.webp',
@@ -134,7 +131,6 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   transitionSetpiecesSheet: '/iron-bastion/transition_setpieces_sheet.webp',
   tankSheet: '/iron-bastion/tank_sheet.webp',
   walkerSheet: '/iron-bastion/walker_sheet.webp',
-  walkerJumpLandSheet: '/iron-bastion/walker_jump_land_sheet.webp',
   vehiclesAimSheet: '/iron-bastion/vehicles_aim_sheet.webp',
   vehiclesAimExtraSheet: '/iron-bastion/vehicles_aim_extra_sheet.webp',
   hoverChinTurretSheet: '/iron-bastion/hover_chin_turret_sheet.webp',
@@ -160,7 +156,6 @@ const CORE_KEYS: SpriteAssetKey[] = [
   'playerCrouchWalkSheet',
   'playerJumpLegsSheet',
   'playerMeleeGrenadeSheet',
-  'playerHitDeathSheet',
   'playerWeaponsSheet',
   'playerWeaponsExtraSheet',
   'playerExtraSheet',

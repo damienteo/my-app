@@ -1193,7 +1193,62 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     }
     const extraSheet = getLoadedSprite('playerExtraSheet')
     const plasmaFullSheet = getLoadedSprite('playerPlasmaFullSheet')
+    const meleeGrenadeSheet = getLoadedSprite('playerMeleeGrenadeSheet')
+    const weaponsExtraSheet = getLoadedSprite('playerWeaponsExtraSheet')
     const firingNow = p.upperState === 'shoot' || p.muzzleFlashTimer > 0
+
+    // Dedicated 6-frame bare-faced melee slash (Row 0) & grenade throw (Row 1)
+    if (
+      meleeGrenadeSheet &&
+      (p.upperState === 'melee' || p.upperState === 'grenade')
+    ) {
+      const isMelee = p.upperState === 'melee'
+      const dur = isMelee ? 0.22 : 0.34
+      const prog = Math.max(0, Math.min(0.999, p.upperAnimTime / dur))
+      const col = Math.min(5, Math.floor(prog * 6))
+      this.drawSheetFrame(
+        mainCtx,
+        meleeGrenadeSheet,
+        col,
+        isMelee ? 0 : 1,
+        anchorX,
+        anchorY,
+        drawSize,
+        { flipX, baselineY: 59, squashX: p.squashX, squashY: p.squashY }
+      )
+      return
+    }
+
+    // Dedicated bare-faced 8-angle full-body Siege Rocket poses (`playerWeaponsExtraSheet` Row 1)
+    // when stationary, crouching, or airborne (running still uses decoupled 2-layer legs+torso!)
+    if (
+      weaponsExtraSheet &&
+      p.weapon === 'rocket' &&
+      (p.crouching || !p.grounded || Math.abs(p.vx) < 4)
+    ) {
+      const kick =
+        p.recoilOffset > 0.2
+          ? -p.facing * Math.min(2.2, p.recoilOffset * 0.5)
+          : 0
+      let rCol = firingNow ? 1 : 0
+      if (p.crouching) rCol = 6
+      else if (!p.grounded && p.aim === 'forward') rCol = 7
+      else if (p.aim === 'up') rCol = 3
+      else if (p.aim === 'up-diag') rCol = 2
+      else if (p.aim === 'down') rCol = 5
+      else if (p.aim === 'down-diag') rCol = 4
+      this.drawSheetFrame(
+        mainCtx,
+        weaponsExtraSheet,
+        rCol,
+        1,
+        anchorX + kick,
+        anchorY,
+        drawSize,
+        { flipX, baselineY: 59, squashX: p.squashX, squashY: p.squashY }
+      )
+      return
+    }
 
     // Normalized full-body bare-faced airborne / landing / platform aim-down frames for PULSE (`las`)
     // Eliminates scale pop between `jump` and `jump_shoot`!
