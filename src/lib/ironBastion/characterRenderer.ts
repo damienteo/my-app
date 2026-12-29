@@ -1209,10 +1209,13 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     }
 
     // 3. Select UPPER BODY (Torso + Arms + Weapon) frame independently
+    // Uses `player_weapons_sheet.png` for dedicated Melta, Krak Rocket, Heavy Minigun
+    // firing bursts, and lively breathing idle frames!
+    let torsoSheet = sheet
     let torsoRow = 2
     let torsoCol = 0
     const firing = p.upperState === 'shoot' || p.muzzleFlashTimer > 0
-    const useHeavy = p.weapon !== 'las'
+    const weaponsSheet = getLoadedSprite('playerWeaponsSheet')
 
     if (p.upperState === 'grenade') {
       torsoRow = 3
@@ -1220,14 +1223,48 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     } else if (p.upperState === 'melee') {
       torsoRow = 3
       torsoCol = p.upperAnimTime < 0.09 ? 3 : 4
-    } else if (useHeavy) {
-      torsoRow = 3
+    } else if (p.weapon === 'melta' && weaponsSheet) {
+      torsoSheet = weaponsSheet
+      torsoRow = 0
       if (p.aim === 'up' || p.aim === 'up-diag') {
-        torsoCol = 6 // Heavy minigun angled up
+        torsoCol = firing ? 6 : 5
       } else if (p.aim === 'down' || p.aim === 'down-diag') {
-        torsoCol = 7 // Heavy minigun angled down
+        torsoCol = 7
       } else {
-        torsoCol = 5 // Heavy minigun forward
+        torsoCol = firing ? 4 : 3
+      }
+    } else if (p.weapon === 'rocket' && weaponsSheet) {
+      torsoSheet = weaponsSheet
+      torsoRow = 1
+      if (p.aim === 'up' || p.aim === 'up-diag') {
+        torsoCol = 2
+      } else if (p.aim === 'down' || p.aim === 'down-diag') {
+        torsoCol = 3
+      } else {
+        torsoCol = firing ? 1 : 0
+      }
+    } else if (p.weapon !== 'las') {
+      if (firing && weaponsSheet) {
+        torsoSheet = weaponsSheet
+        torsoRow = 1
+        if (p.aim === 'up') {
+          torsoCol = 6
+        } else if (p.aim === 'up-diag') {
+          torsoCol = 5
+        } else if (p.aim === 'down' || p.aim === 'down-diag') {
+          torsoCol = 7
+        } else {
+          torsoCol = 4
+        }
+      } else {
+        torsoRow = 3
+        if (p.aim === 'up' || p.aim === 'up-diag') {
+          torsoCol = 6
+        } else if (p.aim === 'down' || p.aim === 'down-diag') {
+          torsoCol = 7
+        } else {
+          torsoCol = 5
+        }
       }
     } else if (p.aim === 'up') {
       torsoRow = 2
@@ -1237,10 +1274,21 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       torsoCol = firing ? 3 : 2
     } else if (p.aim === 'down') {
       torsoRow = firing ? 3 : 2
-      torsoCol = firing ? 0 : 7 // Steep / straight-down airborne shoot
+      torsoCol = firing ? 0 : 7
     } else if (p.aim === 'down-diag') {
       torsoRow = firing ? 3 : 2
       torsoCol = firing ? 0 : 6
+    } else if (!firing && p.lowerState === 'idle' && weaponsSheet) {
+      // Lively breathing idle cycle (alternates neutral + subtle shoulder lift)
+      const idleStep = Math.floor(elapsedTime * 3) % 3
+      if (idleStep > 0) {
+        torsoSheet = weaponsSheet
+        torsoRow = 0
+        torsoCol = idleStep // Col 1 & 2
+      } else {
+        torsoRow = 2
+        torsoCol = 0
+      }
     } else {
       torsoRow = 2
       torsoCol = firing ? 1 : 0
@@ -1265,9 +1313,6 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     // Dock TORSO layer seamlessly onto the legs' waist with independent recoil & idle breath
     const breathY =
       p.lowerState === 'idle' ? Math.sin(elapsedTime * 5) * 0.7 : 0
-    // Offset torso slightly forward so the chest/waist sits squarely over the hips
-    // (compensating for the backpack on the back of torso frames) and cap recoil
-    // kick to 1px so rapid fire never disconnects the waist from the legs.
     const isDownAim = p.aim === 'down' || p.aim === 'down-diag'
     const torsoForwardX = p.facing * (isDownAim ? 1.5 : 2.5)
     const torsoKickX =
@@ -1279,7 +1324,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
 
     this.drawSheetFrame(
       mainCtx,
-      sheet,
+      torsoSheet,
       torsoCol,
       torsoRow,
       anchorX + torsoForwardX + torsoKickX,
@@ -1419,7 +1464,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
   }
 
   // -------------------------------------------------------------------------
-  // BASTION TANKETTE (heretics_sheet.png Row 3 Col 4..7)
+  // 2-LAYER BASTION TANKETTE (tank_sheet.png: Row 0 Hull + Row 1 4-Angle Turret)
   // -------------------------------------------------------------------------
   override drawTank(
     mainCtx: CanvasRenderingContext2D,
@@ -1430,6 +1475,75 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     elapsedTime: number
   ) {
     if (tank.destroyed) return
+    const tankSheet = getLoadedSprite('tankSheet')
+    if (tankSheet) {
+      let hullCol = 0
+      if (tank.recoil > 2.6) {
+        hullCol = 5 // Dramatic nose kickback + cannon muzzle blast
+      } else if (tank.recoil > 0.8) {
+        hullCol = 6 // Recovery slam + barrel smoke
+      } else if (!tank.grounded) {
+        hullCol = 4 // Metal Slug airborne tank hop
+      } else if (Math.abs(tank.vx) > 2) {
+        hullCol = 1 + (Math.floor(tank.treadPhase * 0.6) % 3)
+      }
+
+      const bounce =
+        Math.abs(tank.vx) > 2
+          ? Math.sin(tank.treadPhase * 1.8) * 1.0
+          : Math.sin(elapsedTime * 8) * 0.35
+      const anchorX = sx + tank.width / 2
+      const anchorY = sy + tank.height + 2 + bounce
+      const flipX = tank.facing === -1
+      const flash = tank.hitFlash > 0
+
+      // 1. Draw Tankette Hull (Row 0)
+      this.drawSheetFrame(
+        mainCtx,
+        tankSheet,
+        hullCol,
+        0,
+        anchorX,
+        anchorY,
+        64,
+        {
+          flipX,
+          flash,
+        }
+      )
+
+      // 2. Draw Independent 4-Angle Firing Vulcan Turret (Row 1) docked on roof
+      const mgFiring = tank.fireCooldown > 0.03
+      let turretCol = 2
+      if (tank.turretElevation > 0.22) {
+        turretCol = mgFiring ? 1 : 0 // Aim / Fire DOWNWARD (-30 deg)
+      } else if (tank.turretElevation < -1.1) {
+        turretCol = mgFiring ? 7 : 6 // Aim / Fire STRAIGHT UP (+90 deg)
+      } else if (tank.turretElevation < -0.3) {
+        turretCol = mgFiring ? 5 : 4 // Aim / Fire DIAGONAL-UP (+45 deg)
+      } else {
+        turretCol = mgFiring ? 3 : 2 // Aim / Fire FORWARD (0 deg)
+      }
+
+      const roofY = anchorY - (hullCol === 5 ? 29 : 25)
+      this.drawSheetFrame(
+        mainCtx,
+        tankSheet,
+        turretCol,
+        1,
+        anchorX - tank.facing * 2,
+        roofY,
+        38,
+        {
+          flipX,
+          flash,
+        }
+      )
+
+      this.drawBoardPrompt(mainCtx, tank, player, sx, sy, elapsedTime)
+      return
+    }
+
     const sheet = getLoadedSprite('hereticsSheet')
     if (!sheet) {
       super.drawTank(mainCtx, tank, player, sx, sy, elapsedTime)
@@ -1438,7 +1552,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
 
     let col = 4 + (Math.floor(tank.treadPhase * 0.5) % 2)
     if (tank.recoil > 1.2) {
-      col = 6 // Metal Slug cannon kickback frame
+      col = 6
     }
     const bounce =
       Math.abs(tank.vx) > 2

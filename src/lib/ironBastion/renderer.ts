@@ -301,14 +301,28 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
   ctx.fillRect(0, GROUND_Y + 18, VIEW_W, VIEW_H - GROUND_Y - 18)
 
   const propsSheet = getLoadedSprite('propsSheet')
+  const tilesSheet = getLoadedSprite('tilesSheet')
 
   const startTile = Math.floor(cam / 32) * 32
   for (let wx = startTile; wx < cam + VIEW_W + 32; wx += 32) {
     const sx = Math.floor(wx - cam)
     const idx = Math.abs(Math.floor(wx / 32))
 
-    if (propsSheet) {
-      // Crisp 16-bit gothic trench floor tiles from props_sheet.png Row 0 Col 0..3
+    if (tilesSheet) {
+      // Seamless flat 2D side-view trench cross-section tiles (Row 0: M1 Col 1-3, M2 Col 4-7)
+      const tileCol = isL2 ? 4 + (idx % 4) : 1 + (idx % 3)
+      ctx.drawImage(
+        tilesSheet,
+        tileCol * 64,
+        0,
+        64,
+        64,
+        sx,
+        GROUND_Y,
+        32,
+        VIEW_H - GROUND_Y
+      )
+    } else if (propsSheet) {
       const tileCol = isL2 ? (idx % 2 === 0 ? 2 : 3) : idx % 4
       ctx.drawImage(propsSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, 32, 32)
     } else {
@@ -323,13 +337,10 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
     // Battlefield midground props along the trench floor
     if (propsSheet) {
       if (idx % 12 === 1) {
-        // Sandbag barricade (Row 1 Col 0)
         ctx.drawImage(propsSheet, 0, 64, 64, 64, sx - 6, GROUND_Y - 30, 34, 34)
       } else if (idx % 12 === 4) {
-        // Barbed wire barricade (Row 1 Col 1)
         ctx.drawImage(propsSheet, 64, 64, 64, 64, sx - 6, GROUND_Y - 30, 34, 34)
       } else if (idx % 12 === 6) {
-        // Ruined gothic arch / winged angel statue (Row 1 Col 2 / 3)
         const propCol = idx % 24 === 6 ? 2 : 3
         ctx.drawImage(
           propsSheet,
@@ -343,7 +354,6 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
           56
         )
       } else if (idx % 12 === 9) {
-        // Burning oil drum or smoldering tank wreck (Row 1 Col 7 / 4)
         const propCol = idx % 24 === 9 ? 7 : 4
         const size = propCol === 4 ? 54 : 36
         ctx.drawImage(
@@ -356,6 +366,20 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
           GROUND_Y - size + 2,
           size,
           size
+        )
+      } else if (idx % 12 === 11 && tilesSheet) {
+        // Bunker blast door or gothic iron railing from tiles_sheet.png Row 1 Col 6-7
+        const bCol = idx % 24 === 11 ? 7 : 6
+        ctx.drawImage(
+          tilesSheet,
+          bCol * 64,
+          64,
+          64,
+          64,
+          sx - 6,
+          GROUND_Y - 38,
+          40,
+          40
         )
       }
     } else if (idx % 5 === 0) {
@@ -379,12 +403,57 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
     }
   }
 
-  // Platforms (gothic stone ledges / riveted steel catwalks)
+  // Platforms (seamless flat 2D side-view riveted steel girder catwalks!)
   for (const p of state.platforms) {
     const sx = Math.floor(p.x - cam)
     if (sx + p.w < -12 || sx > VIEW_W + 12) continue
 
-    if (propsSheet) {
+    if (tilesSheet) {
+      // Support pillars underneath (Col 4 steel truss for L2, Col 5 stone pillar for L1)
+      const pillarCol = isL2 ? 4 : 5
+      ctx.drawImage(
+        tilesSheet,
+        pillarCol * 64,
+        64,
+        64,
+        64,
+        sx + 4,
+        p.y + 8,
+        18,
+        Math.min(48, GROUND_Y - p.y - 6)
+      )
+      ctx.drawImage(
+        tilesSheet,
+        pillarCol * 64,
+        64,
+        64,
+        64,
+        sx + p.w - 22,
+        p.y + 8,
+        18,
+        Math.min(48, GROUND_Y - p.y - 6)
+      )
+      // Seamless flat steel bridge deck (Row 1 Col 0 left cap, Col 1-2 mid beams, Col 3 right cap)
+      const segW = 32
+      let segIdx = 0
+      for (let ox = 0; ox < p.w; ox += segW) {
+        const drawW = Math.min(segW, p.w - ox)
+        const col =
+          ox === 0 ? 0 : ox + segW >= p.w ? 3 : segIdx % 2 === 0 ? 1 : 2
+        ctx.drawImage(
+          tilesSheet,
+          col * 64,
+          64,
+          64,
+          44,
+          sx + ox,
+          p.y - 2,
+          drawW,
+          22
+        )
+        segIdx++
+      }
+    } else if (propsSheet) {
       // Riveted iron support pillars underneath
       ctx.drawImage(propsSheet, 7 * 64, 0, 64, 64, sx + 2, p.y + 4, 18, 22)
       ctx.drawImage(
@@ -542,11 +611,12 @@ function drawMuzzleFlash(
   p: PlayerState,
   cam: number
 ) {
-  // Lasgun sprite frames on player_sheet.png already include crisp baked muzzle flames;
-  // draw procedural flash only for Heavy / Melta / Rocket weapons or fallback mode.
+  // All weapon firing frames on player_sheet.png + player_weapons_sheet.png now include
+  // crisp baked pixel-art muzzle blasts; only draw procedural flash in fallback mode.
   if (
     p.inTankId !== null ||
     p.muzzleFlashTimer <= 0 ||
+    getLoadedSprite('playerWeaponsSheet') ||
     (p.weapon === 'las' && getLoadedSprite('playerSheet'))
   ) {
     return
@@ -723,58 +793,113 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
     p.inTankId !== null
       ? (state.tanks.find((t) => t.id === p.inTankId && !t.destroyed) ?? null)
       : null
+  const hud = getLoadedSprite('hudSheet')
 
-  ctx.fillStyle = 'rgba(10, 12, 18, 0.78)'
-  ctx.fillRect(0, 0, VIEW_W, 28)
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.18)'
-  ctx.fillRect(0, 28, VIEW_W, 1)
+  ctx.fillStyle = 'rgba(10, 12, 18, 0.82)'
+  ctx.fillRect(0, 0, VIEW_W, 30)
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.22)'
+  ctx.fillRect(0, 30, VIEW_W, 1)
+
+  const xOff = hud ? 32 : 8
+  if (hud) {
+    // Guardsman portrait (normal Col 0, hurt Col 1)
+    const portCol = p.invulnTimer > 0.65 ? 1 : 0
+    ctx.drawImage(hud, portCol * 48, 0, 48, 48, 4, 2, 26, 26)
+  }
 
   ctx.fillStyle = '#cbd5e1'
   ctx.font = 'bold 8px monospace'
-  ctx.fillText('HP', 8, 11)
+  if (!hud) ctx.fillText('HP', 8, 11)
   for (let i = 0; i < p.maxHp; i++) {
-    ctx.fillStyle = '#09090b'
-    ctx.fillRect(23 + i * 10, 3, 10, 10)
-    ctx.fillStyle = i < p.hp ? '#ef4444' : '#334155'
-    ctx.fillRect(24 + i * 10, 4, 8, 8)
-    if (i < p.hp) {
-      ctx.fillStyle = '#fca5a5'
-      ctx.fillRect(25 + i * 10, 5, 6, 2)
+    if (hud) {
+      const pipCol = i < p.hp ? 2 : 3
+      ctx.drawImage(hud, pipCol * 48, 0, 48, 48, xOff + i * 15, 1, 14, 14)
+    } else {
+      ctx.fillStyle = '#09090b'
+      ctx.fillRect(23 + i * 10, 3, 10, 10)
+      ctx.fillStyle = i < p.hp ? '#ef4444' : '#334155'
+      ctx.fillRect(24 + i * 10, 4, 8, 8)
+      if (i < p.hp) {
+        ctx.fillStyle = '#fca5a5'
+        ctx.fillRect(25 + i * 10, 5, 6, 2)
+      }
     }
   }
 
   if (tank) {
-    ctx.fillStyle = '#60a5fa'
-    ctx.fillText('ARMOR', 8, 23)
-    for (let i = 0; i < tank.maxHp; i++) {
-      ctx.fillStyle = i < tank.hp ? '#38bdf8' : '#1e293b'
-      ctx.fillRect(42 + i * 7, 16, 5, 7)
+    if (hud) {
+      for (let i = 0; i < tank.maxHp; i++) {
+        const shieldCol = i < tank.hp ? 4 : 5
+        ctx.drawImage(hud, shieldCol * 48, 0, 48, 48, xOff + i * 11, 15, 11, 13)
+      }
+    } else {
+      ctx.fillStyle = '#60a5fa'
+      ctx.fillText('ARMOR', 8, 23)
+      for (let i = 0; i < tank.maxHp; i++) {
+        ctx.fillStyle = i < tank.hp ? '#38bdf8' : '#1e293b'
+        ctx.fillRect(42 + i * 7, 16, 5, 7)
+      }
     }
   } else {
     const weaponNames: Record<PlayerState['weapon'], string> = {
-      las: 'LAS-CARBINE',
-      heavy: 'AUTOCANNON',
+      las: 'LAS',
+      heavy: 'AUTO',
       melta: 'MELTA',
       rocket: 'KRAK',
     }
-    ctx.fillStyle = '#facc15'
+    const weaponCols: Record<PlayerState['weapon'], number> = {
+      las: 1,
+      heavy: 2,
+      melta: 3,
+      rocket: 4,
+    }
     const ammoText = p.weapon === 'las' ? 'INF' : String(p.ammo)
-    ctx.fillText(`${weaponNames[p.weapon]} [${ammoText}]`, 8, 23)
+    if (hud) {
+      ctx.drawImage(
+        hud,
+        weaponCols[p.weapon] * 48,
+        48,
+        48,
+        48,
+        xOff - 1,
+        14,
+        16,
+        15
+      )
+      ctx.fillStyle = '#facc15'
+      ctx.fillText(`${weaponNames[p.weapon]} [${ammoText}]`, xOff + 17, 25)
+    } else {
+      ctx.fillStyle = '#facc15'
+      ctx.fillText(`${weaponNames[p.weapon]} [${ammoText}]`, 8, 23)
+    }
   }
 
   ctx.fillStyle = '#e2e8f0'
   if (tank) {
-    ctx.fillText(`SHELLS: ${tank.shells}`, 160, 11)
+    if (hud) {
+      ctx.drawImage(hud, 0, 48, 48, 48, 164, 1, 13, 13)
+      ctx.fillText(`x${tank.shells}`, 179, 11)
+    } else {
+      ctx.fillText(`SHELLS: ${tank.shells}`, 160, 11)
+    }
     ctx.fillStyle = '#93c5fd'
-    ctx.fillText('[E] EJECT', 160, 23)
+    ctx.fillText('[E] EJECT', 166, 25)
   } else {
-    ctx.fillText(`GRENADES: ${p.grenades}`, 160, 11)
-    ctx.fillStyle = '#94a3b8'
-    ctx.fillText(
-      `SAVED: ${state.comradesRescued}/${state.totalComrades}`,
-      160,
-      23
-    )
+    if (hud) {
+      ctx.drawImage(hud, 6 * 48, 0, 48, 48, 164, 1, 13, 13)
+      ctx.fillText(`x${p.grenades}`, 179, 11)
+      ctx.drawImage(hud, 7 * 48, 0, 48, 48, 164, 15, 13, 13)
+      ctx.fillStyle = '#94a3b8'
+      ctx.fillText(`${state.comradesRescued}/${state.totalComrades}`, 179, 25)
+    } else {
+      ctx.fillText(`GRENADES: ${p.grenades}`, 160, 11)
+      ctx.fillStyle = '#94a3b8'
+      ctx.fillText(
+        `SAVED: ${state.comradesRescued}/${state.totalComrades}`,
+        160,
+        23
+      )
+    }
   }
 
   ctx.fillStyle = '#fde047'
@@ -786,7 +911,7 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
   )
   ctx.fillStyle = '#94a3b8'
   const stageLabel = state.level === 2 ? 'M2 CITADEL' : 'M1 BASILICA'
-  ctx.fillText(`${stageLabel}  ${pct}%`, VIEW_W - 8, 23)
+  ctx.fillText(`${stageLabel}  ${pct}%`, VIEW_W - 8, 25)
   ctx.textAlign = 'left'
 
   if (!state.bossArenaLocked && state.status === 'playing') {
@@ -795,11 +920,16 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
         e.alive && e.x > state.cameraX + 20 && e.x < state.cameraX + VIEW_W - 10
     )
     if (!enemiesOnScreen && Math.floor(state.elapsedTime * 3) % 2 === 0) {
-      ctx.fillStyle = '#09090b'
-      ctx.font = 'bold 12px monospace'
-      ctx.fillText('GO →', VIEW_W - 47, 57)
-      ctx.fillStyle = '#facc15'
-      ctx.fillText('GO →', VIEW_W - 48, 56)
+      if (hud) {
+        const goCol = Math.floor(state.elapsedTime * 6) % 2 === 0 ? 6 : 7
+        ctx.drawImage(hud, goCol * 48, 48, 48, 48, VIEW_W - 44, 38, 34, 34)
+      } else {
+        ctx.fillStyle = '#09090b'
+        ctx.font = 'bold 12px monospace'
+        ctx.fillText('GO →', VIEW_W - 47, 57)
+        ctx.fillStyle = '#facc15'
+        ctx.fillText('GO →', VIEW_W - 48, 56)
+      }
     }
   }
 
@@ -824,6 +954,9 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
     const bossName = state.level === 2 ? 'IRON ABOMINATION' : 'DREAD CARAPACE'
     ctx.fillStyle = 'rgba(10, 12, 18, 0.88)'
     ctx.fillRect(barX - 4, barY - 12, barW + 8, 22)
+    if (hud) {
+      ctx.drawImage(hud, 5 * 48, 48, 48, 48, barX - 24, barY - 12, 22, 22)
+    }
     ctx.fillStyle = state.boss.phase === 2 ? '#f87171' : '#e2e8f0'
     ctx.font = 'bold 8px monospace'
     ctx.textAlign = 'center'

@@ -2,30 +2,38 @@ export type SpriteAssetKey =
   | 'backdrop'
   | 'backdropLevel2'
   | 'playerSheet'
+  | 'playerWeaponsSheet'
   | 'swarmSheet'
   | 'hereticsSheet'
   | 'bossesSheet'
   | 'vfxSheet'
   | 'comradeSheet'
   | 'propsSheet'
+  | 'tilesSheet'
+  | 'tankSheet'
+  | 'hudSheet'
 
 const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   backdrop: '/iron-bastion/backdrop.webp',
   backdropLevel2: '/iron-bastion/backdrop_level2.webp',
   playerSheet: '/iron-bastion/player_sheet.png',
+  playerWeaponsSheet: '/iron-bastion/player_weapons_sheet.png',
   swarmSheet: '/iron-bastion/swarm_sheet.png',
   hereticsSheet: '/iron-bastion/heretics_sheet.png',
   bossesSheet: '/iron-bastion/bosses_sheet.png',
   vfxSheet: '/iron-bastion/vfx_sheet.png',
   comradeSheet: '/iron-bastion/comrade_sheet.png',
   propsSheet: '/iron-bastion/props_sheet.png',
+  tilesSheet: '/iron-bastion/tiles_sheet.png',
+  tankSheet: '/iron-bastion/tank_sheet.png',
+  hudSheet: '/iron-bastion/hud_sheet.png',
 }
 
 const loadedImages: Partial<Record<SpriteAssetKey, HTMLImageElement>> = {}
 let preloadStarted = false
 
 /**
- * Lazily preloads the cleaned sprite sheets and pixelated backdrops on the client.
+ * Lazily preloads all cleaned sprite sheets and pixelated backdrops on the client.
  * Safe to call multiple times; no-ops during SSR.
  */
 export function preloadIronBastionSprites(): void {

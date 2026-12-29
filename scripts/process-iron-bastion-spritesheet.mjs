@@ -16,6 +16,10 @@ const SOURCES = {
   comrade: path.join(UPLOAD_DIR, 'media_1798509669001_72bf440e.jpg'),
   props: path.join(UPLOAD_DIR, 'media_1798509669014_c969e511.jpg'),
   backdropL2: path.join(UPLOAD_DIR, 'media_1798509669027_56f224ed.jpg'),
+  hud: path.join(UPLOAD_DIR, 'media_1798511792789_cf271267.jpg'),
+  tiles: path.join(UPLOAD_DIR, 'media_1798511792796_61ecc818.jpg'),
+  tank: path.join(UPLOAD_DIR, 'media_1798511792799_43c6755d.jpg'),
+  playerWeapons: path.join(UPLOAD_DIR, 'media_1798511793057_e82fb49c.jpg'),
 }
 
 /**
@@ -626,6 +630,175 @@ await sharp(SOURCES.backdropL2)
 console.log(
   `  -> Saved backdrop_level2.webp (320x180, ${(fs.statSync(backdropL2Path).size / 1024).toFixed(1)} KB)`
 )
+
+// 9. Arcade Pixel-Art HUD Icons Sheet (8x2 centered strip, 48x48 center-anchored)
+await processSheet({
+  srcPath: SOURCES.hud,
+  outName: 'hud_sheet.png',
+  cols: 8,
+  rows: 2,
+  cellSize: 48,
+  baselineY: 46,
+  maxDim: 44,
+  scaleGroups: [
+    rowRange(0, 0, 1), // Portraits
+    rowRange(0, 2, 3), // HP pips
+    rowRange(0, 4, 5), // Armor shields
+    rowRange(0, 6, 7), // Grenade & Comrade icons
+    rowRange(1, 0, 0), // Shell icon
+    rowRange(1, 1, 4), // Mini weapon icons
+    rowRange(1, 5, 5), // Boss skull emblem
+    rowRange(1, 6, 7), // GO -> arrow
+  ],
+  getVAnchor: () => 'center',
+})
+
+// 10. Upgraded Bastion Tankette Hull (Row 0) + Independent 4-Angle Firing Vulcan Turret (Row 1)
+await processSheet({
+  srcPath: SOURCES.tank,
+  outName: 'tank_sheet.png',
+  cols: 8,
+  rows: 2,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 60,
+  scaleGroups: [
+    rowRange(0, 0, 7), // Tankette hull animations
+    rowRange(1, 0, 7), // 4-angle firing vulcan turret
+  ],
+  getBandMode: (r) => (r === 1 ? 'bottom' : 'center'),
+})
+
+// 11. Player Weapon & Lively Idle Expansion Sheet (8x2 full-bleed, waist-X bottom-band aligned!)
+await processSheet({
+  srcPath: SOURCES.playerWeapons,
+  outName: 'player_weapons_sheet.png',
+  cols: 8,
+  rows: 2,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 58,
+  forceUniform: true,
+  scaleGroups: [allCells(2, 8)],
+  getBandMode: () => 'bottom',
+})
+
+// 12. Flat 2D Side-View Ground Tiles & Seamless Steel Catwalk Bridge Sheet (8x2, 64x64)
+{
+  const { data, info } = await sharp(SOURCES.tiles)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  const { width: W, height: H, channels: C } = info
+  const { rowBands, colBands } = detectGrid(data, W, H, C, 8, 2, true)
+  const composites = []
+
+  // Row 0 (Col 0..7): Solid opaque edge-to-edge side-view ground tiles (ONLY strip top sky margin above ground!)
+  for (let c = 0; c < 8; c++) {
+    const inset = 4
+    const x0 = colBands[c].start + inset
+    const y0 = rowBands[0].start + inset
+    const cw = Math.max(1, colBands[c].end - colBands[c].start - inset * 2)
+    const ch = Math.max(1, rowBands[0].end - rowBands[0].start - inset * 2)
+    const bgR = data[(y0 * W + x0) * C]
+    const bgG = data[(y0 * W + x0) * C + 1]
+    const bgB = data[(y0 * W + x0) * C + 2]
+
+    // Find the first row where the ground top lip begins (non-background pixels across >30% of width)
+    let groundTop = 0
+    for (let y = 0; y < ch; y++) {
+      let solid = 0
+      for (let x = 0; x < cw; x++) {
+        const idx = ((y0 + y) * W + (x0 + x)) * C
+        const dr = data[idx] - bgR
+        const dg = data[idx + 1] - bgG
+        const db = data[idx + 2] - bgB
+        if (Math.sqrt(dr * dr + dg * dg + db * db) > 22) solid++
+      }
+      if (solid > cw * 0.35) {
+        groundTop = y
+        break
+      }
+    }
+
+    const tilePng = await sharp(SOURCES.tiles)
+      .extract({
+        left: x0,
+        top: y0 + groundTop,
+        width: cw,
+        height: Math.max(1, ch - groundTop),
+      })
+      .resize(64, 64, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+      .png()
+      .toBuffer()
+    composites.push({ input: tilePng, left: c * 64, top: 0 })
+  }
+
+  // Row 1 Col 0..3: Edge-to-edge seamless horizontal steel catwalk bridge segments (aligned by top deck!)
+  let bridgeMinY = 9999
+  let bridgeMaxY = 0
+  const bridgeCleaned = []
+  for (let c = 0; c < 4; c++) {
+    const cl = cleanCell(data, W, C, colBands[c], rowBands[1])
+    bridgeCleaned.push(cl)
+    if (!cl.empty) {
+      if (cl.minY < bridgeMinY) bridgeMinY = cl.minY
+      if (cl.minY + cl.cropH > bridgeMaxY) bridgeMaxY = cl.minY + cl.cropH
+    }
+  }
+  const bridgeH = Math.max(1, bridgeMaxY - bridgeMinY)
+  for (let c = 0; c < 4; c++) {
+    const cl = bridgeCleaned[c]
+    const segPng = await sharp(cl.cell, {
+      raw: { width: cl.cw, height: cl.ch, channels: 4 },
+    })
+      .extract({
+        left: 0,
+        top: bridgeMinY,
+        width: cl.cw,
+        height: Math.min(cl.ch - bridgeMinY, bridgeH),
+      })
+      .resize(64, 42, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+      .png()
+      .toBuffer()
+    const cellBuf = await sharp({
+      create: {
+        width: 64,
+        height: 64,
+        channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      },
+    })
+      .composite([{ input: segPng, left: 0, top: 0 }])
+      .png()
+      .toBuffer()
+    composites.push({ input: cellBuf, left: c * 64, top: 64 })
+  }
+
+  // Row 1 Col 4..7: Pillars, gothic railing, bunker blast door
+  for (let c = 4; c < 8; c++) {
+    const cl = cleanCell(data, W, C, colBands[c], rowBands[1])
+    const scale = Math.min(1, 60 / Math.max(1, cl.cropW), 60 / Math.max(1, cl.cropH))
+    const { buf } = await renderNormalizedCell(cl, 64, 62, scale, 'center', 'bottom')
+    composites.push({ input: buf, left: c * 64, top: 64 })
+  }
+
+  const tilesOut = path.join(OUT_DIR, 'tiles_sheet.png')
+  await sharp({
+    create: {
+      width: 512,
+      height: 128,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite(composites)
+    .png({ compressionLevel: 9 })
+    .toFile(tilesOut)
+  console.log(
+    `  -> Saved tiles_sheet.png (512x128, ${(fs.statSync(tilesOut).size / 1024).toFixed(1)} KB)`
+  )
+}
 
 // Remove legacy placeholder drone_sheet.png if present
 const legacyDrone = path.join(OUT_DIR, 'drone_sheet.png')
