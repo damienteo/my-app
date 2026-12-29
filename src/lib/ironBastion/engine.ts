@@ -1861,8 +1861,8 @@ export function getTankMuzzle(tank: TankState): {
   }
   if (tank.kind === 'hover') {
     return {
-      x: tank.x + tank.width / 2 + Math.cos(angle) * 18,
-      y: tank.y + 14 + Math.sin(angle) * 10,
+      x: tank.x + tank.width / 2 + Math.cos(angle) * 20,
+      y: tank.y + 16 + Math.sin(angle) * 14,
       angle,
     }
   }

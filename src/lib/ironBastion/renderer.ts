@@ -2699,13 +2699,15 @@ function drawDebugOverlay(ctx: CanvasRenderingContext2D, state: GameState) {
     const ty = Math.floor(t.y)
     if (tx + t.width < -20 || tx > VIEW_W + 20) continue
     const drawSize =
-      t.kind === 'flame_tank'
-        ? 68
-        : t.kind === 'walker'
-          ? 66
-          : t.kind === 'hover'
-            ? 60
-            : 64
+      t.kind === 'chem_tank'
+        ? 74
+        : t.kind === 'flame_tank'
+          ? 68
+          : t.kind === 'walker'
+            ? 66
+            : t.kind === 'hover'
+              ? 62
+              : 64
     const anchorX = tx + t.width / 2
     const anchorY = ty + t.height + (t.kind === 'hover' ? 0 : 2)
 

@@ -2137,7 +2137,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         104,
         {
           cellSize: BOSS_CELL,
-          baselineY: BOSS_BASELINE_Y,
+          baselineY: 91,
           flipX: boss.facing === -1,
           flash: boss.hitFlash > 0,
         }
@@ -2173,7 +2173,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
           level === 3 ? 104 : 98,
           {
             cellSize: BOSS_CELL,
-            baselineY: BOSS_BASELINE_Y,
+            baselineY: 91,
             flipX: boss.facing === -1,
             flash: boss.hitFlash > 0,
           }
