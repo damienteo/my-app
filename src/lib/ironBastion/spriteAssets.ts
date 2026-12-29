@@ -1,23 +1,6 @@
-export type SpriteAssetKey =
-  | 'trooper'
-  | 'tankette'
-  | 'skitterer'
-  | 'spitter'
-  | 'brute'
-  | 'pod'
-  | 'boss'
-  | 'comrade'
-  | 'backdrop'
+export type SpriteAssetKey = 'backdrop'
 
 const ASSET_PATHS: Record<SpriteAssetKey, string> = {
-  trooper: '/iron-bastion/trooper.webp',
-  tankette: '/iron-bastion/tankette.webp',
-  skitterer: '/iron-bastion/skitterer.webp',
-  spitter: '/iron-bastion/spitter.webp',
-  brute: '/iron-bastion/brute.webp',
-  pod: '/iron-bastion/pod.webp',
-  boss: '/iron-bastion/boss.webp',
-  comrade: '/iron-bastion/comrade.webp',
   backdrop: '/iron-bastion/backdrop.webp',
 }
 
@@ -25,7 +8,7 @@ const loadedImages: Partial<Record<SpriteAssetKey, HTMLImageElement>> = {}
 let preloadStarted = false
 
 /**
- * Lazily preloads the 6 transparent WebP arcade sprites on the client.
+ * Lazily preloads the pixelated Level 1 gothic backdrop on the client.
  * Safe to call multiple times; no-ops during SSR.
  */
 export function preloadIronBastionSprites(): void {

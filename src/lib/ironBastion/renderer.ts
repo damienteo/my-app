@@ -18,92 +18,143 @@ import {
 const defaultCharacterRenderer: CharacterRenderer =
   new ProceduralCharacterRenderer()
 
+let level2BgBuf: {
+  canvas: HTMLCanvasElement
+  ctx: CanvasRenderingContext2D
+} | null = null
+
+function getLevel2BgBuf() {
+  if (typeof document === 'undefined') return null
+  if (!level2BgBuf) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 240
+    canvas.height = 135
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    ctx.imageSmoothingEnabled = false
+    level2BgBuf = { canvas, ctx }
+  }
+  return level2BgBuf
+}
+
 function drawLevel2Backdrop(ctx: CanvasRenderingContext2D, state: GameState) {
+  const buf = getLevel2BgBuf()
   const t = state.elapsedTime
   const cam = state.cameraX
+  if (!buf) return
 
-  // Deep crimson warp-rift sky
-  const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y)
-  sky.addColorStop(0, '#14060b')
-  sky.addColorStop(0.4, '#3b0a14')
-  sky.addColorStop(0.78, '#7f1d1d')
-  sky.addColorStop(1, '#b91c1c')
-  ctx.fillStyle = sky
-  ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
+  const bctx = buf.ctx
+  const W = 240
+  const GY = 112
 
-  // Occasional eerie teal-white warp lightning cracks across the sky
-  if (Math.sin(t * 3.7) > 0.88) {
-    ctx.strokeStyle = 'rgba(165, 243, 252, 0.7)'
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    const lx = 80 + ((Math.floor(t * 2) * 137) % 320)
-    ctx.moveTo(lx, 0)
-    ctx.lineTo(lx - 14, 48)
-    ctx.lineTo(lx + 10, 92)
-    ctx.lineTo(lx - 8, 148)
-    ctx.stroke()
+  // Pixelated stepped crimson sky bands (true 16-bit palette banding + dithering!)
+  const bands = [
+    '#12050a',
+    '#240812',
+    '#3c0b16',
+    '#5e131a',
+    '#861c1d',
+    '#b0281f',
+  ]
+  const bandH = Math.ceil(GY / bands.length)
+  for (let i = 0; i < bands.length; i++) {
+    const y0 = i * bandH
+    bctx.fillStyle = bands[i]
+    bctx.fillRect(0, y0, W, bandH)
+    // 1px checkerboard dither strip between sky bands
+    if (i > 0) {
+      bctx.fillStyle = bands[i - 1]
+      for (let x = 0; x < W; x += 2) {
+        bctx.fillRect(x, y0, 1, 1)
+      }
+    }
   }
 
-  // Far jagged obsidian citadel spires
-  const farOffset = -(cam * 0.14) % 200
-  ctx.fillStyle = '#180c12'
-  for (let x = farOffset - 200; x < VIEW_W + 200; x += 200) {
+  // Pixelated crimson rift sun
+  bctx.fillStyle = '#dc2626'
+  bctx.fillRect(166, 22, 22, 22)
+  bctx.fillStyle = '#f97316'
+  bctx.fillRect(169, 25, 16, 16)
+  bctx.fillStyle = '#fde047'
+  bctx.fillRect(173, 29, 8, 8)
+
+  // Pixelated teal-white warp lightning bolts
+  if (Math.sin(t * 3.7) > 0.86) {
+    const lx = 36 + ((Math.floor(t * 2) * 71) % 168)
+    bctx.fillStyle = '#a5f3fc'
+    for (let seg = 0; seg < 5; seg++) {
+      const ox = seg % 2 === 0 ? -4 : 4
+      bctx.fillRect(lx + ox, seg * 16, 2, 16)
+      bctx.fillRect(lx + ox + (seg % 2 === 0 ? 1 : -3), seg * 16 + 14, 4, 2)
+    }
+  }
+
+  // Far pixelated obsidian citadel spires (stepped pixel roofs, no anti-aliased diagonals!)
+  const farOffset = -Math.floor((cam * 0.07) % 100)
+  for (let x = farOffset - 100; x < W + 100; x += 100) {
     const bx = Math.floor(x)
-    ctx.fillRect(bx + 18, 86, 56, GROUND_Y - 86)
-    ctx.beginPath()
-    ctx.moveTo(bx + 20, 86)
-    ctx.lineTo(bx + 46, 26)
-    ctx.lineTo(bx + 72, 86)
-    ctx.fill()
-    ctx.fillRect(bx + 114, 102, 48, GROUND_Y - 102)
-    ctx.beginPath()
-    ctx.moveTo(bx + 122, 102)
-    ctx.lineTo(bx + 138, 52)
-    ctx.lineTo(bx + 154, 102)
-    ctx.fill()
-    // Glowing forge slits
-    ctx.fillStyle = '#f97316'
-    ctx.fillRect(bx + 42, 108, 6, 16)
-    ctx.fillRect(bx + 134, 122, 6, 14)
-    ctx.fillStyle = '#180c12'
+    bctx.fillStyle = '#180b12'
+    bctx.fillRect(bx + 8, 44, 28, GY - 44)
+    // Stepped pixel spire
+    for (let s = 0; s < 12; s++) {
+      bctx.fillRect(bx + 10 + s, 42 - s * 2, 24 - s * 2, 2)
+    }
+    bctx.fillRect(bx + 54, 54, 24, GY - 54)
+    for (let s = 0; s < 8; s++) {
+      bctx.fillRect(bx + 56 + s, 52 - s * 2, 20 - s * 2, 2)
+    }
+    // Glowing forge lancet windows
+    bctx.fillStyle = '#f97316'
+    bctx.fillRect(bx + 20, 56, 4, 9)
+    bctx.fillRect(bx + 64, 64, 4, 8)
+    bctx.fillStyle = '#fde047'
+    bctx.fillRect(bx + 21, 58, 2, 5)
   }
 
-  // Mid-ground iron fortress arches & burning braziers
-  const midOffset = -(cam * 0.34) % 144
-  for (let x = midOffset - 144; x < VIEW_W + 144; x += 144) {
+  // Mid-ground pixelated iron fortress arches & braziers
+  const midOffset = -Math.floor((cam * 0.17) % 72)
+  for (let x = midOffset - 72; x < W + 72; x += 72) {
     const mx = Math.floor(x)
-    ctx.fillStyle = '#23161b'
-    ctx.fillRect(mx, 130, 26, GROUND_Y - 130)
-    ctx.fillRect(mx + 98, 126, 30, GROUND_Y - 126)
-    ctx.fillRect(mx + 22, 134, 80, 18)
-    ctx.fillStyle = '#523438'
-    ctx.fillRect(mx + 2, 130, 22, 3)
-    ctx.fillRect(mx + 100, 126, 26, 3)
-    // Iron spikes along top
-    ctx.fillStyle = '#3f3f46'
-    ctx.fillRect(mx + 40, 126, 3, 8)
-    ctx.fillRect(mx + 62, 124, 3, 10)
-    ctx.fillRect(mx + 84, 126, 3, 8)
-    // Flickering warp brazier flame
-    const flick = 2 + Math.floor(Math.sin(t * 14 + mx) * 2)
-    ctx.fillStyle = '#ea580c'
-    ctx.fillRect(mx + 56, GROUND_Y - 10 - flick, 10, 10 + flick)
-    ctx.fillStyle = '#fde047'
-    ctx.fillRect(mx + 58, GROUND_Y - 6 - flick, 6, 6 + flick)
+    bctx.fillStyle = '#24141a'
+    bctx.fillRect(mx, 66, 13, GY - 66)
+    bctx.fillRect(mx + 49, 64, 15, GY - 64)
+    bctx.fillRect(mx + 11, 68, 40, 9)
+    // Stepped pixel arch corners
+    bctx.fillRect(mx + 13, 77, 4, 4)
+    bctx.fillRect(mx + 45, 77, 4, 4)
+    // Stone top highlight & iron spikes
+    bctx.fillStyle = '#523438'
+    bctx.fillRect(mx + 1, 66, 11, 2)
+    bctx.fillRect(mx + 50, 64, 13, 2)
+    bctx.fillStyle = '#52525b'
+    bctx.fillRect(mx + 20, 63, 2, 5)
+    bctx.fillRect(mx + 31, 61, 2, 7)
+    bctx.fillRect(mx + 42, 63, 2, 5)
+    // Flickering pixel fire
+    const flick = 1 + Math.floor(Math.sin(t * 14 + mx) * 1.5)
+    bctx.fillStyle = '#ea580c'
+    bctx.fillRect(mx + 28, GY - 5 - flick, 6, 5 + flick)
+    bctx.fillStyle = '#fde047'
+    bctx.fillRect(mx + 29, GY - 3 - flick, 4, 3 + flick)
   }
 
-  // Drifting ash & crimson embers
-  for (let i = 0; i < 24; i++) {
+  // Drifting pixel embers
+  for (let i = 0; i < 16; i++) {
     const ex =
-      (((i * 67 + t * (18 + (i % 4) * 5) - cam * 0.25) % VIEW_W) + VIEW_W) %
-      VIEW_W
+      (((i * 37 + Math.floor(t * (10 + (i % 3) * 4)) - Math.floor(cam * 0.12)) %
+        W) +
+        W) %
+      W
     const ey =
-      (((i * 37 - t * (14 + (i % 3) * 4)) % (GROUND_Y - 18)) +
-        (GROUND_Y - 18)) %
-      (GROUND_Y - 18)
-    ctx.fillStyle = i % 2 === 0 ? '#fca5a5' : '#f97316'
-    ctx.fillRect(Math.floor(ex), Math.floor(ey), i % 3 === 0 ? 2 : 1, 1)
+      (((i * 23 - Math.floor(t * (7 + (i % 3) * 3))) % (GY - 8)) + (GY - 8)) %
+      (GY - 8)
+    bctx.fillStyle = i % 2 === 0 ? '#fca5a5' : '#f97316'
+    bctx.fillRect(ex, ey, 1, 1)
   }
+
+  // Blit crisp 2x nearest-neighbor onto main viewport
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(buf.canvas, 0, 0, VIEW_W, VIEW_H)
 }
 
 function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {

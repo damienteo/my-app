@@ -324,8 +324,8 @@ const IronBastionClient: React.FC = () => {
       <div className="relative overflow-hidden rounded-2xl border border-raised bg-[#0b090e] shadow-2xl">
         <canvas
           ref={canvasRef}
-          width={VIEW_W * 2}
-          height={VIEW_H * 2}
+          width={VIEW_W}
+          height={VIEW_H}
           className="block aspect-video w-full select-none [image-rendering:pixelated]"
         />
 
