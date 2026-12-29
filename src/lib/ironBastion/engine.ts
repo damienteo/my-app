@@ -150,6 +150,13 @@ function pushSound(state: GameState, sound: SoundEvent) {
   state.soundQueue.push(sound)
 }
 
+function addScore(state: GameState, basePoints: number): number {
+  const mult = state.mutators?.arcade1cc ? 2 : 1
+  const total = Math.round(basePoints * mult)
+  state.score += total
+  return total
+}
+
 function addShake(state: GameState, duration: number, intensity: number) {
   state.shakeTimer = Math.max(state.shakeTimer, duration)
   state.shakeIntensity = Math.max(state.shakeIntensity, intensity)
@@ -1368,7 +1375,7 @@ function applyPickup(state: GameState, type: DropType, x: number, y: number) {
   const p = state.player
   const tank = getActiveTank(state)
   pushSound(state, 'pickup')
-  state.score += 150
+  addScore(state, 150)
 
   if (
     type === 'heavy' ||
@@ -1715,8 +1722,7 @@ function damageEnemy(
           : enemy.type === 'spitter'
             ? 200
             : 100
-    const points = basePoints * state.comboMultiplier
-    state.score += points
+    const points = addScore(state, basePoints * state.comboMultiplier)
     pushSound(
       state,
       enemy.type === 'brute' || enemy.type === 'pod' ? 'explosion' : 'enemy_die'
@@ -1812,7 +1818,7 @@ function damageBoss(state: GameState, dmg: number) {
     boss.deathTimer = 2.4
     boss.vx = 0
     boss.vy = 0
-    state.score += 3000
+    addScore(state, 3000)
     // Simultaneous death/victory grace: prevent lingering hazards/shots from triggering Game Over
     state.player.invulnTimer = Math.max(state.player.invulnTimer, 3.0)
     if (state.status === 'gameover') {
@@ -2309,7 +2315,7 @@ function freeComrade(state: GameState, comrade: GameState['comrades'][number]) {
   comrade.freed = true
   comrade.saluteTimer = 0.75
   state.comradesRescued += 1
-  state.score += 500
+  addScore(state, 500)
   pushSound(state, 'rescue')
   addFloatingText(
     state,
@@ -2629,15 +2635,17 @@ function updateBoss(state: GameState, dt: number) {
     if (boss.deathTimer <= 0) {
       boss.defeated = true
       // Classic Metal Slug POW Streak Bonus (if zero deaths!) + Vehicle Preservation Bonus
+      state.powStreakBonus = 0
+      state.vehiclePreservedBonus = 0
       if (state.deaths === 0 && state.comradesRescued > 0) {
-        state.score += state.comradesRescued * 1000
+        state.powStreakBonus = addScore(state, state.comradesRescued * 1000)
       }
       if (
         state.tanks.some(
           (t) => !t.destroyed && (t.occupied || t.hp === t.maxHp)
         )
       ) {
-        state.score += 2000
+        state.vehiclePreservedBonus = addScore(state, 2000)
       }
       if (state.bossRush && state.level < 6) {
         // Boss Rush: seamlessly advance to next boss with +2 HP & ammo refill!
@@ -3001,9 +3009,10 @@ function updateProjectiles(state: GameState, dt: number) {
     pr.life -= dt
     if (pr.life <= 0) continue
 
-    pr.vy += pr.gravity * dt
-    pr.x += pr.vx * dt
-    pr.y += pr.vy * dt
+    const speedScale = !pr.fromPlayer && state.mutators?.arcade1cc ? 1.2 : 1
+    pr.vy += pr.gravity * dt * speedScale
+    pr.x += pr.vx * dt * speedScale
+    pr.y += pr.vy * dt * speedScale
 
     // Cull off-screen projectiles promptly so peak M4/M6 battles never accumulate stale shots
     if (

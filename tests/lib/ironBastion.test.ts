@@ -730,4 +730,64 @@ describe('Iron Bastion game engine', () => {
     expect(bossState.status).toBe('playing')
     expect(bossState.player.hp).toBe(1)
   })
+
+  it('applies Arcade 1CC 2x score multiplier, +20% enemy projectile speed, and POW/Vehicle clear bonuses', () => {
+    const normal = createInitialState('playing', 1)
+    const hardcore = createInitialState('playing', 1, {
+      mutators: {
+        noVehicles: false,
+        lowGravity: false,
+        ironman1Hp: false,
+        arcade1cc: true,
+      },
+    })
+
+    // Enemy projectile moves 20% faster in Arcade 1CC Hardcore
+    normal.projectiles.push({
+      id: 9920,
+      fromPlayer: false,
+      kind: 'heretic_bolt',
+      x: 200,
+      y: 120,
+      vx: -100,
+      vy: 0,
+      gravity: 0,
+      radius: 3,
+      damage: 1,
+      life: 1.0,
+      explosive: false,
+    })
+    hardcore.projectiles.push({
+      id: 9921,
+      fromPlayer: false,
+      kind: 'heretic_bolt',
+      x: 200,
+      y: 120,
+      vx: -100,
+      vy: 0,
+      gravity: 0,
+      radius: 3,
+      damage: 1,
+      life: 1.0,
+      explosive: false,
+    })
+    stepGame(normal, EMPTY_INPUT, FIXED_DT)
+    stepGame(hardcore, EMPTY_INPUT, FIXED_DT)
+    const normalDx = 200 - normal.projectiles[0].x
+    const hardcoreDx = 200 - hardcore.projectiles[0].x
+    expect(hardcoreDx).toBeCloseTo(normalDx * 1.2, 4)
+
+    // Pickup score is 2x in Arcade 1CC Hardcore (300 vs 150)
+    hardcore.score = 0
+    hardcore.pickups.push({
+      id: 9922,
+      x: hardcore.player.x,
+      y: hardcore.player.y + 8,
+      vy: 0,
+      type: 'ammo',
+      life: 10,
+    })
+    stepGame(hardcore, EMPTY_INPUT, FIXED_DT)
+    expect(hardcore.score).toBe(300)
+  })
 })

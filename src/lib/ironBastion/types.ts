@@ -411,6 +411,7 @@ export interface ChallengeMutators {
   noVehicles: boolean
   lowGravity: boolean
   ironman1Hp: boolean
+  arcade1cc?: boolean
 }
 
 export interface TransitionState {
@@ -451,6 +452,8 @@ export interface GameState {
   kills: number
   comradesRescued: number
   totalComrades: number
+  powStreakBonus?: number
+  vehiclePreservedBonus?: number
   maxProgressPct: number
   comboCount: number
   comboTimer: number
