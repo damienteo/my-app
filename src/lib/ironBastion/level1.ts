@@ -34,9 +34,9 @@ export const LEVEL1_PLATFORMS: Platform[] = [
   { x: 2820, y: 168, w: 110, h: 10, oneWay: true },
   { x: 3080, y: 152, w: 104, h: 10, oneWay: true },
 
-  // Zone 4 — Dread Carapace Boss Courtyard: wide flat floor with 2 high outer perches (y=156)
-  { x: 3600, y: 156, w: 88, h: 10, oneWay: true },
-  { x: 3960, y: 156, w: 88, h: 10, oneWay: true },
+  // Zone 4 — Dread Carapace Boss Courtyard: wide flat floor with 2 high outer perches (y=162, reachable on foot)
+  { x: 3600, y: 162, w: 88, h: 10, oneWay: true },
+  { x: 3960, y: 162, w: 88, h: 10, oneWay: true },
 ]
 
 function makeEnemy(
@@ -114,7 +114,7 @@ export function createLevel1Enemies(startId: number): {
     makeEnemy(id++, 'skitterer', 2290, GROUND_Y),
     makeEnemy(id++, 'skitterer', 2340, GROUND_Y),
     makeEnemy(id++, 'spitter', 2430, 174),
-    makeEnemy(id++, 'spitter', 2595, 138),
+    makeEnemy(id++, 'spitter', 2628, 138),
     makeEnemy(id++, 'pod', 2650, GROUND_Y),
     makeEnemy(id++, 'brute', 2740, GROUND_Y),
     makeEnemy(id++, 'spitter', 2905, 168),
@@ -198,7 +198,7 @@ export function createLevel1Comrades(startId: number): {
     },
     {
       id: id++,
-      x: 2580,
+      x: 2552,
       y: 138 - 24,
       freed: false,
       saluteTimer: 0,

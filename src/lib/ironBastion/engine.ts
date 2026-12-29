@@ -1415,8 +1415,16 @@ function ejectFromTank(
 
   if (destroyTank) {
     tank.destroyed = true
+    tank.vy = Math.max(0, tank.vy)
     pushSound(state, 'explosion')
     addShake(state, 0.4, 8)
+    spawnExplosion(
+      state,
+      tank.x + tank.width / 2,
+      tank.y + tank.height / 2,
+      36,
+      'fireball'
+    )
     spawnBurst(
       state,
       tank.x + tank.width / 2,
@@ -1438,6 +1446,20 @@ function ejectFromTank(
       76,
       8
     )
+  } else if (!slugAttack && tank.hp <= 1 && !tank.grounded) {
+    // Airborne bailout at critical HP (<=1): detonate cleanly while dropping to ground
+    tank.destroyed = true
+    tank.vy = Math.max(0, tank.vy)
+    pushSound(state, 'explosion')
+    addShake(state, 0.3, 6)
+    spawnExplosion(
+      state,
+      tank.x + tank.width / 2,
+      tank.y + tank.height / 2,
+      34,
+      'fireball'
+    )
+    addFloatingText(state, tank.x + 12, tank.y - 8, 'BAIL OUT!', '#f97316')
   }
 }
 
@@ -1613,10 +1635,10 @@ function damageEnemy(
       enemy.x + enemy.width / 2,
       enemy.y + enemy.height / 2,
       enemy.type === 'brute' || enemy.type === 'pod'
-        ? 26
-        : state.level === 3 || state.level === 4 || state.level === 5
-          ? 12
-          : 15,
+        ? 16
+        : state.level === 1 || state.level === 5
+          ? 8
+          : 7,
       enemy.type === 'brute' || enemy.type === 'pod'
         ? 'fireball'
         : state.level === 1 || state.level === 5
@@ -1648,7 +1670,7 @@ function damageEnemy(
       state,
       enemy.x + enemy.width / 2,
       enemy.y + enemy.height / 2,
-      10,
+      6,
       state.level === 1 ? 'ichor' : 'spark'
     )
   }
@@ -1720,6 +1742,59 @@ function elevationToWorldAngle(facing: 1 | -1, elev: number): number {
   return facing === 1 ? elev : Math.PI - elev
 }
 
+export type PlayerMuzzleStance =
+  'idle_shoot' | 'run_shoot' | 'crouch_shoot' | 'jump_shoot'
+
+/**
+ * Explicit per-stance & per-aim barrel tip offsets `(dx, dy)` relative to
+ * `(player.x + player.width / 2, player.y)`, with `dx` mirrored by `player.facing`.
+ * Calibrated to waist/mid-torso rifle height on the sliced sprites (not chin/chest).
+ */
+export const PLAYER_BARREL_OFFSETS: Record<
+  PlayerMuzzleStance,
+  Record<AimDirection, { dx: number; dy: number }>
+> = {
+  idle_shoot: {
+    forward: { dx: 17, dy: 11 },
+    'up-diag': { dx: 13, dy: 1 },
+    up: { dx: 3, dy: -5 },
+    'down-diag': { dx: 13, dy: 18 },
+    down: { dx: 1, dy: 23 },
+  },
+  run_shoot: {
+    forward: { dx: 18, dy: 12 },
+    'up-diag': { dx: 14, dy: 2 },
+    up: { dx: 3, dy: -4 },
+    'down-diag': { dx: 14, dy: 19 },
+    down: { dx: 1, dy: 23 },
+  },
+  crouch_shoot: {
+    forward: { dx: 17, dy: 16 },
+    'up-diag': { dx: 13, dy: 6 },
+    up: { dx: 3, dy: 0 },
+    'down-diag': { dx: 13, dy: 21 },
+    down: { dx: 1, dy: 24 },
+  },
+  jump_shoot: {
+    forward: { dx: 17, dy: 12 },
+    'up-diag': { dx: 13, dy: 2 },
+    up: { dx: 3, dy: -4 },
+    'down-diag': { dx: 13, dy: 19 },
+    down: { dx: 1, dy: 24 },
+  },
+}
+
+const WEAPON_BARREL_DELTA: Record<
+  PlayerState['weapon'],
+  { dx: number; dy: number }
+> = {
+  las: { dx: 0, dy: 0 },
+  heavy: { dx: 2, dy: 2 },
+  thermic: { dx: 1, dy: 0 },
+  rocket: { dx: 3, dy: -4 },
+  plasma: { dx: 1, dy: 1 },
+}
+
 export function getPlayerMuzzle(p: PlayerState): {
   shoulderX: number
   shoulderY: number
@@ -1733,31 +1808,28 @@ export function getPlayerMuzzle(p: PlayerState): {
   const worldAngle = elevationToWorldAngle(facing, p.aimElevation)
   const dirX = Math.cos(worldAngle)
   const dirY = Math.sin(worldAngle)
-  const isStraightDown = p.aim === 'down'
-  const shoulderX = p.x + p.width / 2 + facing * (isStraightDown ? 0 : 3)
+  const stance: PlayerMuzzleStance = p.crouching
+    ? 'crouch_shoot'
+    : !p.grounded
+      ? 'jump_shoot'
+      : p.lowerState === 'run'
+        ? 'run_shoot'
+        : 'idle_shoot'
 
-  // Measured per-weapon & per-stance barrel heights (aligned with sliced sprites!)
-  const shoulderY = p.crouching
-    ? p.weapon === 'rocket'
-      ? p.y + 6
-      : p.weapon === 'thermic' || p.weapon === 'plasma'
-        ? p.y + 10
-        : p.weapon === 'heavy'
-          ? p.y + 13
-          : p.y + 11
-    : p.weapon === 'rocket'
-      ? p.y + 2
-      : p.weapon === 'heavy'
-        ? p.y + 9
-        : p.weapon === 'thermic'
-          ? p.y + 6
-          : p.y + 5
-  const barrelLen = p.weapon === 'rocket' ? 18 : p.weapon === 'heavy' ? 17 : 15
+  const base = PLAYER_BARREL_OFFSETS[stance][p.aim]
+  const wDelta = WEAPON_BARREL_DELTA[p.weapon]
+  const isVerticalAim = p.aim === 'up' || p.aim === 'down'
+  const dx = base.dx + (isVerticalAim ? 0 : wDelta.dx)
+  const dy = base.dy + (p.aim === 'up' ? -wDelta.dx * 0.5 : wDelta.dy)
+
+  const shoulderX = p.x + p.width / 2 + facing * (isVerticalAim ? 0 : 3)
+  const shoulderY = p.y + (p.crouching ? 15 : 11) + wDelta.dy
+
   return {
     shoulderX,
     shoulderY,
-    muzzleX: shoulderX + dirX * barrelLen,
-    muzzleY: shoulderY + dirY * barrelLen,
+    muzzleX: p.x + p.width / 2 + facing * dx,
+    muzzleY: p.y + dy,
     dirX,
     dirY,
     worldAngle,
@@ -1800,10 +1872,10 @@ export function getTankMuzzle(tank: TankState): {
       angle,
     }
   }
-  // Bastion Tankette roof vulcan turret
+  // Bastion Tankette roof vulcan turret (upper barrel tip aligned across all aim angles)
   return {
-    x: tank.x + tank.width / 2 + Math.cos(angle) * 14,
-    y: tank.y + 8 + Math.sin(angle) * 10,
+    x: tank.x + tank.width / 2 + Math.cos(angle) * 16,
+    y: tank.y + 1 + Math.sin(angle) * 14,
     angle,
   }
 }
@@ -1818,7 +1890,7 @@ export function getTankCannonMuzzle(tank: TankState): { x: number; y: number } {
   if (tank.kind === 'flame_tank' || tank.kind === 'chem_tank') {
     return { x: tank.x + tank.width / 2 + tank.facing * 20, y: tank.y + 7 }
   }
-  return { x: tank.x + tank.width / 2 + tank.facing * 18, y: tank.y + 5 }
+  return { x: tank.x + tank.width / 2 + tank.facing * 20, y: tank.y + 2 }
 }
 
 function firePlayerWeapon(state: GameState) {
@@ -1878,7 +1950,12 @@ function firePlayerWeapon(state: GameState) {
   p.muzzleFlashTimer = 0.06
   p.upperState = 'shoot'
   p.upperAnimTime = 0
-  p.recoilOffset = weapon === 'thermic' || weapon === 'rocket' ? 4 : 2.2
+  p.recoilOffset =
+    weapon === 'rocket' || weapon === 'plasma' || weapon === 'thermic'
+      ? 4.2
+      : weapon === 'heavy'
+        ? 2.4
+        : 1.2
 
   if (weapon === 'las') {
     p.fireCooldown = 0.17
@@ -2001,9 +2078,31 @@ function firePlayerWeapon(state: GameState) {
   }
 
   if (p.weapon !== 'las' && p.ammo <= 0) {
-    p.weapon = 'las'
-    p.ammo = Infinity
-    addFloatingText(state, p.x, p.y - 10, 'PULSE CARBINE', '#fca5a5')
+    const reserveAmmo = p.reserveAmmo ?? 0
+    if (p.reserveWeapon && reserveAmmo > 0) {
+      p.weapon = p.reserveWeapon
+      p.ammo = reserveAmmo
+      p.reserveWeapon = null
+      p.reserveAmmo = 0
+      pushSound(state, 'pickup')
+      const swapLabels: Record<string, string> = {
+        heavy: 'HEAVY AUTOCANNON!',
+        thermic: 'THERMAL SCATTER!',
+        rocket: 'SIEGE ROCKET!',
+        plasma: 'PLASMA RIFLE!',
+      }
+      addFloatingText(
+        state,
+        p.x,
+        p.y - 10,
+        swapLabels[p.weapon] ?? 'RESERVE EQUIPPED!',
+        '#fde047'
+      )
+    } else {
+      p.weapon = 'las'
+      p.ammo = Infinity
+      addFloatingText(state, p.x, p.y - 10, 'PULSE CARBINE', '#fca5a5')
+    }
   }
 }
 
@@ -3249,6 +3348,22 @@ function updateAmbushes(state: GameState, anchorX: number) {
           state.hazards = state.hazards.filter(
             (h) => h.kind !== 'orbital_strike'
           )
+          // Low-HP recovery drop after M2 Forge Lockdown so on-foot survivors aren't walled
+          if (state.level === 2 && state.player.hp <= 2) {
+            const dropX = clamp(
+              state.player.x + 28,
+              amb.lockX + 48,
+              amb.lockX + VIEW_W - 48
+            )
+            spawnPickup(state, dropX, GROUND_Y - 22, 'medkit')
+            addFloatingText(
+              state,
+              dropX - 16,
+              GROUND_Y - 34,
+              'MEDKIT DROP!',
+              '#4ade80'
+            )
+          }
         }
       }
       break
@@ -3590,6 +3705,44 @@ export function stepGame(
     }
   }
 
+  // Apply standard gravity to unpiloted / destroyed ground vehicles so mid-air bailouts never float!
+  const unpilotedGravity =
+    state.level === 3 || state.mutators?.lowGravity ? GRAVITY * 0.72 : GRAVITY
+  for (const t of state.tanks) {
+    if (t.occupied || t.kamikaze || t.kind === 'hover') continue
+    if (!t.grounded || t.y + t.height < GROUND_Y) {
+      const prevBottom = t.y + t.height
+      t.vy += unpilotedGravity * dt
+      t.vx *= Math.max(0, 1 - 4 * dt)
+      t.x = clamp(t.x + t.vx * dt, 0, state.levelWidth - t.width)
+      t.y += t.vy * dt
+      if (t.destroyed) {
+        // Destroyed wrecks fall all the way to GROUND_Y with a touchdown smoke/spark burst
+        if (t.y + t.height >= GROUND_Y) {
+          t.y = GROUND_Y - t.height
+          t.vy = 0
+          t.vx = 0
+          t.grounded = true
+          spawnBurst(
+            state,
+            t.x + t.width / 2,
+            GROUND_Y - 3,
+            8,
+            ['#a8a29e', '#78716c', '#f97316'],
+            30,
+            95,
+            150
+          )
+        }
+      } else {
+        resolveVerticalPlatforms(t, prevBottom, state.platforms)
+        if (t.grounded) {
+          t.vx = 0
+        }
+      }
+    }
+  }
+
   const p = state.player
   p.invulnTimer = Math.max(0, p.invulnTimer - dt)
   p.fireCooldown = Math.max(0, p.fireCooldown - dt)
@@ -3904,7 +4057,7 @@ export function stepGame(
       // Secondary-drag scarf/ribbon lags smoothly behind velocity
       const targetDrag = clamp(-p.vx * 0.045, -6, 6)
       p.scarfDrag += (targetDrag - p.scarfDrag) * Math.min(1, dt * 10)
-      p.recoilOffset = Math.max(0, p.recoilOffset - dt * 24)
+      p.recoilOffset = Math.max(0, p.recoilOffset - dt * 28)
       // Spring-damp squash & stretch back to (1, 1)
       p.squashX += (1 - p.squashX) * Math.min(1, dt * 14)
       p.squashY += (1 - p.squashY) * Math.min(1, dt * 14)
@@ -4126,13 +4279,35 @@ export function stepGame(
     } else if (comrade.saluteTimer > 0) {
       comrade.saluteTimer -= dt
     } else {
-      // Freed comrade sprints off-screen WITH proper gravity & platform/ground landing!
+      // Freed comrade sprints off-screen WITH proper gravity, platform/ground landing, & hazard hops!
       comrade.landTimer = Math.max(0, (comrade.landTimer ?? 0) - dt)
       if (comrade.landTimer <= 0.08) {
         comrade.x -= 95 * dt
       }
       const prevBottom = comrade.y + 24
       const wasGrounded = comrade.grounded !== false
+      if (wasGrounded && prevBottom >= GROUND_Y - 2) {
+        const hazardAhead = state.hazards.some(
+          (hz) =>
+            (hz.phase === 'active' || hz.phase === 'telegraph') &&
+            comrade.x - 16 < hz.x + hz.w &&
+            comrade.x + 14 > hz.x
+        )
+        if (hazardAhead) {
+          comrade.vy = -180
+          comrade.grounded = false
+          spawnBurst(
+            state,
+            comrade.x + 8,
+            comrade.y + 23,
+            3,
+            ['#d6d3d1', '#a8a29e'],
+            18,
+            45,
+            100
+          )
+        }
+      }
       const effGravity = state.level === 3 ? GRAVITY * 0.72 : GRAVITY
       comrade.vy = (comrade.vy ?? 0) + effGravity * dt
       comrade.y += comrade.vy * dt

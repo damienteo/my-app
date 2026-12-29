@@ -426,4 +426,149 @@ describe('Iron Bastion game engine', () => {
     skipMissionTransition(m6)
     expect(m6.status).toBe('victory')
   })
+
+  it('auto-swaps to Reserve Weapon on empty ammo, hops fleeing POWs over hazards, and keeps M1 perches reachable', () => {
+    const state = createInitialState('playing', 1)
+
+    // 1. M1 Boss Arena outer perches exist and are reachable on foot (<= 64.8px jump)
+    const leftPerch = state.platforms.find((p) => p.x === 3600)
+    const rightPerch = state.platforms.find((p) => p.x === 3960)
+    expect(leftPerch).toBeDefined()
+    expect(rightPerch).toBeDefined()
+    expect(GROUND_Y - (leftPerch?.y ?? 0)).toBeLessThanOrEqual(64)
+
+    // 2. High right platform (y=138) spitter is >= 32px away from the rocket comrade
+    const rocketComrade = state.comrades.find((c) => c.dropType === 'rocket')
+    const highSpitter = state.enemies.find(
+      (e) => e.type === 'spitter' && Math.abs(e.y + e.height - 138) <= 2
+    )
+    expect(rocketComrade).toBeDefined()
+    expect(highSpitter).toBeDefined()
+    expect(
+      Math.abs((highSpitter?.x ?? 0) - ((rocketComrade?.x ?? 0) + 8))
+    ).toBeGreaterThanOrEqual(32)
+
+    // 3. Auto-swap to Reserve Weapon when active special weapon hits 0 ammo
+    state.player.weapon = 'rocket'
+    state.player.ammo = 1
+    state.player.reserveWeapon = 'heavy'
+    state.player.reserveAmmo = 25
+    state.player.fireCooldown = 0
+    stepGame(state, { ...EMPTY_INPUT, shoot: true }, FIXED_DT)
+    expect(state.player.weapon).toBe('heavy')
+    expect(state.player.ammo).toBe(25)
+    expect(state.player.reserveWeapon).toBeNull()
+
+    // Depleting the remaining weapon with no reserve falls back to Pulse Carbine
+    state.player.ammo = 1
+    state.player.fireCooldown = 0
+    stepGame(state, { ...EMPTY_INPUT, shoot: true }, FIXED_DT)
+    expect(state.player.weapon).toBe('las')
+    expect(state.player.ammo).toBe(Infinity)
+
+    // 4. Fleeing POW hops over an active floor hazard ahead of them
+    const comrade = state.comrades[0]
+    comrade.freed = true
+    comrade.saluteTimer = 0
+    comrade.grounded = true
+    comrade.x = 260
+    comrade.y = GROUND_Y - 24
+    comrade.vy = 0
+    state.hazards.push({
+      id: 9999,
+      kind: 'acid_pool',
+      x: 200,
+      y: GROUND_Y - 10,
+      w: 60,
+      h: 10,
+      cyclePeriod: 4,
+      telegraphDuration: 1,
+      activeDuration: 2,
+      phaseOffset: 2,
+      phase: 'active',
+    })
+    stepGame(state, EMPTY_INPUT, FIXED_DT)
+    expect(comrade.vy ?? 0).toBeLessThan(0)
+  })
+
+  it('applies gravity to abandoned airborne Strider Mech and drops a medkit on M2 Forge Lockdown clear at low HP', () => {
+    const m2 = createInitialState('playing', 2)
+    const walker = m2.tanks[0]
+    expect(walker.kind).toBe('walker')
+
+    // Simulate airborne mid-air bailout of a destroyed Strider Mech
+    walker.occupied = false
+    walker.destroyed = true
+    walker.grounded = false
+    walker.y = 110
+    walker.vy = 0
+    for (let i = 0; i < 60; i++) {
+      stepGame(m2, EMPTY_INPUT, FIXED_DT)
+    }
+    expect(walker.grounded).toBe(true)
+    expect(walker.y + walker.height).toBe(GROUND_Y)
+
+    // Simulate clearing M2 Forge Lockdown while player HP <= 2
+    const amb = m2.ambushes[0]
+    expect(amb).toBeDefined()
+    amb.active = true
+    amb.cleared = false
+    amb.currentWave = amb.waves.length - 1
+    m2.activeAmbushLockX = amb.lockX
+    m2.player.x = amb.lockX + 120
+    m2.player.hp = 2
+    for (const e of m2.enemies) {
+      if (e.x >= amb.lockX - 60 && e.x <= amb.lockX + 480 + 60) {
+        e.alive = false
+      }
+    }
+    m2.pendingSpawns = []
+    const medkitsBefore = m2.pickups.filter((pk) => pk.type === 'medkit').length
+    stepGame(m2, EMPTY_INPUT, FIXED_DT)
+    expect(amb.cleared).toBe(true)
+    expect(
+      m2.pickups.filter((pk) => pk.type === 'medkit').length
+    ).toBeGreaterThan(medkitsBefore)
+  })
+
+  it('aligns per-stance player muzzle offsets cleanly across flips and applies stronger recoil for heavy weapons', () => {
+    const state = createInitialState('playing', 1)
+    const p = state.player
+    p.x = 100
+    p.y = GROUND_Y - p.height
+    p.facing = 1
+    p.aim = 'forward'
+    p.aimElevation = 0
+    p.weapon = 'plasma'
+
+    // Standing Plasma muzzle sits at waist/mid-torso height (p.y + 12), not chin level (p.y + 5)
+    p.fireCooldown = 0
+    stepGame(state, { ...EMPTY_INPUT, shoot: true }, FIXED_DT)
+    const plasmaProj = state.projectiles.find((pr) => pr.kind === 'plasma')
+    expect(plasmaProj).toBeDefined()
+    expect(plasmaProj!.y).toBeGreaterThanOrEqual(p.y + 10)
+    expect(plasmaProj!.y).toBeLessThanOrEqual(p.y + 14)
+
+    // Heavy weapons (PLASMA) apply stronger recoil kick than PULSE (las)
+    const plasmaRecoil = p.recoilOffset
+    p.weapon = 'las'
+    p.ammo = Infinity
+    p.fireCooldown = 0
+    stepGame(state, { ...EMPTY_INPUT, shoot: true }, FIXED_DT)
+    expect(plasmaRecoil).toBeGreaterThan(p.recoilOffset)
+
+    // Crouching lowers the muzzle Y relative to standing
+    const standingY = plasmaProj!.y
+    p.crouching = true
+    p.weapon = 'plasma'
+    p.ammo = 10
+    p.fireCooldown = 0
+    p.facing = -1
+    state.projectiles = []
+    stepGame(state, { ...EMPTY_INPUT, down: true, shoot: true }, FIXED_DT)
+    const crouchProj = state.projectiles.find((pr) => pr.kind === 'plasma')
+    expect(crouchProj).toBeDefined()
+    expect(crouchProj!.y).toBeGreaterThan(standingY)
+    expect(crouchProj!.x).toBeLessThan(p.x + p.width / 2)
+  })
 })
