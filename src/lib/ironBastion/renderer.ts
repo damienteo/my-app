@@ -158,13 +158,114 @@ function drawLevel2Backdrop(ctx: CanvasRenderingContext2D, state: GameState) {
   ctx.drawImage(buf.canvas, 0, 0, VIEW_W, VIEW_H)
 }
 
+function drawLivingAtmosphere(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  isL2: boolean
+) {
+  const t = state.elapsedTime
+  const cam = state.cameraX
+
+  // 1. Periodic distant artillery flash lighting up the smoky horizon
+  const flashWave = Math.sin(t * 2.1) * Math.sin(t * 5.7)
+  if (flashWave > 0.78) {
+    const alpha = Math.min(0.22, (flashWave - 0.78) * 0.9)
+    ctx.fillStyle = isL2
+      ? `rgba(251, 146, 60, ${alpha.toFixed(3)})`
+      : `rgba(253, 186, 116, ${alpha.toFixed(3)})`
+    ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
+  }
+
+  // 2. Sweeping grimdark searchlight beams cutting through the distant haze
+  ctx.save()
+  ctx.globalAlpha = isL2 ? 0.07 : 0.08
+  ctx.fillStyle = isL2 ? '#fca5a5' : '#fef3c7'
+  for (let i = 0; i < 2; i++) {
+    const baseX =
+      ((((i * 250 + 90 - cam * 0.14) % (VIEW_W + 140)) + (VIEW_W + 140)) %
+        (VIEW_W + 140)) -
+      70
+    const sweep = Math.sin(t * (0.55 + i * 0.25) + i * 2.2) * 56
+    ctx.beginPath()
+    ctx.moveTo(Math.floor(baseX), GROUND_Y - 12)
+    ctx.lineTo(Math.floor(baseX + sweep - 26), 24)
+    ctx.lineTo(Math.floor(baseX + sweep + 26), 24)
+    ctx.closePath()
+    ctx.fill()
+  }
+  ctx.restore()
+
+  // 3. Distant anti-air tracer streaks arcing across the upper warzone sky
+  for (let i = 0; i < 3; i++) {
+    const cycle = (t * (0.55 + i * 0.18) + i * 0.37) % 1
+    if (cycle < 0.35) {
+      const p = cycle / 0.35
+      const sx =
+        ((((110 + i * 165 - cam * 0.12) % VIEW_W) + VIEW_W) % VIEW_W) + p * 68
+      const sy = GROUND_Y - 48 - p * 125
+      ctx.fillStyle = isL2 ? '#fb7185' : '#fde047'
+      ctx.fillRect(Math.floor(sx), Math.floor(sy), 3, 1)
+      ctx.fillStyle = 'rgba(255,255,255,0.65)'
+      ctx.fillRect(Math.floor(sx + 2), Math.floor(sy - 1), 2, 1)
+    }
+  }
+
+  // 4. Rising pixel smoke plumes from burning ruins along the midground
+  for (let i = 0; i < 6; i++) {
+    const baseX =
+      ((((i * 94 + 32 - cam * 0.22) % (VIEW_W + 60)) + (VIEW_W + 60)) %
+        (VIEW_W + 60)) -
+      30
+    for (let puff = 0; puff < 4; puff++) {
+      const prog = (t * 0.28 + puff * 0.25 + i * 0.13) % 1
+      const px = baseX + Math.sin(t * 1.4 + puff + i) * 7 + prog * 14
+      const py = GROUND_Y - 14 - prog * 74
+      const size = 6 + Math.floor(prog * 10)
+      ctx.fillStyle = `rgba(22, 18, 24, ${((1 - prog) * 0.32).toFixed(3)})`
+      ctx.fillRect(Math.floor(px), Math.floor(py), size, Math.max(4, size - 2))
+    }
+    // Flickering distant fire tongue at the base of the plume
+    const fH = 3 + Math.floor(Math.abs(Math.sin(t * 13 + i * 1.7)) * 4)
+    ctx.fillStyle = '#ea580c'
+    ctx.fillRect(Math.floor(baseX + 2), GROUND_Y - 12 - fH, 5, fH)
+    ctx.fillStyle = '#fde047'
+    ctx.fillRect(
+      Math.floor(baseX + 3),
+      GROUND_Y - 10 - Math.max(1, fH - 2),
+      3,
+      Math.max(1, fH - 2)
+    )
+  }
+
+  // 5. Drifting grey ash flakes + glowing hot embers at two parallax depths
+  for (let i = 0; i < 24; i++) {
+    const depth = i % 2 === 0 ? 0.28 : 0.45
+    const ex =
+      (((i * 73 + t * (12 + (i % 4) * 5) - cam * depth) % VIEW_W) + VIEW_W) %
+      VIEW_W
+    const ey =
+      (((i * 41 - t * (9 + (i % 3) * 4) + Math.sin(t * 2 + i) * 6) %
+        (GROUND_Y - 18)) +
+        (GROUND_Y - 18)) %
+      (GROUND_Y - 18)
+    if (i % 3 === 0) {
+      // Soft falling ash flake
+      ctx.fillStyle = 'rgba(214, 211, 209, 0.55)'
+      ctx.fillRect(Math.floor(ex), Math.floor(ey), 2, 1)
+    } else {
+      ctx.fillStyle = i % 2 === 0 ? '#fdba74' : '#f97316'
+      ctx.fillRect(Math.floor(ex), Math.floor(ey), i % 4 === 0 ? 2 : 1, 1)
+    }
+  }
+}
+
 function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
   if (state.level === 2) {
     drawLevel2Backdrop(ctx, state)
+    drawLivingAtmosphere(ctx, state, true)
     return
   }
 
-  const t = state.elapsedTime
   const cam = state.cameraX
   const bg = getLoadedSprite('backdrop')
   if (bg) {
@@ -196,18 +297,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
     ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
   }
 
-  // Drifting glowing embers
-  for (let i = 0; i < 20; i++) {
-    const ex =
-      (((i * 73 + t * (16 + (i % 4) * 5) - cam * 0.25) % VIEW_W) + VIEW_W) %
-      VIEW_W
-    const ey =
-      (((i * 41 - t * (12 + (i % 3) * 4)) % (GROUND_Y - 18)) +
-        (GROUND_Y - 18)) %
-      (GROUND_Y - 18)
-    ctx.fillStyle = i % 2 === 0 ? '#fdba74' : '#f97316'
-    ctx.fillRect(Math.floor(ex), Math.floor(ey), i % 3 === 0 ? 2 : 1, 1)
-  }
+  drawLivingAtmosphere(ctx, state, false)
 }
 
 function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
@@ -340,7 +430,15 @@ function drawMuzzleFlash(
   p: PlayerState,
   cam: number
 ) {
-  if (p.inTankId !== null || p.muzzleFlashTimer <= 0) return
+  // Lasgun sprite frames on player_sheet.png already include crisp baked muzzle flames;
+  // draw procedural flash only for Heavy / Melta / Rocket weapons or fallback mode.
+  if (
+    p.inTankId !== null ||
+    p.muzzleFlashTimer <= 0 ||
+    (p.weapon === 'las' && getLoadedSprite('playerSheet'))
+  ) {
+    return
+  }
   const sx = Math.floor(p.x - cam)
   const sy = Math.floor(p.y)
   const worldAngle = p.facing === 1 ? p.aimElevation : Math.PI - p.aimElevation
@@ -349,34 +447,19 @@ function drawMuzzleFlash(
   const mx = shoulderX + Math.cos(worldAngle) * 14
   const my = shoulderY + Math.sin(worldAngle) * 14
 
-  const outer = p.weapon === 'las' ? '#ef4444' : '#f97316'
-  const mid = p.weapon === 'las' ? '#fca5a5' : '#facc15'
+  const outer = '#f97316'
+  const mid = '#facc15'
 
   ctx.save()
   ctx.translate(Math.floor(mx), Math.floor(my))
   ctx.rotate(worldAngle)
   ctx.fillStyle = outer
-  ctx.beginPath()
-  ctx.moveTo(0, -4)
-  ctx.lineTo(14, -7)
-  ctx.lineTo(9, -2)
-  ctx.lineTo(18, 0)
-  ctx.lineTo(9, 2)
-  ctx.lineTo(14, 7)
-  ctx.lineTo(0, 4)
-  ctx.closePath()
-  ctx.fill()
+  ctx.fillRect(0, -3, 10, 6)
+  ctx.fillRect(8, -1, 5, 2)
   ctx.fillStyle = mid
-  ctx.beginPath()
-  ctx.moveTo(0, -2)
-  ctx.lineTo(11, -4)
-  ctx.lineTo(13, 0)
-  ctx.lineTo(11, 4)
-  ctx.lineTo(0, 2)
-  ctx.closePath()
-  ctx.fill()
+  ctx.fillRect(1, -2, 7, 4)
   ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, -1, 6, 3)
+  ctx.fillRect(0, -1, 4, 2)
   ctx.restore()
 }
 

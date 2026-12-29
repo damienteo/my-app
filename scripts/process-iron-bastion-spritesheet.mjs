@@ -227,10 +227,48 @@ function cleanCell(data, W, C, colBand, rowBand) {
 }
 
 /**
- * Renders a cleaned cell onto a square (cellSize x cellSize) transparent PNG
- * at a uniform `scale`, anchored bottom-center at `baselineY`.
+ * Computes the horizontal center of opaque pixels within a vertical band
+ * (`bandMode: 'top'` for legs waist, `'bottom'` for torso waist, `'center'` for full body).
  */
-async function renderNormalizedCell(cleaned, cellSize, baselineY, scale) {
+function measureAnchorX(cleaned, bandMode) {
+  if (cleaned.empty || bandMode === 'center') {
+    return cleaned.cropW / 2
+  }
+  const bandH = Math.max(4, Math.round(cleaned.cropH * 0.14))
+  const yStart =
+    bandMode === 'top'
+      ? cleaned.minY
+      : Math.max(cleaned.minY, cleaned.minY + cleaned.cropH - bandH)
+  const yEnd =
+    bandMode === 'top'
+      ? Math.min(cleaned.minY + cleaned.cropH - 1, cleaned.minY + bandH - 1)
+      : cleaned.minY + cleaned.cropH - 1
+
+  let sumX = 0
+  let count = 0
+  for (let y = yStart; y <= yEnd; y++) {
+    for (let x = cleaned.minX; x < cleaned.minX + cleaned.cropW; x++) {
+      if (cleaned.cell[(y * cleaned.cw + x) * 4 + 3] > 0) {
+        sumX += x - cleaned.minX
+        count++
+      }
+    }
+  }
+  return count > 0 ? sumX / count : cleaned.cropW / 2
+}
+
+/**
+ * Renders a cleaned cell onto a square (cellSize x cellSize) transparent PNG
+ * at a uniform `scale`, anchored bottom-center at `baselineY` (with optional
+ * waist-X alignment so decoupled legs and torso dock with 0px horizontal drift).
+ */
+async function renderNormalizedCell(
+  cleaned,
+  cellSize,
+  baselineY,
+  scale,
+  bandMode = 'center'
+) {
   if (cleaned.empty) {
     return {
       buf: await sharp({
@@ -270,7 +308,9 @@ async function renderNormalizedCell(cleaned, cellSize, baselineY, scale) {
     .png()
     .toBuffer()
 
-  const left = Math.max(0, Math.round((cellSize - targetW) / 2))
+  const anchorLocalX = measureAnchorX(cleaned, bandMode) * (targetW / cleaned.cropW)
+  const rawLeft = Math.round(cellSize / 2 - anchorLocalX)
+  const left = Math.max(0, Math.min(cellSize - targetW, rawLeft))
   const top = Math.max(0, baselineY - targetH)
 
   const buf = await sharp({
@@ -301,6 +341,7 @@ async function processSheet({
   baselineY,
   maxDim,
   scaleGroups,
+  getBandMode,
 }) {
   const { data, info } = await sharp(srcPath)
     .ensureAlpha()
@@ -348,11 +389,13 @@ async function processSheet({
   for (let r = 0; r < rows; r++) {
     const metaRow = []
     for (let c = 0; c < cols; c++) {
+      const bandMode = getBandMode ? getBandMode(r, c) : 'center'
       const { buf, topY, height } = await renderNormalizedCell(
         cleanedGrid[r][c],
         cellSize,
         baselineY,
-        cellScale[r][c]
+        cellScale[r][c],
+        bandMode
       )
       composites.push({
         input: buf,
@@ -396,7 +439,7 @@ const rowRange = (r, cStart, cEnd) => {
   return list
 }
 
-// 1. Player 2-Layer Sheet (ALL 32 cells share ONE uniform scale so Legs + Torso + Full-Body match 1:1!)
+// 1. Player 2-Layer Sheet (ALL 32 cells share ONE uniform scale AND waist-X alignment!)
 const playerMeta = await processSheet({
   srcPath: SOURCES.player,
   outName: 'player_sheet.png',
@@ -406,6 +449,11 @@ const playerMeta = await processSheet({
   baselineY: 62,
   maxDim: 58,
   scaleGroups: [allCells(4, 8)],
+  getBandMode: (r, c) => {
+    if (r === 0 || (r === 1 && c <= 2)) return 'top' // Legs: align top waist band to x=32
+    if (r === 2 || r === 3) return 'bottom' // Torso: align bottom waist band to x=32
+    return 'center' // Full-body specials
+  },
 })
 
 // 2. Level 1 Alien Swarm + Comrade Sheet (uniform scale per entity row/half-row)

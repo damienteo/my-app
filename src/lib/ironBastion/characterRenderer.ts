@@ -1435,6 +1435,10 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     if (tank.recoil > 1.2) {
       col = 6 // Metal Slug cannon kickback frame
     }
+    const bounce =
+      Math.abs(tank.vx) > 2
+        ? Math.sin(tank.treadPhase * 1.8) * 1.2
+        : Math.sin(elapsedTime * 8) * 0.4
 
     this.drawSheetFrame(
       mainCtx,
@@ -1442,7 +1446,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       col,
       3,
       sx + tank.width / 2,
-      sy + tank.height + 2,
+      sy + tank.height + 2 + bounce,
       64,
       {
         flipX: tank.facing === -1,
@@ -1475,10 +1479,24 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       : c.saluteTimer > 0
         ? 5
         : 6 + (Math.floor(elapsedTime * 11) % 2)
+    const runHop = running ? -Math.abs(Math.sin(elapsedTime * 14)) * 3.5 : 0
+    const runSquashX = running ? 1 + Math.sin(elapsedTime * 14) * 0.06 : 1
+    const runSquashY = running ? 1 - Math.sin(elapsedTime * 14) * 0.06 : 1
 
-    this.drawSheetFrame(mainCtx, sheet, col, 3, sx + 8, sy + 24 + 2, 44, {
-      flipX: running,
-    })
+    this.drawSheetFrame(
+      mainCtx,
+      sheet,
+      col,
+      3,
+      sx + 8,
+      sy + 24 + 2 + runHop,
+      44,
+      {
+        flipX: running,
+        squashX: runSquashX,
+        squashY: runSquashY,
+      }
+    )
 
     if (!c.freed && Math.floor(elapsedTime * 3) % 2 === 0) {
       mainCtx.fillStyle = '#09090b'
