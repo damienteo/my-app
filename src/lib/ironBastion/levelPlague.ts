@@ -86,8 +86,8 @@ export function createLevelPlagueEnemies(startId: number): {
     // Zone 1 — Blight-Crawlers & Blight-Guard Troopers
     makePlagueEnemy(id++, 'skitterer', 260, GROUND_Y),
     makePlagueEnemy(id++, 'spitter', 315, 170),
-    makePlagueEnemy(id++, 'skitterer', 430, GROUND_Y),
-    makePlagueEnemy(id++, 'spitter', 525, 128),
+    makePlagueEnemy(id++, 'skitterer', 390, GROUND_Y),
+    makePlagueEnemy(id++, 'spitter', 555, 128),
     makePlagueEnemy(id++, 'skitterer', 660, GROUND_Y),
     makePlagueEnemy(id++, 'spitter', 760, 170),
     makePlagueEnemy(id++, 'brute', 920, GROUND_Y),
@@ -104,7 +104,7 @@ export function createLevelPlagueEnemies(startId: number): {
     // Zone 3 — Blighted Trenchworks
     makePlagueEnemy(id++, 'skitterer', 2360, GROUND_Y),
     makePlagueEnemy(id++, 'spitter', 2460, 170),
-    makePlagueEnemy(id++, 'spitter', 2705, 128),
+    makePlagueEnemy(id++, 'spitter', 2735, 128),
     makePlagueEnemy(id++, 'pod', 2780, GROUND_Y),
     makePlagueEnemy(id++, 'brute', 2890, GROUND_Y),
     makePlagueEnemy(id++, 'spitter', 2980, 168),

@@ -608,4 +608,54 @@ describe('Iron Bastion game engine', () => {
     expect(m4.player.crouching).toBe(false)
     expect(m4.player.aim).toBe('down')
   })
+
+  it('shrinks the player hurtbox when crouching so head-height enemy shots pass overhead', () => {
+    const state = createInitialState('playing', 1)
+    const p = state.player
+    p.x = 120
+    p.y = GROUND_Y - p.height
+    p.grounded = true
+    p.invulnTimer = 0
+    const initialHp = p.hp
+
+    // Step 1: Crouching player ducks under a head-height horizontal enemy shot (pr.y = p.y + 4)
+    p.crouching = true
+    state.projectiles.push({
+      id: 9901,
+      fromPlayer: false,
+      x: p.x + p.width / 2,
+      y: p.y + 4,
+      vx: -180,
+      vy: 0,
+      gravity: 0,
+      radius: 3,
+      damage: 1,
+      life: 1.0,
+      kind: 'heretic_bolt',
+      explosive: false,
+    })
+    stepGame(state, { ...EMPTY_INPUT, down: true }, FIXED_DT)
+    expect(p.hp).toBe(initialHp)
+
+    // Step 2: Standing player gets hit by the same head-height shot (pr.y = p.y + 6)
+    p.crouching = false
+    state.projectiles = [
+      {
+        id: 9902,
+        fromPlayer: false,
+        x: p.x + p.width / 2,
+        y: p.y + 6,
+        vx: -180,
+        vy: 0,
+        gravity: 0,
+        radius: 3,
+        damage: 1,
+        life: 1.0,
+        kind: 'heretic_bolt',
+        explosive: false,
+      },
+    ]
+    stepGame(state, EMPTY_INPUT, FIXED_DT)
+    expect(p.hp).toBe(initialHp - 1)
+  })
 })

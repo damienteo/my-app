@@ -1208,6 +1208,43 @@ function getActiveTank(state: GameState): TankState | null {
   )
 }
 
+/**
+ * Returns the forgiving core-torso hurtbox for the player (or active vehicle hull).
+ * When the player is crouching on foot, the hurtbox drops and shrinks vertically so
+ * head-height horizontal enemy shots pass cleanly overhead.
+ */
+export function getPlayerHurtbox(state: GameState): {
+  x: number
+  y: number
+  width: number
+  height: number
+} {
+  const activeTank = getActiveTank(state)
+  if (activeTank) {
+    return {
+      x: activeTank.x + 2,
+      y: activeTank.y + 2,
+      width: activeTank.width - 4,
+      height: activeTank.height - 2,
+    }
+  }
+  const p = state.player
+  if (p.crouching) {
+    return {
+      x: p.x + 3,
+      y: p.y + 11,
+      width: p.width - 6,
+      height: p.height - 12,
+    }
+  }
+  return {
+    x: p.x + 3,
+    y: p.y + 4,
+    width: p.width - 6,
+    height: p.height - 5,
+  }
+}
+
 function resolveVerticalPlatforms(
   entity: {
     x: number
@@ -2447,17 +2484,17 @@ function updateEnemies(state: GameState, dt: number) {
 
     // Contact damage with player / tank (+ Metal Slug Tankette tread crush & bumper pushback!)
     const activeTank = getActiveTank(state)
-    const targetBox = activeTank ?? state.player
+    const hurtbox = getPlayerHurtbox(state)
     if (
       rectsOverlap(
         e.x + 2,
         e.y + 2,
         e.width - 4,
         e.height - 2,
-        targetBox.x + 2,
-        targetBox.y + 2,
-        targetBox.width - 4,
-        targetBox.height - 2
+        hurtbox.x,
+        hurtbox.y,
+        hurtbox.width,
+        hurtbox.height
       )
     ) {
       if (activeTank) {
@@ -2866,16 +2903,17 @@ function updateBoss(state: GameState, dt: number) {
   }
 
   // Contact damage
+  const bossHurtbox = getPlayerHurtbox(state)
   if (
     rectsOverlap(
       boss.x + 8,
       boss.y + 8,
       boss.width - 16,
       boss.height - 10,
-      targetBox.x + 2,
-      targetBox.y + 2,
-      targetBox.width - 4,
-      targetBox.height - 2
+      bossHurtbox.x,
+      bossHurtbox.y,
+      bossHurtbox.width,
+      bossHurtbox.height
     )
   ) {
     damagePlayer(state, 1)
@@ -3074,17 +3112,17 @@ function updateProjectiles(state: GameState, dt: number) {
         }
       }
       if (!hit) {
-        const targetBox = getActiveTank(state) ?? state.player
+        const hurtbox = getPlayerHurtbox(state)
         if (
           rectsOverlap(
             pr.x - pr.radius,
             pr.y - pr.radius,
             pr.radius * 2,
             pr.radius * 2,
-            targetBox.x + 2,
-            targetBox.y + 2,
-            targetBox.width - 4,
-            targetBox.height - 2
+            hurtbox.x,
+            hurtbox.y,
+            hurtbox.width,
+            hurtbox.height
           )
         ) {
           damagePlayer(state, pr.damage)

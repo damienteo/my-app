@@ -118,7 +118,7 @@ export function createLevel1Enemies(startId: number): {
     makeEnemy(id++, 'pod', 2650, GROUND_Y),
     makeEnemy(id++, 'brute', 2740, GROUND_Y),
     makeEnemy(id++, 'spitter', 2905, 168),
-    makeEnemy(id++, 'skitterer', 2930, GROUND_Y),
+    makeEnemy(id++, 'skitterer', 2890, GROUND_Y),
     makeEnemy(id++, 'skitterer', 2980, GROUND_Y),
     makeEnemy(id++, 'skitterer', 3030, GROUND_Y),
     makeEnemy(id++, 'spitter', 3130, 152),

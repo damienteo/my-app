@@ -123,7 +123,7 @@ export function createLevel3Enemies(startId: number): {
     // Zone 3 — Librarium Sanctum Deck
     makeL3Enemy(id++, 'skitterer', 2310, GROUND_Y),
     makeL3Enemy(id++, 'spitter', 2405, 166),
-    makeL3Enemy(id++, 'spitter', 2635, 124),
+    makeL3Enemy(id++, 'spitter', 2670, 124),
     makeL3Enemy(id++, 'pod', 2710, GROUND_Y),
     makeL3Enemy(id++, 'brute', 2810, GROUND_Y), // Exalted Warp Sorcerer #4
     makeL3Enemy(id++, 'spitter', 2895, 164),
@@ -180,7 +180,7 @@ export function createLevel3Comrades(startId: number): {
   const comrades: ComradeState[] = [
     {
       id: id++,
-      x: 410,
+      x: 375,
       y: GROUND_Y - 24,
       freed: false,
       saluteTimer: 0,
@@ -207,7 +207,7 @@ export function createLevel3Comrades(startId: number): {
     },
     {
       id: id++,
-      x: 2630,
+      x: 2600,
       y: 124 - 24,
       freed: false,
       saluteTimer: 0,
@@ -245,7 +245,7 @@ export function createLevel3Crates(startId: number): {
     },
     {
       id: id++,
-      x: 1520,
+      x: 1495,
       y: GROUND_Y - 20,
       w: 22,
       h: 20,
