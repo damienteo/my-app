@@ -258,6 +258,8 @@ const IronBastionClient: React.FC = () => {
         if (state.status !== 'playing') {
           syncSummary(state)
         }
+      } else {
+        accumulator = 0
       }
 
       const canvas = canvasRef.current

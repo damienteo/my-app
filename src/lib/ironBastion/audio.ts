@@ -109,7 +109,7 @@ export function playSoundEvent(event: SoundEvent, muted: boolean) {
       playNoiseBurst(ctx, 0.07, 0.12, 1200)
       playTone(ctx, 180, 65, 0.07, 'square', 0.08)
       break
-    case 'melta':
+    case 'thermic':
       playNoiseBurst(ctx, 0.16, 0.18, 1800)
       playTone(ctx, 320, 75, 0.15, 'sawtooth', 0.1)
       break

@@ -617,8 +617,8 @@ function applyPickup(state: GameState, type: DropType, x: number, y: number) {
     p.squashY = 0.84
     spawnBurst(state, x, y, 6, ['#fde047', '#ffffff'], 35, 95, 160)
     addFloatingText(state, x, y - 10, 'HEAVY AUTOCANNON!', '#facc15')
-  } else if (type === 'melta') {
-    p.weapon = 'melta'
+  } else if (type === 'thermic') {
+    p.weapon = 'thermic'
     p.ammo = 28
     p.squashX = 1.22
     p.squashY = 0.84
@@ -1016,7 +1016,7 @@ export function getPlayerMuzzle(p: PlayerState): {
   const shoulderY = p.crouching
     ? p.weapon === 'rocket'
       ? p.y + 6
-      : p.weapon === 'melta' || p.weapon === 'plasma'
+      : p.weapon === 'thermic' || p.weapon === 'plasma'
         ? p.y + 10
         : p.weapon === 'heavy'
           ? p.y + 13
@@ -1025,7 +1025,7 @@ export function getPlayerMuzzle(p: PlayerState): {
       ? p.y + 2
       : p.weapon === 'heavy'
         ? p.y + 9
-        : p.weapon === 'melta'
+        : p.weapon === 'thermic'
           ? p.y + 6
           : p.y + 5
   const barrelLen =
@@ -1154,7 +1154,7 @@ function firePlayerWeapon(state: GameState) {
   p.muzzleFlashTimer = 0.06
   p.upperState = 'shoot'
   p.upperAnimTime = 0
-  p.recoilOffset = weapon === 'melta' || weapon === 'rocket' ? 4 : 2.2
+  p.recoilOffset = weapon === 'thermic' || weapon === 'rocket' ? 4 : 2.2
 
   if (weapon === 'las') {
     p.fireCooldown = 0.17
@@ -1205,10 +1205,10 @@ function firePlayerWeapon(state: GameState) {
       gravity: 420,
       bounce: true,
     })
-  } else if (weapon === 'melta') {
+  } else if (weapon === 'thermic') {
     p.fireCooldown = 0.34
     p.ammo -= 1
-    pushSound(state, 'melta')
+    pushSound(state, 'thermic')
     addShake(state, 0.08, 2.5)
     const angles = [-0.26, -0.13, 0, 0.13, 0.26]
     for (const offset of angles) {
@@ -1216,7 +1216,7 @@ function firePlayerWeapon(state: GameState) {
       state.projectiles.push({
         id: state.nextId++,
         fromPlayer: true,
-        kind: 'melta',
+        kind: 'thermic',
         x: muzzleX,
         y: muzzleY,
         vx: Math.cos(a) * 320,
@@ -1247,10 +1247,10 @@ function firePlayerWeapon(state: GameState) {
       explosive: true,
     })
   } else if (weapon === 'plasma') {
-    // Piercing anti-armor Plasma Rifle: punches straight through Heretic cover & lines of enemies!
+    // Piercing anti-armor Plasma Rifle: punches straight through Apostate cover & lines of enemies!
     p.fireCooldown = 0.24
     p.ammo -= 1
-    pushSound(state, 'melta')
+    pushSound(state, 'thermic')
     addShake(state, 0.06, 2)
     state.projectiles.push({
       id: state.nextId++,
@@ -1318,7 +1318,7 @@ function fireTankWeapons(
     state.projectiles.push({
       id: state.nextId++,
       fromPlayer: true,
-      kind: isFlame ? 'melta' : 'tank_bullet',
+      kind: isFlame ? 'thermic' : 'tank_bullet',
       x: muzzleX,
       y: muzzleY,
       vx: Math.cos(shotAngle) * (isFlame ? 300 : 380),
@@ -1410,7 +1410,7 @@ function updateEnemies(state: GameState, dt: number) {
     e.facing = dx >= 0 ? 1 : -1
 
     if (e.type === 'skitterer') {
-      // Mission 4 Blood Frenzy: wounded Khorne Jakhals surge 35% faster!
+      // Mission 4 Blood Frenzy: wounded Foundry Reavers surge 35% faster!
       const frenzy = state.level === 4 && e.hp < e.maxHp ? 1.35 : 1
       const speed = (state.level === 1 ? 94 : state.level === 4 ? 86 : 74) * frenzy
       e.vx = e.facing * speed
@@ -2098,7 +2098,7 @@ function updateProjectiles(state: GameState, dt: number) {
           // Bosses resist 50% of vehicle primary fire so cannons & on-foot heavy weapons matter!
           const isVehiclePrimary =
             pr.kind === 'tank_bullet' ||
-            (pr.kind === 'melta' && state.player.inTankId !== null)
+            (pr.kind === 'thermic' && state.player.inTankId !== null)
           damageBoss(state, isVehiclePrimary ? pr.damage * 0.5 : pr.damage)
         }
         hit = true
@@ -2686,8 +2686,8 @@ export function stepGame(
         )
         activeTank.grounded = activeTank.y >= GROUND_Y - activeTank.height - 1
         // Mission 3 Forced On-Foot Boarding Bulkhead at x=2560 (prevents Hover Gunship from cheesing Boss 3!)
-        if (state.level === 3 && activeTank.x >= 2520) {
-          activeTank.x = 2515
+        if (state.level === 3 && activeTank.x + activeTank.width >= 2560) {
+          activeTank.x = 2560 - activeTank.width
           ejectFromTank(state, false)
           addFloatingText(
             state,
@@ -2699,7 +2699,7 @@ export function stepGame(
         }
       } else {
         if (jumpPressed && activeTank.grounded) {
-          // Mission 2 Sentinel Walker rocket-jumps high onto double-decker forge platforms!
+          // Mission 2 Strider Mech rocket-jumps high onto double-decker forge platforms!
           activeTank.vy = isWalker ? -385 : TANK_JUMP_VY
           activeTank.grounded = false
           if (isWalker) {

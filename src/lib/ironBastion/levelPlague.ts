@@ -164,7 +164,7 @@ export function createLevelPlagueComrades(startId: number): {
       freed: false,
       saluteTimer: 0,
       gone: false,
-      dropType: 'melta',
+      dropType: 'thermic',
     },
     {
       id: id++,
@@ -211,7 +211,7 @@ export function createLevelPlagueCrates(startId: number): {
       h: 20,
       hp: 2,
       broken: false,
-      dropType: 'melta',
+      dropType: 'thermic',
     },
     {
       id: id++,

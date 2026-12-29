@@ -12,11 +12,11 @@ export type LowerBodyState =
 
 export type UpperBodyState = 'idle' | 'shoot' | 'melee' | 'grenade'
 
-export type WeaponType = 'las' | 'heavy' | 'melta' | 'rocket' | 'plasma'
+export type WeaponType = 'las' | 'heavy' | 'thermic' | 'rocket' | 'plasma'
 
 export type DropType =
   | 'heavy'
-  | 'melta'
+  | 'thermic'
   | 'rocket'
   | 'plasma'
   | 'medkit'
@@ -40,7 +40,7 @@ export type BossPhaseState =
 export type SoundEvent =
   | 'las'
   | 'heavy'
-  | 'melta'
+  | 'thermic'
   | 'rocket'
   | 'grenade'
   | 'tank_fire'
@@ -322,7 +322,7 @@ export interface PickupState {
 export type ProjectileKind =
   | 'las'
   | 'heavy'
-  | 'melta'
+  | 'thermic'
   | 'rocket'
   | 'plasma'
   | 'grenade'

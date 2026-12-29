@@ -45,7 +45,7 @@ function makeL4Enemy(
   x: number,
   y: number
 ): EnemyState {
-  // Mission 4: Khorne Blood Legion — Blood Frenzy (enrage & sprint faster when wounded!)
+  // Mission 4: Crimson Foundry Legion — Blood Frenzy (enrage & sprint faster when wounded!)
   // skitterer -> Blood-Jakhal Reaver (rabid dual chain-cleaver sprinter)
   // spitter   -> Blood Berserker Marine (horned crimson marine with bolt pistol & chainaxe)
   // brute     -> Exalted Blood-Champion (hulking mutated juggernaut with fiery chain-eviscerator)
@@ -172,7 +172,7 @@ export function createLevel4Comrades(startId: number): {
       freed: false,
       saluteTimer: 0,
       gone: false,
-      dropType: 'melta',
+      dropType: 'thermic',
     },
     {
       id: id++,
@@ -228,7 +228,7 @@ export function createLevel4Crates(startId: number): {
       h: 20,
       hp: 2,
       broken: false,
-      dropType: 'melta',
+      dropType: 'thermic',
     },
     {
       id: id++,
@@ -422,7 +422,7 @@ export function createLevel4Ambushes(): AmbushZone[] {
 }
 
 export function createLevel4Boss(): BossState {
-  // Mission 4 Boss: COLOSSAL BRASS LORD OF SKULLS DAEMON ENGINE
+  // Mission 4 Boss: BRASS SIEGE-COLOSSUS (colossal molten iron furnace engine)
   return {
     active: false,
     defeated: false,

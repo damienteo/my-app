@@ -52,7 +52,7 @@ function makeL3Enemy(
 ): EnemyState {
   // Mission 3:
   // skitterer -> Warp Horror Imp (fast bounding pink/blue daemon)
-  // spitter   -> Arcane Rubric Marine (cobalt & gold marine firing magenta warp bolts)
+  // spitter   -> Gilded Astrolabe Automaton (cobalt & gold construct firing magenta warp bolts)
   // brute     -> Exalted Warp Sorcerer (floating horned sorcerer that teleport-blinks!)
   // pod       -> Arcane Warp Rift Portal (spawns Warp Horrors)
   const specs: Record<EnemyType, { w: number; h: number; hp: number }> = {
@@ -401,7 +401,7 @@ export function createLevel3Ambushes(): AmbushZone[] {
 }
 
 export function createLevel3Boss(): BossState {
-  // Mission 3 Boss: WINGED LORD OF CHANGE / ARCH-FATEWEAVER
+  // Mission 3 Boss: ARCH-AUGUR OF THE RIFT (winged psychic automaton)
   return {
     active: false,
     defeated: false,

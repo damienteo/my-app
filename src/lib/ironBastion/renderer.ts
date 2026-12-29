@@ -579,6 +579,8 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
   const hellSheet = getLoadedSprite('hellTilesSheet')
   const plagueSheet = getLoadedSprite('plagueTilesSheet')
   const homeworldSheet = getLoadedSprite('homeworldTilesSheet')
+  const safeFloorsSheet = getLoadedSprite('cleanSafeFloorsSheet')
+  const landmarksSheet = getLoadedSprite('landmarkPropsSheet')
 
   const tileStep = VIEW_H - GROUND_Y
   const startTile = Math.floor(cam / tileStep) * tileStep
@@ -589,25 +591,37 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
     const sx = Math.floor(wx - cam)
     const idx = Math.abs(Math.floor(wx / tileStep))
 
-    // Safe-floor tile cycling: skip glowing hazard-like decorative tiles so lethal HazardZones read cleanly!
-    if (isL6 && homeworldSheet) {
-      const tileCol = idx % 3 // Skip Col 3 (glowing purple warp cracks)
+    // Clean non-glowing safe-floor tiles (M2, M3, M5, M6 use dedicated clean_safe_floors_sheet.png!)
+    if (isL6 && safeFloorsSheet) {
+      const tileCol = 2 + (idx % 2) // Row 1 Col 2-3: Concrete fortress slab & bunker hatch
+      ctx.drawImage(safeFloorsSheet, tileCol * 64, 64, 64, 64, sx, GROUND_Y, tileStep, tileStep)
+    } else if (isL6 && homeworldSheet) {
+      const tileCol = idx % 3
       ctx.drawImage(homeworldSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
+    } else if (isL5 && safeFloorsSheet) {
+      const tileCol = idx % 2 // Row 1 Col 0-1: Timber duckboards & mossy cracked stone
+      ctx.drawImage(safeFloorsSheet, tileCol * 64, 64, 64, 64, sx, GROUND_Y, tileStep, tileStep)
     } else if (isL5 && plagueSheet) {
-      const tileCol = idx % 2 === 0 ? 0 : 3 // Skip Col 1-2 (oozing/bubbling acid vat grates)
+      const tileCol = idx % 2 === 0 ? 0 : 3
       ctx.drawImage(plagueSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
     } else if (isL4 && hellSheet) {
-      const tileCol = idx % 2 === 0 ? 1 : 3 // Use dark obsidian & brass plate (skip bright molten Col 0/2)
+      const tileCol = idx % 2 === 0 ? 1 : 3
       ctx.drawImage(hellSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
+    } else if (isL3 && safeFloorsSheet) {
+      const tileCol = 2 + (idx % 2) // Row 0 Col 2-3: Matte steel deck & brass floor grate
+      ctx.drawImage(safeFloorsSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
     } else if (isL3 && voidSheet) {
-      const safeCols = [0, 1, 3] // Skip Col 2 (bright magenta plasma fissure)
+      const safeCols = [0, 1, 3]
       const tileCol = safeCols[idx % safeCols.length]
       ctx.drawImage(voidSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
+    } else if (isL2 && safeFloorsSheet) {
+      const tileCol = idx % 2 // Row 0 Col 0-1: Riveted industrial iron & basalt flagstones
+      ctx.drawImage(safeFloorsSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
     } else if (!isL2 && !isL3 && !isL4 && !isL5 && !isL6 && jungleSheet) {
       const tileCol = idx % 3 // Skip Col 3 (harsh purple bio-square seam)
       ctx.drawImage(jungleSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
     } else if (tilesSheet) {
-      const tileCol = isL2 ? (idx % 2 === 0 ? 4 : 6) : 1 + (idx % 3) // M2: skip glowing lava Col 5/7
+      const tileCol = isL2 ? (idx % 2 === 0 ? 4 : 6) : 1 + (idx % 3)
       ctx.drawImage(tilesSheet, tileCol * 64, 0, 64, 64, sx, GROUND_Y, tileStep, tileStep)
     } else if (propsSheet) {
       const tileCol = isL2 ? (idx % 2 === 0 ? 2 : 3) : idx % 4
@@ -1041,35 +1055,66 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
     ctx.fillRect(sx + 1, p.y + 2, p.w - 2, 1)
   }
 
+  // 3-Act Environmental Landmark Props (breaks looping-wallpaper fatigue across all 6 missions!)
+  if (landmarksSheet) {
+    const landmarks: Array<{ level: GameState['level']; x: number; row: number; col: number; size: number }> = [
+      { level: 1, x: 1360, row: 0, col: 0, size: 112 }, // M1 Act 2: Crashed Dropship Hull
+      { level: 1, x: 3080, row: 1, col: 2, size: 108 }, // M1 Act 3: Alien Nest Husk
+      { level: 2, x: 2420, row: 0, col: 1, size: 116 }, // M2 Act 2/3: Giant Forge Furnace Gate
+      { level: 3, x: 1450, row: 1, col: 3, size: 112 }, // M3 Act 2: Shattered Voidship Relay Pillar
+      { level: 4, x: 1740, row: 0, col: 3, size: 118 }, // M4 Act 2: Chained Iron Skull-Archway (Armory)
+      { level: 5, x: 1780, row: 1, col: 0, size: 116 }, // M5 Act 2: Breached Toxic Chemical Vat
+      { level: 6, x: 1720, row: 1, col: 1, size: 106 }, // M6 Act 2: Shattered Fortress Merlon Bastion (Left)
+      { level: 6, x: 2180, row: 1, col: 1, size: 106 }, // M6 Act 2: Shattered Fortress Merlon Bastion (Right)
+    ]
+    for (const lm of landmarks) {
+      if (lm.level !== state.level) continue
+      const lx = Math.floor(lm.x - cam - lm.size / 2)
+      if (lx + lm.size < -16 || lx > VIEW_W + 16) continue
+      ctx.drawImage(
+        landmarksSheet,
+        lm.col * 96,
+        lm.row * 96,
+        96,
+        96,
+        lx,
+        GROUND_Y - lm.size + 4,
+        lm.size,
+        lm.size
+      )
+    }
+  }
+
   // Mission 3 Visual Airlock Bulkhead at x = 2560 (explains forced Hover Gunship disembark)
   if (isL3) {
     const bx = Math.floor(2560 - cam)
-    if (bx > -72 && bx < VIEW_W + 72) {
-      const bw = 48
-      const bh = 132 // y=30..162, leaving 62px clearance above GROUND_Y=224 for on-foot player
-      ctx.fillStyle = '#0f172a'
-      ctx.fillRect(bx - 2, 30, bw + 4, bh + 2)
-      ctx.fillStyle = '#334155'
-      ctx.fillRect(bx, 30, bw, bh)
-      ctx.fillStyle = '#1e293b'
-      ctx.fillRect(bx + 6, 36, bw - 12, bh - 20)
-      ctx.fillStyle = '#64748b'
-      ctx.fillRect(bx + 2, 32, 2, bh - 12)
-      ctx.fillRect(bx + bw - 4, 32, 2, bh - 12)
-      // Yellow/black industrial hazard chevrons along the low-clearance beam (y=154..162)
-      for (let cx = 0; cx < bw; cx += 8) {
-        ctx.fillStyle = (cx / 8) % 2 === 0 ? '#eab308' : '#09090b'
-        ctx.fillRect(bx + cx, 154, Math.min(8, bw - cx), 8)
+    if (bx > -96 && bx < VIEW_W + 96) {
+      if (landmarksSheet) {
+        // Dedicated pixel-art Industrial Airlock Bulkhead Gate (Row 0 Col 2)
+        const gateSize = 148
+        ctx.drawImage(
+          landmarksSheet,
+          2 * 96,
+          0,
+          96,
+          96,
+          bx - 36,
+          GROUND_Y - gateSize + 4,
+          gateSize,
+          gateSize
+        )
+      } else {
+        const bw = 48
+        const bh = 132
+        ctx.fillStyle = '#0f172a'
+        ctx.fillRect(bx - 2, 30, bw + 4, bh + 2)
+        ctx.fillStyle = '#334155'
+        ctx.fillRect(bx, 30, bw, bh)
+        for (let cx = 0; cx < bw; cx += 8) {
+          ctx.fillStyle = (cx / 8) % 2 === 0 ? '#eab308' : '#09090b'
+          ctx.fillRect(bx + cx, 154, Math.min(8, bw - cx), 8)
+        }
       }
-      // Blinking amber clearance beacon
-      const beaconOn = Math.floor(state.elapsedTime * 5) % 2 === 0
-      ctx.fillStyle = beaconOn ? '#fbbf24' : '#78350f'
-      ctx.fillRect(bx + bw / 2 - 4, 144, 8, 5)
-      ctx.fillStyle = '#fef08a'
-      ctx.font = 'bold 6px monospace'
-      ctx.textAlign = 'center'
-      ctx.fillText('AIRLOCK', bx + bw / 2, 139)
-      ctx.textAlign = 'left'
     }
   }
 
@@ -1145,7 +1190,7 @@ function drawPickup(
   if (vfx && pk.type !== 'plasma') {
     const colMap: Record<Exclude<PickupState['type'], 'plasma'>, number> = {
       heavy: 2,
-      melta: 3,
+      thermic: 3,
       rocket: 4,
       medkit: 5,
       ammo: 6,
@@ -1170,7 +1215,7 @@ function drawPickup(
     { bg: string; hi: string; letter: string }
   > = {
     heavy: { bg: '#ca8a04', hi: '#fde047', letter: 'H' },
-    melta: { bg: '#ea580c', hi: '#fdba74', letter: 'M' },
+    thermic: { bg: '#ea580c', hi: '#fdba74', letter: 'T' },
     rocket: { bg: '#dc2626', hi: '#fca5a5', letter: 'R' },
     plasma: { bg: '#0284c7', hi: '#7dd3fc', letter: 'P' },
     medkit: { bg: '#16a34a', hi: '#86efac', letter: '+' },
@@ -1314,7 +1359,7 @@ function drawProjectile(
       row = 0
       col = 2 + f
       size = 16
-    } else if (pr.kind === 'melta') {
+    } else if (pr.kind === 'thermic') {
       row = 0
       col = 4 + f
       size = 18
@@ -1387,7 +1432,7 @@ function drawProjectile(
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(-1, -1, 4, 2)
     ctx.restore()
-  } else if (pr.kind === 'melta') {
+  } else if (pr.kind === 'thermic') {
     ctx.fillStyle = '#ea580c'
     ctx.fillRect(sx - 5, sy - 5, 10, 10)
     ctx.fillStyle = '#facc15'
@@ -1445,7 +1490,7 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
 
   const xOff = hud ? 32 : 8
   if (hud) {
-    // Guardsman portrait (normal Col 0, hurt Col 1)
+    // Trooper portrait (normal Col 0, hurt Col 1)
     const portCol = p.invulnTimer > 0.65 ? 1 : 0
     ctx.drawImage(hud, portCol * 48, 0, 48, 48, 4, 2, 26, 26)
   }
@@ -1487,14 +1532,14 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
     const weaponNames: Record<PlayerState['weapon'], string> = {
       las: 'PULSE',
       heavy: 'AUTO',
-      melta: 'THERM',
+      thermic: 'THERM',
       rocket: 'RKT',
       plasma: 'PLASMA',
     }
     const weaponCols: Record<PlayerState['weapon'], number> = {
       las: 1,
       heavy: 2,
-      melta: 3,
+      thermic: 3,
       rocket: 4,
       plasma: 3,
     }

@@ -55,6 +55,8 @@ const SOURCES = {
   playerJumpLegs: path.join(UPLOAD_DIR, 'media_1798525170599_7df41c2d.jpg'),
   playerMeleeGrenade: path.join(UPLOAD_DIR, 'media_1798525170608_7b4ebb65.jpg'),
   playerHitDeath: path.join(UPLOAD_DIR, 'media_1798525170615_72569b74.jpg'),
+  cleanSafeFloors: path.join(UPLOAD_DIR, 'media_1798527222022_8032b721.jpg'),
+  landmarkProps: path.join(UPLOAD_DIR, 'media_1798527222023_bd6cea7e.jpg'),
 }
 
 /**
@@ -1941,6 +1943,63 @@ await processSheet({
   maxDim: 58,
   forceUniform: true,
   scaleGroups: [allCells(1, 6)],
+})
+
+// 47. Clean Non-Glowing Safe-Floor Tilesets for M2, M3, M5, M6 (4x2, 64x64 flush edge-to-edge)
+{
+  const { data, info } = await sharp(SOURCES.cleanSafeFloors)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  const { width: W, height: H, channels: C } = info
+  const { rowBands, colBands } = detectGrid(data, W, H, C, 4, 2, true)
+  const composites = []
+
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 4; c++) {
+      const cl = cleanCell(data, W, C, colBands[c], rowBands[r])
+      if (cl.empty) continue
+      const tilePng = await sharp(SOURCES.cleanSafeFloors)
+        .extract({
+          left: colBands[c].start + 4 + cl.minX,
+          top: rowBands[r].start + 4 + cl.minY,
+          width: cl.cropW,
+          height: cl.cropH,
+        })
+        .resize(64, 64, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+        .png()
+        .toBuffer()
+      composites.push({ input: tilePng, left: c * 64, top: r * 64 })
+    }
+  }
+  const floorOut = path.join(OUT_DIR, 'clean_safe_floors_sheet.png')
+  await sharp({
+    create: {
+      width: 256,
+      height: 128,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite(composites)
+    .png({ compressionLevel: 9 })
+    .toFile(floorOut)
+  console.log(
+    `  -> Saved clean_safe_floors_sheet.png (256x128, ${(fs.statSync(floorOut).size / 1024).toFixed(1)} KB)`
+  )
+}
+
+// 48. 3-Act Landmark Props & M3 Industrial Airlock Bulkhead (4x2, 96x96)
+await processSheet({
+  srcPath: SOURCES.landmarkProps,
+  outName: 'landmark_props_sheet.png',
+  cols: 4,
+  rows: 2,
+  cellSize: 96,
+  baselineY: 94,
+  maxDim: 92,
+  forceUniform: true,
+  scaleGroups: [allCells(2, 4)],
 })
 
 // Remove legacy placeholder drone_sheet.png if present

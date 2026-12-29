@@ -194,7 +194,7 @@ export function createLevel1Comrades(startId: number): {
       freed: false,
       saluteTimer: 0,
       gone: false,
-      dropType: 'melta',
+      dropType: 'thermic',
     },
     {
       id: id++,

@@ -125,7 +125,7 @@ describe('Iron Bastion game engine', () => {
     expect(diagonalShots.length).toBeGreaterThan(0)
   })
 
-  it('decouples upper-body shooting from lower-body running and supports Level 2 heretic legion', () => {
+  it('decouples upper-body shooting from lower-body running and supports Level 2 Apostate Legion', () => {
     const l2 = createInitialState('playing', 2)
     expect(l2.level).toBe(2)
     expect(l2.bannerText).toContain('CITADEL OF ASH')
@@ -135,12 +135,162 @@ describe('Iron Bastion game engine', () => {
     expect(l2.player.lowerState).toBe('run')
     expect(l2.player.upperState).toBe('shoot')
 
-    // Verify Level 2 ranged cultist gunner fires heretic_bolt
+    // Verify Level 2 ranged gunner fires heretic_bolt
     const gunner = l2.enemies.find((e) => e.type === 'spitter')!
     gunner.activated = true
     gunner.attackCooldown = 0
     l2.player.x = gunner.x - 100
     stepGame(l2, EMPTY_INPUT, FIXED_DT)
     expect(l2.projectiles.some((p) => p.kind === 'heretic_bolt')).toBe(true)
+  })
+
+  it('enforces Mission 3 forced Hover Gunship disembark at x=2560 and oscillates moving hover-elevator', () => {
+    const l3 = createInitialState('playing', 3)
+    expect(l3.tanks).toHaveLength(1)
+    const hover = l3.tanks[0]
+    expect(hover.kind).toBe('hover')
+
+    // Board the Hover Gunship and fly it right up to the x=2560 Airlock Bulkhead
+    l3.player.x = hover.x + 8
+    l3.player.y = hover.y + 4
+    stepGame(l3, { ...EMPTY_INPUT, tank: true }, FIXED_DT)
+    expect(l3.player.inTankId).toBe(hover.id)
+
+    hover.x = 2530
+    l3.player.x = hover.x + 12
+    for (let i = 0; i < 40; i++) {
+      stepGame(l3, { ...EMPTY_INPUT, right: true }, FIXED_DT)
+    }
+    // Bulkhead must stop the Hover Gunship before x=2560
+    expect(hover.x + hover.width).toBeLessThanOrEqual(2560)
+
+    // Verify Moving Hover-Elevator platform moves horizontally over time
+    const elevator = l3.platforms.find((p) => p.moveX)!
+    expect(elevator).toBeDefined()
+    const baseX = elevator.x
+    for (let i = 0; i < 45; i++) {
+      stepGame(l3, EMPTY_INPUT, FIXED_DT)
+    }
+    expect(elevator.x).not.toBe(baseX)
+  })
+
+  it('triggers Mission 4 explosive barrel splash damage on nearby bunkers and Blood Frenzy', () => {
+    const l4 = createInitialState('playing', 4)
+    expect(l4.tanks).toHaveLength(1)
+    const barrel = l4.barricades.find((b) => b.kind === 'barrel' && b.x === 1692)!
+    const bunker = l4.barricades.find((b) => b.kind === 'bunker' && b.x === 1720)!
+    expect(barrel).toBeDefined()
+    expect(bunker).toBeDefined()
+
+    const bunkerStartHp = bunker.hp
+    l4.enemies = []
+    l4.player.x = barrel.x - 45
+    l4.cameraX = barrel.x - 160
+    l4.player.y = GROUND_Y - l4.player.height
+    l4.player.facing = 1
+    l4.player.weapon = 'rocket'
+    l4.player.ammo = 10
+
+    for (let i = 0; i < 30 && !barrel.destroyed; i++) {
+      stepGame(l4, { ...EMPTY_INPUT, shoot: true }, FIXED_DT)
+    }
+    expect(barrel.destroyed).toBe(true)
+    expect(bunker.hp).toBeLessThan(bunkerStartHp)
+  })
+
+  it('spawns damaging Mission 5 toxic death clouds and erases them with Chem-Purifier flames', () => {
+    const l5 = createInitialState('playing', 5)
+    expect(l5.tanks).toHaveLength(1)
+    const enemy = l5.enemies.find((e) => e.type === 'skitterer')!
+    enemy.hp = 1
+    l5.player.x = enemy.x - 45
+    l5.player.y = GROUND_Y - l5.player.height
+    l5.player.facing = 1
+
+    for (let i = 0; i < 20 && enemy.alive; i++) {
+      stepGame(l5, { ...EMPTY_INPUT, shoot: true }, FIXED_DT)
+    }
+    expect(enemy.alive).toBe(false)
+    const sporeCloud = l5.explosions.find((ex) => ex.kind === 'spore')
+    expect(sporeCloud).toBeDefined()
+
+    // Walking into the active toxic cloud on foot damages the player
+    const hpBefore = l5.player.hp
+    l5.player.invulnTimer = 0
+    l5.player.x = sporeCloud!.x - l5.player.width / 2
+    l5.player.y = GROUND_Y - l5.player.height
+    stepGame(l5, EMPTY_INPUT, FIXED_DT)
+    expect(l5.player.hp).toBe(hpBefore - 1)
+
+    // Boarding the Chem-Purifier Tank and firing its flame erases nearby spore clouds
+    const tank = l5.tanks[0]
+    tank.x = sporeCloud!.x - 50
+    l5.player.x = tank.x + 10
+    l5.player.y = tank.y + 4
+    l5.player.invulnTimer = 2
+    stepGame(l5, { ...EMPTY_INPUT, tank: true }, FIXED_DT)
+    expect(l5.player.inTankId).toBe(tank.id)
+
+    stepGame(l5, { ...EMPTY_INPUT, shoot: true }, FIXED_DT)
+    expect(l5.explosions.some((ex) => ex.kind === 'spore')).toBe(false)
+  })
+
+  it('triggers Mission 6 HOLD THE LINE camera-lock siege and spawns Allied reinforcements', () => {
+    const l6 = createInitialState('playing', 6)
+    const siege = l6.ambushes[0]
+    expect(siege).toBeDefined()
+
+    l6.player.x = siege.triggerX + 10
+    l6.cameraX = siege.triggerX - 180
+    stepGame(l6, EMPTY_INPUT, FIXED_DT)
+
+    expect(l6.activeAmbushLockX).toBe(siege.lockX)
+    expect(l6.allies.length).toBeGreaterThan(0)
+    expect(l6.bannerText).toContain('HOLD THE LINE')
+  })
+
+  it('applies active lava_vent damage to vehicles and 50% boss DR against vehicle primary fire', () => {
+    const l2 = createInitialState('playing', 2)
+    const walker = l2.tanks[0]
+    const lava = l2.hazards.find((h) => h.kind === 'lava_vent')!
+    expect(walker).toBeDefined()
+    expect(lava).toBeDefined()
+
+    // Board Strider Mech and stand on active lava_vent -> takes 1 vehicle HP damage
+    l2.player.x = walker.x + 8
+    l2.player.y = GROUND_Y - l2.player.height
+    stepGame(l2, { ...EMPTY_INPUT, tank: true }, FIXED_DT)
+    expect(l2.player.inTankId).toBe(walker.id)
+    const walkerHpBefore = walker.hp
+    walker.x = lava.x + 4
+    l2.cameraX = lava.x - 100
+    walker.y = GROUND_Y - walker.height
+    walker.hitFlash = 0
+    l2.player.invulnTimer = 0
+    lava.phaseOffset = lava.cyclePeriod - lava.activeDuration * 0.5
+    stepGame(l2, EMPTY_INPUT, FIXED_DT)
+    expect(lava.phase).toBe('active')
+    expect(walker.hp).toBe(walkerHpBefore - 1)
+
+    // Verify 50% boss DR against vehicle primary bullets (tank_bullet damage 1.6 -> 0.8 on boss)
+    l2.boss.active = true
+    l2.boss.defeated = false
+    l2.cameraX = l2.boss.x - 200
+    const bossHpBefore = l2.boss.hp
+    l2.projectiles.push({
+      id: l2.nextId++,
+      kind: 'tank_bullet',
+      x: l2.boss.x + 20,
+      y: l2.boss.y + 20,
+      vx: 100,
+      vy: 0,
+      damage: 1.6,
+      radius: 4,
+      fromPlayer: true,
+      gravity: 0,
+      life: 1,
+    })
+    stepGame(l2, EMPTY_INPUT, FIXED_DT)
+    expect(l2.boss.hp).toBeCloseTo(bossHpBefore - 0.8, 3)
   })
 })

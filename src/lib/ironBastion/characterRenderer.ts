@@ -315,7 +315,7 @@ export class ProceduralCharacterRenderer implements CharacterRenderer {
       const weaponColor =
         p.weapon === 'heavy'
           ? '#ca8a04'
-          : p.weapon === 'melta'
+          : p.weapon === 'thermic'
             ? '#ea580c'
             : p.weapon === 'rocket'
               ? '#b91c1c'
@@ -323,7 +323,7 @@ export class ProceduralCharacterRenderer implements CharacterRenderer {
       const weaponHi =
         p.weapon === 'heavy'
           ? '#fde047'
-          : p.weapon === 'melta'
+          : p.weapon === 'thermic'
             ? '#fdba74'
             : p.weapon === 'rocket'
               ? '#fca5a5'
@@ -359,7 +359,7 @@ export class ProceduralCharacterRenderer implements CharacterRenderer {
   }
 
   // -------------------------------------------------------------------------
-  // ARTICULATED LEVEL 1 (SWARM) & LEVEL 2 (HERETIC LEGION) ENEMIES
+  // ARTICULATED LEVEL 1 (SWARM) & LEVEL 2 (APOSTATE LEGION) ENEMIES
   // -------------------------------------------------------------------------
   drawEnemy(
     mainCtx: CanvasRenderingContext2D,
@@ -1018,7 +1018,7 @@ const WAIST_OVERLAP_PX = 9
  *   from `player_sheet.png`, supporting all 5 aim angles including straight-down,
  *   plus Heavy Minigun visual swap)
  * - Level 1 Alien Swarm & Comrade POW (`swarm_sheet.png`)
- * - Level 2 Heretic Legion & Bastion Tankette (`heretics_sheet.png`)
+ * - Level 2 Apostate Legion & Bastion Tankette (`heretics_sheet.png`)
  * - Level 1 & Level 2 Bosses (`bosses_sheet.png`, 96x96 cells)
  * Falls back cleanly to `ProceduralCharacterRenderer` while images are loading.
  */
@@ -1185,12 +1185,12 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     const plasmaSheet = getLoadedSprite('plasmaCoverSheet')
     const firingNow = p.upperState === 'shoot' || p.muzzleFlashTimer > 0
 
-    // Airborne straight-down jump-shoot full-body poses for Melta & Siege Rocket!
+    // Airborne straight-down jump-shoot full-body poses for Thermic & Siege Rocket!
     if (
       !p.grounded &&
       p.aim === 'down' &&
       firingNow &&
-      (p.weapon === 'melta' || p.weapon === 'rocket') &&
+      (p.weapon === 'thermic' || p.weapon === 'rocket') &&
       weaponsExtraSheet
     ) {
       this.drawSheetFrame(
@@ -1224,7 +1224,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         return
       }
       if (
-        (p.weapon === 'melta' || p.weapon === 'rocket') &&
+        (p.weapon === 'thermic' || p.weapon === 'rocket') &&
         firing &&
         weaponsExtraSheet
       ) {
@@ -1256,7 +1256,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       if (p.weapon !== 'las' && extraSheet) {
         // Congruent full-body crouch-shoot frames from player_extra_sheet.png Row 1 Col 0..5
         const baseCol =
-          p.weapon === 'melta' || p.weapon === 'plasma'
+          p.weapon === 'thermic' || p.weapon === 'plasma'
             ? 2
             : p.weapon === 'rocket'
               ? 4
@@ -1374,7 +1374,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         torsoCol = firing ? 1 : 0
       }
     } else if (
-      (p.weapon === 'melta' || p.weapon === 'rocket') &&
+      (p.weapon === 'thermic' || p.weapon === 'rocket') &&
       weaponsExtraSheet
     ) {
       // Dedicated 5-angle Thermal Scatter (Row 0) & Siege Rocket (Row 1) decoupled torsos!
@@ -1391,7 +1391,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       } else {
         torsoCol = firing ? 1 : 0
       }
-    } else if ((p.weapon === 'melta' || p.weapon === 'plasma') && weaponsSheet) {
+    } else if ((p.weapon === 'thermic' || p.weapon === 'plasma') && weaponsSheet) {
       torsoSheet = weaponsSheet
       torsoRow = 0
       if (p.aim === 'up' || p.aim === 'up-diag') {
@@ -1529,7 +1529,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
   }
 
   // -------------------------------------------------------------------------
-  // LEVEL 1 (ALIEN SWARM) & LEVEL 2 (HERETIC LEGION) ENEMIES
+  // LEVEL 1 (ALIEN SWARM) & LEVEL 2 (APOSTATE LEGION) ENEMIES
   // -------------------------------------------------------------------------
   override drawEnemy(
     mainCtx: CanvasRenderingContext2D,
@@ -1594,7 +1594,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       return
     }
 
-    // Mission 6 (The Last Bastion): Mix Daemons of Chaos (`daemons_sheet.png`) + Rift Marines (`ip_safe_polish_sheet` / `bastion_sheet`)!
+    // Mission 6 (The Last Bastion): Mix Rift Daemons (`daemons_sheet.png`) + Rift-Iron Chosen (`ip_safe_polish_sheet` / `bastion_sheet`)!
     if (level === 6 && e.type !== 'pod') {
       const daemonsSheet = getLoadedSprite('daemonsSheet')
       const bastionSheet = getLoadedSprite('bastionSheet')
@@ -1880,7 +1880,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
   }
 
   // -------------------------------------------------------------------------
-  // 2-LAYER BASTION TANKETTE (M1) & ROCKET-JUMPING SENTINEL WALKER (M2)
+  // 2-LAYER BASTION TANKETTE (M1) & ROCKET-JUMPING STRIDER MECH (M2)
   // -------------------------------------------------------------------------
   override drawTank(
     mainCtx: CanvasRenderingContext2D,
@@ -2080,7 +2080,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       }
     }
 
-    // Mission 2 Rocket-Jumping Sentinel Assault Walker (walker_sheet.png 8x2!)
+    // Mission 2 Rocket-Jumping Strider Assault Mech (walker_sheet.png 8x2!)
     if (tank.kind === 'walker') {
       const walkerSheet = getLoadedSprite('walkerSheet')
       if (walkerSheet) {
@@ -2159,7 +2159,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         mainCtx.fillRect(-16, -20 - bob, 3, Math.max(4, flameH - 3))
       }
 
-      // Armored Sentinel cockpit hull + gold aquila trim + amber visor
+      // Armored Strider cockpit hull + bronze trim + amber visor
       pxBox(mainCtx, -12, -40 - bob, 26, 22, '#3b5231', '#688a55')
       pxBox(mainCtx, -9, -37 - bob, 20, 6, '#1e293b', '#64748b')
       mainCtx.fillStyle = tank.occupied ? '#38bdf8' : '#f59e0b'

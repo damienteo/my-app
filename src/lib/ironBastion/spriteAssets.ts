@@ -41,6 +41,8 @@ export type SpriteAssetKey =
   | 'plagueTilesSheet'
   | 'homeworldTilesSheet'
   | 'hazardsBarricadesSheet'
+  | 'cleanSafeFloorsSheet'
+  | 'landmarkPropsSheet'
   | 'tankSheet'
   | 'walkerSheet'
   | 'vehiclesAimSheet'
@@ -90,6 +92,8 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   plagueTilesSheet: '/iron-bastion/plague_tiles_sheet.png',
   homeworldTilesSheet: '/iron-bastion/homeworld_tiles_sheet.png',
   hazardsBarricadesSheet: '/iron-bastion/hazards_barricades_sheet.png',
+  cleanSafeFloorsSheet: '/iron-bastion/clean_safe_floors_sheet.png',
+  landmarkPropsSheet: '/iron-bastion/landmark_props_sheet.png',
   tankSheet: '/iron-bastion/tank_sheet.png',
   walkerSheet: '/iron-bastion/walker_sheet.png',
   vehiclesAimSheet: '/iron-bastion/vehicles_aim_sheet.png',

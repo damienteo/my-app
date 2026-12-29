@@ -55,7 +55,7 @@ function makeL2Enemy(
   // spitter   -> Ash Zealot Gunner (ranged cultist)
   // brute     -> Traitor Legionnaire (heavy horned power-armored marine!)
   // pod       -> Warp Brazier Shrine (spawns cultists)
-  // Mission 2: Tougher, smarter Chaos troops that take more hits & duck behind cover!
+  // Mission 2: Tougher, smarter Apostate troops that take more hits & duck behind cover!
   const specs: Record<EnemyType, { w: number; h: number; hp: number }> = {
     skitterer: { w: 20, h: 24, hp: 3 },
     spitter: { w: 20, h: 24, hp: 5 },
@@ -131,7 +131,7 @@ export function createLevel2Tanks(startId: number): {
   nextId: number
 } {
   let id = startId
-  // Mission 2 features the Rocket-Jumping Sentinel Assault Walker (`kind: 'walker'`)!
+  // Mission 2 features the Rocket-Jumping Strider Assault Mech (`kind: 'walker'`)!
   const tanks: TankState[] = [
     {
       id: id++,
