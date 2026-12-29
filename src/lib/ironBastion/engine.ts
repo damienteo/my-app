@@ -652,13 +652,15 @@ function firePlayerWeapon(state: GameState) {
   const dirX = Math.cos(worldAngle)
   const dirY = Math.sin(worldAngle)
   const shoulderX = p.x + p.width / 2 + facing * 2
+  // Keep standing muzzle at chest/rifle line (p.y + 8 = 206) so horizontal shots
+  // both match the sprite barrel AND cleanly hit grounded skitterers and crates.
   const shoulderY = p.crouching
-    ? p.y + 11
+    ? p.y + 13
     : p.weapon !== 'las'
-      ? p.y + 8
-      : p.y + 4
-  const muzzleX = shoulderX + dirX * 17
-  const muzzleY = shoulderY + dirY * 17
+      ? p.y + 10
+      : p.y + 8
+  const muzzleX = shoulderX + dirX * 16
+  const muzzleY = shoulderY + dirY * 16
 
   // Classic Metal Slug auto-bayonet when an enemy or tied comrade is right in front
   const meleeX = facing === 1 ? p.x + p.width - 2 : p.x - 24
@@ -1302,19 +1304,23 @@ function updateProjectiles(state: GameState, dt: number) {
     }
 
     if (!hit && pr.fromPlayer) {
+      // Generous visual-sprite hurtbox padding so bullets that visibly hit a
+      // comrade, crate, enemy head, or boss crown always register cleanly.
+      const prPad = Math.max(4, pr.radius)
+
       // Comrades can be freed by shooting their ropes
       for (const comrade of state.comrades) {
         if (
           !comrade.freed &&
           rectsOverlap(
-            pr.x - pr.radius,
-            pr.y - pr.radius,
-            pr.radius * 2,
-            pr.radius * 2,
-            comrade.x,
-            comrade.y,
-            16,
-            24
+            pr.x - prPad,
+            pr.y - prPad,
+            prPad * 2,
+            prPad * 2,
+            comrade.x - 4,
+            comrade.y - 10,
+            24,
+            34
           )
         ) {
           freeComrade(state, comrade)
@@ -1329,14 +1335,14 @@ function updateProjectiles(state: GameState, dt: number) {
           if (
             !crate.broken &&
             rectsOverlap(
-              pr.x - pr.radius,
-              pr.y - pr.radius,
-              pr.radius * 2,
-              pr.radius * 2,
-              crate.x,
-              crate.y,
-              crate.w,
-              crate.h
+              pr.x - prPad,
+              pr.y - prPad,
+              prPad * 2,
+              prPad * 2,
+              crate.x - 3,
+              crate.y - 4,
+              crate.w + 6,
+              crate.h + 4
             )
           ) {
             damageCrate(state, crate, pr.damage)
@@ -1346,20 +1352,20 @@ function updateProjectiles(state: GameState, dt: number) {
         }
       }
 
-      // Enemies
+      // Enemies (match visible sprite head & torso height above the physics box)
       if (!hit) {
         for (const enemy of state.enemies) {
           if (
             enemy.alive &&
             rectsOverlap(
-              pr.x - pr.radius,
-              pr.y - pr.radius,
-              pr.radius * 2,
-              pr.radius * 2,
-              enemy.x,
-              enemy.y,
-              enemy.width,
-              enemy.height
+              pr.x - prPad,
+              pr.y - prPad,
+              prPad * 2,
+              prPad * 2,
+              enemy.x - 4,
+              enemy.y - 8,
+              enemy.width + 8,
+              enemy.height + 8
             )
           ) {
             if (!pr.explosive) damageEnemy(state, enemy, pr.damage)
@@ -1369,7 +1375,7 @@ function updateProjectiles(state: GameState, dt: number) {
         }
       }
 
-      // Boss
+      // Boss (include upper horned crown / dreadnought shoulders)
       const boss = state.boss
       if (
         !hit &&
@@ -1377,14 +1383,14 @@ function updateProjectiles(state: GameState, dt: number) {
         !boss.defeated &&
         boss.state !== 'dying' &&
         rectsOverlap(
-          pr.x - pr.radius,
-          pr.y - pr.radius,
-          pr.radius * 2,
-          pr.radius * 2,
-          boss.x + 6,
-          boss.y + 6,
-          boss.width - 12,
-          boss.height - 6
+          pr.x - prPad,
+          pr.y - prPad,
+          prPad * 2,
+          prPad * 2,
+          boss.x + 2,
+          boss.y - 10,
+          boss.width - 4,
+          boss.height + 10
         )
       ) {
         if (!pr.explosive) damageBoss(state, pr.damage)
