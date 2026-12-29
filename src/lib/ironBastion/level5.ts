@@ -124,39 +124,13 @@ export function createLevel5Tanks(startId: number): {
   nextId: number
 } {
   let id = startId
+  // Single well-placed Strider Assault Mech at x=2900 for the counter-attack stretch (no checkpoint overlap!)
   const tanks: TankState[] = [
-    // Reserve Bastion Tankette on the counter-attack avenue after Hold The Line
-    {
-      id: id++,
-      kind: 'tank',
-      x: 2300,
-      y: GROUND_Y - 34,
-      vx: 0,
-      vy: 0,
-      width: 52,
-      height: 34,
-      facing: 1,
-      grounded: true,
-      hp: 9,
-      maxHp: 9,
-      shells: 10,
-      maxShells: 12,
-      occupied: false,
-      turretAim: 'forward',
-      turretElevation: 0,
-      fireCooldown: 0,
-      cannonCooldown: 0,
-      recoil: 0,
-      treadPhase: 0,
-      hitFlash: 0,
-      destroyed: false,
-    },
-    // Late Strider Assault Mech near Checkpoint
     {
       id: id++,
       kind: 'walker',
       jetTimer: 0,
-      x: 3550,
+      x: 2900,
       y: GROUND_Y - 40,
       vx: 0,
       vy: 0,
@@ -477,8 +451,8 @@ export function createLevel5Boss(): BossState {
     width: 74,
     height: 82,
     facing: -1,
-    hp: 140,
-    maxHp: 140,
+    hp: 250,
+    maxHp: 250,
     phase: 1,
     state: 'dormant',
     stateTimer: 0,

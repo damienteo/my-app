@@ -438,6 +438,8 @@ export function createInitialState(
               ? createLevel2Boss()
               : createLevel1Boss()
 
+  // Clone platforms so moving Hover-Elevator platforms don't mutate module constants
+  const clonedPlatforms = platforms.map((pl) => ({ ...pl }))
   return {
     status,
     level,
@@ -473,7 +475,7 @@ export function createInitialState(
     bannerTimer: status === 'playing' ? 2.4 : 0,
     nextId,
     prevInput: { ...EMPTY_INPUT },
-    platforms,
+    platforms: clonedPlatforms,
     barricades: barricadeBundle.barricades,
     hazards: hazardBundle.hazards,
     ambushes,
@@ -540,17 +542,8 @@ export function respawnAtCheckpoint(state: GameState): GameState {
   for (const amb of fresh.ambushes) {
     if (amb.triggerX < cpX) amb.cleared = true
   }
-  fresh.tanks = [
-    {
-      ...fresh.tanks[0],
-      x: cpX + 70,
-      y: GROUND_Y - fresh.tanks[0].height,
-      hp: fresh.tanks[0].maxHp,
-      shells: 8,
-      occupied: false,
-      destroyed: false,
-    },
-  ]
+  // No free checkpoint vehicles — boss fights are earned on foot unless you kept your mission vehicle alive!
+  fresh.tanks = fresh.tanks.filter((t) => t.x >= cpX)
   fresh.bannerText = `CHECKPOINT — FACE ${getBossName(state.level)}`
   fresh.bannerTimer = 2.0
   return fresh
@@ -906,15 +899,15 @@ function damageEnemy(
           ? 'ichor'
           : 'spark'
     )
-    // Mission 5 Plague Mire: bursting toxic spore miasma cloud on enemy death!
+    // Mission 5 Plague Mire: lingering 2.5s damaging toxic death cloud!
     if (state.level === 5) {
       spawnExplosion(
         state,
         enemy.x + enemy.width / 2,
         enemy.y + enemy.height - 10,
-        44,
+        48,
         'spore',
-        1.7
+        2.5
       )
     }
     addFloatingText(state, enemy.x, enemy.y - 6, `+${points}`, '#e2e8f0')
@@ -1321,6 +1314,7 @@ function fireTankWeapons(
     const spread = ((state.nextId % 3) - 1) * 0.03
     const shotAngle = baseAngle + spread
     const isFlame = tank.kind === 'flame_tank' || tank.kind === 'chem_tank'
+    const isChem = tank.kind === 'chem_tank'
     state.projectiles.push({
       id: state.nextId++,
       fromPlayer: true,
@@ -1329,11 +1323,20 @@ function fireTankWeapons(
       y: muzzleY,
       vx: Math.cos(shotAngle) * (isFlame ? 300 : 380),
       vy: Math.sin(shotAngle) * (isFlame ? 300 : 380),
-      damage: isFlame ? 2.4 : 1.7,
+      // Chem-Purifier Tank trades raw DPS (22.0) for cleansing toxic clouds & acid pools!
+      damage: isChem ? 1.76 : isFlame ? 2.4 : 1.7,
       radius: isFlame ? 5 : 3,
       gravity: 0,
       life: isFlame ? 0.55 : 1.1,
     })
+    // Chem-Purifier flame erases nearby toxic death clouds!
+    if (isChem) {
+      state.explosions = state.explosions.filter(
+        (ex) =>
+          ex.kind !== 'spore' ||
+          Math.hypot(ex.x - muzzleX, ex.y - muzzleY) > 95
+      )
+    }
   }
 
   if (cannonPressed && tank.cannonCooldown <= 0 && tank.shells > 0) {
@@ -1676,25 +1679,118 @@ function updateBoss(state: GameState, dt: number) {
       boss.stateTimer = 0.8
     }
   } else if (boss.state === 'idle') {
-    boss.facing = targetCx < bossCx ? -1 : 1
-    boss.vx = boss.facing * (boss.phase === 2 ? 38 : 24)
-    boss.x = clamp(boss.x + boss.vx * dt, arenaMinX, arenaMaxX)
+    // Mission 5 Blight Colossus spawns 2 skitterers at 75% and 40% HP!
+    if (state.level === 5) {
+      if (!boss.summonTriggered75 && boss.hp <= boss.maxHp * 0.75) {
+        boss.summonTriggered75 = true
+        for (const ox of [state.bossArenaLockX + 40, state.bossArenaLockX + VIEW_W - 70]) {
+          state.enemies.push({
+            id: state.nextId++,
+            type: 'skitterer',
+            x: ox,
+            y: GROUND_Y - 24,
+            vx: 0,
+            vy: 0,
+            width: 22,
+            height: 24,
+            hp: 4,
+            maxHp: 4,
+            facing: -1,
+            grounded: true,
+            activated: true,
+            aiTimer: 0.2,
+            attackCooldown: 0.8,
+            hitFlash: 0,
+            animTime: 0,
+            alive: true,
+          })
+        }
+      } else if (!boss.summonTriggered40 && boss.hp <= boss.maxHp * 0.4) {
+        boss.summonTriggered40 = true
+        for (const ox of [state.bossArenaLockX + 50, state.bossArenaLockX + VIEW_W - 80]) {
+          state.enemies.push({
+            id: state.nextId++,
+            type: 'skitterer',
+            x: ox,
+            y: GROUND_Y - 24,
+            vx: 0,
+            vy: 0,
+            width: 22,
+            height: 24,
+            hp: 4,
+            maxHp: 4,
+            facing: -1,
+            grounded: true,
+            activated: true,
+            aiTimer: 0.2,
+            attackCooldown: 0.8,
+            hitFlash: 0,
+            animTime: 0,
+            alive: true,
+          })
+        }
+      }
+    }
+    // Mission 6 Arch-Warlord drops a Pod onto the center y=122 rampart in Phase 2!
+    if (state.level === 6 && boss.phase === 2 && !boss.summonTriggeredP2) {
+      boss.summonTriggeredP2 = true
+      state.enemies.push(makeL5Enemy(state.nextId++, 'pod', 4045, 122, 'default'))
+      state.enemies[state.enemies.length - 1].activated = true
+    }
 
-    if (boss.stateTimer <= 0) {
-      const roll = state.nextId++ % 3
-      if (roll === 0) {
-        boss.state = 'acid_barrage'
-        boss.stateTimer = boss.phase === 2 ? 1.1 : 1.35
-      } else if (roll === 1) {
-        boss.state = 'charge_windup'
-        boss.stateTimer = boss.phase === 2 ? 0.55 : 0.75
-        boss.vx = 0
-        pushSound(state, 'boss_roar')
-      } else {
-        boss.state = 'leap_slam'
-        boss.stateTimer = 1.25
-        boss.vy = -335
-        boss.vx = boss.facing * (boss.phase === 2 ? 150 : 115)
+    // Mission 3 Arch-Augur hovers aloft (y=75..125) and teleport-blinks instead of walking on the floor!
+    if (state.level === 3) {
+      boss.facing = targetCx < bossCx ? -1 : 1
+      boss.y = 92 + Math.sin(state.elapsedTime * 3.2) * 18
+      if (boss.stateTimer <= 0) {
+        const roll = state.nextId++ % 2
+        if (roll === 0) {
+          boss.state = 'acid_barrage'
+          boss.stateTimer = boss.phase === 2 ? 1.15 : 1.35
+        } else {
+          // Teleport-blink to left / center / right aerial perch with arcane sigil!
+          spawnExplosion(state, bossCx, boss.y + 38, 56, 'teleport')
+          const slots = [
+            state.bossArenaLockX + 36,
+            state.bossArenaLockX + 204,
+            state.bossArenaLockX + VIEW_W - boss.width - 36,
+          ]
+          boss.x = slots[state.nextId++ % slots.length]
+          spawnExplosion(state, boss.x + boss.width / 2, boss.y + 38, 56, 'teleport')
+          boss.state = 'acid_barrage'
+          boss.stateTimer = 0.95
+        }
+      }
+    } else {
+      boss.facing = targetCx < bossCx ? -1 : 1
+      boss.vx = boss.facing * (boss.phase === 2 ? 38 : 24)
+      boss.x = clamp(boss.x + boss.vx * dt, arenaMinX, arenaMaxX)
+
+      if (boss.stateTimer <= 0) {
+        const roll = state.nextId++ % 3
+        if (roll === 0) {
+          boss.state = 'acid_barrage'
+          boss.stateTimer = boss.phase === 2 ? 1.1 : 1.35
+        } else if (roll === 1 && state.level !== 5) {
+          boss.state = 'charge_windup'
+          boss.stateTimer = boss.phase === 2 ? 0.55 : 0.75
+          boss.vx = 0
+          pushSound(state, 'boss_roar')
+        } else if (state.level === 2) {
+          // M2 Iron Abomination: horizontal vulcan sweep at y=172 & y=224 (forces climbing to y=132!)
+          boss.state = 'acid_barrage'
+          boss.stateTimer = 1.25
+        } else {
+          boss.state = 'leap_slam'
+          boss.stateTimer = 1.25
+          boss.vy = -335
+          // M4 Brass Colossus leaps directly toward the player's current outer ledge!
+          const toPlayer = clamp((targetCx - bossCx) * 1.1, -180, 180)
+          boss.vx =
+            state.level === 4
+              ? toPlayer
+              : boss.facing * (boss.phase === 2 ? 150 : 115)
+        }
       }
     }
   } else if (boss.state === 'acid_barrage') {
@@ -1705,26 +1801,78 @@ function updateBoss(state: GameState, dt: number) {
       Math.floor(boss.stateTimer / fireInterval) !==
       Math.floor((boss.stateTimer + dt) / fireInterval)
     ) {
-      const muzzleX = bossCx + boss.facing * (state.level === 2 ? 34 : 30)
-      const muzzleY = boss.y + (state.level === 2 ? 34 : 16)
-      const aimX = targetCx - muzzleX
-      const aimY = targetBox.y + 10 - muzzleY
-      const base = Math.atan2(aimY, aimX)
-      const spread = boss.phase === 2 ? [-0.22, 0, 0.22] : [-0.14, 0.14]
-      for (const s of spread) {
+      if (state.level === 6) {
+        // M6 Arch-Warlord: targeted warp-lightning strike on the player's current X!
+        state.hazards.push({
+          id: state.nextId++,
+          kind: 'orbital_strike',
+          x: clamp(targetCx - 24, state.bossArenaLockX + 12, state.bossArenaLockX + VIEW_W - 60),
+          y: GROUND_Y - 72,
+          w: 48,
+          h: 72,
+          cyclePeriod: 9.0,
+          telegraphDuration: 1.0,
+          activeDuration: 0.55,
+          phaseOffset: 7.45,
+          phase: 'telegraph',
+        })
+        if (state.hazards.length > 8) {
+          state.hazards = state.hazards.filter((h) => h.kind !== 'orbital_strike' || h.phase !== 'idle')
+        }
+      } else if (state.level === 4) {
+        // M4 Brass Siege-Colossus: ground-skimming flame-plow crescent sweep along y=210!
         state.projectiles.push({
           id: state.nextId++,
           fromPlayer: false,
           kind: 'boss_mortar',
-          x: muzzleX,
-          y: muzzleY,
-          vx: Math.cos(base + s) * 185,
-          vy: Math.sin(base + s) * 185 - 30,
+          x: bossCx + boss.facing * 32,
+          y: GROUND_Y - 14,
+          vx: boss.facing * 230,
+          vy: 0,
           damage: 1,
-          radius: 5,
-          gravity: 110,
-          life: 2.8,
+          radius: 7,
+          gravity: 0,
+          life: 2.2,
         })
+      } else if (state.level === 2) {
+        // M2 Iron Abomination: dual-height vulcan fan at y=168 & y=210 (forces climbing to y=132!)
+        for (const fy of [168, 210]) {
+          state.projectiles.push({
+            id: state.nextId++,
+            fromPlayer: false,
+            kind: 'heretic_bolt',
+            x: bossCx + boss.facing * 34,
+            y: fy,
+            vx: boss.facing * 220,
+            vy: 0,
+            damage: 1,
+            radius: 4,
+            gravity: 0,
+            life: 2.2,
+          })
+        }
+      } else {
+        const muzzleX = bossCx + boss.facing * 30
+        const muzzleY = boss.y + 18
+        const aimX = targetCx - muzzleX
+        const aimY = targetBox.y + 10 - muzzleY
+        const base = Math.atan2(aimY, aimX)
+        const spread = boss.phase === 2 ? [-0.22, 0, 0.22] : [-0.14, 0.14]
+        for (const s of spread) {
+          state.projectiles.push({
+            id: state.nextId++,
+            fromPlayer: false,
+            kind: state.level === 3 ? 'warp_bolt' : 'boss_mortar',
+            x: muzzleX,
+            y: muzzleY,
+            vx: Math.cos(base + s) * (state.level === 3 ? 215 : 185),
+            vy: Math.sin(base + s) * (state.level === 3 ? 215 : 185) - (state.level === 3 ? 0 : 30),
+            damage: 1,
+            radius: 5,
+            gravity: state.level === 3 ? 0 : 110,
+            life: 2.8,
+          })
+        }
       }
     }
     if (boss.stateTimer <= 0) {
@@ -1946,7 +2094,13 @@ function updateProjectiles(state: GameState, dt: number) {
           boss.height + 10
         )
       ) {
-        if (!pr.explosive) damageBoss(state, pr.damage)
+        if (!pr.explosive) {
+          // Bosses resist 50% of vehicle primary fire so cannons & on-foot heavy weapons matter!
+          const isVehiclePrimary =
+            pr.kind === 'tank_bullet' ||
+            (pr.kind === 'melta' && state.player.inTankId !== null)
+          damageBoss(state, isVehiclePrimary ? pr.damage * 0.5 : pr.damage)
+        }
         hit = true
       }
     } else if (!hit && !pr.fromPlayer) {
@@ -2145,7 +2299,10 @@ function updateBarricadesAndHazards(state: GameState, dt: number) {
 
     if (
       hz.phase === 'active' &&
-      (onFoot || hz.kind === 'orbital_strike') &&
+      (onFoot ||
+        hz.kind === 'orbital_strike' ||
+        hz.kind === 'lava_vent' ||
+        hz.kind === 'plasma_deck') &&
       rectsOverlap(
         targetBox.x + 2,
         targetBox.y + 4,
@@ -2158,6 +2315,28 @@ function updateBarricadesAndHazards(state: GameState, dt: number) {
       )
     ) {
       damagePlayer(state, 1)
+    }
+  }
+
+  // 3. Mission 5 Damaging Toxic Death Clouds (1 dmg on foot contact!)
+  if (onFoot) {
+    for (const ex of state.explosions) {
+      if (
+        ex.kind === 'spore' &&
+        rectsOverlap(
+          p.x + 2,
+          p.y + 4,
+          p.width - 4,
+          p.height - 4,
+          ex.x - ex.size * 0.35,
+          ex.y - ex.size * 0.35,
+          ex.size * 0.7,
+          ex.size * 0.7
+        )
+      ) {
+        damagePlayer(state, 1)
+        break
+      }
     }
   }
 }
@@ -2506,6 +2685,18 @@ export function stepGame(
           GROUND_Y - activeTank.height
         )
         activeTank.grounded = activeTank.y >= GROUND_Y - activeTank.height - 1
+        // Mission 3 Forced On-Foot Boarding Bulkhead at x=2560 (prevents Hover Gunship from cheesing Boss 3!)
+        if (state.level === 3 && activeTank.x >= 2520) {
+          activeTank.x = 2515
+          ejectFromTank(state, false)
+          addFloatingText(
+            state,
+            2520,
+            GROUND_Y - 56,
+            'LOW BULKHEAD — ON FOOT!',
+            '#38bdf8'
+          )
+        }
       } else {
         if (jumpPressed && activeTank.grounded) {
           // Mission 2 Sentinel Walker rocket-jumps high onto double-decker forge platforms!
@@ -2714,6 +2905,25 @@ export function stepGame(
       }
       if (grenadePressed) {
         throwGrenade(state)
+      }
+    }
+  }
+
+  // Update Moving Hover-Elevator Platforms (M3 x=2590 over plasma_deck)
+  for (const plat of state.platforms) {
+    if (plat.moveX && plat.moveSpeed && plat.baseX !== undefined) {
+      const prevX = plat.x
+      plat.x = plat.baseX + Math.sin(state.elapsedTime * plat.moveSpeed) * plat.moveX
+      const deltaX = plat.x - prevX
+      // Carry grounded on-foot player smoothly with the moving platform
+      if (
+        p.inTankId === null &&
+        p.grounded &&
+        Math.abs(p.y + p.height - plat.y) <= 3 &&
+        p.x + p.width > prevX &&
+        p.x < prevX + plat.w
+      ) {
+        p.x = clamp(p.x + deltaX, minX, maxX)
       }
     }
   }

@@ -75,6 +75,10 @@ export interface Platform {
   w: number
   h: number
   oneWay?: boolean
+  /** Optional horizontal patrol range & speed for Moving Hover-Elevator Platforms. */
+  moveX?: number
+  moveSpeed?: number
+  baseX?: number
 }
 
 export interface PlayerState {
@@ -279,6 +283,9 @@ export interface BossState {
   hitFlash: number
   deathTimer: number
   animTime: number
+  summonTriggered75?: boolean
+  summonTriggered40?: boolean
+  summonTriggeredP2?: boolean
 }
 
 export interface ComradeState {

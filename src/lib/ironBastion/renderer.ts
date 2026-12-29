@@ -734,10 +734,18 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
     }
   }
 
-  // Platforms: M1..M5 biome-specific elevated decks & ramparts!
+  // Platforms: M1..M6 biome-specific elevated decks, ramparts & Moving Hover-Elevators!
+  const hzBarSheet = getLoadedSprite('hazardsBarricadesSheet')
   for (const p of state.platforms) {
     const sx = Math.floor(p.x - cam)
     if (sx + p.w < -12 || sx > VIEW_W + 12) continue
+
+    // Moving Industrial Hover-Elevator Platform (hazards_barricades_sheet.png Row 1 Col 6..7)
+    if (p.moveX && hzBarSheet) {
+      const f = 6 + (Math.floor(state.elapsedTime * 10) % 2)
+      ctx.drawImage(hzBarSheet, f * 64, 64, 64, 64, sx, p.y - 6, p.w, 34)
+      continue
+    }
 
     if (isL6 && homeworldSheet) {
       ctx.drawImage(

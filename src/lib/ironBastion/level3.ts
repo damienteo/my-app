@@ -30,8 +30,9 @@ export const LEVEL3_PLATFORMS: Platform[] = [
   { x: 1840, y: 168, w: 116, h: 10, oneWay: true },
   { x: 2060, y: 120, w: 112, h: 10, oneWay: true },
 
-  // Zone 3 — Librarium Sanctum Deck
+  // Zone 3 — Librarium Sanctum Deck (forced on-foot boarding past x=2560 with Moving Hover-Elevator!)
   { x: 2350, y: 166, w: 116, h: 10, oneWay: true },
+  { x: 2590, y: 162, w: 96, h: 10, oneWay: true, moveX: 85, moveSpeed: 1.4, baseX: 2590 },
   { x: 2580, y: 124, w: 124, h: 10, oneWay: true },
   { x: 2840, y: 164, w: 112, h: 10, oneWay: true },
   { x: 3120, y: 128, w: 116, h: 10, oneWay: true },
@@ -437,8 +438,8 @@ export function createLevel3Boss(): BossState {
     width: 72,
     height: 76,
     facing: -1,
-    hp: 105,
-    maxHp: 105,
+    hp: 175,
+    maxHp: 175,
     phase: 1,
     state: 'dormant',
     stateTimer: 0,

@@ -81,6 +81,7 @@ describe('Iron Bastion game engine', () => {
     const respawned = respawnAtCheckpoint(state)
     expect(respawned.checkpointReached).toBe(true)
     expect(respawned.player.x).toBe(LEVEL1_CHECKPOINT_X)
+    expect(respawned.tanks).toHaveLength(0)
 
     // Trigger boss fight
     state.player.x = LEVEL1_BOSS_TRIGGER_X + 10
@@ -90,14 +91,14 @@ describe('Iron Bastion game engine', () => {
 
     // Fire rockets directly at boss to drop it into Phase 2 and defeat it
     state.player.weapon = 'rocket'
-    state.player.ammo = 50
+    state.player.ammo = 90
     state.player.x = state.boss.x - 40
     state.player.facing = 1
-    state.player.invulnTimer = 30
+    state.player.invulnTimer = 40
     state.boss.state = 'idle'
     state.boss.stateTimer = 5
 
-    for (let i = 0; i < 800 && state.status === 'playing'; i++) {
+    for (let i = 0; i < 1300 && state.status === 'playing'; i++) {
       // Keep aiming at the boss as it charges or leaps
       state.player.facing = state.boss.x >= state.player.x ? 1 : -1
       stepGame(state, { ...EMPTY_INPUT, shoot: true }, FIXED_DT)

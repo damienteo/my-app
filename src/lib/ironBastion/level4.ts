@@ -34,8 +34,9 @@ export const LEVEL4_PLATFORMS: Platform[] = [
   { x: 2840, y: 168, w: 112, h: 10, oneWay: true },
   { x: 3140, y: 144, w: 116, h: 10, oneWay: true },
 
-  // Zone 4 — Brass Siege-Colossus Arena: Single long elevated bridge (y=168) with destructible cover bunkers
-  { x: 3790, y: 168, w: 360, h: 10, oneWay: true },
+  // Zone 4 — Brass Siege-Colossus Arena: Two 90px outer ledges (open center for flame-plow & ground bunkers!)
+  { x: 3760, y: 168, w: 90, h: 10, oneWay: true },
+  { x: 4070, y: 168, w: 90, h: 10, oneWay: true },
 ]
 
 function makeL4Enemy(
@@ -133,31 +134,6 @@ export function createLevel4Tanks(startId: number): {
       id: id++,
       kind: 'flame_tank',
       x: 1800,
-      y: GROUND_Y - 36,
-      vx: 0,
-      vy: 0,
-      width: 54,
-      height: 36,
-      facing: 1,
-      grounded: true,
-      hp: 10,
-      maxHp: 10,
-      shells: 10,
-      maxShells: 12,
-      occupied: false,
-      turretAim: 'forward',
-      turretElevation: 0,
-      fireCooldown: 0,
-      cannonCooldown: 0,
-      recoil: 0,
-      treadPhase: 0,
-      hitFlash: 0,
-      destroyed: false,
-    },
-    {
-      id: id++,
-      kind: 'flame_tank',
-      x: 3040,
       y: GROUND_Y - 36,
       vx: 0,
       vy: 0,
@@ -304,6 +280,19 @@ export function createLevel4Barricades(startId: number): {
 } {
   let id = startId
   const barricades: BarricadeState[] = [
+    // Explosive barrel in the center of the x=1150 Pincer Frenzy Lock!
+    {
+      id: id++,
+      kind: 'barrel',
+      x: 1380,
+      y: GROUND_Y - 26,
+      w: 24,
+      h: 26,
+      hp: 6,
+      maxHp: 6,
+      destroyed: false,
+      hitFlash: 0,
+    },
     // Fortified bunker guarding the Flame-Siege Tank at x=1800
     {
       id: id++,
@@ -444,8 +433,8 @@ export function createLevel4Boss(): BossState {
     width: 78,
     height: 76,
     facing: -1,
-    hp: 120,
-    maxHp: 120,
+    hp: 210,
+    maxHp: 210,
     phase: 1,
     state: 'dormant',
     stateTimer: 0,
