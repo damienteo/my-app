@@ -1510,7 +1510,7 @@ function ejectFromTank(
   tank.occupied = false
   if (slugAttack && !destroyTank) {
     tank.kamikaze = true
-    tank.kamikazeTimer = 0.85
+    tank.kamikazeTimer = 1.0
     tank.vx = tank.facing * 230
     addFloatingText(state, tank.x, tank.y - 16, 'SLUG ATTACK!', '#fb923c')
     pushSound(state, 'rocket')
@@ -1578,7 +1578,8 @@ function dealSplashDamage(
   cx: number,
   cy: number,
   radius: number,
-  damage: number
+  damage: number,
+  isRocket = false
 ) {
   for (const e of state.enemies) {
     if (!e.alive) continue
@@ -1586,6 +1587,13 @@ function dealSplashDamage(
     const dy = e.y + e.height / 2 - cy
     if (dx * dx + dy * dy <= (radius + e.width * 0.5) ** 2) {
       damageEnemy(state, e, damage)
+      // Siege Rockets briefly stagger heavy brutes on impact!
+      if (isRocket && e.alive && e.type === 'brute') {
+        e.staggerTimer = Math.max(e.staggerTimer ?? 0, 0.45)
+        e.vx = 0
+        e.attackCooldown = Math.max(e.attackCooldown, 0.5)
+        addFloatingText(state, e.x, e.y - 10, 'STAGGERED!', '#fde047')
+      }
     }
   }
   const boss = state.boss
@@ -1596,12 +1604,13 @@ function dealSplashDamage(
       damageBoss(state, damage)
     }
   }
+  const propDmg = isRocket ? damage * 2 : damage
   for (const c of state.crates) {
     if (c.broken) continue
     const dx = c.x + c.w / 2 - cx
     const dy = c.y + c.h / 2 - cy
     if (dx * dx + dy * dy <= (radius + 16) ** 2) {
-      damageCrate(state, c, damage)
+      damageCrate(state, c, propDmg)
     }
   }
   for (const b of state.barricades) {
@@ -1609,7 +1618,7 @@ function dealSplashDamage(
     const dx = b.x + b.w / 2 - cx
     const dy = b.y + b.h / 2 - cy
     if (dx * dx + dy * dy <= (radius + b.w * 0.5) ** 2) {
-      damageBarricade(state, b, damage)
+      damageBarricade(state, b, propDmg)
     }
   }
 }
@@ -2128,13 +2137,28 @@ function firePlayerWeapon(state: GameState) {
     p.fireCooldown = 0.34
     p.ammo -= 1
     pushSound(state, 'thermic')
-    // Role differentiation: Thermal Scatter burns away nearby M5 toxic death clouds on foot!
+    // Role differentiation: Thermal Scatter burns away M5 toxic death clouds AND vaporizes enemy projectiles in its cone!
     if (state.level === 5) {
       state.explosions = state.explosions.filter(
         (ex) =>
           ex.kind !== 'spore' || Math.hypot(ex.x - muzzleX, ex.y - muzzleY) > 76
       )
     }
+    const survivedProj: GameState['projectiles'] = []
+    for (const epr of state.projectiles) {
+      if (!epr.fromPlayer) {
+        const pdx = epr.x - muzzleX
+        const pdy = epr.y - muzzleY
+        const dist = Math.hypot(pdx, pdy)
+        const dot = dist > 0 ? (pdx * dirX + pdy * dirY) / dist : 1
+        if (dist <= 78 && dot >= 0.55) {
+          spawnBurst(state, epr.x, epr.y, 3, ['#fb923c', '#fde047'], 20, 75)
+          continue
+        }
+      }
+      survivedProj.push(epr)
+    }
+    state.projectiles = survivedProj
     addShake(state, 0.08, 2.5)
     const angles = [-0.26, -0.13, 0, 0.13, 0.26]
     for (const offset of angles) {
@@ -2417,6 +2441,17 @@ function updateEnemies(state: GameState, dt: number) {
           : 0
         if (m6Early && activeEnemyShots >= 2) {
           e.attackCooldown = 0.45
+        } else if (
+          (state.level === 3 || state.level === 6) &&
+          Math.abs(e.y + e.height - (state.player.y + state.player.height)) <
+            20 &&
+          (e.duckSweepTimer ?? 0) <= 0 &&
+          state.nextId % 2 === 0
+        ) {
+          // Telegraphed head-height horizontal beam/bolt sweep (M3/M6) forcing intentional crouch-ducking!
+          e.duckSweepTimer = 0.65
+          e.duckSweepY = e.y + e.height - 22
+          e.attackCooldown = 1.9 + (m6Early ? 0.3 : 0)
         } else {
           e.attackCooldown =
             (state.level === 3 ? 1.45 : state.level === 2 ? 1.55 : 1.9) +
@@ -2444,7 +2479,33 @@ function updateEnemies(state: GameState, dt: number) {
           })
         }
       }
+      // Fire the telegraphed head-height horizontal bolt sweep once the 0.65s telegraph completes!
+      if ((e.duckSweepTimer ?? 0) > 0) {
+        e.duckSweepTimer = Math.max(0, (e.duckSweepTimer ?? 0) - dt)
+        if (e.duckSweepTimer <= 0) {
+          const sweepY = e.duckSweepY ?? e.y + e.height - 22
+          const muzzleX = e.x + e.width / 2 + e.facing * 16
+          state.projectiles.push({
+            id: state.nextId++,
+            fromPlayer: false,
+            kind: 'warp_bolt',
+            x: muzzleX,
+            y: sweepY,
+            vx: e.facing * 285,
+            vy: 0,
+            damage: 1,
+            radius: 3,
+            gravity: 0,
+            life: 2.0,
+          })
+        }
+      }
     } else if (e.type === 'brute') {
+      if ((e.staggerTimer ?? 0) > 0) {
+        e.staggerTimer = Math.max(0, (e.staggerTimer ?? 0) - dt)
+        e.vx = 0
+        continue
+      }
       e.aiTimer += dt
       if (state.level === 3 && Math.abs(dx) < 300) {
         // Exalted Warp Sorcerer teleport-blinks every ~3.4s with cyan-magenta sparks!
@@ -3069,8 +3130,10 @@ function updateProjectiles(state: GameState, dt: number) {
       // Destructible Barricades / Bunkers / Explosive Barrels
       if (!hit) {
         for (const bar of state.barricades) {
+          const barHitKey = -bar.id
           if (
             !bar.destroyed &&
+            !(pr.piercing && pr.hitIds?.includes(barHitKey)) &&
             rectsOverlap(
               pr.x - prPad,
               pr.y - prPad,
@@ -3083,8 +3146,13 @@ function updateProjectiles(state: GameState, dt: number) {
             )
           ) {
             if (!pr.explosive) damageBarricade(state, bar, pr.damage)
-            hit = true
-            break
+            // PLASMA pierces thin cover/sandbags instead of stopping!
+            if (pr.piercing && bar.kind !== 'bunker') {
+              pr.hitIds?.push(barHitKey)
+            } else {
+              hit = true
+              break
+            }
           }
         }
       }
@@ -3129,6 +3197,40 @@ function updateProjectiles(state: GameState, dt: number) {
               enemy.height + 8
             )
           ) {
+            // Frontal-shielded troopers (M2/M6) deflect straight horizontal non-piercing bullets from the front!
+            const hittingFront =
+              (pr.vx > 0 && enemy.facing === -1) ||
+              (pr.vx < 0 && enemy.facing === 1)
+            const isFlatHorizontal = Math.abs(pr.vy) < 40
+            if (
+              enemy.shielded &&
+              hittingFront &&
+              isFlatHorizontal &&
+              !pr.piercing &&
+              !pr.explosive
+            ) {
+              pushSound(state, 'hit')
+              spawnBurst(
+                state,
+                pr.x,
+                pr.y,
+                4,
+                ['#38bdf8', '#ffffff', '#e2e8f0'],
+                45,
+                125
+              )
+              if (state.nextId++ % 3 === 0) {
+                addFloatingText(
+                  state,
+                  enemy.x,
+                  enemy.y - 8,
+                  'DEFLECT!',
+                  '#38bdf8'
+                )
+              }
+              hit = true
+              break
+            }
             if (!pr.explosive) {
               damageEnemy(state, enemy, pr.damage, Boolean(pr.piercing))
             }
@@ -3249,7 +3351,14 @@ function updateProjectiles(state: GameState, dt: number) {
           2,
           5
         )
-        dealSplashDamage(state, pr.x, pr.y, radius, pr.damage)
+        dealSplashDamage(
+          state,
+          pr.x,
+          pr.y,
+          radius,
+          pr.damage,
+          pr.kind === 'rocket'
+        )
       } else {
         spawnBurst(
           state,
@@ -3794,6 +3903,20 @@ export function stepGame(
     t.kamikazeTimer = Math.max(0, (t.kamikazeTimer ?? 0) - dt)
     t.x += t.vx * dt
     t.treadPhase += dt * 22
+    // Blazing flame trail while rocketing forward
+    if (state.nextId++ % 2 === 0) {
+      state.particles.push({
+        x: t.x + (t.facing === 1 ? 4 : t.width - 4),
+        y: t.y + t.height * 0.55,
+        vx: -t.facing * 75,
+        vy: -18 - (state.nextId % 24),
+        size: 3,
+        color: state.nextId % 3 === 0 ? '#fde047' : '#f97316',
+        life: 0.22,
+        maxLife: 0.22,
+        gravity: -20,
+      })
+    }
     const hitEnemy = state.enemies.some(
       (e) =>
         e.alive &&

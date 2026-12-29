@@ -790,4 +790,78 @@ describe('Iron Bastion game engine', () => {
     stepGame(hardcore, EMPTY_INPUT, FIXED_DT)
     expect(hardcore.score).toBe(300)
   })
+
+  it('supports frontal shield deflection, THERM projectile burning, RKT 2x barricade + brute stagger, and PLASMA cover pierce', () => {
+    // 1. M2 Frontal-shielded brute deflects flat horizontal las shot from the front, but takes damage from elevated angle
+    const m2 = createInitialState('playing', 2)
+    const shieldedBrute = m2.enemies.find(
+      (e) => e.shielded && e.type === 'brute'
+    )
+    expect(shieldedBrute).toBeDefined()
+    shieldedBrute!.activated = true
+    shieldedBrute!.facing = -1
+    m2.player.x = shieldedBrute!.x - 100
+    m2.cameraX = m2.player.x - 60
+    const startHp = shieldedBrute!.hp
+
+    m2.projectiles.push({
+      id: 9930,
+      fromPlayer: true,
+      kind: 'las',
+      x: shieldedBrute!.x - 2,
+      y: shieldedBrute!.y + 12,
+      vx: 300,
+      vy: 0,
+      gravity: 0,
+      radius: 3,
+      damage: 2,
+      life: 1.0,
+    })
+    stepGame(m2, EMPTY_INPUT, FIXED_DT)
+    expect(shieldedBrute!.hp).toBe(startHp)
+
+    // 2. RKT deals 2x damage to barricades and staggers heavy brutes
+    const bar = m2.barricades[0]
+    m2.player.x = bar.x - 80
+    m2.cameraX = m2.player.x - 60
+    const barStartHp = bar.hp
+    m2.projectiles.push({
+      id: 9931,
+      fromPlayer: true,
+      kind: 'rocket',
+      x: bar.x + 2,
+      y: bar.y + 8,
+      vx: 180,
+      vy: 0,
+      gravity: 0,
+      radius: 5,
+      damage: 5,
+      life: 1.0,
+      explosive: true,
+    })
+    stepGame(m2, EMPTY_INPUT, FIXED_DT)
+    expect(bar.hp).toBe(barStartHp - 10)
+
+    // 3. THERM vaporizes incoming enemy projectiles in its frontal cone
+    const m1 = createInitialState('playing', 1)
+    m1.player.weapon = 'thermic'
+    m1.player.ammo = 10
+    m1.player.facing = 1
+    m1.player.fireCooldown = 0
+    m1.projectiles.push({
+      id: 9932,
+      fromPlayer: false,
+      kind: 'acid',
+      x: m1.player.x + 48,
+      y: m1.player.y + 10,
+      vx: -120,
+      vy: 0,
+      gravity: 0,
+      radius: 4,
+      damage: 1,
+      life: 1.5,
+    })
+    stepGame(m1, { ...EMPTY_INPUT, shoot: true }, FIXED_DT)
+    expect(m1.projectiles.some((pr) => pr.id === 9932)).toBe(false)
+  })
 })

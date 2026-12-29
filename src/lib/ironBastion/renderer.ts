@@ -2896,14 +2896,49 @@ export function renderGame(
     )
   }
   for (const enemy of state.enemies) {
+    const esx = Math.floor(enemy.x - cam)
+    const esy = Math.floor(enemy.y)
     characterRenderer.drawEnemy(
       ctx,
       enemy,
       state.level,
-      Math.floor(enemy.x - cam),
-      Math.floor(enemy.y),
+      esx,
+      esy,
       state.elapsedTime
     )
+    // Frontal ballistic shield visual indicator on M2/M6 shielded troopers
+    if (enemy.alive && enemy.shielded) {
+      const shX = enemy.facing === -1 ? esx - 3 : esx + enemy.width
+      ctx.fillStyle = '#334155'
+      ctx.fillRect(shX, esy + 3, 4, enemy.height - 6)
+      ctx.fillStyle = '#38bdf8'
+      ctx.fillRect(
+        shX + (enemy.facing === -1 ? 0 : 2),
+        esy + 5,
+        2,
+        enemy.height - 10
+      )
+    }
+    // Telegraphed head-height horizontal beam/bolt sightline (M3/M6) — forces crouch-ducking!
+    if (enemy.alive && (enemy.duckSweepTimer ?? 0) > 0) {
+      const sweepY = Math.floor(enemy.duckSweepY ?? esy + enemy.height - 22)
+      const blink = Math.floor(state.elapsedTime * 22) % 2 === 0
+      const startX = esx + enemy.width / 2 + enemy.facing * 14
+      const endX = enemy.facing === -1 ? 0 : VIEW_W
+      ctx.save()
+      ctx.strokeStyle = blink
+        ? 'rgba(232, 121, 249, 0.85)'
+        : 'rgba(56, 189, 248, 0.55)'
+      ctx.lineWidth = blink ? 2 : 1
+      ctx.beginPath()
+      ctx.moveTo(startX, sweepY)
+      ctx.lineTo(endX, sweepY)
+      ctx.stroke()
+      ctx.fillStyle = '#fde047'
+      ctx.font = 'bold 6px monospace'
+      ctx.fillText('DUCK!', Math.max(8, Math.min(VIEW_W - 28, esx)), sweepY - 5)
+      ctx.restore()
+    }
   }
   characterRenderer.drawBoss(
     ctx,

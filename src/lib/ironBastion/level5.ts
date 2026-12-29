@@ -107,12 +107,15 @@ export function createLevel5Enemies(startId: number): {
     makeL5Enemy(id++, 'spitter', 2475, 172, 'chosen'),
     makeL5Enemy(id++, 'skitterer', 2580, GROUND_Y, 'daemonette'),
     makeL5Enemy(id++, 'spitter', 2745, 124, 'plague'),
-    makeL5Enemy(id++, 'brute', 2840, GROUND_Y, 'daemon_prince'),
+    {
+      ...makeL5Enemy(id++, 'brute', 2840, GROUND_Y, 'daemon_prince'),
+      shielded: true,
+    },
     makeL5Enemy(id++, 'spitter', 3000, 172, 'chosen'),
     makeL5Enemy(id++, 'pod', 3080, GROUND_Y, 'default'),
     makeL5Enemy(id++, 'skitterer', 3160, GROUND_Y, 'plaguebearer'),
     makeL5Enemy(id++, 'spitter', 3265, 126, 'plague'),
-    makeL5Enemy(id++, 'brute', 3360, GROUND_Y, 'chosen'),
+    { ...makeL5Enemy(id++, 'brute', 3360, GROUND_Y, 'chosen'), shielded: true },
     makeL5Enemy(id++, 'spitter', 3470, 172, 'chosen'),
     makeL5Enemy(id++, 'skitterer', 3540, GROUND_Y, 'bloodletter'),
   ]
