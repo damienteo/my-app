@@ -3,8 +3,10 @@ export type SpriteAssetKey =
   | 'backdropLevel2'
   | 'backdropLevel3'
   | 'backdropLevel4'
+  | 'backdropPlague'
   | 'backdropLevel5'
   | 'playerSheet'
+  | 'playerCrouchWalkSheet'
   | 'playerWeaponsSheet'
   | 'playerWeaponsExtraSheet'
   | 'playerExtraSheet'
@@ -12,12 +14,15 @@ export type SpriteAssetKey =
   | 'hereticsSheet'
   | 'arcaneSheet'
   | 'bloodSheet'
+  | 'plagueSheet'
   | 'bastionSheet'
   | 'alliesSheet'
   | 'daemonsSheet'
+  | 'ipSafePolishSheet'
   | 'bossesSheet'
   | 'boss3Sheet'
   | 'boss4Sheet'
+  | 'bossPlagueSheet'
   | 'boss5Sheet'
   | 'vfxSheet'
   | 'vfxExtraSheet'
@@ -28,6 +33,7 @@ export type SpriteAssetKey =
   | 'chaosPropsSheet'
   | 'voidshipTilesSheet'
   | 'hellTilesSheet'
+  | 'plagueTilesSheet'
   | 'homeworldTilesSheet'
   | 'hazardsBarricadesSheet'
   | 'tankSheet'
@@ -41,8 +47,10 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   backdropLevel2: '/iron-bastion/backdrop_level2.webp',
   backdropLevel3: '/iron-bastion/backdrop_level3.webp',
   backdropLevel4: '/iron-bastion/backdrop_level4.webp',
+  backdropPlague: '/iron-bastion/backdrop_plague.webp',
   backdropLevel5: '/iron-bastion/backdrop_level5.webp',
   playerSheet: '/iron-bastion/player_sheet.png',
+  playerCrouchWalkSheet: '/iron-bastion/player_crouch_walk_sheet.png',
   playerWeaponsSheet: '/iron-bastion/player_weapons_sheet.png',
   playerWeaponsExtraSheet: '/iron-bastion/player_weapons_extra_sheet.png',
   playerExtraSheet: '/iron-bastion/player_extra_sheet.png',
@@ -50,12 +58,15 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   hereticsSheet: '/iron-bastion/heretics_sheet.png',
   arcaneSheet: '/iron-bastion/arcane_sheet.png',
   bloodSheet: '/iron-bastion/blood_sheet.png',
+  plagueSheet: '/iron-bastion/plague_sheet.png',
   bastionSheet: '/iron-bastion/bastion_sheet.png',
   alliesSheet: '/iron-bastion/allies_sheet.png',
   daemonsSheet: '/iron-bastion/daemons_sheet.png',
+  ipSafePolishSheet: '/iron-bastion/ip_safe_polish_sheet.png',
   bossesSheet: '/iron-bastion/bosses_sheet.png',
   boss3Sheet: '/iron-bastion/boss3_sheet.png',
   boss4Sheet: '/iron-bastion/boss4_sheet.png',
+  bossPlagueSheet: '/iron-bastion/boss_plague_sheet.png',
   boss5Sheet: '/iron-bastion/boss5_sheet.png',
   vfxSheet: '/iron-bastion/vfx_sheet.png',
   vfxExtraSheet: '/iron-bastion/vfx_extra_sheet.png',
@@ -66,6 +77,7 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   chaosPropsSheet: '/iron-bastion/chaos_props_sheet.png',
   voidshipTilesSheet: '/iron-bastion/voidship_tiles_sheet.png',
   hellTilesSheet: '/iron-bastion/hell_tiles_sheet.png',
+  plagueTilesSheet: '/iron-bastion/plague_tiles_sheet.png',
   homeworldTilesSheet: '/iron-bastion/homeworld_tiles_sheet.png',
   hazardsBarricadesSheet: '/iron-bastion/hazards_barricades_sheet.png',
   tankSheet: '/iron-bastion/tank_sheet.png',

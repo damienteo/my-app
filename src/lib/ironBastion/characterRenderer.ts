@@ -1246,11 +1246,18 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     }
 
     // 2. Select LOWER BODY (Legs) frame + exact waist height (wired to animation.ts variable timing!)
+    let legSheet = sheet
     let legRow = 0
     let legCol = 0
     let waistHeight = LEG_WAIST_IDLE
+    const crouchWalkSheet = getLoadedSprite('playerCrouchWalkSheet')
 
-    if (p.crouching) {
+    if (p.lowerState === 'crouch_walk' && crouchWalkSheet) {
+      legSheet = crouchWalkSheet
+      legRow = 0
+      legCol = Math.floor(p.lowerAnimTime * 9) % 4 // Dedicated 4-frame duck-walk legs!
+      waistHeight = LEG_WAIST_CROUCH
+    } else if (p.crouching) {
       legRow = 1
       legCol = 2
       waistHeight = LEG_WAIST_CROUCH
@@ -1412,7 +1419,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         : 0
     this.drawSheetFrame(
       mainCtx,
-      sheet,
+      legSheet,
       legCol,
       legRow,
       anchorX + legDriftX,
@@ -1477,35 +1484,65 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     const flipX = e.facing === -1
     const flash = e.hitFlash > 0
 
-    // Mission 5: Mix Daemons of Chaos (`daemons_sheet.png`) + Rift Marines (`bastion_sheet.png`)!
-    if (level === 5 && e.type !== 'pod') {
+    const ipPolish = getLoadedSprite('ipSafePolishSheet')
+
+    // IP-safe enemy swaps: M3 Gilded Astrolabe Automaton (Row 0), M4 Iron-Helm Siege Berserker (Row 1)
+    if (ipPolish && e.type === 'spitter' && (level === 3 || level === 4)) {
+      const pRow = level === 3 ? 0 : 1
+      if (isDyingCorpse) {
+        mainCtx.save()
+        mainCtx.globalAlpha = Math.min(1, (e.deathTimer ?? 0) * 1.4)
+        this.drawSheetFrame(mainCtx, ipPolish, 7, pRow, anchorX, anchorY, 46, {
+          flipX,
+        })
+        mainCtx.restore()
+        return
+      }
+      const firingNow = e.attackCooldown > 1.35
+      let col = Math.floor(e.animTime * 8) % 4
+      if (flash) col = 6
+      else if (firingNow) col = e.attackCooldown > 1.55 ? 4 : 5
+      this.drawSheetFrame(mainCtx, ipPolish, col, pRow, anchorX, anchorY, 46, {
+        flipX,
+        flash,
+      })
+      return
+    }
+
+    // Mission 6 (The Last Bastion): Mix Daemons of Chaos (`daemons_sheet.png`) + Rift Marines (`ip_safe_polish_sheet` / `bastion_sheet`)!
+    if (level === 6 && e.type !== 'pod') {
       const daemonsSheet = getLoadedSprite('daemonsSheet')
       const bastionSheet = getLoadedSprite('bastionSheet')
       const v = e.variant ?? 'bloodletter'
-      let m5Sheet = daemonsSheet
-      let m5Row = 0
+      let m6Sheet = daemonsSheet
+      let m6Row = 0
       let drawSz = e.type === 'brute' ? 56 : 46
       if (v === 'bloodletter') {
-        m5Row = 0
+        m6Row = 0
       } else if (v === 'daemonette') {
-        m5Row = 1
+        m6Row = 1
       } else if (v === 'plaguebearer') {
-        m5Row = 2
+        m6Row = 2
       } else if (v === 'daemon_prince') {
-        m5Row = 3
+        m6Row = 3
         drawSz = 60
       } else if (v === 'plague' && bastionSheet) {
-        m5Sheet = bastionSheet
-        m5Row = 0
-      } else if (v === 'chosen' && bastionSheet) {
-        m5Sheet = bastionSheet
-        m5Row = 1
+        m6Sheet = bastionSheet
+        m6Row = 0
+      } else if (v === 'chosen') {
+        if (ipPolish) {
+          m6Sheet = ipPolish
+          m6Row = 2
+        } else if (bastionSheet) {
+          m6Sheet = bastionSheet
+          m6Row = 1
+        }
       }
-      if (m5Sheet) {
+      if (m6Sheet) {
         if (isDyingCorpse) {
           mainCtx.save()
           mainCtx.globalAlpha = Math.min(1, (e.deathTimer ?? 0) * 1.4)
-          this.drawSheetFrame(mainCtx, m5Sheet, 7, m5Row, anchorX, anchorY, drawSz, {
+          this.drawSheetFrame(mainCtx, m6Sheet, 7, m6Row, anchorX, anchorY, drawSz, {
             flipX,
           })
           mainCtx.restore()
@@ -1517,7 +1554,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         } else if (e.attackCooldown > 1.05 || !e.grounded) {
           col = Math.floor(e.animTime * 10) % 2 === 0 ? 4 : 5
         }
-        this.drawSheetFrame(mainCtx, m5Sheet, col, m5Row, anchorX, anchorY, drawSz, {
+        this.drawSheetFrame(mainCtx, m6Sheet, col, m6Row, anchorX, anchorY, drawSz, {
           flipX,
           flash,
         })
@@ -1529,15 +1566,17 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     }
 
     const sheet = getLoadedSprite(
-      level === 5
+      level === 6
         ? 'arcaneSheet'
-        : level === 4
-          ? 'bloodSheet'
-          : level === 3
-            ? 'arcaneSheet'
-            : level === 2
-              ? 'hereticsSheet'
-              : 'swarmSheet'
+        : level === 5
+          ? 'plagueSheet'
+          : level === 4
+            ? 'bloodSheet'
+            : level === 3
+              ? 'arcaneSheet'
+              : level === 2
+                ? 'hereticsSheet'
+                : 'swarmSheet'
     )
     if (!sheet) {
       super.drawEnemy(mainCtx, e, level, sx, sy, elapsedTime)
@@ -1681,13 +1720,15 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
   ) {
     if (!boss.active || boss.defeated) return
     const sheet = getLoadedSprite(
-      level === 5
+      level === 6
         ? 'boss5Sheet'
-        : level === 4
-          ? 'boss4Sheet'
-          : level === 3
-            ? 'boss3Sheet'
-            : 'bossesSheet'
+        : level === 5
+          ? 'bossPlagueSheet'
+          : level === 4
+            ? 'boss4Sheet'
+            : level === 3
+              ? 'boss3Sheet'
+              : 'bossesSheet'
     )
     if (!sheet) {
       super.drawBoss(mainCtx, boss, level, sx, sy, elapsedTime)
@@ -1741,19 +1782,25 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     // Render smoking Col 7 Burning Wreck for destroyed vehicles!
     if (tank.destroyed) {
       const wreckSheet = getLoadedSprite(
-        tank.kind === 'flame_tank'
-          ? 'bloodSheet'
-          : tank.kind === 'hover'
-            ? 'arcaneSheet'
-            : tank.kind === 'walker'
-              ? 'walkerSheet'
-              : 'tankSheet'
+        tank.kind === 'chem_tank'
+          ? 'plagueSheet'
+          : tank.kind === 'flame_tank'
+            ? 'bloodSheet'
+            : tank.kind === 'hover'
+              ? 'arcaneSheet'
+              : tank.kind === 'walker'
+                ? 'walkerSheet'
+                : 'tankSheet'
       )
       if (wreckSheet) {
         const wreckRow =
-          tank.kind === 'flame_tank' || tank.kind === 'hover' ? 3 : 0
+          tank.kind === 'chem_tank' ||
+          tank.kind === 'flame_tank' ||
+          tank.kind === 'hover'
+            ? 3
+            : 0
         const drawSz =
-          tank.kind === 'flame_tank'
+          tank.kind === 'flame_tank' || tank.kind === 'chem_tank'
             ? 68
             : tank.kind === 'walker'
               ? 66
@@ -1772,6 +1819,35 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         )
       }
       return
+    }
+
+    // Mission 5 Chem-Purifier Flame Tank (`plague_sheet.png` Row 3 Col 4..6)
+    if (tank.kind === 'chem_tank') {
+      const plagueSheet = getLoadedSprite('plagueSheet')
+      if (plagueSheet) {
+        const bounce =
+          Math.abs(tank.vx) > 2
+            ? Math.sin(tank.treadPhase * 1.8) * 1.0
+            : Math.sin(elapsedTime * 8) * 0.35
+        const col =
+          tank.recoil > 1.2 || tank.fireCooldown > 0.03
+            ? 6
+            : Math.abs(tank.vx) > 2
+              ? 4 + (Math.floor(tank.treadPhase * 0.5) % 2)
+              : 4
+        this.drawSheetFrame(
+          mainCtx,
+          plagueSheet,
+          col,
+          3,
+          sx + tank.width / 2,
+          sy + tank.height + bounce,
+          68,
+          { flipX: tank.facing === -1, flash: tank.hitFlash > 0 }
+        )
+        this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 4, elapsedTime)
+        return
+      }
     }
 
     const vehiclesAim = getLoadedSprite('vehiclesAimSheet')

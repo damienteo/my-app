@@ -44,6 +44,12 @@ const SOURCES = {
   hazardsBarricades: path.join(UPLOAD_DIR, 'media_1798522265385_179a7ff0.jpg'),
   vehiclesAim: path.join(UPLOAD_DIR, 'media_1798522265388_0f536a30.jpg'),
   vfxExtra: path.join(UPLOAD_DIR, 'media_1798522265392_f161a2b2.jpg'),
+  backdropPlague: path.join(UPLOAD_DIR, 'media_1798524085756_f5360b5e.jpg'),
+  plagueTiles: path.join(UPLOAD_DIR, 'media_1798524085727_7a7c613f.jpg'),
+  plagueUnits: path.join(UPLOAD_DIR, 'media_1798524085790_7573a1f3.jpg'),
+  bossPlague: path.join(UPLOAD_DIR, 'media_1798524085733_3a2c14d9.jpg'),
+  playerCrouchWalk: path.join(UPLOAD_DIR, 'media_1798524085736_83af4887.jpg'),
+  ipSafePolish: path.join(UPLOAD_DIR, 'media_1798524085784_3e4fd7bc.jpg'),
 }
 
 /**
@@ -1645,6 +1651,197 @@ await processSheet({
     rowRange(1, 6, 7), // Moving Industrial Hover-Elevator Platform (2 frames)
   ],
   getVAnchor: (r, c) => (r === 1 && c >= 6 ? 'center' : 'bottom'),
+})
+
+// 36. Mission 5 Plague Mire Backdrop (native 480x270 WebP)
+await sharp(SOURCES.backdropPlague)
+  .resize(480, 270, { fit: 'cover', kernel: sharp.kernel.lanczos3 })
+  .webp({ quality: 90 })
+  .toFile(path.join(OUT_DIR, 'backdrop_plague.webp'))
+console.log(
+  `  -> Saved backdrop_plague.webp (480x270, ${(fs.statSync(path.join(OUT_DIR, 'backdrop_plague.webp')).size / 1024).toFixed(1)} KB)`
+)
+
+// 37. Mission 5 Plague Mire Tileset & Props (8x2, 512x128)
+{
+  const { data, info } = await sharp(SOURCES.plagueTiles)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  const { width: W, height: H, channels: C } = info
+  const { rowBands, colBands } = detectGrid(data, W, H, C, 8, 2, true)
+  const composites = []
+
+  for (let c = 0; c < 4; c++) {
+    const inset = 4
+    const x0 = colBands[c].start + inset
+    const y0 = rowBands[0].start + inset
+    const cw = Math.max(1, colBands[c].end - colBands[c].start - inset * 2)
+    const ch = Math.max(1, rowBands[0].end - rowBands[0].start - inset * 2)
+    const bgR = data[(y0 * W + x0) * C]
+    const bgG = data[(y0 * W + x0) * C + 1]
+    const bgB = data[(y0 * W + x0) * C + 2]
+    let groundTop = Math.round(ch * 0.5)
+    for (let y = 0; y < ch; y++) {
+      let solid = 0
+      for (let x = 0; x < cw; x++) {
+        const idx = ((y0 + y) * W + (x0 + x)) * C
+        const dr = data[idx] - bgR
+        const dg = data[idx + 1] - bgG
+        const db = data[idx + 2] - bgB
+        if (Math.sqrt(dr * dr + dg * dg + db * db) > 24) solid++
+      }
+      if (solid > cw * 0.4) {
+        groundTop = y
+        break
+      }
+    }
+    const tilePng = await sharp(SOURCES.plagueTiles)
+      .extract({
+        left: x0,
+        top: y0 + groundTop,
+        width: cw,
+        height: Math.max(1, ch - groundTop),
+      })
+      .resize(64, 64, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+      .png()
+      .toBuffer()
+    composites.push({ input: tilePng, left: c * 64, top: 0 })
+  }
+
+  let bMinY = 9999
+  let bMaxY = 0
+  const bCleaned = []
+  for (let c = 4; c <= 6; c++) {
+    const cl = cleanCell(data, W, C, colBands[c], rowBands[0])
+    bCleaned.push(cl)
+    if (!cl.empty) {
+      if (cl.minY < bMinY) bMinY = cl.minY
+      if (cl.minY + cl.cropH > bMaxY) bMaxY = cl.minY + cl.cropH
+    }
+  }
+  const bH = Math.max(1, bMaxY - bMinY)
+  for (let i = 0; i < 3; i++) {
+    const cl = bCleaned[i]
+    const segPng = await sharp(cl.cell, {
+      raw: { width: cl.cw, height: cl.ch, channels: 4 },
+    })
+      .extract({
+        left: 0,
+        top: bMinY,
+        width: cl.cw,
+        height: Math.min(cl.ch - bMinY, bH),
+      })
+      .resize(64, 42, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+      .png()
+      .toBuffer()
+    const cellBuf = await sharp({
+      create: {
+        width: 64,
+        height: 64,
+        channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      },
+    })
+      .composite([{ input: segPng, left: 0, top: 0 }])
+      .png()
+      .toBuffer()
+    composites.push({ input: cellBuf, left: (4 + i) * 64, top: 0 })
+  }
+
+  {
+    const cl = cleanCell(data, W, C, colBands[7], rowBands[0])
+    const sc = Math.min(1, 60 / Math.max(1, cl.cropW), 60 / Math.max(1, cl.cropH))
+    const { buf } = await renderNormalizedCell(cl, 64, 62, sc, 'center', 'bottom')
+    composites.push({ input: buf, left: 7 * 64, top: 0 })
+  }
+
+  for (let c = 0; c < 8; c++) {
+    const cl = cleanCell(data, W, C, colBands[c], rowBands[1])
+    const sc = Math.min(1, 60 / Math.max(1, cl.cropW), 60 / Math.max(1, cl.cropH))
+    const { buf } = await renderNormalizedCell(cl, 64, 62, sc, 'center', 'bottom')
+    composites.push({ input: buf, left: c * 64, top: 64 })
+  }
+
+  const plOut = path.join(OUT_DIR, 'plague_tiles_sheet.png')
+  await sharp({
+    create: {
+      width: 512,
+      height: 128,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite(composites)
+    .png({ compressionLevel: 9 })
+    .toFile(plOut)
+  console.log(
+    `  -> Saved plague_tiles_sheet.png (512x128, ${(fs.statSync(plOut).size / 1024).toFixed(1)} KB)`
+  )
+}
+
+// 38. Mission 5 Plague Legion Enemies & Chem-Purifier Tank (8x4, 64x64)
+await processSheet({
+  srcPath: SOURCES.plagueUnits,
+  outName: 'plague_sheet.png',
+  cols: 8,
+  rows: 4,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 58,
+  forceUniform: true,
+  scaleGroups: [
+    rowRange(0, 0, 7), // Blight-Crawler
+    rowRange(1, 0, 7), // Blight-Guard Heavy Trooper
+    rowRange(2, 0, 7), // Plague-Scythe Siege Terminator
+    rowRange(3, 0, 3), // Blight Vat Spawner
+    rowRange(3, 4, 7), // Chem-Purifier Heavy Flame Tank
+  ],
+  getBandMode: (r, c) => (r === 3 && c >= 4 ? 'bottom' : 'center'),
+})
+
+// 39. Mission 5 Boss: The Blight Colossus (6x1 centered strip, 96x96)
+await processSheet({
+  srcPath: SOURCES.bossPlague,
+  outName: 'boss_plague_sheet.png',
+  cols: 6,
+  rows: 1,
+  cellSize: 96,
+  baselineY: 93,
+  maxDim: 90,
+  scaleGroups: [allCells(1, 6)],
+})
+
+// 40. Player Crouch-Walk Legs Strip (4x1, 64x64 — matched to player_sheet crouch leg height ~22px!)
+await processSheet({
+  srcPath: SOURCES.playerCrouchWalk,
+  outName: 'player_crouch_walk_sheet.png',
+  cols: 4,
+  rows: 1,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 28,
+  scaleGroups: [allCells(1, 4)],
+  getBandMode: () => 'top',
+})
+
+// 41. IP-Safe Enemy & Mech Polish Sheet (8x4, 64x64)
+await processSheet({
+  srcPath: SOURCES.ipSafePolish,
+  outName: 'ip_safe_polish_sheet.png',
+  cols: 8,
+  rows: 4,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 58,
+  forceUniform: true,
+  scaleGroups: [
+    rowRange(0, 0, 7), // Gilded Astrolabe Automaton (M3 spitter)
+    rowRange(1, 0, 7), // Iron-Helm Siege Berserker (M4 spitter)
+    rowRange(2, 0, 7), // Rift-Iron Chosen (M6 chosen)
+    rowRange(3, 0, 3), // Strider Mech clean chevron plate
+  ],
+  getBandMode: (r) => (r === 3 ? 'bottom' : 'center'),
 })
 
 // Remove legacy placeholder drone_sheet.png if present

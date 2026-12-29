@@ -59,6 +59,21 @@ import {
   LEVEL4_WIDTH,
 } from './level4'
 import {
+  createLevelPlagueAmbushes,
+  createLevelPlagueBarricades,
+  createLevelPlagueBoss,
+  createLevelPlagueComrades,
+  createLevelPlagueCrates,
+  createLevelPlagueEnemies,
+  createLevelPlagueHazards,
+  createLevelPlagueTanks,
+  LEVEL_PLAGUE_BOSS_LOCK_X,
+  LEVEL_PLAGUE_BOSS_TRIGGER_X,
+  LEVEL_PLAGUE_CHECKPOINT_X,
+  LEVEL_PLAGUE_PLATFORMS,
+  LEVEL_PLAGUE_WIDTH,
+} from './levelPlague'
+import {
   createLevel5Ambushes,
   createLevel5Barricades,
   createLevel5Boss,
@@ -252,7 +267,8 @@ function createInitialPlayer(x = 48): PlayerState {
 }
 
 export function getBossName(level: LevelId): string {
-  if (level === 5) return 'ARCH-WARLORD OF THE RIFT'
+  if (level === 6) return 'ARCH-WARLORD OF THE RIFT'
+  if (level === 5) return 'THE BLIGHT COLOSSUS'
   if (level === 4) return 'BRASS SIEGE-COLOSSUS'
   if (level === 3) return 'ARCH-AUGUR OF THE RIFT'
   if (level === 2) return 'IRON ABOMINATION'
@@ -265,132 +281,156 @@ export function createInitialState(
 ): GameState {
   let nextId = 1
   const enemyBundle =
-    level === 5
+    level === 6
       ? createLevel5Enemies(nextId)
-      : level === 4
-        ? createLevel4Enemies(nextId)
-        : level === 3
-          ? createLevel3Enemies(nextId)
-          : level === 2
-            ? createLevel2Enemies(nextId)
-            : createLevel1Enemies(nextId)
+      : level === 5
+        ? createLevelPlagueEnemies(nextId)
+        : level === 4
+          ? createLevel4Enemies(nextId)
+          : level === 3
+            ? createLevel3Enemies(nextId)
+            : level === 2
+              ? createLevel2Enemies(nextId)
+              : createLevel1Enemies(nextId)
   nextId = enemyBundle.nextId
   const tankBundle =
-    level === 5
+    level === 6
       ? createLevel5Tanks(nextId)
-      : level === 4
-        ? createLevel4Tanks(nextId)
-        : level === 3
-          ? createLevel3Tanks(nextId)
-          : level === 2
-            ? createLevel2Tanks(nextId)
-            : createLevel1Tanks(nextId)
+      : level === 5
+        ? createLevelPlagueTanks(nextId)
+        : level === 4
+          ? createLevel4Tanks(nextId)
+          : level === 3
+            ? createLevel3Tanks(nextId)
+            : level === 2
+              ? createLevel2Tanks(nextId)
+              : createLevel1Tanks(nextId)
   nextId = tankBundle.nextId
   const comradeBundle =
-    level === 5
+    level === 6
       ? createLevel5Comrades(nextId)
-      : level === 4
-        ? createLevel4Comrades(nextId)
-        : level === 3
-          ? createLevel3Comrades(nextId)
-          : level === 2
-            ? createLevel2Comrades(nextId)
-            : createLevel1Comrades(nextId)
+      : level === 5
+        ? createLevelPlagueComrades(nextId)
+        : level === 4
+          ? createLevel4Comrades(nextId)
+          : level === 3
+            ? createLevel3Comrades(nextId)
+            : level === 2
+              ? createLevel2Comrades(nextId)
+              : createLevel1Comrades(nextId)
   nextId = comradeBundle.nextId
   const crateBundle =
-    level === 5
+    level === 6
       ? createLevel5Crates(nextId)
-      : level === 4
-        ? createLevel4Crates(nextId)
-        : level === 3
-          ? createLevel3Crates(nextId)
-          : level === 2
-            ? createLevel2Crates(nextId)
-            : createLevel1Crates(nextId)
+      : level === 5
+        ? createLevelPlagueCrates(nextId)
+        : level === 4
+          ? createLevel4Crates(nextId)
+          : level === 3
+            ? createLevel3Crates(nextId)
+            : level === 2
+              ? createLevel2Crates(nextId)
+              : createLevel1Crates(nextId)
   nextId = crateBundle.nextId
   const barricadeBundle =
-    level === 5
+    level === 6
       ? createLevel5Barricades(nextId)
-      : level === 4
-        ? createLevel4Barricades(nextId)
-        : level === 3
-          ? createLevel3Barricades(nextId)
-          : level === 2
-            ? createLevel2Barricades(nextId)
-            : createLevel1Barricades(nextId)
+      : level === 5
+        ? createLevelPlagueBarricades(nextId)
+        : level === 4
+          ? createLevel4Barricades(nextId)
+          : level === 3
+            ? createLevel3Barricades(nextId)
+            : level === 2
+              ? createLevel2Barricades(nextId)
+              : createLevel1Barricades(nextId)
   nextId = barricadeBundle.nextId
   const hazardBundle =
-    level === 5
+    level === 6
       ? createLevel5Hazards(nextId)
-      : level === 4
-        ? createLevel4Hazards(nextId)
-        : level === 3
-          ? createLevel3Hazards(nextId)
-          : level === 2
-            ? createLevel2Hazards(nextId)
-            : createLevel1Hazards(nextId)
+      : level === 5
+        ? createLevelPlagueHazards(nextId)
+        : level === 4
+          ? createLevel4Hazards(nextId)
+          : level === 3
+            ? createLevel3Hazards(nextId)
+            : level === 2
+              ? createLevel2Hazards(nextId)
+              : createLevel1Hazards(nextId)
   nextId = hazardBundle.nextId
   const ambushes =
-    level === 5
+    level === 6
       ? createLevel5Ambushes()
-      : level === 4
-        ? createLevel4Ambushes()
-        : level === 3
-          ? createLevel3Ambushes()
-          : level === 2
-            ? createLevel2Ambushes()
-            : createLevel1Ambushes()
+      : level === 5
+        ? createLevelPlagueAmbushes()
+        : level === 4
+          ? createLevel4Ambushes()
+          : level === 3
+            ? createLevel3Ambushes()
+            : level === 2
+              ? createLevel2Ambushes()
+              : createLevel1Ambushes()
 
   const levelWidth =
-    level === 5
+    level === 6
       ? LEVEL5_WIDTH
-      : level === 4
-        ? LEVEL4_WIDTH
-        : level === 3
-          ? LEVEL3_WIDTH
-          : level === 2
-            ? LEVEL2_WIDTH
-            : LEVEL1_WIDTH
+      : level === 5
+        ? LEVEL_PLAGUE_WIDTH
+        : level === 4
+          ? LEVEL4_WIDTH
+          : level === 3
+            ? LEVEL3_WIDTH
+            : level === 2
+              ? LEVEL2_WIDTH
+              : LEVEL1_WIDTH
   const bossArenaLockX =
-    level === 5
+    level === 6
       ? LEVEL5_BOSS_LOCK_X
-      : level === 4
-        ? LEVEL4_BOSS_LOCK_X
-        : level === 3
-          ? LEVEL3_BOSS_LOCK_X
-          : level === 2
-            ? LEVEL2_BOSS_LOCK_X
-            : LEVEL1_BOSS_LOCK_X
+      : level === 5
+        ? LEVEL_PLAGUE_BOSS_LOCK_X
+        : level === 4
+          ? LEVEL4_BOSS_LOCK_X
+          : level === 3
+            ? LEVEL3_BOSS_LOCK_X
+            : level === 2
+              ? LEVEL2_BOSS_LOCK_X
+              : LEVEL1_BOSS_LOCK_X
   const checkpointX =
-    level === 5
+    level === 6
       ? LEVEL5_CHECKPOINT_X
-      : level === 4
-        ? LEVEL4_CHECKPOINT_X
-        : level === 3
-          ? LEVEL3_CHECKPOINT_X
-          : level === 2
-            ? LEVEL2_CHECKPOINT_X
-            : LEVEL1_CHECKPOINT_X
+      : level === 5
+        ? LEVEL_PLAGUE_CHECKPOINT_X
+        : level === 4
+          ? LEVEL4_CHECKPOINT_X
+          : level === 3
+            ? LEVEL3_CHECKPOINT_X
+            : level === 2
+              ? LEVEL2_CHECKPOINT_X
+              : LEVEL1_CHECKPOINT_X
   const platforms =
-    level === 5
+    level === 6
       ? LEVEL5_PLATFORMS
-      : level === 4
-        ? LEVEL4_PLATFORMS
-        : level === 3
-          ? LEVEL3_PLATFORMS
-          : level === 2
-            ? LEVEL2_PLATFORMS
-            : LEVEL1_PLATFORMS
+      : level === 5
+        ? LEVEL_PLAGUE_PLATFORMS
+        : level === 4
+          ? LEVEL4_PLATFORMS
+          : level === 3
+            ? LEVEL3_PLATFORMS
+            : level === 2
+              ? LEVEL2_PLATFORMS
+              : LEVEL1_PLATFORMS
   const boss =
-    level === 5
+    level === 6
       ? createLevel5Boss()
-      : level === 4
-        ? createLevel4Boss()
-        : level === 3
-          ? createLevel3Boss()
-          : level === 2
-            ? createLevel2Boss()
-            : createLevel1Boss()
+      : level === 5
+        ? createLevelPlagueBoss()
+        : level === 4
+          ? createLevel4Boss()
+          : level === 3
+            ? createLevel3Boss()
+            : level === 2
+              ? createLevel2Boss()
+              : createLevel1Boss()
 
   return {
     status,
@@ -412,15 +452,17 @@ export function createInitialState(
     shakeIntensity: 0,
     bannerText:
       status === 'playing'
-        ? level === 5
-          ? 'MISSION 5 — THE LAST BASTION'
-          : level === 4
-            ? 'MISSION 4 — THE BLOOD FOUNDRY'
-            : level === 3
-              ? 'MISSION 3 — VOID BARGE OF FATE'
-              : level === 2
-                ? 'MISSION 2 — CITADEL OF ASH'
-                : 'MISSION 1 — SHATTERED BASILICA'
+        ? level === 6
+          ? 'MISSION 6 — THE LAST BASTION'
+          : level === 5
+            ? 'MISSION 5 — THE BLIGHTED MIRE'
+            : level === 4
+              ? 'MISSION 4 — THE BLOOD FOUNDRY'
+              : level === 3
+                ? 'MISSION 3 — VOID BARGE OF FATE'
+                : level === 2
+                  ? 'MISSION 2 — CITADEL OF ASH'
+                  : 'MISSION 1 — SHATTERED BASILICA'
         : null,
     bannerTimer: status === 'playing' ? 2.4 : 0,
     nextId,
@@ -451,25 +493,29 @@ export function respawnAtCheckpoint(state: GameState): GameState {
   }
   const fresh = createInitialState('playing', state.level)
   const cpX =
-    state.level === 5
+    state.level === 6
       ? LEVEL5_CHECKPOINT_X
-      : state.level === 4
-        ? LEVEL4_CHECKPOINT_X
-        : state.level === 3
-          ? LEVEL3_CHECKPOINT_X
-          : state.level === 2
-            ? LEVEL2_CHECKPOINT_X
-            : LEVEL1_CHECKPOINT_X
+      : state.level === 5
+        ? LEVEL_PLAGUE_CHECKPOINT_X
+        : state.level === 4
+          ? LEVEL4_CHECKPOINT_X
+          : state.level === 3
+            ? LEVEL3_CHECKPOINT_X
+            : state.level === 2
+              ? LEVEL2_CHECKPOINT_X
+              : LEVEL1_CHECKPOINT_X
   const width =
-    state.level === 5
+    state.level === 6
       ? LEVEL5_WIDTH
-      : state.level === 4
-        ? LEVEL4_WIDTH
-        : state.level === 3
-          ? LEVEL3_WIDTH
-          : state.level === 2
-            ? LEVEL2_WIDTH
-            : LEVEL1_WIDTH
+      : state.level === 5
+        ? LEVEL_PLAGUE_WIDTH
+        : state.level === 4
+          ? LEVEL4_WIDTH
+          : state.level === 3
+            ? LEVEL3_WIDTH
+            : state.level === 2
+              ? LEVEL2_WIDTH
+              : LEVEL1_WIDTH
   fresh.checkpointReached = true
   fresh.score = state.score
   fresh.kills = state.kills
@@ -990,7 +1036,7 @@ export function getTankMuzzle(tank: TankState): {
       angle,
     }
   }
-  if (tank.kind === 'flame_tank') {
+  if (tank.kind === 'flame_tank' || tank.kind === 'chem_tank') {
     return {
       x: tank.x + tank.width / 2 + Math.cos(angle) * 18,
       y: tank.y + 6 + Math.sin(angle) * 12,
@@ -1012,7 +1058,7 @@ export function getTankCannonMuzzle(tank: TankState): { x: number; y: number } {
   if (tank.kind === 'hover') {
     return { x: tank.x + tank.width / 2 + tank.facing * 20, y: tank.y + 15 }
   }
-  if (tank.kind === 'flame_tank') {
+  if (tank.kind === 'flame_tank' || tank.kind === 'chem_tank') {
     return { x: tank.x + tank.width / 2 + tank.facing * 20, y: tank.y + 7 }
   }
   return { x: tank.x + tank.width / 2 + tank.facing * 18, y: tank.y + 5 }
@@ -1234,7 +1280,7 @@ function fireTankWeapons(
     const { x: muzzleX, y: muzzleY, angle: baseAngle } = getTankMuzzle(tank)
     const spread = ((state.nextId % 3) - 1) * 0.03
     const shotAngle = baseAngle + spread
-    const isFlame = tank.kind === 'flame_tank'
+    const isFlame = tank.kind === 'flame_tank' || tank.kind === 'chem_tank'
     state.projectiles.push({
       id: state.nextId++,
       fromPlayer: true,
@@ -2134,7 +2180,7 @@ function triggerAmbushWave(
 
   for (const sp of wave.spawns) {
     const enemy =
-      state.level === 5
+      state.level === 6
         ? makeL5Enemy(state.nextId++, sp.type, sp.x, sp.y, sp.variant ?? 'default')
         : {
             id: state.nextId++,
@@ -2487,8 +2533,10 @@ export function stepGame(
           state,
           nearbyTank.x + 6,
           nearbyTank.y - 10,
-          nearbyTank.kind === 'flame_tank'
-            ? 'FLAME-SIEGE TANK!'
+          nearbyTank.kind === 'chem_tank'
+            ? 'CHEM-PURIFIER TANK!'
+            : nearbyTank.kind === 'flame_tank'
+              ? 'FLAME-SIEGE TANK!'
             : nearbyTank.kind === 'hover'
               ? 'ASTRO-SLUG GUNSHIP!'
               : nearbyTank.kind === 'walker'
@@ -2650,15 +2698,17 @@ export function stepGame(
 
   // Boss arena trigger
   const bossTriggerX =
-    state.level === 5
+    state.level === 6
       ? LEVEL5_BOSS_TRIGGER_X
-      : state.level === 4
-        ? LEVEL4_BOSS_TRIGGER_X
-        : state.level === 3
-          ? LEVEL3_BOSS_TRIGGER_X
-          : state.level === 2
-            ? LEVEL2_BOSS_TRIGGER_X
-            : LEVEL1_BOSS_TRIGGER_X
+      : state.level === 5
+        ? LEVEL_PLAGUE_BOSS_TRIGGER_X
+        : state.level === 4
+          ? LEVEL4_BOSS_TRIGGER_X
+          : state.level === 3
+            ? LEVEL3_BOSS_TRIGGER_X
+            : state.level === 2
+              ? LEVEL2_BOSS_TRIGGER_X
+              : LEVEL1_BOSS_TRIGGER_X
   if (!state.bossArenaLocked && anchorX >= bossTriggerX) {
     state.bossArenaLocked = true
     state.boss.active = true
