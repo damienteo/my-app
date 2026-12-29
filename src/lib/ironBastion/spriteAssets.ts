@@ -32,6 +32,7 @@ export type SpriteAssetKey =
   | 'vfxExtraSheet'
   | 'ambientBackdropFxSheet'
   | 'comradeSheet'
+  | 'comradeFallSheet'
   | 'propsSheet'
   | 'tilesSheet'
   | 'jungleTilesSheet'
@@ -83,6 +84,7 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   vfxExtraSheet: '/iron-bastion/vfx_extra_sheet.png',
   ambientBackdropFxSheet: '/iron-bastion/ambient_backdrop_fx_sheet.png',
   comradeSheet: '/iron-bastion/comrade_sheet.png',
+  comradeFallSheet: '/iron-bastion/comrade_fall_sheet.png',
   propsSheet: '/iron-bastion/props_sheet.png',
   tilesSheet: '/iron-bastion/tiles_sheet.png',
   jungleTilesSheet: '/iron-bastion/jungle_tiles_sheet.png',

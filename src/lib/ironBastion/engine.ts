@@ -3172,7 +3172,10 @@ export function stepGame(
       comrade.saluteTimer -= dt
     } else {
       // Freed comrade sprints off-screen WITH proper gravity & platform/ground landing!
-      comrade.x -= 95 * dt
+      comrade.landTimer = Math.max(0, (comrade.landTimer ?? 0) - dt)
+      if (comrade.landTimer <= 0.08) {
+        comrade.x -= 95 * dt
+      }
       const prevBottom = comrade.y + 24
       const wasGrounded = comrade.grounded !== false
       const effGravity = state.level === 3 ? GRAVITY * 0.72 : GRAVITY
@@ -3201,6 +3204,7 @@ export function stepGame(
         landed = true
       }
       if (!wasGrounded && landed) {
+        comrade.landTimer = 0.24
         spawnBurst(
           state,
           comrade.x + 8,

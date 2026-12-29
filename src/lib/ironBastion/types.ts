@@ -300,6 +300,7 @@ export interface ComradeState {
   dropType: DropType
   vy?: number
   grounded?: boolean
+  landTimer?: number
 }
 
 export interface CrateState {

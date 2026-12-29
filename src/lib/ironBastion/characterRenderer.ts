@@ -2378,6 +2378,26 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     }
 
     const running = c.freed && c.saluteTimer <= 0
+    const fallSheet = getLoadedSprite('comradeFallSheet')
+    if (running && fallSheet) {
+      if (c.grounded === false) {
+        // Dedicated 2-frame mid-air panicked flail loop!
+        const fCol = Math.floor(elapsedTime * 10 + c.id) % 2
+        this.drawSheetFrame(mainCtx, fallSheet, fCol, 0, sx + 8, sy + 24, 44, {
+          flipX: true,
+        })
+        return
+      }
+      if ((c.landTimer ?? 0) > 0) {
+        // Frame 2: heavy landing crouch -> Frame 3: recovery push-off into sprint
+        const lCol = (c.landTimer ?? 0) > 0.1 ? 2 : 3
+        this.drawSheetFrame(mainCtx, fallSheet, lCol, 0, sx + 8, sy + 24, 44, {
+          flipX: true,
+        })
+        return
+      }
+    }
+
     // Col 0-1: tied struggling | Col 2-3: salute | Col 4-7: 4-frame smooth run
     const col = !c.freed
       ? Math.floor(elapsedTime * 3.5 + c.id) % 2

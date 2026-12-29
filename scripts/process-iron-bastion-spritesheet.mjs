@@ -57,6 +57,7 @@ const SOURCES = {
   playerHitDeath: path.join(UPLOAD_DIR, 'media_1798525170615_72569b74.jpg'),
   cleanSafeFloors: path.join(UPLOAD_DIR, 'media_1798527222022_8032b721.jpg'),
   landmarkProps: path.join(UPLOAD_DIR, 'media_1798527222023_bd6cea7e.jpg'),
+  comradeFall: path.join(UPLOAD_DIR, 'media_1798529797942_31aad8b3.jpg'),
 }
 
 /**
@@ -2000,6 +2001,19 @@ await processSheet({
   maxDim: 92,
   forceUniform: true,
   scaleGroups: [allCells(2, 4)],
+})
+
+// 49. Rescued POW Falling Flail & Landing Recovery (4x1, 64x64)
+await processSheet({
+  srcPath: SOURCES.comradeFall,
+  outName: 'comrade_fall_sheet.png',
+  cols: 4,
+  rows: 1,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 56,
+  forceUniform: true,
+  scaleGroups: [allCells(1, 4)],
 })
 
 // Remove legacy placeholder drone_sheet.png if present
