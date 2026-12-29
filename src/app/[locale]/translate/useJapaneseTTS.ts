@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { DEFAULT_TTS_VOICE } from '@/src/lib/textbook/geminiTextbook'
+import { DEFAULT_TTS_VOICE } from '@/src/lib/textbook/types'
 import {
   buildTtsCacheKey,
   getCachedTtsBlob,
@@ -55,6 +55,7 @@ export function useJapaneseTTS(
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const objectUrlRef = useRef<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const prefetchAbortRef = useRef<AbortController | null>(null)
   const requestSeqRef = useRef(0)
 
   const cleanupAudio = useCallback(() => {
@@ -75,6 +76,8 @@ export function useJapaneseTTS(
     requestSeqRef.current += 1
     abortRef.current?.abort()
     abortRef.current = null
+    prefetchAbortRef.current?.abort()
+    prefetchAbortRef.current = null
     cleanupAudio()
     setActiveLineKey(null)
     setActivePageId(null)
@@ -92,16 +95,62 @@ export function useJapaneseTTS(
   useEffect(() => {
     return () => {
       abortRef.current?.abort()
+      prefetchAbortRef.current?.abort()
       cleanupAudio()
     }
   }, [cleanupAudio])
+
+  const prefetchNextLine = useCallback(
+    async (seq: number, jpText: string) => {
+      const cleaned = normalizeJapaneseForTts(jpText)
+      if (!cleaned) return
+      prefetchAbortRef.current?.abort()
+      const controller = new AbortController()
+      prefetchAbortRef.current = controller
+      try {
+        const cacheKey = await buildTtsCacheKey(cleaned, voiceName)
+        if (requestSeqRef.current !== seq || controller.signal.aborted) return
+        const existing = await getCachedTtsBlob(cacheKey)
+        if (
+          existing ||
+          requestSeqRef.current !== seq ||
+          controller.signal.aborted
+        ) {
+          return
+        }
+        const res = await fetch('/api/tts-line', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ text: cleaned, voiceName }),
+          signal: controller.signal,
+        })
+        if (!res.ok) return
+        const blob = await res.blob()
+        if (blob.size > 0 && requestSeqRef.current === seq) {
+          await saveCachedTtsBlob(cacheKey, blob)
+        }
+      } catch {
+        // Ignore aborted or failed background prefetch; main playback handles retry.
+      } finally {
+        if (prefetchAbortRef.current === controller) {
+          prefetchAbortRef.current = null
+        }
+      }
+    },
+    [voiceName]
+  )
 
   /**
    * Fetches (or reads from IndexedDB) and plays a single line, resolving `true`
    * when playback finishes naturally or `false` if aborted/errored.
    */
   const playSingleInSequence = useCallback(
-    async (seq: number, lineKey: string, jpText: string): Promise<boolean> => {
+    async (
+      seq: number,
+      lineKey: string,
+      jpText: string,
+      nextJpText?: string
+    ): Promise<boolean> => {
       const cleaned = normalizeJapaneseForTts(jpText)
       if (!cleaned) return true
 
@@ -160,6 +209,11 @@ export function useJapaneseTTS(
         audioRef.current = audio
 
         setStatus('playing')
+
+        // Prefetch strictly the single next line (N+1) into IndexedDB while line N plays.
+        if (nextJpText) {
+          void prefetchNextLine(seq, nextJpText)
+        }
 
         const completed = await new Promise<boolean>((resolve) => {
           audio.onended = () => resolve(true)
@@ -267,9 +321,16 @@ export function useJapaneseTTS(
       cleanupAudio()
       setActivePageId(pageId)
 
-      for (const item of playable) {
+      for (let i = 0; i < playable.length; i += 1) {
         if (requestSeqRef.current !== seq) break
-        const ok = await playSingleInSequence(seq, item.lineKey, item.jp)
+        const item = playable[i]
+        const nextItem = playable[i + 1]
+        const ok = await playSingleInSequence(
+          seq,
+          item.lineKey,
+          item.jp,
+          nextItem?.jp
+        )
         if (!ok || requestSeqRef.current !== seq) break
       }
 

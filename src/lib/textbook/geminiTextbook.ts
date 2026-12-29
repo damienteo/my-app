@@ -12,11 +12,11 @@ import {
   extractErrorStatus,
   type QuotaCooldownStore,
 } from '@/src/lib/transcribe/quotaCooldown'
-import type { JpTranslatedLine } from './types'
+import { DEFAULT_TTS_VOICE, type JpTranslatedLine } from './types'
 
+export { DEFAULT_TTS_VOICE }
 export const DEFAULT_TEXTBOOK_TRANSLATE_MODEL = 'gemini-3.5-flash'
 export const DEFAULT_TEXTBOOK_TTS_MODEL = 'gemini-2.5-flash-preview-tts'
-export const DEFAULT_TTS_VOICE = 'Kore'
 export const TRANSLATE_PAGE_TIMEOUT_MS = 45_000
 export const TTS_LINE_TIMEOUT_MS = 28_000
 export const MAX_TTS_TEXT_CHARS = 500

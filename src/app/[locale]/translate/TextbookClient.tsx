@@ -6,7 +6,6 @@ import type {
   ExtractVocabResponse,
   VocabItem,
 } from '@/src/lib/transcribe/types'
-import { DEFAULT_TTS_VOICE } from '@/src/lib/textbook/geminiTextbook'
 import {
   MAX_UPLOAD_FILES,
   PAGE_UPLOAD_CONCURRENCY,
@@ -14,12 +13,13 @@ import {
   runConcurrentQueue,
   sortFilesByName,
 } from '@/src/lib/textbook/imageQueue'
-import type {
-  JpChapter,
-  JpPage,
-  JpProject,
-  JpTranslatedLine,
-  TranslatePageResponse,
+import {
+  DEFAULT_TTS_VOICE,
+  type JpChapter,
+  type JpPage,
+  type JpProject,
+  type JpTranslatedLine,
+  type TranslatePageResponse,
 } from '@/src/lib/textbook/types'
 import {
   blueButton,
@@ -43,9 +43,15 @@ function makeLocalId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 }
 
-export default function TextbookClient() {
-  const [projects, setProjects] = useState<JpProject[]>([])
-  const [loadingProjects, setLoadingProjects] = useState(true)
+export default function TextbookClient({
+  initialProjects,
+}: {
+  initialProjects?: JpProject[]
+}) {
+  const [projects, setProjects] = useState<JpProject[]>(initialProjects ?? [])
+  const [loadingProjects, setLoadingProjects] = useState(
+    initialProjects === undefined
+  )
   const [selectedProject, setSelectedProject] = useState<JpProject | null>(null)
 
   const [chapters, setChapters] = useState<JpChapter[]>([])
@@ -131,6 +137,7 @@ export default function TextbookClient() {
   }, [showToast])
 
   useEffect(() => {
+    if (initialProjects !== undefined) return
     let cancelled = false
     void (async () => {
       try {
@@ -158,7 +165,7 @@ export default function TextbookClient() {
     return () => {
       cancelled = true
     }
-  }, [showToast])
+  }, [initialProjects, showToast])
 
   const fetchChapters = useCallback(
     async (projectId: string) => {
@@ -1181,7 +1188,7 @@ export default function TextbookClient() {
                           disabled={idx === 0 || isProcessingBatch}
                           aria-label="Move up"
                           onClick={() => moveStagedFile(idx, -1)}
-                          className="rounded px-1.5 py-0.5 text-muted hover:bg-raised hover:text-ink disabled:opacity-30"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-1.5 py-0.5 text-muted hover:bg-raised hover:text-ink disabled:opacity-30 sm:min-h-0 sm:min-w-0"
                         >
                           ↑
                         </button>
@@ -1192,7 +1199,7 @@ export default function TextbookClient() {
                           }
                           aria-label="Move down"
                           onClick={() => moveStagedFile(idx, 1)}
-                          className="rounded px-1.5 py-0.5 text-muted hover:bg-raised hover:text-ink disabled:opacity-30"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-1.5 py-0.5 text-muted hover:bg-raised hover:text-ink disabled:opacity-30 sm:min-h-0 sm:min-w-0"
                         >
                           ↓
                         </button>
@@ -1201,7 +1208,7 @@ export default function TextbookClient() {
                           disabled={isProcessingBatch}
                           aria-label="Remove"
                           onClick={() => removeStagedFile(item.localId)}
-                          className="rounded px-1.5 py-0.5 text-down hover:bg-raised disabled:opacity-30"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-1.5 py-0.5 text-down hover:bg-raised disabled:opacity-30 sm:min-h-0 sm:min-w-0"
                         >
                           ×
                         </button>
@@ -1240,13 +1247,13 @@ export default function TextbookClient() {
             <div
               className={`${surfaceCard} sticky top-3 z-10 flex flex-wrap items-center justify-between gap-3 px-4 py-3`}
             >
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-xs text-muted">Pages:</span>
+              <div className="flex min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+                <span className="mr-1 shrink-0 text-xs text-muted">Pages:</span>
                 {pages.map((p) => (
                   <a
                     key={p.id}
                     href={`#textbook-page-${p.pageNumber}`}
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ring-1 transition ${
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ring-1 transition ${
                       p.status === 'completed'
                         ? 'bg-raised text-ink ring-raised hover:ring-accent'
                         : p.status === 'error'
@@ -1575,7 +1582,7 @@ export default function TextbookClient() {
                                   onClick={() => {
                                     void tts.toggleLine(lineKey, line.jp)
                                   }}
-                                  className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition ${focusRing} ${
+                                  className={`mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition sm:h-9 sm:w-9 ${focusRing} ${
                                     isPlayingAudio
                                       ? 'bg-accent text-white'
                                       : isLoadingAudio
@@ -1604,7 +1611,7 @@ export default function TextbookClient() {
                                           draft: { ...line },
                                         })
                                       }
-                                      className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] text-muted hover:bg-raised hover:text-ink ${focusRing}`}
+                                      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md px-2 py-0.5 text-xs text-muted hover:bg-raised hover:text-ink sm:min-h-0 sm:min-w-0 sm:text-[11px] ${focusRing}`}
                                     >
                                       Edit
                                     </button>

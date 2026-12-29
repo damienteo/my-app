@@ -1,3 +1,5 @@
+export const DEFAULT_TTS_VOICE = 'Kore'
+
 export type JpPageStatus = 'pending' | 'processing' | 'completed' | 'error'
 
 export interface JpTranslatedLine {
