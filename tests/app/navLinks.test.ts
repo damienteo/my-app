@@ -10,12 +10,13 @@ import {
 } from '../../src/config/navLinks'
 
 describe('navLinks configuration', () => {
-  it('groups Blog, Daily Checks, Portfolio, and Animals in order under Personal', () => {
+  it('groups Blog, Daily Checks, Portfolio, Animals, and Iron Bastion in order under Personal', () => {
     expect(personalNavLinks.map((item) => item.url)).toEqual([
       'blog',
       'daily-checks',
       'portfolio',
       'animals',
+      'iron-bastion',
     ])
 
     const personalEntry = navEntries.find(
@@ -26,7 +27,7 @@ describe('navLinks configuration', () => {
       personalEntry && isNavGroup(personalEntry)
         ? personalEntry.items.map((item) => item.url)
         : []
-    ).toEqual(['blog', 'daily-checks', 'portfolio', 'animals'])
+    ).toEqual(['blog', 'daily-checks', 'portfolio', 'animals', 'iron-bastion'])
   })
 
   it('groups CPF Forecast, SG Life Expectancy, Japan Tax, Nenkin Forecast, Transcribe, and Translate in order under Tools', () => {

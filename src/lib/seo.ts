@@ -16,6 +16,7 @@ export const PAGE_PATHS = {
   travel: '/travel',
   animals: '/animals',
   typingGame: '/typing-game',
+  ironBastion: '/iron-bastion',
 } as const
 
 export type PageKey = keyof typeof PAGE_PATHS
@@ -33,6 +34,7 @@ const SITEMAP_PATHS = [
   PAGE_PATHS.travel,
   PAGE_PATHS.animals,
   PAGE_PATHS.typingGame,
+  PAGE_PATHS.ironBastion,
 ] as const
 
 export function htmlLang(locale: string): 'en' | 'ja' {

@@ -18,6 +18,7 @@ export const personalNavLinks: NavLinkItem[] = [
   { url: 'daily-checks', text: 'daily checks' },
   { url: 'portfolio', text: 'portfolio' },
   { url: 'animals', text: 'animals' },
+  { url: 'iron-bastion', text: 'iron bastion' },
 ]
 
 export const toolsNavLinks: NavLinkItem[] = [
