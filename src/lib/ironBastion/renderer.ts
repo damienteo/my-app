@@ -78,14 +78,15 @@ function drawLevel2Backdrop(ctx: CanvasRenderingContext2D, state: GameState) {
   bctx.fillStyle = '#fde047'
   bctx.fillRect(173, 29, 8, 8)
 
-  // Pixelated teal-white warp lightning bolts
-  if (Math.sin(t * 3.7) > 0.86) {
-    const lx = 36 + ((Math.floor(t * 2) * 71) % 168)
-    bctx.fillStyle = '#a5f3fc'
-    for (let seg = 0; seg < 5; seg++) {
-      const ox = seg % 2 === 0 ? -4 : 4
-      bctx.fillRect(lx + ox, seg * 16, 2, 16)
-      bctx.fillRect(lx + ox + (seg % 2 === 0 ? 1 : -3), seg * 16 + 14, 4, 2)
+  // Crisp jagged 1px crimson-amber warp lightning flash in the upper sky
+  if (Math.sin(t * 3.7) > 0.91) {
+    let lx = 36 + ((Math.floor(t * 2) * 71) % 168)
+    for (let y = 0; y < 52; y += 2) {
+      if (y % 10 === 0) lx += y % 20 === 0 ? 3 : -2
+      bctx.fillStyle = '#fde68a'
+      bctx.fillRect(lx, y, 1, 2)
+      bctx.fillStyle = '#f97316'
+      bctx.fillRect(lx + 1, y, 1, 2)
     }
   }
 

@@ -109,7 +109,7 @@
     "unmute": "Unmute SFX",
     "gameOverTitle": "TROOPER DOWN",
     "continueCheckpoint": "CONTINUE AT CHECKPOINT",
-    "retryLevel": "RETRY LEVEL 1",
+    "retryLevel": "RETRY MISSION",
     "victoryTitle": "MISSION COMPLETE",
     "playAgain": "PLAY AGAIN",
     "statsLine": "SCORE {score} • KILLS {kills} • COMRADES {rescued}/{total}",

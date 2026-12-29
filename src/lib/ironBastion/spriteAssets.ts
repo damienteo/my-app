@@ -1,9 +1,12 @@
-export type SpriteAssetKey = 'backdrop' | 'playerSheet' | 'droneSheet'
+export type SpriteAssetKey =
+  'backdrop' | 'playerSheet' | 'swarmSheet' | 'hereticsSheet' | 'bossesSheet'
 
 const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   backdrop: '/iron-bastion/backdrop.webp',
   playerSheet: '/iron-bastion/player_sheet.png',
-  droneSheet: '/iron-bastion/drone_sheet.png',
+  swarmSheet: '/iron-bastion/swarm_sheet.png',
+  hereticsSheet: '/iron-bastion/heretics_sheet.png',
+  bossesSheet: '/iron-bastion/bosses_sheet.png',
 }
 
 const loadedImages: Partial<Record<SpriteAssetKey, HTMLImageElement>> = {}

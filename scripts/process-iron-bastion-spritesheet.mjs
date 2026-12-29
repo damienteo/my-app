@@ -2,51 +2,28 @@ import fs from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
 
-const inputPath =
-  process.argv[2] ??
-  (fs.existsSync('assets/raw_spritesheet.jpg')
-    ? 'assets/raw_spritesheet.jpg'
-    : '/Users/ksteo/.gemini/antigravity/brain/03e6c0dc-3641-43e6-8f80-69a1fb583472/.user_uploaded/media_1798506618512_fd747760.jpg')
-
+const UPLOAD_DIR =
+  '/Users/ksteo/.gemini/antigravity/brain/03e6c0dc-3641-43e6-8f80-69a1fb583472/.user_uploaded'
 const OUT_DIR = path.resolve('public/iron-bastion')
 fs.mkdirSync(OUT_DIR, { recursive: true })
 
-const CELL_SIZE = 64
-const BASELINE_Y = 62
-const MAX_SPRITE_DIM = 58
-
-const { data, info } = await sharp(inputPath)
-  .ensureAlpha()
-  .raw()
-  .toBuffer({ resolveWithObject: true })
-
-const { width: W, height: H, channels: C } = info
-console.log(`Loaded raw sheet: ${W}x${H}`)
+const SOURCES = {
+  player: path.join(UPLOAD_DIR, 'media_1798507942806_07a2210b.jpg'),
+  swarm: path.join(UPLOAD_DIR, 'media_1798507942800_3e0c6212.jpg'),
+  heretics: path.join(UPLOAD_DIR, 'media_1798507942761_11847cdf.jpg'),
+  bosses: path.join(UPLOAD_DIR, 'media_1798507942781_216d700e.jpg'),
+}
 
 /**
- * Detect 1px grey horizontal grid lines (high proportion of grey pixels across width).
- * A grey border pixel has r,g,b in [45..135] and low saturation (max-min < 25).
+ * Detect thin light-grey grid lines.
  */
 function isGreyBorder(r, g, b) {
   const max = Math.max(r, g, b)
   const min = Math.min(r, g, b)
-  return min >= 42 && max <= 145 && max - min <= 28
+  return min >= 52 && max <= 175 && max - min <= 34
 }
 
-const hLineRows = []
-for (let y = 0; y < H; y++) {
-  let greyCount = 0
-  for (let x = 0; x < W; x++) {
-    const idx = (y * W + x) * C
-    if (isGreyBorder(data[idx], data[idx + 1], data[idx + 2])) greyCount++
-  }
-  if (greyCount > W * 0.55) {
-    hLineRows.push(y)
-  }
-}
-
-// Collapse adjacent horizontal line y's into single line centers
-function clusterIndices(indices, maxGap = 3) {
+function clusterIndices(indices, maxGap = 4) {
   const clusters = []
   for (const v of indices) {
     const last = clusters[clusters.length - 1]
@@ -59,69 +36,73 @@ function clusterIndices(indices, maxGap = 3) {
   return clusters.map((c) => Math.round((c[0] + c[c.length - 1]) / 2))
 }
 
-const hLines = clusterIndices(hLineRows)
-console.log('Detected horizontal grid lines (y):', hLines)
-
-// Pair horizontal lines into 6 sprite rows (each row band has height > 60px; header gaps are smaller)
-const rowBands = []
-for (let i = 0; i < hLines.length - 1; i++) {
-  const top = hLines[i]
-  const bottom = hLines[i + 1]
-  const bandH = bottom - top
-  if (bandH >= 60 && bandH <= 220) {
-    rowBands.push({ top, bottom })
-  }
-}
-console.log(`Detected ${rowBands.length} row bands:`, rowBands)
-
-// Detect vertical grid lines inside the detected row bands
-const vLineCols = []
-for (let x = 0; x < W; x++) {
-  let greyCount = 0
-  let totalChecked = 0
-  for (const band of rowBands) {
-    for (let y = band.top + 4; y < band.bottom - 4; y += 2) {
+/**
+ * Detects an exact (expectedCols x expectedRows) grid, falling back to even
+ * division if outer border lines sit on the image edges.
+ */
+function detectGrid(data, W, H, C, expectedCols, expectedRows) {
+  const hCandidates = []
+  for (let y = 0; y < H; y++) {
+    let greyCount = 0
+    for (let x = 0; x < W; x += 2) {
       const idx = (y * W + x) * C
       if (isGreyBorder(data[idx], data[idx + 1], data[idx + 2])) greyCount++
-      totalChecked++
     }
+    if (greyCount > (W / 2) * 0.5) hCandidates.push(y)
   }
-  if (totalChecked > 0 && greyCount > totalChecked * 0.55) {
-    vLineCols.push(x)
+
+  let hLines = clusterIndices(hCandidates)
+  // Filter out tiny margin strips (< 60px)
+  const buildBands = (lines, total, expected) => {
+    const pts = [...lines]
+    if (pts.length === 0 || pts[0] > 20) pts.unshift(0)
+    if (pts[pts.length - 1] < total - 20) pts.push(total - 1)
+    const bands = []
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (pts[i + 1] - pts[i] >= Math.floor((total / expected) * 0.55)) {
+        bands.push({ start: pts[i], end: pts[i + 1] })
+      }
+    }
+    if (bands.length === expected) return bands
+    // Fallback to uniform division
+    const step = total / expected
+    return Array.from({ length: expected }, (_, i) => ({
+      start: Math.round(i * step),
+      end: Math.round((i + 1) * step),
+    }))
   }
-}
 
-const vLines = clusterIndices(vLineCols)
-console.log('Detected vertical grid lines (x):', vLines)
+  const rowBands = buildBands(hLines, H, expectedRows)
 
-const colBands = []
-for (let i = 0; i < vLines.length - 1; i++) {
-  const left = vLines[i]
-  const right = vLines[i + 1]
-  if (right - left >= 60) {
-    colBands.push({ left, right })
+  const vCandidates = []
+  for (let x = 0; x < W; x++) {
+    let greyCount = 0
+    let checked = 0
+    for (const rb of rowBands) {
+      for (let y = rb.start + 6; y < rb.end - 6; y += 2) {
+        const idx = (y * W + x) * C
+        if (isGreyBorder(data[idx], data[idx + 1], data[idx + 2])) greyCount++
+        checked++
+      }
+    }
+    if (checked > 0 && greyCount > checked * 0.5) vCandidates.push(x)
   }
-}
-console.log(`Detected ${colBands.length} column bands:`, colBands)
+  const vLines = clusterIndices(vCandidates)
+  const colBands = buildBands(vLines, W, expectedCols)
 
-if (rowBands.length !== 6 || colBands.length !== 8) {
-  throw new Error(
-    `Expected 6 rows x 8 cols, got ${rowBands.length} rows x ${colBands.length} cols`
-  )
+  return { rowBands, colBands }
 }
 
 /**
- * Extracts a cell interior, flood-fills the dark-slate background from edges
- * while preserving black sprite outlines, trims, and normalizes onto a 64x64
- * bottom-center anchored RGBA buffer.
+ * Extracts raw RGBA cell interior and removes flat dark slate background via
+ * edge flood-fill (preserving black pixel-art outlines).
  */
-async function extractNormalizedCell(colBand, rowBand) {
-  // Strip 3px inward from detected 1px grey border to remove border + JPEG ringing
-  const inset = 3
-  const x0 = colBand.left + inset
-  const y0 = rowBand.top + inset
-  const cw = Math.max(1, colBand.right - colBand.left - inset * 2)
-  const ch = Math.max(1, rowBand.bottom - rowBand.top - inset * 2)
+function cleanCell(data, W, C, colBand, rowBand) {
+  const inset = 4
+  const x0 = colBand.start + inset
+  const y0 = rowBand.start + inset
+  const cw = Math.max(1, colBand.end - colBand.start - inset * 2)
+  const ch = Math.max(1, rowBand.end - rowBand.start - inset * 2)
 
   const cell = Buffer.alloc(cw * ch * 4)
   for (let y = 0; y < ch; y++) {
@@ -135,7 +116,7 @@ async function extractNormalizedCell(colBand, rowBand) {
     }
   }
 
-  // Sample background color from the 4 corners of the interior cell
+  // Sample background from 4 interior corners
   const corners = [
     0,
     (cw - 1) * 4,
@@ -154,39 +135,37 @@ async function extractNormalizedCell(colBand, rowBand) {
   bgG /= 4
   bgB /= 4
 
-  // Flood-fill BFS from all 4 cell border edges
   const visited = new Uint8Array(cw * ch)
   const queue = new Int32Array(cw * ch)
   let head = 0
   let tail = 0
 
-  const isBackgroundPixel = (r, g, b) => {
+  const isBg = (r, g, b) => {
     const dr = r - bgR
     const dg = g - bgG
     const db = b - bgB
     const dist = Math.sqrt(dr * dr + dg * dg + db * db)
     const luma = 0.299 * r + 0.587 * g + 0.114 * b
-    // Match dark-slate cell background while preserving pure-black outlines (luma < 12)
     return dist <= 26 && (luma >= 12 || dist <= 12)
   }
 
-  const enqueueIfBg = (x, y) => {
+  const enqueue = (x, y) => {
     const p = y * cw + x
     if (visited[p]) return
     const idx = p * 4
-    if (isBackgroundPixel(cell[idx], cell[idx + 1], cell[idx + 2])) {
+    if (isBg(cell[idx], cell[idx + 1], cell[idx + 2])) {
       visited[p] = 1
       queue[tail++] = p
     }
   }
 
   for (let x = 0; x < cw; x++) {
-    enqueueIfBg(x, 0)
-    enqueueIfBg(x, ch - 1)
+    enqueue(x, 0)
+    enqueue(x, ch - 1)
   }
   for (let y = 0; y < ch; y++) {
-    enqueueIfBg(0, y)
-    enqueueIfBg(cw - 1, y)
+    enqueue(0, y)
+    enqueue(cw - 1, y)
   }
 
   while (head < tail) {
@@ -194,14 +173,13 @@ async function extractNormalizedCell(colBand, rowBand) {
     const px = p % cw
     const py = (p - px) / cw
     cell[p * 4 + 3] = 0
-
-    if (px > 0) enqueueIfBg(px - 1, py)
-    if (px < cw - 1) enqueueIfBg(px + 1, py)
-    if (py > 0) enqueueIfBg(px, py - 1)
-    if (py < ch - 1) enqueueIfBg(px, py + 1)
+    if (px > 0) enqueue(px - 1, py)
+    if (px < cw - 1) enqueue(px + 1, py)
+    if (py > 0) enqueue(px, py - 1)
+    if (py < ch - 1) enqueue(px, py + 1)
   }
 
-  // Also clear enclosed interior background pockets (e.g. between legs) that match exact slate bg
+  // Clear tiny enclosed pockets of exact slate background (between legs/arms)
   for (let i = 0; i < cw * ch; i++) {
     if (cell[i * 4 + 3] === 0) continue
     const r = cell[i * 4]
@@ -211,13 +189,12 @@ async function extractNormalizedCell(colBand, rowBand) {
     const dg = g - bgG
     const db = b - bgB
     const dist = Math.sqrt(dr * dr + dg * dg + db * db)
-    // Tighter tolerance inside sprite so dark clothing/outlines are never eaten
-    if (dist <= 13 && b > r + 4) {
+    if (dist <= 13 && b >= r + 4) {
       cell[i * 4 + 3] = 0
     }
   }
 
-  // Find tight bounding box of remaining opaque sprite pixels
+  // Tight bounding box
   let minX = cw
   let minY = ch
   let maxX = -1
@@ -234,42 +211,72 @@ async function extractNormalizedCell(colBand, rowBand) {
   }
 
   if (maxX < minX || maxY < minY) {
-    return sharp({
-      create: {
-        width: CELL_SIZE,
-        height: CELL_SIZE,
-        channels: 4,
-        background: { r: 0, g: 0, b: 0, alpha: 0 },
-      },
-    })
-      .png()
-      .toBuffer()
+    return { cell, cw, ch, empty: true, minX: 0, minY: 0, cropW: 0, cropH: 0 }
   }
 
-  const cropW = maxX - minX + 1
-  const cropH = maxY - minY + 1
+  return {
+    cell,
+    cw,
+    ch,
+    empty: false,
+    minX,
+    minY,
+    cropW: maxX - minX + 1,
+    cropH: maxY - minY + 1,
+  }
+}
 
-  // Scale cleanly to fit inside MAX_SPRITE_DIM x MAX_SPRITE_DIM while keeping aspect ratio
-  const scale = Math.min(1, MAX_SPRITE_DIM / cropW, MAX_SPRITE_DIM / cropH)
-  const targetW = Math.max(1, Math.round(cropW * scale))
-  const targetH = Math.max(1, Math.round(cropH * scale))
+/**
+ * Renders a cleaned cell onto a square (cellSize x cellSize) transparent PNG
+ * at a uniform `scale`, anchored bottom-center at `baselineY`.
+ */
+async function renderNormalizedCell(cleaned, cellSize, baselineY, scale) {
+  if (cleaned.empty) {
+    return {
+      buf: await sharp({
+        create: {
+          width: cellSize,
+          height: cellSize,
+          channels: 4,
+          background: { r: 0, g: 0, b: 0, alpha: 0 },
+        },
+      })
+        .png()
+        .toBuffer(),
+      topY: baselineY,
+      height: 0,
+    }
+  }
 
-  const spritePng = await sharp(cell, {
-    raw: { width: cw, height: ch, channels: 4 },
+  const targetW = Math.min(
+    cellSize - 2,
+    Math.max(1, Math.round(cleaned.cropW * scale))
+  )
+  const targetH = Math.min(
+    baselineY,
+    Math.max(1, Math.round(cleaned.cropH * scale))
+  )
+
+  const spritePng = await sharp(cleaned.cell, {
+    raw: { width: cleaned.cw, height: cleaned.ch, channels: 4 },
   })
-    .extract({ left: minX, top: minY, width: cropW, height: cropH })
+    .extract({
+      left: cleaned.minX,
+      top: cleaned.minY,
+      width: cleaned.cropW,
+      height: cleaned.cropH,
+    })
     .resize(targetW, targetH, { kernel: sharp.kernel.lanczos3 })
     .png()
     .toBuffer()
 
-  // Anchor at bottom-center (x = 32 - w/2, y = BASELINE_Y - h)
-  const left = Math.max(0, Math.round((CELL_SIZE - targetW) / 2))
-  const top = Math.max(0, BASELINE_Y - targetH)
+  const left = Math.max(0, Math.round((cellSize - targetW) / 2))
+  const top = Math.max(0, baselineY - targetH)
 
-  return sharp({
+  const buf = await sharp({
     create: {
-      width: CELL_SIZE,
-      height: CELL_SIZE,
+      width: cellSize,
+      height: cellSize,
       channels: 4,
       background: { r: 0, g: 0, b: 0, alpha: 0 },
     },
@@ -277,104 +284,234 @@ async function extractNormalizedCell(colBand, rowBand) {
     .composite([{ input: spritePng, left, top }])
     .png()
     .toBuffer()
+
+  return { buf, topY: top, height: targetH }
 }
 
-// Build Player sheet (Rows 0..4 => 8x5 grid of 64x64)
-const playerComposites = []
-for (let r = 0; r < 5; r++) {
-  for (let c = 0; c < 8; c++) {
-    const frameBuf = await extractNormalizedCell(colBands[c], rowBands[r])
-    playerComposites.push({
-      input: frameBuf,
-      left: c * CELL_SIZE,
-      top: r * CELL_SIZE,
-    })
+/**
+ * Process a sheet with per-group uniform scaling so walk/idle/death/2-layer
+ * frames keep exact relative proportions.
+ */
+async function processSheet({
+  srcPath,
+  outName,
+  cols,
+  rows,
+  cellSize,
+  baselineY,
+  maxDim,
+  scaleGroups,
+}) {
+  const { data, info } = await sharp(srcPath)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+
+  const { width: W, height: H, channels: C } = info
+  const { rowBands, colBands } = detectGrid(data, W, H, C, cols, rows)
+  console.log(
+    `[${outName}] ${W}x${H} -> ${colBands.length}x${rowBands.length} grid`
+  )
+
+  // Clean all cells first
+  const cleanedGrid = []
+  for (let r = 0; r < rows; r++) {
+    const rowArr = []
+    for (let c = 0; c < cols; c++) {
+      rowArr.push(cleanCell(data, W, C, colBands[c], rowBands[r]))
+    }
+    cleanedGrid.push(rowArr)
   }
-}
 
-const playerSheetPath = path.join(OUT_DIR, 'player_sheet.png')
-await sharp({
-  create: {
-    width: CELL_SIZE * 8,
-    height: CELL_SIZE * 5,
-    channels: 4,
-    background: { r: 0, g: 0, b: 0, alpha: 0 },
-  },
-})
-  .composite(playerComposites)
-  .png({ compressionLevel: 9 })
-  .toFile(playerSheetPath)
+  // Compute uniform scale per scaleGroup
+  const cellScale = Array.from({ length: rows }, () =>
+    Array.from({ length: cols }, () => 1)
+  )
+  for (const group of scaleGroups) {
+    let maxW = 1
+    let maxH = 1
+    for (const [r, c] of group) {
+      const cell = cleanedGrid[r][c]
+      if (!cell.empty) {
+        if (cell.cropW > maxW) maxW = cell.cropW
+        if (cell.cropH > maxH) maxH = cell.cropH
+      }
+    }
+    const uniformScale = Math.min(1, maxDim / maxW, maxDim / maxH)
+    for (const [r, c] of group) {
+      cellScale[r][c] = uniformScale
+    }
+  }
 
-// Build Purple Scavenger Drone sheet (Row 5 => 8x1 strip of 64x64)
-const droneComposites = []
-for (let c = 0; c < 8; c++) {
-  const frameBuf = await extractNormalizedCell(colBands[c], rowBands[5])
-  droneComposites.push({
-    input: frameBuf,
-    left: c * CELL_SIZE,
-    top: 0,
+  const composites = []
+  const metaGrid = []
+  for (let r = 0; r < rows; r++) {
+    const metaRow = []
+    for (let c = 0; c < cols; c++) {
+      const { buf, topY, height } = await renderNormalizedCell(
+        cleanedGrid[r][c],
+        cellSize,
+        baselineY,
+        cellScale[r][c]
+      )
+      composites.push({
+        input: buf,
+        left: c * cellSize,
+        top: r * cellSize,
+      })
+      metaRow.push({ topY, height })
+    }
+    metaGrid.push(metaRow)
+  }
+
+  const outPath = path.join(OUT_DIR, outName)
+  await sharp({
+    create: {
+      width: cellSize * cols,
+      height: cellSize * rows,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
   })
+    .composite(composites)
+    .png({ compressionLevel: 9 })
+    .toFile(outPath)
+
+  const kb = (fs.statSync(outPath).size / 1024).toFixed(1)
+  console.log(`  -> Saved ${outName} (${cellSize * cols}x${cellSize * rows}, ${kb} KB)`)
+  return metaGrid
 }
 
-const droneSheetPath = path.join(OUT_DIR, 'drone_sheet.png')
-await sharp({
-  create: {
-    width: CELL_SIZE * 8,
-    height: CELL_SIZE,
-    channels: 4,
-    background: { r: 0, g: 0, b: 0, alpha: 0 },
-  },
-})
-  .composite(droneComposites)
-  .png({ compressionLevel: 9 })
-  .toFile(droneSheetPath)
+const allCells = (rows, cols) => {
+  const list = []
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) list.push([r, c])
+  }
+  return list
+}
 
-// Write JSON frame map
+const rowRange = (r, cStart, cEnd) => {
+  const list = []
+  for (let c = cStart; c <= cEnd; c++) list.push([r, c])
+  return list
+}
+
+// 1. Player 2-Layer Sheet (ALL 32 cells share ONE uniform scale so Legs + Torso + Full-Body match 1:1!)
+const playerMeta = await processSheet({
+  srcPath: SOURCES.player,
+  outName: 'player_sheet.png',
+  cols: 8,
+  rows: 4,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 58,
+  scaleGroups: [allCells(4, 8)],
+})
+
+// 2. Level 1 Alien Swarm + Comrade Sheet (uniform scale per entity row/half-row)
+await processSheet({
+  srcPath: SOURCES.swarm,
+  outName: 'swarm_sheet.png',
+  cols: 8,
+  rows: 4,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 58,
+  scaleGroups: [
+    rowRange(0, 0, 7), // Bio-Skitterer
+    rowRange(1, 0, 7), // Bio-Spitter
+    rowRange(2, 0, 7), // Chitin Brute
+    rowRange(3, 0, 3), // Spore Pod
+    rowRange(3, 4, 7), // Rescued Comrade POW
+  ],
+})
+
+// 3. Level 2 Heretic Legion + Bastion Tankette Sheet
+await processSheet({
+  srcPath: SOURCES.heretics,
+  outName: 'heretics_sheet.png',
+  cols: 8,
+  rows: 4,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 58,
+  scaleGroups: [
+    rowRange(0, 0, 7), // Ash Zealot Charger
+    rowRange(1, 0, 7), // Ash Zealot Gunner
+    rowRange(2, 0, 7), // Traitor Legionnaire
+    rowRange(3, 0, 3), // Warp Brazier
+    rowRange(3, 4, 7), // Bastion Tankette
+  ],
+})
+
+// 4. Bosses Sheet (96x96 cells for crisp arcade boss detail)
+await processSheet({
+  srcPath: SOURCES.bosses,
+  outName: 'bosses_sheet.png',
+  cols: 6,
+  rows: 2,
+  cellSize: 96,
+  baselineY: 93,
+  maxDim: 88,
+  scaleGroups: [
+    rowRange(0, 0, 5), // Dread Carapace (Level 1 Boss)
+    rowRange(1, 0, 5), // Iron Abomination (Level 2 Boss)
+  ],
+})
+
+// Remove legacy placeholder drone_sheet.png if present
+const legacyDrone = path.join(OUT_DIR, 'drone_sheet.png')
+if (fs.existsSync(legacyDrone)) {
+  fs.unlinkSync(legacyDrone)
+  console.log('Removed legacy drone_sheet.png')
+}
+
+// Compute exact leg waist heights (pixels above baselineY) for seamless 2-layer torso anchoring!
+const legHeightAboveBaseline = (r, c) =>
+  Math.max(10, 62 - playerMeta[r][c].topY)
+
 const manifest = {
-  frameWidth: CELL_SIZE,
-  frameHeight: CELL_SIZE,
-  anchor: { x: CELL_SIZE / 2, y: BASELINE_Y },
   player: {
     sheet: '/iron-bastion/player_sheet.png',
+    cellSize: 64,
+    baselineY: 62,
     cols: 8,
-    rows: 5,
-    animations: {
-      idle: { row: 0, frames: [0, 1, 2, 3, 4, 5] },
-      run: { row: 1, frames: [0, 1, 2, 3, 4, 5, 6, 7] },
-      runShoot: { row: 2, frames: [0, 1, 2] },
-      aimUpDiag: { row: 2, frames: [3, 4] },
-      aimUp: { row: 2, frames: [5] },
-      jumpShootDown: { row: 2, frames: [6] },
-      crouchShoot: { row: 2, frames: [7] },
-      jumpAnticipation: { row: 3, frames: [0] },
-      jumpAir: { row: 3, frames: [1, 2, 3] },
-      land: { row: 3, frames: [4] },
-      crouch: { row: 3, frames: [5, 6] },
-      prone: { row: 3, frames: [7] },
-      grenade: { row: 4, frames: [0, 1] },
-      melee: { row: 4, frames: [2, 3] },
-      binoculars: { row: 4, frames: [4] },
-      hit: { row: 4, frames: [5, 6] },
-      death: { row: 4, frames: [7] },
+    rows: 4,
+    // Measured leg height (waist top to feet baseline) per leg frame for pixel-accurate torso docking
+    legWaistHeights: {
+      idle: legHeightAboveBaseline(0, 0),
+      run: [1, 2, 3, 4, 5, 6].map((c) => legHeightAboveBaseline(0, c)),
+      jump: legHeightAboveBaseline(0, 7),
+      fall: legHeightAboveBaseline(1, 0),
+      land: legHeightAboveBaseline(1, 1),
+      crouch: legHeightAboveBaseline(1, 2),
     },
   },
-  drone: {
-    sheet: '/iron-bastion/drone_sheet.png',
+  swarm: {
+    sheet: '/iron-bastion/swarm_sheet.png',
+    cellSize: 64,
+    baselineY: 62,
     cols: 8,
-    rows: 1,
-    animations: {
-      walk: { row: 0, frames: [0, 1, 2, 3] },
-      lunge: { row: 0, frames: [4, 5] },
-      hit: { row: 0, frames: [6] },
-      destroyed: { row: 0, frames: [7] },
-    },
+    rows: 4,
+  },
+  heretics: {
+    sheet: '/iron-bastion/heretics_sheet.png',
+    cellSize: 64,
+    baselineY: 62,
+    cols: 8,
+    rows: 4,
+  },
+  bosses: {
+    sheet: '/iron-bastion/bosses_sheet.png',
+    cellSize: 96,
+    baselineY: 93,
+    cols: 6,
+    rows: 2,
   },
 }
 
-const manifestPath = path.join(OUT_DIR, 'sprites_manifest.json')
-fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n')
-
-console.log(
-  `Saved player_sheet.png (${(fs.statSync(playerSheetPath).size / 1024).toFixed(1)} KB), ` +
-    `drone_sheet.png (${(fs.statSync(droneSheetPath).size / 1024).toFixed(1)} KB), and sprites_manifest.json`
+fs.writeFileSync(
+  path.join(OUT_DIR, 'sprites_manifest.json'),
+  JSON.stringify(manifest, null, 2) + '\n'
 )
+console.log('Updated sprites_manifest.json with legWaistHeights:', manifest.player.legWaistHeights)

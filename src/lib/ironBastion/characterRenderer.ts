@@ -1000,12 +1000,27 @@ export class ProceduralCharacterRenderer implements CharacterRenderer {
 
 const SHEET_CELL = 64
 const SHEET_BASELINE_Y = 62
+const BOSS_CELL = 96
+const BOSS_BASELINE_Y = 93
+
+// Measured leg waist heights (in 64px cell coords) from sprites_manifest.json
+const LEG_WAIST_RUN = [33, 31, 33, 32, 31, 32]
+const LEG_WAIST_IDLE = 31
+const LEG_WAIST_JUMP = 31
+const LEG_WAIST_FALL = 34
+const LEG_WAIST_LAND = 27
+const LEG_WAIST_CROUCH = 21
+const WAIST_OVERLAP_PX = 5
 
 /**
- * Sprite-sheet implementation of `CharacterRenderer` using the cleaned 64x64
- * bottom-center-anchored `player_sheet.png` and `drone_sheet.png` with
- * `ProceduralCharacterRenderer` as fallback while loading and for vehicles,
- * bosses, comrades, and Level 2 heretics.
+ * Full sprite-sheet implementation of `CharacterRenderer`:
+ * - Option A 2-Layer Decoupled Player (independent Legs + Torso/Weapon compositing
+ *   from `player_sheet.png`, supporting all 5 aim angles including straight-down,
+ *   plus Heavy Minigun visual swap)
+ * - Level 1 Alien Swarm & Comrade POW (`swarm_sheet.png`)
+ * - Level 2 Heretic Legion & Bastion Tankette (`heretics_sheet.png`)
+ * - Level 1 & Level 2 Bosses (`bosses_sheet.png`, 96x96 cells)
+ * Falls back cleanly to `ProceduralCharacterRenderer` while images are loading.
  */
 export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
   private drawSheetFrame(
@@ -1017,14 +1032,18 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     anchorY: number,
     drawSize: number,
     options?: {
+      cellSize?: number
+      baselineY?: number
       flipX?: boolean
       squashX?: number
       squashY?: number
       flash?: boolean
     }
   ) {
-    const scale = drawSize / SHEET_CELL
-    const offsetY = SHEET_BASELINE_Y * scale
+    const cellSize = options?.cellSize ?? SHEET_CELL
+    const baselineY = options?.baselineY ?? SHEET_BASELINE_Y
+    const scale = drawSize / cellSize
+    const offsetY = baselineY * scale
 
     ctx.save()
     ctx.imageSmoothingEnabled = false
@@ -1037,10 +1056,10 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     }
     ctx.drawImage(
       sheet,
-      col * SHEET_CELL,
-      row * SHEET_CELL,
-      SHEET_CELL,
-      SHEET_CELL,
+      col * cellSize,
+      row * cellSize,
+      cellSize,
+      cellSize,
       -drawSize / 2,
       -offsetY,
       drawSize,
@@ -1049,6 +1068,44 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     ctx.restore()
   }
 
+  private drawBoardPrompt(
+    ctx: CanvasRenderingContext2D,
+    tank: TankState,
+    player: PlayerState,
+    sx: number,
+    sy: number,
+    elapsedTime: number
+  ) {
+    if (
+      !tank.occupied &&
+      player.inTankId === null &&
+      Math.abs(tank.x + tank.width / 2 - (player.x + player.width / 2)) < 68
+    ) {
+      const pulse = Math.floor(elapsedTime * 4) % 2 === 0
+      ctx.fillStyle = '#09090b'
+      ctx.font = 'bold 8px monospace'
+      ctx.fillText('[E] BOARD', sx + 7, sy - 2)
+      ctx.fillStyle = pulse ? '#38bdf8' : '#e0f2fe'
+      ctx.fillText('[E] BOARD', sx + 6, sy - 3)
+    }
+  }
+
+  private drawEnemyHpBar(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    ratio: number
+  ) {
+    ctx.fillStyle = '#09090b'
+    ctx.fillRect(x, y, w, 5)
+    ctx.fillStyle = '#ef4444'
+    ctx.fillRect(x + 1, y + 1, Math.max(0, Math.round((w - 2) * ratio)), 3)
+  }
+
+  // -------------------------------------------------------------------------
+  // OPTION A: 2-LAYER DECOUPLED PLAYER (LEGS + TORSO/WEAPON)
+  // -------------------------------------------------------------------------
   override drawPlayer(
     mainCtx: CanvasRenderingContext2D,
     p: PlayerState,
@@ -1070,107 +1127,170 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       return
     }
 
-    // Map Player state machine -> (row, col) on player_sheet.png
-    let row = 0
-    let col = 0
+    const drawSize = 46
+    const scale = drawSize / SHEET_CELL
+    const anchorX = sx + p.width / 2
+    const anchorY = sy + p.height
+    const flipX = p.facing === -1
 
+    // 1. Full-body override states (Death, Hit/Flinch, Crouch-Shoot forward)
     if (p.hp <= 0) {
-      // Row 5 frame 7: Death
-      row = 4
-      col = 7
-    } else if (p.invulnTimer > 0.85) {
-      // Row 5 frames 5-6: Hit / flinch
-      row = 4
-      col = Math.floor(elapsedTime * 12) % 2 === 0 ? 5 : 6
-    } else if (p.upperState === 'grenade') {
-      // Row 5 frames 0-1: Grenade throw
-      row = 4
-      col = p.upperAnimTime < 0.08 ? 0 : 1
-    } else if (p.upperState === 'melee') {
-      // Row 5 frames 2-3: Melee knife slash
-      row = 4
-      col = p.upperAnimTime < 0.09 ? 2 : 3
-    } else if (p.crouching) {
-      if (p.upperState === 'shoot' || p.muzzleFlashTimer > 0) {
-        // Row 3 frame 7: Crouch-shoot
-        row = 2
-        col = 7
-      } else {
-        // Row 4 frames 5-6: Crouch
-        row = 3
-        col = Math.floor(p.lowerAnimTime * 5) % 2 === 0 ? 5 : 6
-      }
-    } else if (!p.grounded) {
-      if (p.aim === 'down' || p.aim === 'down-diag') {
-        // Row 3 frame 6: Jump-shoot down
-        row = 2
-        col = 6
-      } else if (p.aim === 'up') {
-        row = 2
-        col = 5
-      } else if (p.aim === 'up-diag') {
-        row = 2
-        col = Math.floor(elapsedTime * 10) % 2 === 0 ? 3 : 4
-      } else if (p.vy < -230) {
-        // Row 4 frame 0: Jump anticipation / takeoff
-        row = 3
-        col = 0
-      } else {
-        // Row 4 frames 1-3: Jump / airborne
-        row = 3
-        col = p.vy < -40 ? 1 : p.vy < 90 ? 2 : 3
-      }
-    } else if (p.aim === 'up') {
-      // Row 3 frame 5: Aim straight up
-      row = 2
-      col = 5
-    } else if (p.aim === 'up-diag') {
-      // Row 3 frames 3-4: Aim diagonal-up
-      row = 2
-      col = Math.floor(elapsedTime * 10) % 2 === 0 ? 3 : 4
-    } else if (p.lowerState === 'land') {
-      // Row 4 frame 4: Landing squash
-      row = 3
-      col = 4
-    } else if (p.lowerState === 'run') {
-      if (p.upperState === 'shoot' || p.muzzleFlashTimer > 0) {
-        // Row 3 frames 0-2: Run & shoot horizontal
-        row = 2
-        col = Math.floor(p.lowerAnimTime * 14) % 3
-      } else {
-        // Row 2 frames 0-7: Player Run
-        row = 1
-        col = Math.floor(p.lowerAnimTime * 13) % 8
-      }
-    } else if (p.upperState === 'shoot' || p.muzzleFlashTimer > 0) {
-      // Standing shoot horizontal
-      row = 2
-      col = p.muzzleFlashTimer > 0 ? 1 : 0
-    } else {
-      // Row 1 frames 0-5: Player Idle loop
-      row = 0
-      col = Math.floor(p.lowerAnimTime * 6) % 6
+      this.drawSheetFrame(mainCtx, sheet, 7, 1, anchorX, anchorY, drawSize, {
+        flipX,
+      })
+      return
+    }
+    if (p.invulnTimer > 0.85) {
+      const col = p.invulnTimer > 1.05 ? 4 : 5
+      this.drawSheetFrame(mainCtx, sheet, col, 1, anchorX, anchorY, drawSize, {
+        flipX,
+        squashX: p.squashX,
+        squashY: p.squashY,
+      })
+      return
+    }
+    if (
+      p.crouching &&
+      p.aim === 'forward' &&
+      (p.upperState === 'shoot' || p.muzzleFlashTimer > 0) &&
+      p.weapon === 'las'
+    ) {
+      const kick =
+        p.recoilOffset > 0.2 ? -p.facing * Math.min(2, p.recoilOffset * 0.5) : 0
+      this.drawSheetFrame(
+        mainCtx,
+        sheet,
+        3,
+        1,
+        anchorX + kick,
+        anchorY,
+        drawSize,
+        {
+          flipX,
+          squashX: p.squashX,
+          squashY: p.squashY,
+        }
+      )
+      return
     }
 
-    const recoilKick =
-      p.recoilOffset > 0.3 ? -p.facing * Math.min(2, p.recoilOffset * 0.6) : 0
+    // 2. Select LOWER BODY (Legs) frame + exact waist height
+    let legRow = 0
+    let legCol = 0
+    let waistHeight = LEG_WAIST_IDLE
+
+    if (p.crouching) {
+      legRow = 1
+      legCol = 2
+      waistHeight = LEG_WAIST_CROUCH
+    } else if (!p.grounded) {
+      if (p.vy < 40) {
+        legRow = 0
+        legCol = 7 // Airborne tucked jump legs
+        waistHeight = LEG_WAIST_JUMP
+      } else {
+        legRow = 1
+        legCol = 0 // Airborne falling legs
+        waistHeight = LEG_WAIST_FALL
+      }
+    } else if (p.lowerState === 'land') {
+      legRow = 1
+      legCol = 1
+      waistHeight = LEG_WAIST_LAND
+    } else if (p.lowerState === 'run') {
+      const idx = Math.floor(p.lowerAnimTime * 13) % 6
+      legRow = 0
+      legCol = 1 + idx // Row 0 Col 1..6: 6-frame run cycle
+      waistHeight = LEG_WAIST_RUN[idx]
+    } else {
+      legRow = 0
+      legCol = 0 // Standing idle legs
+      waistHeight = LEG_WAIST_IDLE
+    }
+
+    // 3. Select UPPER BODY (Torso + Arms + Weapon) frame independently
+    let torsoRow = 2
+    let torsoCol = 0
+    const firing = p.upperState === 'shoot' || p.muzzleFlashTimer > 0
+    const useHeavy = p.weapon !== 'las'
+
+    if (p.upperState === 'grenade') {
+      torsoRow = 3
+      torsoCol = p.upperAnimTime < 0.09 ? 1 : 2
+    } else if (p.upperState === 'melee') {
+      torsoRow = 3
+      torsoCol = p.upperAnimTime < 0.09 ? 3 : 4
+    } else if (useHeavy) {
+      torsoRow = 3
+      if (p.aim === 'up' || p.aim === 'up-diag') {
+        torsoCol = 6 // Heavy minigun angled up
+      } else if (p.aim === 'down' || p.aim === 'down-diag') {
+        torsoCol = 7 // Heavy minigun angled down
+      } else {
+        torsoCol = 5 // Heavy minigun forward
+      }
+    } else if (p.aim === 'up') {
+      torsoRow = 2
+      torsoCol = firing ? 5 : 4
+    } else if (p.aim === 'up-diag') {
+      torsoRow = 2
+      torsoCol = firing ? 3 : 2
+    } else if (p.aim === 'down') {
+      torsoRow = firing ? 3 : 2
+      torsoCol = firing ? 0 : 7 // Steep / straight-down airborne shoot
+    } else if (p.aim === 'down-diag') {
+      torsoRow = firing ? 3 : 2
+      torsoCol = firing ? 0 : 6
+    } else {
+      torsoRow = 2
+      torsoCol = firing ? 1 : 0
+    }
+
+    // Draw LEGS layer first at ground anchor
+    this.drawSheetFrame(
+      mainCtx,
+      sheet,
+      legCol,
+      legRow,
+      anchorX,
+      anchorY,
+      drawSize,
+      {
+        flipX,
+        squashX: p.squashX,
+        squashY: p.squashY,
+      }
+    )
+
+    // Dock TORSO layer seamlessly onto the legs' waist with independent recoil & idle breath
+    const breathY =
+      p.lowerState === 'idle' ? Math.sin(elapsedTime * 5) * 0.7 : 0
+    const torsoKickX =
+      p.recoilOffset > 0.25
+        ? -p.facing * Math.min(2.5, p.recoilOffset * 0.7)
+        : 0
+    const torsoAnchorY =
+      anchorY - (waistHeight - WAIST_OVERLAP_PX) * scale * p.squashY + breathY
 
     this.drawSheetFrame(
       mainCtx,
       sheet,
-      col,
-      row,
-      sx + p.width / 2 + recoilKick,
-      sy + p.height,
-      44,
+      torsoCol,
+      torsoRow,
+      anchorX + torsoKickX,
+      torsoAnchorY,
+      drawSize,
       {
-        flipX: p.facing === -1,
+        flipX,
         squashX: p.squashX,
         squashY: p.squashY,
       }
     )
   }
 
+  // -------------------------------------------------------------------------
+  // LEVEL 1 (ALIEN SWARM) & LEVEL 2 (HERETIC LEGION) ENEMIES
+  // -------------------------------------------------------------------------
   override drawEnemy(
     mainCtx: CanvasRenderingContext2D,
     e: EnemyState,
@@ -1180,34 +1300,192 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     elapsedTime: number
   ) {
     if (!e.alive) return
-    if (level === 1 && e.type === 'skitterer') {
-      const sheet = getLoadedSprite('droneSheet')
-      if (sheet) {
-        let col = Math.floor(e.animTime * 11) % 4 // 0-3: walk/scurry loop
-        if (e.hitFlash > 0) {
-          col = 6 // 6: hit/spark
-        } else if (!e.grounded || Math.abs(e.vy) > 15) {
-          col = e.vy < 0 ? 4 : 5 // 4-5: lunge/attack
-        }
-
-        // Drone sprites in Row 6 face RIGHT natively, so flip when facing LEFT (-1)
-        this.drawSheetFrame(
-          mainCtx,
-          sheet,
-          col,
-          0,
-          sx + e.width / 2,
-          sy + e.height,
-          36,
-          {
-            flipX: e.facing === -1,
-            flash: e.hitFlash > 0,
-          }
-        )
-        return
-      }
+    const sheet = getLoadedSprite(level === 2 ? 'hereticsSheet' : 'swarmSheet')
+    if (!sheet) {
+      super.drawEnemy(mainCtx, e, level, sx, sy, elapsedTime)
+      return
     }
 
-    super.drawEnemy(mainCtx, e, level, sx, sy, elapsedTime)
+    const anchorX = sx + e.width / 2
+    const anchorY = sy + e.height
+    const flipX = e.facing === -1
+    const flash = e.hitFlash > 0
+
+    if (e.type === 'skitterer') {
+      let col = Math.floor(e.animTime * 12) % 4
+      if (flash) {
+        col = 6
+      } else if (
+        !e.grounded ||
+        Math.abs(e.vy) > 15 ||
+        e.attackCooldown > 0.55
+      ) {
+        col = e.vy < 0 || Math.floor(e.animTime * 10) % 2 === 0 ? 4 : 5
+      }
+      this.drawSheetFrame(mainCtx, sheet, col, 0, anchorX, anchorY, 42, {
+        flipX,
+        flash,
+      })
+    } else if (e.type === 'spitter') {
+      let col = Math.floor(e.animTime * 7) % 4
+      if (flash) {
+        col = 6
+      } else if (e.attackCooldown > 1.35) {
+        col = e.attackCooldown > 1.55 ? 4 : 5
+      }
+      this.drawSheetFrame(mainCtx, sheet, col, 1, anchorX, anchorY, 44, {
+        flipX,
+        flash,
+      })
+    } else if (e.type === 'brute') {
+      let col = Math.floor(e.animTime * 6) % 4
+      if (flash) {
+        col = 6
+      } else if (e.attackCooldown > 0.9 || Math.abs(e.vx) > 85) {
+        col = Math.floor(e.animTime * 8) % 2 === 0 ? 4 : 5
+      }
+      this.drawSheetFrame(mainCtx, sheet, col, 2, anchorX, anchorY, 56, {
+        flipX,
+        flash,
+      })
+      this.drawEnemyHpBar(mainCtx, sx, sy - 10, e.width, e.hp / e.maxHp)
+    } else {
+      // Spore Pod (Level 1) or Warp Brazier (Level 2) in Row 3 Col 0..2
+      const col =
+        level === 2
+          ? Math.floor(elapsedTime * 9 + e.id) % 3
+          : e.attackCooldown > 2.3 || flash
+            ? 2
+            : Math.floor(elapsedTime * 3 + e.id) % 2
+      this.drawSheetFrame(mainCtx, sheet, col, 3, anchorX, anchorY, 44, {
+        flash,
+      })
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // LEVEL 1 & LEVEL 2 BOSSES (96x96 HIGH-DETAIL SHEET)
+  // -------------------------------------------------------------------------
+  override drawBoss(
+    mainCtx: CanvasRenderingContext2D,
+    boss: BossState,
+    level: LevelId,
+    sx: number,
+    sy: number,
+    elapsedTime: number
+  ) {
+    if (!boss.active || boss.defeated) return
+    const sheet = getLoadedSprite('bossesSheet')
+    if (!sheet) {
+      super.drawBoss(mainCtx, boss, level, sx, sy, elapsedTime)
+      return
+    }
+
+    if (boss.state === 'charge_windup') {
+      mainCtx.fillStyle = 'rgba(239, 68, 68, 0.25)'
+      mainCtx.fillRect(sx - 8, sy - 6, boss.width + 16, boss.height + 10)
+    }
+
+    const row = level === 2 ? 1 : 0
+    let col = Math.floor(boss.animTime * 4) % 2
+    if (boss.state === 'dying') {
+      col = 5
+    } else if (boss.state === 'acid_barrage' || boss.state === 'leap_slam') {
+      col = 4
+    } else if (boss.state === 'charging' || boss.state === 'charge_windup') {
+      col = 2 + (Math.floor(boss.animTime * 10) % 2)
+    }
+
+    this.drawSheetFrame(
+      mainCtx,
+      sheet,
+      col,
+      row,
+      sx + boss.width / 2,
+      sy + boss.height + 2,
+      98,
+      {
+        cellSize: BOSS_CELL,
+        baselineY: BOSS_BASELINE_Y,
+        flipX: boss.facing === -1,
+        flash: boss.hitFlash > 0,
+      }
+    )
+  }
+
+  // -------------------------------------------------------------------------
+  // BASTION TANKETTE (heretics_sheet.png Row 3 Col 4..7)
+  // -------------------------------------------------------------------------
+  override drawTank(
+    mainCtx: CanvasRenderingContext2D,
+    tank: TankState,
+    player: PlayerState,
+    sx: number,
+    sy: number,
+    elapsedTime: number
+  ) {
+    if (tank.destroyed) return
+    const sheet = getLoadedSprite('hereticsSheet')
+    if (!sheet) {
+      super.drawTank(mainCtx, tank, player, sx, sy, elapsedTime)
+      return
+    }
+
+    let col = 4 + (Math.floor(tank.treadPhase * 0.5) % 2)
+    if (tank.recoil > 1.2) {
+      col = 6 // Metal Slug cannon kickback frame
+    }
+
+    this.drawSheetFrame(
+      mainCtx,
+      sheet,
+      col,
+      3,
+      sx + tank.width / 2,
+      sy + tank.height + 2,
+      64,
+      {
+        flipX: tank.facing === -1,
+        flash: tank.hitFlash > 0,
+      }
+    )
+    this.drawBoardPrompt(mainCtx, tank, player, sx, sy, elapsedTime)
+  }
+
+  // -------------------------------------------------------------------------
+  // RESCUED COMRADE POW (swarm_sheet.png Row 3 Col 4..7)
+  // -------------------------------------------------------------------------
+  override drawComrade(
+    mainCtx: CanvasRenderingContext2D,
+    c: ComradeState,
+    sx: number,
+    sy: number,
+    elapsedTime: number
+  ) {
+    if (c.gone) return
+    const sheet = getLoadedSprite('swarmSheet')
+    if (!sheet) {
+      super.drawComrade(mainCtx, c, sx, sy, elapsedTime)
+      return
+    }
+
+    const running = c.freed && c.saluteTimer <= 0
+    const col = !c.freed
+      ? 4
+      : c.saluteTimer > 0
+        ? 5
+        : 6 + (Math.floor(elapsedTime * 11) % 2)
+
+    this.drawSheetFrame(mainCtx, sheet, col, 3, sx + 8, sy + 24 + 2, 44, {
+      flipX: running,
+    })
+
+    if (!c.freed && Math.floor(elapsedTime * 3) % 2 === 0) {
+      mainCtx.fillStyle = '#09090b'
+      mainCtx.font = 'bold 7px monospace'
+      mainCtx.fillText('HELP!', sx - 3, sy - 6)
+      mainCtx.fillStyle = '#fde047'
+      mainCtx.fillText('HELP!', sx - 4, sy - 7)
+    }
   }
 }
