@@ -226,7 +226,8 @@ const IronBastionClient: React.FC = () => {
     let accumulator = 0
 
     const loop = (now: number) => {
-      const frameDt = Math.min(0.1, (now - lastTime) / 1000)
+      // Clamp frameDt to 0.05s so lag spikes or 60Hz/120Hz+ monitor switches never burst/skip frames
+      const frameDt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000))
       lastTime = now
 
       const state = gameRef.current

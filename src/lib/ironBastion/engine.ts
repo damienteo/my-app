@@ -2316,8 +2316,9 @@ function updateAllies(state: GameState, dt: number) {
 export function stepGame(
   state: GameState,
   input: InputState,
-  dt: number = FIXED_DT
+  rawDt: number = FIXED_DT
 ): GameState {
+  const dt = Math.min(0.05, Math.max(0, rawDt))
   if (state.status !== 'playing') {
     state.prevInput = { ...input }
     return state
@@ -2578,11 +2579,13 @@ export function stepGame(
         spawnDustPuff(state, p.x + p.width / 2, p.y + p.height, 6)
       }
 
-      // Independent Lower-Body State Machine
+      // Independent Lower-Body State Machine (preserves phase across compatible transitions
+      // and scales run stride playback proportionally to actual velocity to prevent ice skating!)
       let nextLower: LowerBodyState = 'idle'
       if (!p.grounded) {
         nextLower = p.vy < 0 ? 'jump' : 'fall'
-      } else if (p.landTimer > 0) {
+      } else if (p.landTimer > 0 && Math.abs(p.vx) <= 20) {
+        // Intentional arcade cancel: moving immediately cancels landing squat into run
         nextLower = 'land'
       } else if (p.crouching) {
         nextLower = Math.abs(p.vx) > 4 ? 'crouch_walk' : 'crouch'
@@ -2590,8 +2593,14 @@ export function stepGame(
         nextLower = 'run'
       }
       if (nextLower !== p.lowerState) {
+        const preservePhase =
+          (p.lowerState === 'run' && nextLower === 'crouch_walk') ||
+          (p.lowerState === 'crouch_walk' && nextLower === 'run')
         p.lowerState = nextLower
-        p.lowerAnimTime = 0
+        if (!preservePhase) p.lowerAnimTime = 0
+      } else if (nextLower === 'run') {
+        const velRatio = clamp(Math.abs(p.vx) / PLAYER_SPEED, 0.75, 1.25)
+        p.lowerAnimTime += dt * velRatio
       } else {
         p.lowerAnimTime += dt
       }

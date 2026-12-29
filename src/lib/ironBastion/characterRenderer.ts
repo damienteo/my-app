@@ -1043,7 +1043,8 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     const cellSize = options?.cellSize ?? SHEET_CELL
     const baselineY = options?.baselineY ?? SHEET_BASELINE_Y
     const scale = drawSize / cellSize
-    const offsetY = baselineY * scale
+    const offsetY = Math.round(baselineY * scale)
+    const halfW = Math.round(drawSize / 2)
 
     ctx.save()
     ctx.imageSmoothingEnabled = false
@@ -1060,10 +1061,10 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       row * cellSize,
       cellSize,
       cellSize,
-      -drawSize / 2,
+      -halfW,
       -offsetY,
-      drawSize,
-      drawSize
+      Math.round(drawSize),
+      Math.round(drawSize)
     )
     ctx.restore()
   }
@@ -1404,13 +1405,17 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       torsoCol = firing ? 1 : 0
     }
 
-    // Draw LEGS layer first at ground anchor
+    // Draw LEGS layer first at ground anchor (with per-frame center-of-mass X stabilization)
+    const legDriftX =
+      (legRow === 0 && legCol === 7) || (legRow === 1 && legCol === 0)
+        ? -p.facing * 2
+        : 0
     this.drawSheetFrame(
       mainCtx,
       sheet,
       legCol,
       legRow,
-      anchorX,
+      anchorX + legDriftX,
       anchorY,
       drawSize,
       {
@@ -1424,7 +1429,12 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     const breathY =
       p.lowerState === 'idle' ? Math.sin(elapsedTime * 5) * 0.7 : 0
     const isDownAim = p.aim === 'down' || p.aim === 'down-diag'
-    const torsoForwardX = p.facing * (isDownAim ? 1.5 : 2.5)
+    // Compensate measured 9px plasma-fire muzzle shift (`plasma_cover_sheet` R0 c1)
+    const plasmaFireFixX =
+      torsoSheet === plasmaSheet && torsoRow === 0 && torsoCol === 1
+        ? p.facing * 4
+        : 0
+    const torsoForwardX = p.facing * (isDownAim ? 1.5 : 2.5) + plasmaFireFixX
     const torsoKickX =
       p.recoilOffset > 0.25
         ? -p.facing * Math.min(1.0, p.recoilOffset * 0.3)
@@ -1917,12 +1927,13 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
           col = 1 + (Math.floor(tank.treadPhase * 0.6) % 4) // 4-frame hydraulic stride
         }
 
+        const walkerDriftX = row === 0 && col === 6 ? tank.facing * 3 : 0
         this.drawSheetFrame(
           mainCtx,
           walkerSheet,
           col,
           row,
-          sx + tank.width / 2,
+          sx + tank.width / 2 + walkerDriftX,
           sy + tank.height,
           66,
           {
