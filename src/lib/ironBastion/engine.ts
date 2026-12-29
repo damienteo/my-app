@@ -189,8 +189,14 @@ function spawnExplosion(
   x: number,
   y: number,
   size: number,
-  kind: 'fireball' | 'spark' | 'ichor' = 'fireball',
-  duration = kind === 'fireball' ? 0.36 : 0.14
+  kind: 'fireball' | 'spark' | 'ichor' | 'teleport' | 'spore' = 'fireball',
+  duration = kind === 'spore'
+    ? 1.6
+    : kind === 'teleport'
+      ? 0.34
+      : kind === 'fireball'
+        ? 0.36
+        : 0.14
 ) {
   state.explosions.push({ x, y, size, age: 0, duration, kind })
 }
@@ -614,18 +620,30 @@ function applyPickup(state: GameState, type: DropType, x: number, y: number) {
   if (type === 'heavy') {
     p.weapon = 'heavy'
     p.ammo = 120
+    p.squashX = 1.22
+    p.squashY = 0.84
+    spawnBurst(state, x, y, 6, ['#fde047', '#ffffff'], 35, 95, 160)
     addFloatingText(state, x, y - 10, 'HEAVY AUTOCANNON!', '#facc15')
   } else if (type === 'melta') {
     p.weapon = 'melta'
     p.ammo = 28
+    p.squashX = 1.22
+    p.squashY = 0.84
+    spawnBurst(state, x, y, 6, ['#fb923c', '#fde047'], 35, 95, 160)
     addFloatingText(state, x, y - 10, 'THERMAL SCATTER!', '#fb923c')
   } else if (type === 'rocket') {
     p.weapon = 'rocket'
     p.ammo = 18
+    p.squashX = 1.22
+    p.squashY = 0.84
+    spawnBurst(state, x, y, 6, ['#f87171', '#fde047'], 35, 95, 160)
     addFloatingText(state, x, y - 10, 'SIEGE ROCKET!', '#f87171')
   } else if (type === 'plasma') {
     p.weapon = 'plasma'
     p.ammo = 36
+    p.squashX = 1.22
+    p.squashY = 0.84
+    spawnBurst(state, x, y, 6, ['#38bdf8', '#ffffff'], 35, 95, 160)
     addFloatingText(state, x, y - 10, 'PLASMA RIFLE!', '#38bdf8')
   } else if (type === 'medkit') {
     p.hp = Math.min(p.maxHp, p.hp + 2)
@@ -824,6 +842,7 @@ function damageCrate(
 ) {
   if (crate.broken) return
   crate.hp -= dmg
+  crate.hitFlash = 0.14
   if (crate.hp <= 0) {
     crate.broken = true
     pushSound(state, 'hit')
@@ -883,10 +902,21 @@ function damageEnemy(
       enemy.type === 'brute' || enemy.type === 'pod' ? 42 : 26,
       enemy.type === 'brute' || enemy.type === 'pod'
         ? 'fireball'
-        : state.level === 1
+        : state.level === 1 || state.level === 5
           ? 'ichor'
           : 'spark'
     )
+    // Mission 5 Plague Mire: bursting toxic spore miasma cloud on enemy death!
+    if (state.level === 5) {
+      spawnExplosion(
+        state,
+        enemy.x + enemy.width / 2,
+        enemy.y + enemy.height - 10,
+        44,
+        'spore',
+        1.7
+      )
+    }
     addFloatingText(state, enemy.x, enemy.y - 6, `+${points}`, '#e2e8f0')
     if (enemy.type === 'brute') {
       addShake(state, 0.16, 4)
@@ -916,10 +946,20 @@ function damageBoss(state: GameState, dmg: number) {
 
   if (boss.phase === 1 && boss.hp <= boss.maxHp * 0.5 && boss.hp > 0) {
     boss.phase = 2
-    boss.state = 'charge_windup'
-    boss.stateTimer = 0.85
+    boss.state = 'intro'
+    boss.stateTimer = 0.65
     pushSound(state, 'boss_roar')
-    addShake(state, 0.35, 6)
+    addShake(state, 0.4, 7)
+    spawnBurst(
+      state,
+      boss.x + boss.width / 2,
+      boss.y + boss.height / 2,
+      22,
+      ['#f97316', '#fde047', '#ef4444', '#e879f9'],
+      80,
+      210,
+      120
+    )
     state.bannerText = `${getBossName(state.level)} ENRAGED!`
     state.bannerTimer = 1.8
   }
@@ -1437,10 +1477,10 @@ function updateEnemies(state: GameState, dt: number) {
         e.coverTimer = (e.coverTimer ?? 0) + dt
         if (e.coverTimer > 3.4) {
           e.coverTimer = 0
-          spawnBurst(state, e.x + e.width / 2, e.y + 18, 10, ['#38bdf8', '#e879f9'], 40, 120)
+          spawnExplosion(state, e.x + e.width / 2, e.y + 18, 42, 'teleport')
           const blinkOffset = dx > 0 ? 70 : -70
           e.x = clamp(e.x + blinkOffset, state.cameraX + 24, state.levelWidth - 60)
-          spawnBurst(state, e.x + e.width / 2, e.y + 18, 10, ['#38bdf8', '#e879f9'], 40, 120)
+          spawnExplosion(state, e.x + e.width / 2, e.y + 18, 42, 'teleport')
         }
         e.inCover = false
       } else if (state.level === 2 && Math.abs(dx) < 300) {
@@ -1603,6 +1643,7 @@ function updateBoss(state: GameState, dt: number) {
       const ry = boss.y + ((state.nextId++ * 31) % boss.height)
       pushSound(state, 'explosion')
       addShake(state, 0.14, 5)
+      spawnExplosion(state, rx, ry, 46, 'fireball')
       spawnBurst(
         state,
         rx,
@@ -2627,6 +2668,10 @@ export function stepGame(
         spawnDustPuff(state, p.x + p.width / 2, p.y + p.height, 6)
       }
 
+      // Turnaround dust puff when reversing direction sharply on the ground
+      if (p.grounded && moveDir !== 0 && p.vx !== 0 && Math.sign(p.vx) !== moveDir) {
+        spawnDustPuff(state, p.x + p.width / 2, p.y + p.height, 4)
+      }
       // Independent Lower-Body State Machine (preserves phase across compatible transitions
       // and scales run stride playback proportionally to actual velocity to prevent ice skating!)
       let nextLower: LowerBodyState = 'idle'
@@ -2831,6 +2876,33 @@ export function stepGame(
 
   updateBoss(state, dt)
   updateProjectiles(state, dt)
+
+  // Crate hit-flinch decay & low-HP vehicle smoke/sparks
+  for (const cr of state.crates) {
+    if ((cr.hitFlash ?? 0) > 0) {
+      cr.hitFlash = Math.max(0, (cr.hitFlash ?? 0) - dt)
+    }
+  }
+  for (const t of state.tanks) {
+    if (
+      !t.destroyed &&
+      t.hp <= t.maxHp * 0.4 &&
+      Math.floor(state.elapsedTime * 8) !==
+        Math.floor((state.elapsedTime - dt) * 8)
+    ) {
+      state.particles.push({
+        x: t.x + t.width * 0.5 + (((state.nextId++ % 9) - 4) * 3),
+        y: t.y + 4,
+        vx: -t.facing * 12,
+        vy: -36 - (state.nextId % 18),
+        size: 3,
+        color: state.nextId % 4 === 0 ? '#f97316' : '#52525b',
+        life: 0.42,
+        maxLife: 0.42,
+        gravity: -15,
+      })
+    }
+  }
 
   // Particles (with ground-bouncing brass shell casings & hard 160-particle cap)
   const nextParticles: GameState['particles'] = []

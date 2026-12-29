@@ -300,6 +300,7 @@ export interface CrateState {
   hp: number
   broken: boolean
   dropType: DropType
+  hitFlash?: number
 }
 
 export interface PickupState {
@@ -369,7 +370,7 @@ export interface ExplosionState {
   size: number
   age: number
   duration: number
-  kind: 'fireball' | 'spark' | 'ichor'
+  kind: 'fireball' | 'spark' | 'ichor' | 'teleport' | 'spore'
 }
 
 export interface GameState {

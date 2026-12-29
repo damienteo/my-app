@@ -1486,6 +1486,28 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
 
     const ipPolish = getLoadedSprite('ipSafePolishSheet')
 
+    // Mission 4 Blood Frenzy visual rage aura behind wounded enemies (< 50% HP)!
+    if (level === 4 && e.alive && e.hp < e.maxHp * 0.5) {
+      const vfxExtra = getLoadedSprite('vfxExtraSheet')
+      if (vfxExtra) {
+        const f = Math.floor(elapsedTime * 12 + e.id) % 2
+        mainCtx.save()
+        mainCtx.globalAlpha = 0.78
+        mainCtx.drawImage(
+          vfxExtra,
+          (6 + f) * 48,
+          48,
+          48,
+          48,
+          Math.round(anchorX - 24),
+          Math.round(anchorY - 42),
+          48,
+          48
+        )
+        mainCtx.restore()
+      }
+    }
+
     // IP-safe enemy swaps: M3 Gilded Astrolabe Automaton (Row 0), M4 Iron-Helm Siege Berserker (Row 1)
     if (ipPolish && e.type === 'spitter' && (level === 3 || level === 4)) {
       const pRow = level === 3 ? 0 : 1

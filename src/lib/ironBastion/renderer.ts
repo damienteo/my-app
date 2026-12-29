@@ -987,15 +987,19 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
 function drawCrate(ctx: CanvasRenderingContext2D, c: CrateState, cam: number) {
   const sx = Math.floor(c.x - cam)
   if (sx + c.w < -24 || sx > VIEW_W + 24) return
+  const shakeX = (c.hitFlash ?? 0) > 0 ? ((Math.floor((c.hitFlash ?? 0) * 60) % 2 === 0) ? 2 : -2) : 0
   const vfx = getLoadedSprite('vfxSheet')
   if (vfx) {
     // Row 3 Col 0: intact crate, Col 1: splintered broken crate rubble
     const col = c.broken ? 1 : 0
-    ctx.drawImage(vfx, col * 48, 3 * 48, 48, 48, sx - 4, c.y - 6, 28, 28)
+    ctx.save()
+    if ((c.hitFlash ?? 0) > 0) ctx.filter = 'brightness(2.2)'
+    ctx.drawImage(vfx, col * 48, 3 * 48, 48, 48, sx - 4 + shakeX, c.y - 6, 28, 28)
+    ctx.restore()
     return
   }
   if (c.broken) return
-  drawPixelSprite(ctx, 'crate', SUPPLY_CRATE, CRATE_PALETTE, sx, c.y + 4)
+  drawPixelSprite(ctx, 'crate', SUPPLY_CRATE, CRATE_PALETTE, sx + shakeX, c.y + 4)
 }
 
 function drawPickup(
@@ -1107,11 +1111,33 @@ function drawProjectile(
   ctx: CanvasRenderingContext2D,
   pr: ProjectileState,
   cam: number,
-  elapsedTime: number
+  elapsedTime: number,
+  level: GameState['level'] = 1
 ) {
   const sx = Math.floor(pr.x - cam)
   const sy = Math.floor(pr.y)
   const angle = Math.atan2(pr.vy, pr.vx)
+  const vfxExtra = getLoadedSprite('vfxExtraSheet')
+
+  if (pr.kind === 'acid' && vfxExtra) {
+    const f = Math.floor(elapsedTime * 12 + pr.id) % 2
+    ctx.save()
+    ctx.translate(sx, sy)
+    ctx.rotate(angle)
+    ctx.drawImage(vfxExtra, (2 + f) * 48, 0, 48, 48, -12, -12, 24, 24)
+    ctx.restore()
+    return
+  }
+  if (pr.kind === 'boss_mortar' && vfxExtra && (level === 4 || level === 5 || level === 6)) {
+    const f = Math.floor(elapsedTime * 12 + pr.id) % 2
+    const baseCol = level === 5 ? 2 : level === 4 ? 4 : 6
+    ctx.save()
+    ctx.translate(sx, sy)
+    ctx.rotate(angle)
+    ctx.drawImage(vfxExtra, (baseCol + f) * 48, 0, 48, 48, -15, -15, 30, 30)
+    ctx.restore()
+    return
+  }
   if (pr.kind === 'plasma') {
     const plasmaCover = getLoadedSprite('plasmaCoverSheet')
     ctx.save()
@@ -1990,34 +2016,53 @@ export function renderGame(
   )
   drawMuzzleFlash(ctx, state.player, cam)
   for (const pr of state.projectiles) {
-    drawProjectile(ctx, pr, cam, state.elapsedTime)
+    drawProjectile(ctx, pr, cam, state.elapsedTime, state.level)
   }
 
-  // Crisp 6-frame Metal Slug fireball explosions & bullet impact bursts (vfx_sheet.png Row 2)
+  // Crisp 6-frame Metal Slug fireball explosions, bullet bursts, teleport sigils & spore miasma
   const vfx = getLoadedSprite('vfxSheet')
-  if (vfx) {
-    for (const ex of state.explosions) {
-      const sx = Math.floor(ex.x - cam)
-      const sy = Math.floor(ex.y)
-      const prog = Math.min(0.999, ex.age / ex.duration)
-      const col =
-        ex.kind === 'fireball'
-          ? Math.floor(prog * 6)
-          : ex.kind === 'spark'
-            ? 6
-            : 7
+  const vfxExtra = getLoadedSprite('vfxExtraSheet')
+  for (const ex of state.explosions) {
+    const sx = Math.floor(ex.x - cam)
+    const sy = Math.floor(ex.y)
+    const prog = Math.min(0.999, ex.age / ex.duration)
+    if ((ex.kind === 'teleport' || ex.kind === 'spore') && vfxExtra) {
+      const baseCol = ex.kind === 'teleport' ? 4 : 2
+      const f = Math.floor(state.elapsedTime * 10) % 2
+      ctx.save()
+      ctx.globalAlpha = ex.kind === 'spore' ? Math.max(0.15, (1 - prog) * 0.78) : 1 - prog * 0.5
       ctx.drawImage(
-        vfx,
-        col * 48,
-        2 * 48,
+        vfxExtra,
+        (baseCol + f) * 48,
         48,
         48,
-        sx - ex.size / 2,
-        sy - ex.size / 2,
+        48,
+        Math.round(sx - ex.size / 2),
+        Math.round(sy - ex.size / 2),
         ex.size,
         ex.size
       )
+      ctx.restore()
+      continue
     }
+    if (!vfx) continue
+    const col =
+      ex.kind === 'fireball'
+        ? Math.floor(prog * 6)
+        : ex.kind === 'spark'
+          ? 6
+          : 7
+    ctx.drawImage(
+      vfx,
+      col * 48,
+      2 * 48,
+      48,
+      48,
+      Math.round(sx - ex.size / 2),
+      Math.round(sy - ex.size / 2),
+      ex.size,
+      ex.size
+    )
   }
 
   for (const pt of state.particles) {
