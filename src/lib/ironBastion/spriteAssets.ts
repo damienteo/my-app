@@ -203,6 +203,23 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
   ],
 }
 
+const DEFAULT_ASSET_BASE =
+  process.env.NODE_ENV === 'production'
+    ? process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.trim() ||
+      'https://media.damienteo.com'
+    : ''
+
+const ASSET_BASE = (
+  process.env.NEXT_PUBLIC_IRON_BASTION_ASSET_BASE ?? DEFAULT_ASSET_BASE
+)
+  .trim()
+  .replace(/\/+$/, '')
+
+export function resolveSpriteAssetUrl(key: SpriteAssetKey): string {
+  const path = ASSET_PATHS[key]
+  return ASSET_BASE ? `${ASSET_BASE}${path}` : path
+}
+
 function loadKeys(keys: SpriteAssetKey[]): void {
   if (typeof window === 'undefined') return
   for (const key of keys) {
@@ -210,7 +227,16 @@ function loadKeys(keys: SpriteAssetKey[]): void {
     requestedKeys.add(key)
     const img = new window.Image()
     img.decoding = 'async'
-    img.src = ASSET_PATHS[key]
+    const remoteUrl = resolveSpriteAssetUrl(key)
+    if (ASSET_BASE) {
+      img.crossOrigin = 'anonymous'
+      img.onerror = () => {
+        img.onerror = null
+        img.removeAttribute('crossorigin')
+        img.src = ASSET_PATHS[key]
+      }
+    }
+    img.src = remoteUrl
     img.onload = () => {
       loadedImages[key] = img
     }
