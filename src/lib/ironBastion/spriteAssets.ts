@@ -203,6 +203,12 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
   ],
 }
 
+/**
+ * Bump this version string whenever existing `.webp` files are overwritten in R2
+ * so browsers and Cloudflare CDN bypass `Cache-Control: immutable` cleanly.
+ */
+export const IRON_BASTION_ASSET_VERSION = '1'
+
 const DEFAULT_ASSET_BASE =
   process.env.NODE_ENV === 'production'
     ? process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.trim() ||
@@ -217,7 +223,9 @@ const ASSET_BASE = (
 
 export function resolveSpriteAssetUrl(key: SpriteAssetKey): string {
   const path = ASSET_PATHS[key]
-  return ASSET_BASE ? `${ASSET_BASE}${path}` : path
+  return ASSET_BASE
+    ? `${ASSET_BASE}${path}?v=${IRON_BASTION_ASSET_VERSION}`
+    : path
 }
 
 function loadKeys(keys: SpriteAssetKey[]): void {
