@@ -51,6 +51,10 @@
       "title": "Night of the Typing Dead",
       "description": "A retro 16-bit pixel-art zombie typing survival game with English and Japanese Romaji modes."
     },
+    "ironBastion": {
+      "title": "Iron Bastion",
+      "description": "A retro pixel-art run-and-gun arcade shooter set in a ruined gothic trench city. Battle chitinous swarms, pilot a siege tankette, and defeat the Dread Carapace."
+    },
     "transcribe": {
       "title": "Japanese Live Practice",
       "description": "Private live Japanese speech transcription, romaji, and English translation."
@@ -78,9 +82,44 @@
     "daily checks": "daily checks",
     "travel": "travel",
     "animals": "animals",
+    "iron bastion": "iron bastion",
     "typing game": "typing game",
     "transcribe": "transcribe",
     "signOut": "sign out"
+  },
+  "IronBastionPage": {
+    "title": "Iron Bastion",
+    "subtitle": "Fight through the shattered gothic trenches, rescue trapped comrades, commandeer a Bastion Tankette, and bring down the Dread Carapace.",
+    "missionBadge": "SECTOR IX — SHATTERED BASILICA",
+    "briefing": "A lone trench trooper holds the breach against a chitinous swarm. Grab heavy weapons, climb into armored tankettes, and clear the cathedral courtyard.",
+    "startMission": "START MISSION",
+    "pausedTitle": "PAUSED",
+    "pause": "Pause",
+    "resume": "Resume",
+    "restart": "Restart",
+    "mute": "Mute SFX",
+    "unmute": "Unmute SFX",
+    "gameOverTitle": "TROOPER DOWN",
+    "continueCheckpoint": "CONTINUE AT CHECKPOINT",
+    "retryLevel": "RETRY LEVEL 1",
+    "victoryTitle": "MISSION COMPLETE",
+    "playAgain": "PLAY AGAIN",
+    "statsLine": "SCORE {score} • KILLS {kills} • COMRADES {rescued}/{total}",
+    "victoryStats": "SCORE {score} • KILLS {kills} • COMRADES {rescued}/{total} • TIME {time}",
+    "touchFire": "FIRE",
+    "touchJump": "JUMP",
+    "touchBomb": "BOMB",
+    "touchTank": "TANK",
+    "controlsHeading": "Controls",
+    "controlMove": "A/D or ←/→: Move  •  W/↑: Aim Up  •  S/↓: Crouch / Air Aim Down",
+    "controlShoot": "J / Z / Space: Shoot (auto-bayonet at close range)",
+    "controlJump": "K / X: Jump (Down + Jump to drop through ledges)",
+    "controlGrenade": "L / C: Throw Grenade / Fire Tank Siege Cannon",
+    "controlTank": "E: Board / Eject Tankette  •  P / Esc: Pause",
+    "tipsHeading": "Field Intel",
+    "tipBayonet": "Firing right next to an enemy or tied comrade performs a fast bayonet slash.",
+    "tipTank": "The Bastion Tankette has its own 8-HP armor bar and explosive Siege Cannon — ejecting gives brief invulnerability.",
+    "tipComrades": "Free trapped troopers and smash supply crates for Heavy Autocannon, Melta Scatter, Krak Launcher, and Medkits."
   },
   "TypingGamePage": {
     "title": "Night of the Typing Dead",

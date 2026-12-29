@@ -51,6 +51,10 @@
       "title": "タイピング・デッド",
       "description": "迫りくるドット絵のゾンビをタイピングで撃退するエンドレス・サバイバルゲーム（英語・日本語ローマ字対応）。"
     },
+    "ironBastion": {
+      "title": "アイアン・バスティオン",
+      "description": "崩壊したゴシック塹壕都市を舞台にしたドット絵ラン＆ガン・アクション。異星生物の群れを撃退し、小型戦車でボスに挑もう。"
+    },
     "transcribe": {
       "title": "日本語ライブ練習",
       "description": "日本語の発話を文字起こし・ローマ字・英語にリアルタイム変換します。"
@@ -78,9 +82,44 @@
     "daily checks": "日次チェック",
     "travel": "旅の記録",
     "animals": "動物たち",
+    "iron bastion": "アイアン・バスティオン",
     "typing game": "タイピングゲーム",
     "transcribe": "文字起こし",
     "signOut": "サインアウト"
+  },
+  "IronBastionPage": {
+    "title": "アイアン・バスティオン",
+    "subtitle": "崩壊したゴシック塹壕都市を突破し、捕らわれた仲間を救出。小型戦車に乗り込んで大聖堂の巨大ボスを撃破しよう。",
+    "missionBadge": "セクターIX — 崩壊した大聖堂",
+    "briefing": "一人の塹壕兵が異星生物の群れに立ち向かう。重火器や小型戦車を駆使して前線を押し上げろ。",
+    "startMission": "ミッション開始",
+    "pausedTitle": "一時停止",
+    "pause": "一時停止",
+    "resume": "再開",
+    "restart": "やり直す",
+    "mute": "効果音ミュート",
+    "unmute": "効果音オン",
+    "gameOverTitle": "作戦失敗",
+    "continueCheckpoint": "チェックポイントから再開",
+    "retryLevel": "最初からやり直す",
+    "victoryTitle": "ミッション完了",
+    "playAgain": "もう一度プレイ",
+    "statsLine": "スコア {score} ・ 撃破 {kills} ・ 救出 {rescued}/{total}",
+    "victoryStats": "スコア {score} ・ 撃破 {kills} ・ 救出 {rescued}/{total} ・ タイム {time}",
+    "touchFire": "射撃",
+    "touchJump": "ジャンプ",
+    "touchBomb": "爆弾",
+    "touchTank": "戦車",
+    "controlsHeading": "操作方法",
+    "controlMove": "A/D または ←/→: 移動 ・ W/↑: 上向き照準 ・ S/↓: しゃがみ / 空中下射撃",
+    "controlShoot": "J / Z / Space: 射撃（至近距離では自動で銃剣斬り）",
+    "controlJump": "K / X: ジャンプ（下＋ジャンプで足場から降りる）",
+    "controlGrenade": "L / C: 手榴弾 / 戦車主砲",
+    "controlTank": "E: 戦車に乗る・脱出 ・ P / Esc: 一時停止",
+    "tipsHeading": "作戦ヒント",
+    "tipBayonet": "敵や捕らわれた仲間のすぐ近くで射撃すると素早い銃剣斬りになります。",
+    "tipTank": "小型戦車には専用の8HP装甲と強力な主砲があります。脱出時は短時間無敵になります。",
+    "tipComrades": "仲間を救出したり木箱を壊すと、重機関砲・メルタ・ロケット・回復キットが出現します。"
   },
   "TypingGamePage": {
     "title": "タイピング・デッド",

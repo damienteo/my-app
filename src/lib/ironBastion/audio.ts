@@ -1,0 +1,144 @@
+import type { SoundEvent } from './types'
+
+let audioCtx: AudioContext | null = null
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null
+  if (!audioCtx) {
+    const Ctor =
+      window.AudioContext ||
+      (window as Window & { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext
+    if (!Ctor) return null
+    audioCtx = new Ctor()
+  }
+  if (audioCtx.state === 'suspended') {
+    void audioCtx.resume().catch(() => {})
+  }
+  return audioCtx
+}
+
+function playTone(
+  ctx: AudioContext,
+  freqStart: number,
+  freqEnd: number,
+  duration: number,
+  type: OscillatorType,
+  gainPeak: number
+) {
+  const now = ctx.currentTime
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  osc.type = type
+  osc.frequency.setValueAtTime(freqStart, now)
+  osc.frequency.exponentialRampToValueAtTime(
+    Math.max(20, freqEnd),
+    now + duration
+  )
+  gain.gain.setValueAtTime(gainPeak, now)
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration)
+  osc.connect(gain)
+  gain.connect(ctx.destination)
+  osc.start(now)
+  osc.stop(now + duration)
+}
+
+function playNoiseBurst(
+  ctx: AudioContext,
+  duration: number,
+  gainPeak: number,
+  filterFreq = 900
+) {
+  const sampleRate = ctx.sampleRate
+  const length = Math.max(1, Math.floor(sampleRate * duration))
+  const buffer = ctx.createBuffer(1, length, sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < length; i++) {
+    data[i] = Math.random() * 2 - 1
+  }
+  const src = ctx.createBufferSource()
+  src.buffer = buffer
+
+  const filter = ctx.createBiquadFilter()
+  filter.type = 'lowpass'
+  filter.frequency.value = filterFreq
+
+  const gain = ctx.createGain()
+  const now = ctx.currentTime
+  gain.gain.setValueAtTime(gainPeak, now)
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration)
+
+  src.connect(filter)
+  filter.connect(gain)
+  gain.connect(ctx.destination)
+  src.start(now)
+  src.stop(now + duration)
+}
+
+export function playSoundEvent(event: SoundEvent, muted: boolean) {
+  if (muted) return
+  const ctx = getAudioContext()
+  if (!ctx) return
+
+  switch (event) {
+    case 'las':
+      playTone(ctx, 880, 220, 0.08, 'sawtooth', 0.08)
+      break
+    case 'heavy':
+    case 'tank_fire':
+      playNoiseBurst(ctx, 0.07, 0.12, 1200)
+      playTone(ctx, 180, 65, 0.07, 'square', 0.08)
+      break
+    case 'melta':
+      playNoiseBurst(ctx, 0.16, 0.18, 1800)
+      playTone(ctx, 320, 75, 0.15, 'sawtooth', 0.1)
+      break
+    case 'rocket':
+    case 'grenade':
+      playTone(ctx, 300, 140, 0.12, 'triangle', 0.1)
+      break
+    case 'tank_cannon':
+      playNoiseBurst(ctx, 0.25, 0.24, 480)
+      playTone(ctx, 130, 34, 0.24, 'sawtooth', 0.16)
+      break
+    case 'tank_enter':
+      playTone(ctx, 160, 420, 0.14, 'square', 0.1)
+      break
+    case 'tank_eject':
+      playTone(ctx, 420, 190, 0.16, 'square', 0.1)
+      break
+    case 'melee':
+      playNoiseBurst(ctx, 0.08, 0.11, 2600)
+      break
+    case 'hit':
+      playTone(ctx, 240, 95, 0.05, 'square', 0.06)
+      break
+    case 'enemy_die':
+      playTone(ctx, 290, 60, 0.13, 'sawtooth', 0.09)
+      break
+    case 'explosion':
+      playNoiseBurst(ctx, 0.3, 0.22, 520)
+      playTone(ctx, 110, 28, 0.26, 'sawtooth', 0.14)
+      break
+    case 'pickup':
+      playTone(ctx, 520, 960, 0.12, 'triangle', 0.11)
+      break
+    case 'rescue':
+    case 'checkpoint':
+      playTone(ctx, 440, 660, 0.1, 'triangle', 0.11)
+      setTimeout(() => playTone(ctx, 660, 880, 0.14, 'triangle', 0.11), 90)
+      break
+    case 'player_hurt':
+      playTone(ctx, 190, 65, 0.18, 'sawtooth', 0.14)
+      break
+    case 'boss_roar':
+      playNoiseBurst(ctx, 0.35, 0.2, 420)
+      playTone(ctx, 145, 42, 0.38, 'sawtooth', 0.16)
+      break
+    case 'victory':
+      playTone(ctx, 523, 523, 0.12, 'triangle', 0.12)
+      setTimeout(() => playTone(ctx, 659, 659, 0.12, 'triangle', 0.12), 120)
+      setTimeout(() => playTone(ctx, 784, 1046, 0.28, 'triangle', 0.14), 240)
+      break
+  }
+}

@@ -1,0 +1,266 @@
+export const VIEW_W = 480
+export const VIEW_H = 270
+export const GROUND_Y = 224
+export const FIXED_DT = 1 / 60
+
+export type GameStatus = 'title' | 'playing' | 'paused' | 'victory' | 'gameover'
+
+export type WeaponType = 'las' | 'heavy' | 'melta' | 'rocket'
+
+export type DropType =
+  'heavy' | 'melta' | 'rocket' | 'medkit' | 'ammo' | 'shells'
+
+export type AimDirection = 'forward' | 'up' | 'down'
+
+export type EnemyType = 'skitterer' | 'spitter' | 'brute' | 'pod'
+
+export type BossPhaseState =
+  | 'dormant'
+  | 'intro'
+  | 'idle'
+  | 'acid_barrage'
+  | 'leap_slam'
+  | 'charge_windup'
+  | 'charging'
+  | 'dying'
+
+export type SoundEvent =
+  | 'las'
+  | 'heavy'
+  | 'melta'
+  | 'rocket'
+  | 'grenade'
+  | 'tank_fire'
+  | 'tank_cannon'
+  | 'tank_enter'
+  | 'tank_eject'
+  | 'melee'
+  | 'hit'
+  | 'enemy_die'
+  | 'explosion'
+  | 'pickup'
+  | 'rescue'
+  | 'player_hurt'
+  | 'boss_roar'
+  | 'checkpoint'
+  | 'victory'
+
+export interface InputState {
+  left: boolean
+  right: boolean
+  up: boolean
+  down: boolean
+  shoot: boolean
+  jump: boolean
+  grenade: boolean
+  tank: boolean
+}
+
+export interface Platform {
+  x: number
+  y: number
+  w: number
+  h: number
+  oneWay?: boolean
+}
+
+export interface PlayerState {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  width: number
+  height: number
+  facing: 1 | -1
+  aim: AimDirection
+  grounded: boolean
+  coyoteTimer: number
+  crouching: boolean
+  hp: number
+  maxHp: number
+  invulnTimer: number
+  weapon: WeaponType
+  ammo: number
+  grenades: number
+  maxGrenades: number
+  fireCooldown: number
+  grenadeCooldown: number
+  meleeTimer: number
+  inTankId: number | null
+  animTime: number
+  muzzleFlashTimer: number
+}
+
+export interface TankState {
+  id: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  width: number
+  height: number
+  facing: 1 | -1
+  grounded: boolean
+  hp: number
+  maxHp: number
+  shells: number
+  maxShells: number
+  occupied: boolean
+  turretAim: AimDirection
+  fireCooldown: number
+  cannonCooldown: number
+  recoil: number
+  treadPhase: number
+  hitFlash: number
+  destroyed: boolean
+}
+
+export interface EnemyState {
+  id: number
+  type: EnemyType
+  x: number
+  y: number
+  vx: number
+  vy: number
+  width: number
+  height: number
+  hp: number
+  maxHp: number
+  facing: 1 | -1
+  grounded: boolean
+  activated: boolean
+  aiTimer: number
+  attackCooldown: number
+  hitFlash: number
+  animTime: number
+  alive: boolean
+}
+
+export interface BossState {
+  active: boolean
+  defeated: boolean
+  x: number
+  y: number
+  vx: number
+  vy: number
+  width: number
+  height: number
+  facing: 1 | -1
+  hp: number
+  maxHp: number
+  phase: 1 | 2
+  state: BossPhaseState
+  stateTimer: number
+  hitFlash: number
+  deathTimer: number
+  animTime: number
+}
+
+export interface ComradeState {
+  id: number
+  x: number
+  y: number
+  freed: boolean
+  saluteTimer: number
+  gone: boolean
+  dropType: DropType
+}
+
+export interface CrateState {
+  id: number
+  x: number
+  y: number
+  w: number
+  h: number
+  hp: number
+  broken: boolean
+  dropType: DropType
+}
+
+export interface PickupState {
+  id: number
+  x: number
+  y: number
+  vy: number
+  type: DropType
+  life: number
+}
+
+export type ProjectileKind =
+  | 'las'
+  | 'heavy'
+  | 'melta'
+  | 'rocket'
+  | 'grenade'
+  | 'tank_bullet'
+  | 'tank_shell'
+  | 'acid'
+  | 'boss_mortar'
+
+export interface ProjectileState {
+  id: number
+  fromPlayer: boolean
+  kind: ProjectileKind
+  x: number
+  y: number
+  vx: number
+  vy: number
+  damage: number
+  radius: number
+  gravity: number
+  life: number
+  explosive?: boolean
+}
+
+export interface ParticleState {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  size: number
+  color: string
+  life: number
+  maxLife: number
+  gravity: number
+}
+
+export interface FloatingTextState {
+  x: number
+  y: number
+  text: string
+  color: string
+  life: number
+}
+
+export interface GameState {
+  status: GameStatus
+  levelWidth: number
+  cameraX: number
+  bossArenaLockX: number
+  bossArenaLocked: boolean
+  checkpointX: number
+  checkpointReached: boolean
+  elapsedTime: number
+  score: number
+  kills: number
+  comradesRescued: number
+  totalComrades: number
+  shakeTimer: number
+  shakeIntensity: number
+  bannerText: string | null
+  bannerTimer: number
+  nextId: number
+  prevInput: InputState
+  platforms: Platform[]
+  player: PlayerState
+  tanks: TankState[]
+  enemies: EnemyState[]
+  boss: BossState
+  comrades: ComradeState[]
+  crates: CrateState[]
+  pickups: PickupState[]
+  projectiles: ProjectileState[]
+  particles: ParticleState[]
+  floatingTexts: FloatingTextState[]
+  soundQueue: SoundEvent[]
+}

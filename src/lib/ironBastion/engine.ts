@@ -1,0 +1,1553 @@
+import {
+  createLevel1Boss,
+  createLevel1Comrades,
+  createLevel1Crates,
+  createLevel1Enemies,
+  createLevel1Tanks,
+  LEVEL1_BOSS_LOCK_X,
+  LEVEL1_BOSS_TRIGGER_X,
+  LEVEL1_CHECKPOINT_X,
+  LEVEL1_PLATFORMS,
+  LEVEL1_WIDTH,
+} from './level1'
+import {
+  FIXED_DT,
+  GROUND_Y,
+  VIEW_W,
+  type AimDirection,
+  type DropType,
+  type EnemyState,
+  type GameState,
+  type InputState,
+  type Platform,
+  type PlayerState,
+  type SoundEvent,
+  type TankState,
+  type WeaponType,
+} from './types'
+
+const GRAVITY = 780
+const PLAYER_SPEED = 128
+const PLAYER_CROUCH_SPEED = 56
+const PLAYER_JUMP_VY = -318
+const TANK_SPEED = 104
+const TANK_JUMP_VY = -240
+
+export const EMPTY_INPUT: InputState = {
+  left: false,
+  right: false,
+  up: false,
+  down: false,
+  shoot: false,
+  jump: false,
+  grenade: false,
+  tank: false,
+}
+
+function rectsOverlap(
+  ax: number,
+  ay: number,
+  aw: number,
+  ah: number,
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number
+): boolean {
+  return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v))
+}
+
+function pushSound(state: GameState, sound: SoundEvent) {
+  state.soundQueue.push(sound)
+}
+
+function addShake(state: GameState, duration: number, intensity: number) {
+  state.shakeTimer = Math.max(state.shakeTimer, duration)
+  state.shakeIntensity = Math.max(state.shakeIntensity, intensity)
+}
+
+function addFloatingText(
+  state: GameState,
+  x: number,
+  y: number,
+  text: string,
+  color = '#fde047'
+) {
+  state.floatingTexts.push({ x, y, text, color, life: 1.0 })
+}
+
+function spawnBurst(
+  state: GameState,
+  x: number,
+  y: number,
+  count: number,
+  colors: string[],
+  speedMin: number,
+  speedMax: number,
+  gravity = 320,
+  sizeMin = 2,
+  sizeMax = 4
+) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + (((i * 37) % 10) - 5) * 0.08
+    const speed = speedMin + (((i * 53) % 100) / 100) * (speedMax - speedMin)
+    const size = sizeMin + (i % Math.max(1, sizeMax - sizeMin + 1))
+    const life = 0.28 + (((i * 29) % 100) / 100) * 0.34
+    state.particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 40,
+      size,
+      color: colors[i % colors.length],
+      life,
+      maxLife: life,
+      gravity,
+    })
+  }
+}
+
+function createInitialPlayer(x = 48): PlayerState {
+  return {
+    x,
+    y: GROUND_Y - 26,
+    vx: 0,
+    vy: 0,
+    width: 16,
+    height: 26,
+    facing: 1,
+    aim: 'forward',
+    grounded: true,
+    coyoteTimer: 0,
+    crouching: false,
+    hp: 5,
+    maxHp: 5,
+    invulnTimer: 0,
+    weapon: 'las',
+    ammo: Infinity,
+    grenades: 6,
+    maxGrenades: 10,
+    fireCooldown: 0,
+    grenadeCooldown: 0,
+    meleeTimer: 0,
+    inTankId: null,
+    animTime: 0,
+    muzzleFlashTimer: 0,
+  }
+}
+
+export function createInitialState(
+  status: GameState['status'] = 'title'
+): GameState {
+  let nextId = 1
+  const enemyBundle = createLevel1Enemies(nextId)
+  nextId = enemyBundle.nextId
+  const tankBundle = createLevel1Tanks(nextId)
+  nextId = tankBundle.nextId
+  const comradeBundle = createLevel1Comrades(nextId)
+  nextId = comradeBundle.nextId
+  const crateBundle = createLevel1Crates(nextId)
+  nextId = crateBundle.nextId
+
+  return {
+    status,
+    levelWidth: LEVEL1_WIDTH,
+    cameraX: 0,
+    bossArenaLockX: LEVEL1_BOSS_LOCK_X,
+    bossArenaLocked: false,
+    checkpointX: LEVEL1_CHECKPOINT_X,
+    checkpointReached: false,
+    elapsedTime: 0,
+    score: 0,
+    kills: 0,
+    comradesRescued: 0,
+    totalComrades: comradeBundle.comrades.length,
+    shakeTimer: 0,
+    shakeIntensity: 0,
+    bannerText: status === 'playing' ? 'MISSION 1 — SHATTERED BASILICA' : null,
+    bannerTimer: status === 'playing' ? 2.4 : 0,
+    nextId,
+    prevInput: { ...EMPTY_INPUT },
+    platforms: LEVEL1_PLATFORMS,
+    player: createInitialPlayer(48),
+    tanks: tankBundle.tanks,
+    enemies: enemyBundle.enemies,
+    boss: createLevel1Boss(),
+    comrades: comradeBundle.comrades,
+    crates: crateBundle.crates,
+    pickups: [],
+    projectiles: [],
+    particles: [],
+    floatingTexts: [],
+    soundQueue: [],
+  }
+}
+
+export function respawnAtCheckpoint(state: GameState): GameState {
+  if (!state.checkpointReached) {
+    return createInitialState('playing')
+  }
+  const fresh = createInitialState('playing')
+  fresh.checkpointReached = true
+  fresh.score = state.score
+  fresh.kills = state.kills
+  fresh.comradesRescued = state.comradesRescued
+  fresh.elapsedTime = state.elapsedTime
+  fresh.player = createInitialPlayer(LEVEL1_CHECKPOINT_X)
+  fresh.player.weapon = 'heavy'
+  fresh.player.ammo = 90
+  fresh.player.grenades = 6
+  fresh.player.invulnTimer = 1.5
+  fresh.cameraX = clamp(LEVEL1_CHECKPOINT_X - 120, 0, LEVEL1_WIDTH - VIEW_W)
+  // Clear enemies behind checkpoint so player walks cleanly into boss gate
+  fresh.enemies = fresh.enemies.filter((e) => e.x >= LEVEL1_CHECKPOINT_X - 40)
+  fresh.comrades = fresh.comrades.filter((c) => c.x >= LEVEL1_CHECKPOINT_X)
+  fresh.crates = fresh.crates.filter((c) => c.x >= LEVEL1_CHECKPOINT_X)
+  // Place a fresh reserve tankette near the checkpoint
+  fresh.tanks = [
+    {
+      ...fresh.tanks[0],
+      x: LEVEL1_CHECKPOINT_X + 70,
+      y: GROUND_Y - 34,
+      hp: 8,
+      shells: 8,
+      occupied: false,
+      destroyed: false,
+    },
+  ]
+  fresh.bannerText = 'CHECKPOINT — ADVANCE TO CATHEDRAL'
+  fresh.bannerTimer = 2.0
+  return fresh
+}
+
+function getActiveTank(state: GameState): TankState | null {
+  if (state.player.inTankId === null) return null
+  return (
+    state.tanks.find((t) => t.id === state.player.inTankId && !t.destroyed) ??
+    null
+  )
+}
+
+function resolveVerticalPlatforms(
+  entity: {
+    x: number
+    y: number
+    vy: number
+    width: number
+    height: number
+    grounded: boolean
+  },
+  prevBottom: number,
+  platforms: Platform[],
+  allowDropThrough = false
+) {
+  entity.grounded = false
+  const bottom = entity.y + entity.height
+
+  if (entity.vy >= 0 && !allowDropThrough) {
+    for (const p of platforms) {
+      if (entity.x + entity.width > p.x + 2 && entity.x < p.x + p.w - 2) {
+        if (prevBottom <= p.y + 4 && bottom >= p.y) {
+          entity.y = p.y - entity.height
+          entity.vy = 0
+          entity.grounded = true
+          return
+        }
+      }
+    }
+  }
+
+  if (entity.y + entity.height >= GROUND_Y) {
+    entity.y = GROUND_Y - entity.height
+    entity.vy = 0
+    entity.grounded = true
+  }
+}
+
+function spawnPickup(state: GameState, x: number, y: number, type: DropType) {
+  state.pickups.push({
+    id: state.nextId++,
+    x,
+    y,
+    vy: -130,
+    type,
+    life: 24,
+  })
+}
+
+function applyPickup(state: GameState, type: DropType, x: number, y: number) {
+  const p = state.player
+  const tank = getActiveTank(state)
+  pushSound(state, 'pickup')
+  state.score += 150
+
+  if (type === 'heavy') {
+    p.weapon = 'heavy'
+    p.ammo = 120
+    addFloatingText(state, x, y - 10, 'HEAVY AUTOCANNON!', '#facc15')
+  } else if (type === 'melta') {
+    p.weapon = 'melta'
+    p.ammo = 28
+    addFloatingText(state, x, y - 10, 'MELTA SCATTER!', '#fb923c')
+  } else if (type === 'rocket') {
+    p.weapon = 'rocket'
+    p.ammo = 18
+    addFloatingText(state, x, y - 10, 'KRAK LAUNCHER!', '#f87171')
+  } else if (type === 'medkit') {
+    p.hp = Math.min(p.maxHp, p.hp + 2)
+    if (tank) tank.hp = Math.min(tank.maxHp, tank.hp + 2)
+    addFloatingText(state, x, y - 10, '+2 HP', '#4ade80')
+  } else if (type === 'shells') {
+    p.grenades = Math.min(p.maxGrenades, p.grenades + 4)
+    for (const t of state.tanks) {
+      if (!t.destroyed) t.shells = Math.min(t.maxShells, t.shells + 5)
+    }
+    addFloatingText(state, x, y - 10, '+SHELLS & GRENADES', '#93c5fd')
+  } else {
+    p.grenades = Math.min(p.maxGrenades, p.grenades + 3)
+    if (p.weapon !== 'las') {
+      p.ammo += 40
+    }
+    addFloatingText(state, x, y - 10, '+AMMO', '#93c5fd')
+  }
+}
+
+function damagePlayer(state: GameState, amount: number) {
+  const p = state.player
+  if (p.invulnTimer > 0 || state.status !== 'playing') return
+
+  const tank = getActiveTank(state)
+  if (tank) {
+    tank.hp -= amount
+    tank.hitFlash = 0.14
+    p.invulnTimer = 0.45
+    pushSound(state, 'hit')
+    addShake(state, 0.16, 4)
+    if (tank.hp <= 0) {
+      ejectFromTank(state, true)
+    }
+    return
+  }
+
+  p.hp -= amount
+  p.invulnTimer = 1.15
+  pushSound(state, 'player_hurt')
+  addShake(state, 0.2, 5)
+  spawnBurst(
+    state,
+    p.x + p.width / 2,
+    p.y + 12,
+    8,
+    ['#ef4444', '#fca5a5'],
+    40,
+    120
+  )
+
+  if (p.hp <= 0) {
+    p.hp = 0
+    state.status = 'gameover'
+    pushSound(state, 'explosion')
+  }
+}
+
+function ejectFromTank(state: GameState, destroyTank: boolean) {
+  const tank = getActiveTank(state)
+  if (!tank) return
+  const p = state.player
+  tank.occupied = false
+  p.inTankId = null
+  p.x = tank.x + tank.width / 2 - p.width / 2
+  p.y = tank.y - 8
+  p.vy = -260
+  p.grounded = false
+  p.invulnTimer = 1.4
+  pushSound(state, 'tank_eject')
+
+  if (destroyTank) {
+    tank.destroyed = true
+    pushSound(state, 'explosion')
+    addShake(state, 0.4, 8)
+    spawnBurst(
+      state,
+      tank.x + tank.width / 2,
+      tank.y + tank.height / 2,
+      24,
+      ['#f97316', '#facc15', '#ef4444', '#6b7280'],
+      60,
+      210,
+      240,
+      3,
+      6
+    )
+    addFloatingText(state, tank.x + 12, tank.y - 8, 'BAIL OUT!', '#f97316')
+    // Tank explosion damages nearby enemies!
+    dealSplashDamage(
+      state,
+      tank.x + tank.width / 2,
+      tank.y + tank.height / 2,
+      76,
+      8
+    )
+  }
+}
+
+function dealSplashDamage(
+  state: GameState,
+  cx: number,
+  cy: number,
+  radius: number,
+  damage: number
+) {
+  for (const e of state.enemies) {
+    if (!e.alive) continue
+    const dx = e.x + e.width / 2 - cx
+    const dy = e.y + e.height / 2 - cy
+    if (dx * dx + dy * dy <= (radius + e.width * 0.5) ** 2) {
+      damageEnemy(state, e, damage)
+    }
+  }
+  const boss = state.boss
+  if (boss.active && !boss.defeated && boss.state !== 'dying') {
+    const dx = boss.x + boss.width / 2 - cx
+    const dy = boss.y + boss.height / 2 - cy
+    if (dx * dx + dy * dy <= (radius + 42) ** 2) {
+      damageBoss(state, damage)
+    }
+  }
+  for (const c of state.crates) {
+    if (c.broken) continue
+    const dx = c.x + c.w / 2 - cx
+    const dy = c.y + c.h / 2 - cy
+    if (dx * dx + dy * dy <= (radius + 16) ** 2) {
+      damageCrate(state, c, damage)
+    }
+  }
+}
+
+function damageCrate(
+  state: GameState,
+  crate: GameState['crates'][number],
+  dmg: number
+) {
+  if (crate.broken) return
+  crate.hp -= dmg
+  if (crate.hp <= 0) {
+    crate.broken = true
+    pushSound(state, 'hit')
+    spawnBurst(
+      state,
+      crate.x + crate.w / 2,
+      crate.y + crate.h / 2,
+      10,
+      ['#92400e', '#b45309', '#d97706'],
+      40,
+      130
+    )
+    spawnPickup(state, crate.x + 4, crate.y, crate.dropType)
+  }
+}
+
+function damageEnemy(state: GameState, enemy: EnemyState, dmg: number) {
+  if (!enemy.alive) return
+  enemy.hp -= dmg
+  enemy.hitFlash = 0.1
+  if (enemy.hp <= 0) {
+    enemy.alive = false
+    state.kills += 1
+    const points =
+      enemy.type === 'brute'
+        ? 400
+        : enemy.type === 'pod'
+          ? 300
+          : enemy.type === 'spitter'
+            ? 200
+            : 100
+    state.score += points
+    pushSound(
+      state,
+      enemy.type === 'brute' || enemy.type === 'pod' ? 'explosion' : 'enemy_die'
+    )
+    spawnBurst(
+      state,
+      enemy.x + enemy.width / 2,
+      enemy.y + enemy.height / 2,
+      enemy.type === 'brute' ? 18 : 10,
+      ['#a855f7', '#84cc16', '#facc15', '#4c1d95'],
+      50,
+      165
+    )
+    addFloatingText(state, enemy.x, enemy.y - 6, `+${points}`, '#e2e8f0')
+    if (enemy.type === 'brute') {
+      addShake(state, 0.16, 4)
+      spawnPickup(state, enemy.x + 8, enemy.y + 8, 'ammo')
+    }
+  } else {
+    pushSound(state, 'hit')
+  }
+}
+
+function damageBoss(state: GameState, dmg: number) {
+  const boss = state.boss
+  if (!boss.active || boss.defeated || boss.state === 'dying') return
+  boss.hp -= dmg
+  boss.hitFlash = 0.08
+  pushSound(state, 'hit')
+
+  if (boss.phase === 1 && boss.hp <= boss.maxHp * 0.5 && boss.hp > 0) {
+    boss.phase = 2
+    boss.state = 'charge_windup'
+    boss.stateTimer = 0.85
+    pushSound(state, 'boss_roar')
+    addShake(state, 0.35, 6)
+    state.bannerText = 'DREAD CARAPACE ENRAGED!'
+    state.bannerTimer = 1.8
+  }
+
+  if (boss.hp <= 0) {
+    boss.hp = 0
+    boss.state = 'dying'
+    boss.deathTimer = 2.4
+    boss.vx = 0
+    boss.vy = 0
+    state.score += 3000
+    pushSound(state, 'boss_roar')
+    addShake(state, 0.6, 8)
+    // Clear remaining minions & enemy shots cleanly
+    for (const e of state.enemies) {
+      if (e.x >= state.bossArenaLockX - 60) e.alive = false
+    }
+    state.projectiles = state.projectiles.filter((pr) => pr.fromPlayer)
+  }
+}
+
+function firePlayerWeapon(state: GameState) {
+  const p = state.player
+  const facing = p.facing
+  const muzzleX =
+    p.aim === 'up' ? p.x + p.width / 2 : p.x + (facing === 1 ? p.width + 2 : -2)
+  const muzzleY = p.aim === 'up' ? p.y - 2 : p.crouching ? p.y + 15 : p.y + 10
+
+  // Classic Metal Slug auto-bayonet when an enemy or tied comrade is right in front
+  const meleeX = facing === 1 ? p.x + p.width - 2 : p.x - 24
+  const meleeY = p.y + 2
+  const meleeW = 26
+  const meleeH = p.height - 2
+
+  let meleeHit = false
+  for (const comrade of state.comrades) {
+    if (
+      !comrade.freed &&
+      rectsOverlap(meleeX, meleeY, meleeW, meleeH, comrade.x, comrade.y, 16, 24)
+    ) {
+      freeComrade(state, comrade)
+      meleeHit = true
+    }
+  }
+  for (const enemy of state.enemies) {
+    if (
+      enemy.alive &&
+      rectsOverlap(
+        meleeX,
+        meleeY,
+        meleeW,
+        meleeH,
+        enemy.x,
+        enemy.y,
+        enemy.width,
+        enemy.height
+      )
+    ) {
+      damageEnemy(state, enemy, 3)
+      meleeHit = true
+    }
+  }
+  if (meleeHit) {
+    p.meleeTimer = 0.16
+    p.fireCooldown = 0.2
+    pushSound(state, 'melee')
+    return
+  }
+
+  let vx = facing * 340
+  let vy = 0
+  if (p.aim === 'up') {
+    vx = 0
+    vy = -340
+  } else if (p.aim === 'down') {
+    vx = 0
+    vy = 340
+  }
+
+  const weapon: WeaponType = p.weapon
+  p.muzzleFlashTimer = 0.06
+
+  if (weapon === 'las') {
+    p.fireCooldown = 0.17
+    pushSound(state, 'las')
+    state.projectiles.push({
+      id: state.nextId++,
+      fromPlayer: true,
+      kind: 'las',
+      x: muzzleX,
+      y: muzzleY,
+      vx: vx * 1.15,
+      vy: vy * 1.15,
+      damage: 1.5,
+      radius: 3,
+      gravity: 0,
+      life: 1.1,
+    })
+  } else if (weapon === 'heavy') {
+    p.fireCooldown = 0.085
+    p.ammo -= 1
+    pushSound(state, 'heavy')
+    const spread = ((state.nextId % 5) - 2) * 14
+    state.projectiles.push({
+      id: state.nextId++,
+      fromPlayer: true,
+      kind: 'heavy',
+      x: muzzleX,
+      y: muzzleY,
+      vx: p.aim === 'forward' ? vx : spread,
+      vy: p.aim === 'forward' ? spread : vy,
+      damage: 1.6,
+      radius: 3,
+      gravity: 0,
+      life: 1.0,
+    })
+    // Eject brass shell casing particle
+    state.particles.push({
+      x: p.x + p.width / 2,
+      y: p.y + 8,
+      vx: -facing * (35 + (state.nextId % 25)),
+      vy: -75 - (state.nextId % 30),
+      size: 2,
+      color: '#facc15',
+      life: 0.45,
+      maxLife: 0.45,
+      gravity: 380,
+    })
+  } else if (weapon === 'melta') {
+    p.fireCooldown = 0.34
+    p.ammo -= 1
+    pushSound(state, 'melta')
+    addShake(state, 0.08, 2.5)
+    const angles = [-0.26, -0.13, 0, 0.13, 0.26]
+    const baseAngle =
+      p.aim === 'up'
+        ? -Math.PI / 2
+        : p.aim === 'down'
+          ? Math.PI / 2
+          : facing === 1
+            ? 0
+            : Math.PI
+    for (const offset of angles) {
+      const a = baseAngle + offset
+      state.projectiles.push({
+        id: state.nextId++,
+        fromPlayer: true,
+        kind: 'melta',
+        x: muzzleX,
+        y: muzzleY,
+        vx: Math.cos(a) * 320,
+        vy: Math.sin(a) * 320,
+        damage: 1.8,
+        radius: 4,
+        gravity: 0,
+        life: 0.36,
+      })
+    }
+  } else if (weapon === 'rocket') {
+    p.fireCooldown = 0.38
+    p.ammo -= 1
+    pushSound(state, 'rocket')
+    addShake(state, 0.1, 3)
+    state.projectiles.push({
+      id: state.nextId++,
+      fromPlayer: true,
+      kind: 'rocket',
+      x: muzzleX,
+      y: muzzleY,
+      vx: vx * 0.88,
+      vy: vy * 0.88,
+      damage: 5,
+      radius: 5,
+      gravity: 0,
+      life: 1.4,
+      explosive: true,
+    })
+  }
+
+  if (p.weapon !== 'las' && p.ammo <= 0) {
+    p.weapon = 'las'
+    p.ammo = Infinity
+    addFloatingText(state, p.x, p.y - 10, 'LAS-CARBINE', '#fca5a5')
+  }
+}
+
+function throwGrenade(state: GameState) {
+  const p = state.player
+  if (p.grenades <= 0 || p.grenadeCooldown > 0) return
+  p.grenades -= 1
+  p.grenadeCooldown = 0.35
+  pushSound(state, 'grenade')
+  state.projectiles.push({
+    id: state.nextId++,
+    fromPlayer: true,
+    kind: 'grenade',
+    x: p.x + p.width / 2,
+    y: p.y + 6,
+    vx: p.facing * 175,
+    vy: -225,
+    damage: 6,
+    radius: 4,
+    gravity: 640,
+    life: 1.8,
+    explosive: true,
+  })
+}
+
+function fireTankWeapons(
+  state: GameState,
+  tank: TankState,
+  shoot: boolean,
+  cannonPressed: boolean
+) {
+  if (shoot && tank.fireCooldown <= 0) {
+    tank.fireCooldown = 0.085
+    pushSound(state, 'tank_fire')
+    const baseAngle =
+      tank.turretAim === 'up' ? -Math.PI / 2 : tank.facing === 1 ? 0 : Math.PI
+    const muzzleX = tank.x + tank.width / 2 + Math.cos(baseAngle) * 22
+    const muzzleY = tank.y + 10 + Math.sin(baseAngle) * 14
+    const spread = ((state.nextId % 3) - 1) * 14
+    state.projectiles.push({
+      id: state.nextId++,
+      fromPlayer: true,
+      kind: 'tank_bullet',
+      x: muzzleX,
+      y: muzzleY,
+      vx: Math.cos(baseAngle) * 380 + (tank.turretAim === 'up' ? spread : 0),
+      vy:
+        Math.sin(baseAngle) * 380 + (tank.turretAim === 'forward' ? spread : 0),
+      damage: 1.7,
+      radius: 3,
+      gravity: 0,
+      life: 1.1,
+    })
+  }
+
+  if (cannonPressed && tank.cannonCooldown <= 0 && tank.shells > 0) {
+    tank.shells -= 1
+    tank.cannonCooldown = 0.55
+    tank.recoil = 5
+    pushSound(state, 'tank_cannon')
+    addShake(state, 0.16, 4.5)
+    const muzzleX = tank.x + (tank.facing === 1 ? tank.width + 2 : -2)
+    const muzzleY = tank.y + 12
+    state.projectiles.push({
+      id: state.nextId++,
+      fromPlayer: true,
+      kind: 'tank_shell',
+      x: muzzleX,
+      y: muzzleY,
+      vx: tank.facing * 265,
+      vy: -90,
+      damage: 9,
+      radius: 6,
+      gravity: 260,
+      life: 2.0,
+      explosive: true,
+    })
+  }
+}
+
+function freeComrade(state: GameState, comrade: GameState['comrades'][number]) {
+  if (comrade.freed) return
+  comrade.freed = true
+  comrade.saluteTimer = 0.75
+  state.comradesRescued += 1
+  state.score += 500
+  pushSound(state, 'rescue')
+  addFloatingText(
+    state,
+    comrade.x - 10,
+    comrade.y - 12,
+    'RESCUED! +500',
+    '#38bdf8'
+  )
+  spawnPickup(state, comrade.x + 8, comrade.y + 2, comrade.dropType)
+}
+
+function updateEnemies(state: GameState, dt: number) {
+  const playerCenterX =
+    state.player.inTankId !== null
+      ? (getActiveTank(state)?.x ?? state.player.x) + 26
+      : state.player.x + state.player.width / 2
+  const playerCenterY =
+    state.player.inTankId !== null
+      ? (getActiveTank(state)?.y ?? state.player.y) + 17
+      : state.player.y + state.player.height / 2
+
+  for (const e of state.enemies) {
+    if (!e.alive) continue
+    e.hitFlash = Math.max(0, e.hitFlash - dt)
+    e.animTime += dt
+
+    // Wake up when near camera
+    if (!e.activated && e.x < state.cameraX + VIEW_W + 60) {
+      e.activated = true
+    }
+    if (!e.activated) continue
+
+    const dx = playerCenterX - (e.x + e.width / 2)
+    e.facing = dx >= 0 ? 1 : -1
+
+    if (e.type === 'skitterer') {
+      const speed = 78
+      e.vx = e.facing * speed
+      e.aiTimer += dt
+      if (e.grounded && e.aiTimer > 1.4 && Math.abs(dx) < 150) {
+        e.vy = -215
+        e.grounded = false
+        e.aiTimer = 0
+      }
+      const prevBottom = e.y + e.height
+      e.vy += GRAVITY * dt
+      e.x += e.vx * dt
+      e.y += e.vy * dt
+      resolveVerticalPlatforms(e, prevBottom, state.platforms)
+    } else if (e.type === 'spitter') {
+      e.attackCooldown -= dt
+      if (e.attackCooldown <= 0 && Math.abs(dx) < 320) {
+        e.attackCooldown = 1.9
+        const angle = Math.atan2(
+          playerCenterY - (e.y + 10),
+          playerCenterX - (e.x + e.width / 2)
+        )
+        state.projectiles.push({
+          id: state.nextId++,
+          fromPlayer: false,
+          kind: 'acid',
+          x: e.x + e.width / 2,
+          y: e.y + 10,
+          vx: Math.cos(angle) * 165,
+          vy: Math.sin(angle) * 165,
+          damage: 1,
+          radius: 4,
+          gravity: 35,
+          life: 2.6,
+        })
+      }
+    } else if (e.type === 'brute') {
+      e.aiTimer += dt
+      const charging = Math.abs(dx) < 190 && e.aiTimer > 1.2
+      e.vx = e.facing * (charging ? 88 : 42)
+      const prevBottom = e.y + e.height
+      e.vy += GRAVITY * dt
+      e.x += e.vx * dt
+      e.y += e.vy * dt
+      resolveVerticalPlatforms(e, prevBottom, state.platforms)
+    } else if (e.type === 'pod') {
+      e.attackCooldown -= dt
+      if (e.attackCooldown <= 0 && Math.abs(dx) < 300) {
+        e.attackCooldown = 3.8
+        const activeSkitterers = state.enemies.filter(
+          (other) =>
+            other.alive && other.type === 'skitterer' && other.activated
+        ).length
+        if (activeSkitterers < 7) {
+          state.enemies.push({
+            id: state.nextId++,
+            type: 'skitterer',
+            x: e.x + 2,
+            y: e.y + 6,
+            vx: -50,
+            vy: -160,
+            width: 22,
+            height: 18,
+            hp: 2,
+            maxHp: 2,
+            facing: -1,
+            grounded: false,
+            activated: true,
+            aiTimer: 0,
+            attackCooldown: 1,
+            hitFlash: 0,
+            animTime: 0,
+            alive: true,
+          })
+          spawnBurst(
+            state,
+            e.x + 13,
+            e.y + 8,
+            6,
+            ['#84cc16', '#a855f7'],
+            30,
+            80
+          )
+        }
+      }
+    }
+
+    // Contact damage with player / tank
+    const targetBox = getActiveTank(state) ?? state.player
+    if (
+      rectsOverlap(
+        e.x + 2,
+        e.y + 2,
+        e.width - 4,
+        e.height - 2,
+        targetBox.x + 2,
+        targetBox.y + 2,
+        targetBox.width - 4,
+        targetBox.height - 2
+      )
+    ) {
+      damagePlayer(state, 1)
+    }
+  }
+}
+
+function updateBoss(state: GameState, dt: number) {
+  const boss = state.boss
+  if (!boss.active || boss.defeated) return
+
+  boss.hitFlash = Math.max(0, boss.hitFlash - dt)
+  boss.animTime += dt
+
+  if (boss.state === 'dying') {
+    boss.deathTimer -= dt
+    if (
+      Math.floor(boss.deathTimer * 10) !==
+      Math.floor((boss.deathTimer + dt) * 10)
+    ) {
+      const rx = boss.x + ((state.nextId++ * 23) % boss.width)
+      const ry = boss.y + ((state.nextId++ * 31) % boss.height)
+      pushSound(state, 'explosion')
+      addShake(state, 0.14, 5)
+      spawnBurst(
+        state,
+        rx,
+        ry,
+        12,
+        ['#f97316', '#facc15', '#a855f7', '#84cc16'],
+        50,
+        175
+      )
+    }
+    if (boss.deathTimer <= 0) {
+      boss.defeated = true
+      state.status = 'victory'
+      pushSound(state, 'victory')
+    }
+    return
+  }
+
+  const targetBox = getActiveTank(state) ?? state.player
+  const targetCx = targetBox.x + targetBox.width / 2
+  const bossCx = boss.x + boss.width / 2
+  const arenaMinX = state.bossArenaLockX + 10
+  const arenaMaxX = state.bossArenaLockX + VIEW_W - boss.width - 10
+
+  boss.stateTimer -= dt
+
+  if (boss.state === 'intro') {
+    if (boss.stateTimer <= 0) {
+      boss.state = 'idle'
+      boss.stateTimer = 0.8
+    }
+  } else if (boss.state === 'idle') {
+    boss.facing = targetCx < bossCx ? -1 : 1
+    boss.vx = boss.facing * (boss.phase === 2 ? 38 : 24)
+    boss.x = clamp(boss.x + boss.vx * dt, arenaMinX, arenaMaxX)
+
+    if (boss.stateTimer <= 0) {
+      const roll = state.nextId++ % 3
+      if (roll === 0) {
+        boss.state = 'acid_barrage'
+        boss.stateTimer = boss.phase === 2 ? 1.1 : 1.35
+      } else if (roll === 1) {
+        boss.state = 'charge_windup'
+        boss.stateTimer = boss.phase === 2 ? 0.55 : 0.75
+        boss.vx = 0
+        pushSound(state, 'boss_roar')
+      } else {
+        boss.state = 'leap_slam'
+        boss.stateTimer = 1.25
+        boss.vy = -335
+        boss.vx = boss.facing * (boss.phase === 2 ? 150 : 115)
+      }
+    }
+  } else if (boss.state === 'acid_barrage') {
+    boss.vx = 0
+    boss.facing = targetCx < bossCx ? -1 : 1
+    const fireInterval = boss.phase === 2 ? 0.28 : 0.4
+    if (
+      Math.floor(boss.stateTimer / fireInterval) !==
+      Math.floor((boss.stateTimer + dt) / fireInterval)
+    ) {
+      const aimX = targetCx - bossCx
+      const aimY = targetBox.y + 10 - (boss.y + 24)
+      const base = Math.atan2(aimY, aimX)
+      const spread = boss.phase === 2 ? [-0.22, 0, 0.22] : [-0.14, 0.14]
+      for (const s of spread) {
+        state.projectiles.push({
+          id: state.nextId++,
+          fromPlayer: false,
+          kind: 'boss_mortar',
+          x: bossCx + boss.facing * 24,
+          y: boss.y + 24,
+          vx: Math.cos(base + s) * 185,
+          vy: Math.sin(base + s) * 185 - 30,
+          damage: 1,
+          radius: 5,
+          gravity: 110,
+          life: 2.8,
+        })
+      }
+    }
+    if (boss.stateTimer <= 0) {
+      boss.state = 'idle'
+      boss.stateTimer = boss.phase === 2 ? 0.75 : 1.05
+    }
+  } else if (boss.state === 'charge_windup') {
+    boss.facing = targetCx < bossCx ? -1 : 1
+    if (boss.stateTimer <= 0) {
+      boss.state = 'charging'
+      boss.stateTimer = 0.95
+      boss.vx = boss.facing * (boss.phase === 2 ? 235 : 185)
+    }
+  } else if (boss.state === 'charging') {
+    boss.x += boss.vx * dt
+    if (boss.x <= arenaMinX || boss.x >= arenaMaxX) {
+      boss.x = clamp(boss.x, arenaMinX, arenaMaxX)
+      boss.vx = 0
+      addShake(state, 0.22, 5)
+      boss.state = 'idle'
+      boss.stateTimer = 0.9
+    } else if (boss.stateTimer <= 0) {
+      boss.vx = 0
+      boss.state = 'idle'
+      boss.stateTimer = 0.85
+    }
+  } else if (boss.state === 'leap_slam') {
+    boss.vy += GRAVITY * dt
+    boss.x = clamp(boss.x + boss.vx * dt, arenaMinX, arenaMaxX)
+    boss.y += boss.vy * dt
+    if (boss.y + boss.height >= GROUND_Y) {
+      boss.y = GROUND_Y - boss.height
+      boss.vy = 0
+      boss.vx = 0
+      addShake(state, 0.28, 6)
+      pushSound(state, 'explosion')
+      // Ground shockwave acid sparks left & right
+      for (const dir of [-1, 1] as const) {
+        state.projectiles.push({
+          id: state.nextId++,
+          fromPlayer: false,
+          kind: 'acid',
+          x: bossCx + dir * 24,
+          y: GROUND_Y - 8,
+          vx: dir * 170,
+          vy: -35,
+          damage: 1,
+          radius: 5,
+          gravity: 90,
+          life: 1.5,
+        })
+      }
+      boss.state = 'idle'
+      boss.stateTimer = 1.0
+    }
+  }
+
+  // Contact damage
+  if (
+    rectsOverlap(
+      boss.x + 8,
+      boss.y + 8,
+      boss.width - 16,
+      boss.height - 10,
+      targetBox.x + 2,
+      targetBox.y + 2,
+      targetBox.width - 4,
+      targetBox.height - 2
+    )
+  ) {
+    damagePlayer(state, 1)
+  }
+}
+
+function updateProjectiles(state: GameState, dt: number) {
+  const remaining: GameState['projectiles'] = []
+
+  for (const pr of state.projectiles) {
+    pr.life -= dt
+    if (pr.life <= 0) continue
+
+    pr.vy += pr.gravity * dt
+    pr.x += pr.vx * dt
+    pr.y += pr.vy * dt
+
+    let hit = false
+
+    // Ground impact
+    if (pr.y >= GROUND_Y - 2) {
+      hit = true
+    }
+
+    // Off-screen cull
+    if (
+      pr.x < state.cameraX - 60 ||
+      pr.x > state.cameraX + VIEW_W + 60 ||
+      pr.y < -40
+    ) {
+      continue
+    }
+
+    if (!hit && pr.fromPlayer) {
+      // Comrades can be freed by shooting their ropes
+      for (const comrade of state.comrades) {
+        if (
+          !comrade.freed &&
+          rectsOverlap(
+            pr.x - pr.radius,
+            pr.y - pr.radius,
+            pr.radius * 2,
+            pr.radius * 2,
+            comrade.x,
+            comrade.y,
+            16,
+            24
+          )
+        ) {
+          freeComrade(state, comrade)
+          hit = true
+          break
+        }
+      }
+
+      // Crates
+      if (!hit) {
+        for (const crate of state.crates) {
+          if (
+            !crate.broken &&
+            rectsOverlap(
+              pr.x - pr.radius,
+              pr.y - pr.radius,
+              pr.radius * 2,
+              pr.radius * 2,
+              crate.x,
+              crate.y,
+              crate.w,
+              crate.h
+            )
+          ) {
+            damageCrate(state, crate, pr.damage)
+            hit = true
+            break
+          }
+        }
+      }
+
+      // Enemies
+      if (!hit) {
+        for (const enemy of state.enemies) {
+          if (
+            enemy.alive &&
+            rectsOverlap(
+              pr.x - pr.radius,
+              pr.y - pr.radius,
+              pr.radius * 2,
+              pr.radius * 2,
+              enemy.x,
+              enemy.y,
+              enemy.width,
+              enemy.height
+            )
+          ) {
+            if (!pr.explosive) damageEnemy(state, enemy, pr.damage)
+            hit = true
+            break
+          }
+        }
+      }
+
+      // Boss
+      const boss = state.boss
+      if (
+        !hit &&
+        boss.active &&
+        !boss.defeated &&
+        boss.state !== 'dying' &&
+        rectsOverlap(
+          pr.x - pr.radius,
+          pr.y - pr.radius,
+          pr.radius * 2,
+          pr.radius * 2,
+          boss.x + 6,
+          boss.y + 6,
+          boss.width - 12,
+          boss.height - 6
+        )
+      ) {
+        if (!pr.explosive) damageBoss(state, pr.damage)
+        hit = true
+      }
+    } else if (!hit && !pr.fromPlayer) {
+      const targetBox = getActiveTank(state) ?? state.player
+      if (
+        rectsOverlap(
+          pr.x - pr.radius,
+          pr.y - pr.radius,
+          pr.radius * 2,
+          pr.radius * 2,
+          targetBox.x + 2,
+          targetBox.y + 2,
+          targetBox.width - 4,
+          targetBox.height - 2
+        )
+      ) {
+        damagePlayer(state, pr.damage)
+        hit = true
+      }
+    }
+
+    if (hit) {
+      if (pr.explosive) {
+        const radius = pr.kind === 'tank_shell' ? 56 : 44
+        pushSound(state, 'explosion')
+        addShake(state, 0.16, pr.kind === 'tank_shell' ? 5 : 3.5)
+        spawnBurst(
+          state,
+          pr.x,
+          pr.y,
+          16,
+          ['#f97316', '#facc15', '#ef4444', '#d1d5db'],
+          45,
+          160,
+          200,
+          2,
+          5
+        )
+        dealSplashDamage(state, pr.x, pr.y, radius, pr.damage)
+      } else {
+        spawnBurst(
+          state,
+          pr.x,
+          pr.y,
+          4,
+          pr.fromPlayer ? ['#fde047', '#fb923c'] : ['#84cc16', '#bef264'],
+          25,
+          75
+        )
+      }
+      continue
+    }
+
+    remaining.push(pr)
+  }
+
+  state.projectiles = remaining
+}
+
+export function stepGame(
+  state: GameState,
+  input: InputState,
+  dt: number = FIXED_DT
+): GameState {
+  if (state.status !== 'playing') {
+    state.prevInput = { ...input }
+    return state
+  }
+
+  const jumpPressed = input.jump && !state.prevInput.jump
+  const grenadePressed = input.grenade && !state.prevInput.grenade
+  const tankPressed = input.tank && !state.prevInput.tank
+
+  state.elapsedTime += dt
+  state.shakeTimer = Math.max(0, state.shakeTimer - dt)
+  if (state.shakeTimer === 0) state.shakeIntensity = 0
+  if (state.bannerTimer > 0) {
+    state.bannerTimer = Math.max(0, state.bannerTimer - dt)
+    if (state.bannerTimer === 0) state.bannerText = null
+  }
+
+  const p = state.player
+  p.invulnTimer = Math.max(0, p.invulnTimer - dt)
+  p.fireCooldown = Math.max(0, p.fireCooldown - dt)
+  p.grenadeCooldown = Math.max(0, p.grenadeCooldown - dt)
+  p.meleeTimer = Math.max(0, p.meleeTimer - dt)
+  p.muzzleFlashTimer = Math.max(0, p.muzzleFlashTimer - dt)
+
+  const activeTank = getActiveTank(state)
+  const minX = state.bossArenaLocked
+    ? state.bossArenaLockX + 4
+    : state.cameraX + 2
+  const maxX = state.bossArenaLocked
+    ? state.bossArenaLockX +
+      VIEW_W -
+      (activeTank ? activeTank.width : p.width) -
+      4
+    : state.levelWidth - (activeTank ? activeTank.width : p.width) - 4
+
+  if (activeTank) {
+    // Driving the Bastion Tankette
+    activeTank.fireCooldown = Math.max(0, activeTank.fireCooldown - dt)
+    activeTank.cannonCooldown = Math.max(0, activeTank.cannonCooldown - dt)
+    activeTank.recoil = Math.max(0, activeTank.recoil - dt * 28)
+    activeTank.hitFlash = Math.max(0, activeTank.hitFlash - dt)
+
+    if (tankPressed) {
+      ejectFromTank(state, false)
+    } else {
+      const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0)
+      activeTank.vx = moveDir * TANK_SPEED
+      if (moveDir !== 0) {
+        activeTank.facing = moveDir as 1 | -1
+        activeTank.treadPhase += dt * 14
+      }
+      activeTank.turretAim = input.up ? 'up' : 'forward'
+
+      if (jumpPressed && activeTank.grounded) {
+        activeTank.vy = TANK_JUMP_VY
+        activeTank.grounded = false
+      }
+
+      const prevBottom = activeTank.y + activeTank.height
+      activeTank.vy += GRAVITY * dt
+      activeTank.x = clamp(activeTank.x + activeTank.vx * dt, minX, maxX)
+      activeTank.y += activeTank.vy * dt
+      resolveVerticalPlatforms(activeTank, prevBottom, state.platforms)
+
+      // Keep player synced to tank position
+      p.x = activeTank.x + activeTank.width / 2 - p.width / 2
+      p.y = activeTank.y + 4
+      p.facing = activeTank.facing
+
+      fireTankWeapons(state, activeTank, input.shoot, grenadePressed)
+    }
+  } else {
+    // On-foot Trooper controls
+    if (tankPressed) {
+      const nearbyTank = state.tanks.find(
+        (t) =>
+          !t.destroyed &&
+          !t.occupied &&
+          Math.abs(t.x + t.width / 2 - (p.x + p.width / 2)) < 48 &&
+          Math.abs(t.y + t.height - (p.y + p.height)) < 36
+      )
+      if (nearbyTank) {
+        nearbyTank.occupied = true
+        p.inTankId = nearbyTank.id
+        pushSound(state, 'tank_enter')
+        addFloatingText(
+          state,
+          nearbyTank.x + 6,
+          nearbyTank.y - 10,
+          'BASTION TANKETTE!',
+          '#60a5fa'
+        )
+      }
+    }
+
+    if (p.inTankId === null) {
+      const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0)
+      p.crouching = input.down && p.grounded
+      const speed = p.crouching ? PLAYER_CROUCH_SPEED : PLAYER_SPEED
+      p.vx = moveDir * speed
+      if (moveDir !== 0) {
+        p.facing = moveDir as 1 | -1
+        p.animTime += dt * (p.crouching ? 5 : 10)
+      }
+
+      // Aiming: up, down (while airborne), or forward
+      if (input.up) {
+        p.aim = 'up'
+      } else if (input.down && !p.grounded) {
+        p.aim = 'down'
+      } else {
+        p.aim = 'forward'
+      }
+
+      if (p.grounded) {
+        p.coyoteTimer = 0.09
+      } else {
+        p.coyoteTimer = Math.max(0, p.coyoteTimer - dt)
+      }
+
+      const dropThrough =
+        input.down && jumpPressed && p.y + p.height < GROUND_Y - 2
+      if (jumpPressed && !dropThrough && (p.grounded || p.coyoteTimer > 0)) {
+        p.vy = PLAYER_JUMP_VY
+        p.grounded = false
+        p.coyoteTimer = 0
+      }
+
+      const prevBottom = p.y + p.height
+      p.vy += GRAVITY * dt
+      p.x = clamp(p.x + p.vx * dt, minX, maxX)
+      p.y += p.vy * dt
+      resolveVerticalPlatforms(p, prevBottom, state.platforms, dropThrough)
+
+      if (input.shoot && p.fireCooldown <= 0) {
+        firePlayerWeapon(state)
+      }
+      if (grenadePressed) {
+        throwGrenade(state)
+      }
+    }
+  }
+
+  // Checkpoint activation
+  const anchorX = activeTank ? activeTank.x : p.x
+  if (!state.checkpointReached && anchorX >= state.checkpointX) {
+    state.checkpointReached = true
+    p.hp = Math.min(p.maxHp, p.hp + 2)
+    p.grenades = Math.max(p.grenades, 5)
+    pushSound(state, 'checkpoint')
+    state.bannerText = 'CHECKPOINT REACHED — +2 HP'
+    state.bannerTimer = 2.0
+    addFloatingText(
+      state,
+      state.checkpointX,
+      GROUND_Y - 50,
+      'CHECKPOINT!',
+      '#4ade80'
+    )
+  }
+
+  // Boss arena trigger
+  if (!state.bossArenaLocked && anchorX >= LEVEL1_BOSS_TRIGGER_X) {
+    state.bossArenaLocked = true
+    state.boss.active = true
+    state.boss.state = 'intro'
+    state.boss.stateTimer = 1.2
+    pushSound(state, 'boss_roar')
+    addShake(state, 0.4, 6)
+    state.bannerText = 'WARNING — DREAD CARAPACE'
+    state.bannerTimer = 2.4
+  }
+
+  // Smooth forward camera scroll (classic Metal Slug — never scrolls backward)
+  if (state.bossArenaLocked) {
+    state.cameraX +=
+      (state.bossArenaLockX - state.cameraX) * Math.min(1, dt * 6)
+  } else {
+    const desiredCamera = clamp(anchorX - 150, 0, state.levelWidth - VIEW_W)
+    if (desiredCamera > state.cameraX) {
+      state.cameraX = desiredCamera
+    }
+  }
+
+  // Comrades: touch to rescue + run off after salute
+  const targetBox = getActiveTank(state) ?? p
+  for (const comrade of state.comrades) {
+    if (comrade.gone) continue
+    if (!comrade.freed) {
+      if (
+        rectsOverlap(
+          targetBox.x,
+          targetBox.y,
+          targetBox.width,
+          targetBox.height,
+          comrade.x,
+          comrade.y,
+          16,
+          24
+        )
+      ) {
+        freeComrade(state, comrade)
+      }
+    } else if (comrade.saluteTimer > 0) {
+      comrade.saluteTimer -= dt
+    } else {
+      comrade.x -= 95 * dt
+      if (comrade.x < state.cameraX - 40) {
+        comrade.gone = true
+      }
+    }
+  }
+
+  // Pickups physics + collection
+  const remainingPickups: GameState['pickups'] = []
+  for (const pk of state.pickups) {
+    pk.life -= dt
+    if (pk.life <= 0) continue
+    const prevBottom = pk.y + 14
+    pk.vy += GRAVITY * 0.7 * dt
+    pk.y += pk.vy * dt
+    // Settle on platforms or ground
+    let landed = false
+    if (pk.vy >= 0) {
+      for (const plat of state.platforms) {
+        if (
+          pk.x + 14 > plat.x &&
+          pk.x < plat.x + plat.w &&
+          prevBottom <= plat.y + 4 &&
+          pk.y + 14 >= plat.y
+        ) {
+          pk.y = plat.y - 14
+          pk.vy = 0
+          landed = true
+          break
+        }
+      }
+    }
+    if (!landed && pk.y + 14 >= GROUND_Y) {
+      pk.y = GROUND_Y - 14
+      pk.vy = 0
+    }
+
+    if (
+      rectsOverlap(
+        targetBox.x,
+        targetBox.y,
+        targetBox.width,
+        targetBox.height,
+        pk.x,
+        pk.y,
+        16,
+        14
+      )
+    ) {
+      applyPickup(state, pk.type, pk.x, pk.y)
+      continue
+    }
+    remainingPickups.push(pk)
+  }
+  state.pickups = remainingPickups
+
+  updateEnemies(state, dt)
+  updateBoss(state, dt)
+  updateProjectiles(state, dt)
+
+  // Particles & floating texts
+  const nextParticles: GameState['particles'] = []
+  for (const pt of state.particles) {
+    pt.life -= dt
+    if (pt.life <= 0) continue
+    pt.vy += pt.gravity * dt
+    pt.x += pt.vx * dt
+    pt.y += pt.vy * dt
+    nextParticles.push(pt)
+  }
+  state.particles = nextParticles
+
+  const nextTexts: GameState['floatingTexts'] = []
+  for (const ft of state.floatingTexts) {
+    ft.life -= dt
+    if (ft.life <= 0) continue
+    ft.y -= 22 * dt
+    nextTexts.push(ft)
+  }
+  state.floatingTexts = nextTexts
+
+  state.prevInput = { ...input }
+  return state
+}
