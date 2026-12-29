@@ -83,6 +83,9 @@ export default function TextbookClient({
   const [showRomaji, setShowRomaji] = useState(true)
   const [showEnglish, setShowEnglish] = useState(true)
   const [voiceName, setVoiceName] = useState<string>(DEFAULT_TTS_VOICE)
+  const [collapsedPageIds, setCollapsedPageIds] = useState<Set<string>>(
+    () => new Set()
+  )
 
   // Inline line editing state
   const [editingLine, setEditingLine] = useState<{
@@ -237,6 +240,7 @@ export default function TextbookClient({
     setStagedFiles([])
     setEditingLine(null)
     setVocabItems([])
+    setCollapsedPageIds(new Set())
     retryBlobsRef.current.clear()
     void fetchPages(chapter.id)
   }
@@ -248,6 +252,7 @@ export default function TextbookClient({
     setChapters([])
     setPages([])
     setStagedFiles([])
+    setCollapsedPageIds(new Set())
     retryBlobsRef.current.clear()
     void fetchProjects()
   }
@@ -257,11 +262,46 @@ export default function TextbookClient({
     setSelectedChapter(null)
     setPages([])
     setStagedFiles([])
+    setCollapsedPageIds(new Set())
     retryBlobsRef.current.clear()
     if (selectedProject) {
       void fetchChapters(selectedProject.id)
     }
   }
+
+  const togglePageCollapsed = useCallback((pageId: string) => {
+    setCollapsedPageIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(pageId)) {
+        next.delete(pageId)
+      } else {
+        next.add(pageId)
+      }
+      return next
+    })
+  }, [])
+
+  const expandPage = useCallback((pageId: string) => {
+    setCollapsedPageIds((prev) => {
+      if (!prev.has(pageId)) return prev
+      const next = new Set(prev)
+      next.delete(pageId)
+      return next
+    })
+  }, [])
+
+  const allPagesCollapsed = useMemo(
+    () => pages.length > 0 && pages.every((p) => collapsedPageIds.has(p.id)),
+    [pages, collapsedPageIds]
+  )
+
+  const handleToggleAllPages = useCallback(() => {
+    if (allPagesCollapsed) {
+      setCollapsedPageIds(new Set())
+    } else {
+      setCollapsedPageIds(new Set(pages.map((p) => p.id)))
+    }
+  }, [allPagesCollapsed, pages])
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1142,6 +1182,7 @@ export default function TextbookClient({
                   <a
                     key={p.id}
                     href={`#textbook-page-${p.pageNumber}`}
+                    onClick={() => expandPage(p.id)}
                     className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ring-1 transition ${
                       p.status === 'completed'
                         ? 'bg-raised text-ink ring-raised hover:ring-accent'
@@ -1212,6 +1253,13 @@ export default function TextbookClient({
                     </option>
                   ))}
                 </select>
+                <button
+                  type="button"
+                  onClick={handleToggleAllPages}
+                  className={`rounded-full bg-raised px-3 py-1 text-xs font-medium text-ink ring-1 ring-raised hover:ring-accent ${focusRing}`}
+                >
+                  {allPagesCollapsed ? 'Expand All' : 'Collapse All'}
+                </button>
                 {allCompletedLines.length > 0 ? (
                   <button
                     type="button"
@@ -1248,14 +1296,30 @@ export default function TextbookClient({
                 const isStaleInProgress =
                   (page.status === 'pending' || page.status === 'processing') &&
                   !isProcessingBatch
+                const isCollapsed = collapsedPageIds.has(page.id)
                 return (
                   <article
                     key={page.id}
                     id={`textbook-page-${page.pageNumber}`}
                     className={`${surfaceCard} min-w-0 scroll-mt-24 overflow-hidden`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-raised bg-raised/40 px-3.5 py-2.5 sm:px-4">
-                      <div className="flex items-center gap-2.5">
+                    <div
+                      className={`flex flex-wrap items-center justify-between gap-2 bg-raised/40 px-3.5 py-2.5 sm:px-4 ${
+                        isCollapsed ? '' : 'border-b border-raised'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        aria-expanded={!isCollapsed}
+                        onClick={() => togglePageCollapsed(page.id)}
+                        className={`flex min-h-10 items-center gap-2 rounded-lg pr-2 text-left transition hover:text-accent-text sm:min-h-0 ${focusRing}`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="w-3 text-xs text-muted"
+                        >
+                          {isCollapsed ? '▸' : '▾'}
+                        </span>
                         <h3 className="text-sm font-bold text-ink">
                           Page {page.pageNumber}
                         </h3>
@@ -1270,7 +1334,13 @@ export default function TextbookClient({
                         >
                           {isStaleInProgress ? 'interrupted' : page.status}
                         </span>
-                      </div>
+                        {isCollapsed && page.status === 'completed' ? (
+                          <span className="text-xs text-muted">
+                            · {page.lines.length} line
+                            {page.lines.length === 1 ? '' : 's'}
+                          </span>
+                        ) : null}
+                      </button>
                       <div className="flex flex-wrap items-center gap-2">
                         {page.status === 'completed' &&
                         page.lines.length > 0 ? (
@@ -1319,7 +1389,7 @@ export default function TextbookClient({
                       </div>
                     </div>
 
-                    {isStaleInProgress ? (
+                    {isCollapsed ? null : isStaleInProgress ? (
                       <div className="p-4 sm:p-5">
                         <p className="text-sm text-down">
                           Translation was interrupted or timed out before
