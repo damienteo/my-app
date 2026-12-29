@@ -23,6 +23,18 @@ import {
   LEVEL2_WIDTH,
 } from './level2'
 import {
+  createLevel3Boss,
+  createLevel3Comrades,
+  createLevel3Crates,
+  createLevel3Enemies,
+  createLevel3Tanks,
+  LEVEL3_BOSS_LOCK_X,
+  LEVEL3_BOSS_TRIGGER_X,
+  LEVEL3_CHECKPOINT_X,
+  LEVEL3_PLATFORMS,
+  LEVEL3_WIDTH,
+} from './level3'
+import {
   FIXED_DT,
   GROUND_Y,
   VIEW_W,
@@ -202,32 +214,70 @@ export function createInitialState(
   level: LevelId = 1
 ): GameState {
   let nextId = 1
-  const isL2 = level === 2
-  const enemyBundle = isL2
-    ? createLevel2Enemies(nextId)
-    : createLevel1Enemies(nextId)
+  const enemyBundle =
+    level === 3
+      ? createLevel3Enemies(nextId)
+      : level === 2
+        ? createLevel2Enemies(nextId)
+        : createLevel1Enemies(nextId)
   nextId = enemyBundle.nextId
-  const tankBundle = isL2
-    ? createLevel2Tanks(nextId)
-    : createLevel1Tanks(nextId)
+  const tankBundle =
+    level === 3
+      ? createLevel3Tanks(nextId)
+      : level === 2
+        ? createLevel2Tanks(nextId)
+        : createLevel1Tanks(nextId)
   nextId = tankBundle.nextId
-  const comradeBundle = isL2
-    ? createLevel2Comrades(nextId)
-    : createLevel1Comrades(nextId)
+  const comradeBundle =
+    level === 3
+      ? createLevel3Comrades(nextId)
+      : level === 2
+        ? createLevel2Comrades(nextId)
+        : createLevel1Comrades(nextId)
   nextId = comradeBundle.nextId
-  const crateBundle = isL2
-    ? createLevel2Crates(nextId)
-    : createLevel1Crates(nextId)
+  const crateBundle =
+    level === 3
+      ? createLevel3Crates(nextId)
+      : level === 2
+        ? createLevel2Crates(nextId)
+        : createLevel1Crates(nextId)
   nextId = crateBundle.nextId
+
+  const levelWidth =
+    level === 3 ? LEVEL3_WIDTH : level === 2 ? LEVEL2_WIDTH : LEVEL1_WIDTH
+  const bossArenaLockX =
+    level === 3
+      ? LEVEL3_BOSS_LOCK_X
+      : level === 2
+        ? LEVEL2_BOSS_LOCK_X
+        : LEVEL1_BOSS_LOCK_X
+  const checkpointX =
+    level === 3
+      ? LEVEL3_CHECKPOINT_X
+      : level === 2
+        ? LEVEL2_CHECKPOINT_X
+        : LEVEL1_CHECKPOINT_X
+  const platforms =
+    level === 3
+      ? LEVEL3_PLATFORMS
+      : level === 2
+        ? LEVEL2_PLATFORMS
+        : LEVEL1_PLATFORMS
+  const boss =
+    level === 3
+      ? createLevel3Boss()
+      : level === 2
+        ? createLevel2Boss()
+        : createLevel1Boss()
 
   return {
     status,
     level,
-    levelWidth: isL2 ? LEVEL2_WIDTH : LEVEL1_WIDTH,
+    levelWidth,
     cameraX: 0,
-    bossArenaLockX: isL2 ? LEVEL2_BOSS_LOCK_X : LEVEL1_BOSS_LOCK_X,
+    bossArenaLockX,
     bossArenaLocked: false,
-    checkpointX: isL2 ? LEVEL2_CHECKPOINT_X : LEVEL1_CHECKPOINT_X,
+    checkpointX,
     checkpointReached: false,
     elapsedTime: 0,
     hitstopTimer: 0,
@@ -239,18 +289,20 @@ export function createInitialState(
     shakeIntensity: 0,
     bannerText:
       status === 'playing'
-        ? isL2
-          ? 'MISSION 2 — CITADEL OF ASH'
-          : 'MISSION 1 — SHATTERED BASILICA'
+        ? level === 3
+          ? 'MISSION 3 — VOID BARGE OF FATE'
+          : level === 2
+            ? 'MISSION 2 — CITADEL OF ASH'
+            : 'MISSION 1 — SHATTERED BASILICA'
         : null,
     bannerTimer: status === 'playing' ? 2.4 : 0,
     nextId,
     prevInput: { ...EMPTY_INPUT },
-    platforms: isL2 ? LEVEL2_PLATFORMS : LEVEL1_PLATFORMS,
+    platforms,
     player: createInitialPlayer(48),
     tanks: tankBundle.tanks,
     enemies: enemyBundle.enemies,
-    boss: isL2 ? createLevel2Boss() : createLevel1Boss(),
+    boss,
     comrades: comradeBundle.comrades,
     crates: crateBundle.crates,
     pickups: [],
@@ -267,8 +319,18 @@ export function respawnAtCheckpoint(state: GameState): GameState {
     return createInitialState('playing', state.level)
   }
   const fresh = createInitialState('playing', state.level)
-  const cpX = state.level === 2 ? LEVEL2_CHECKPOINT_X : LEVEL1_CHECKPOINT_X
-  const width = state.level === 2 ? LEVEL2_WIDTH : LEVEL1_WIDTH
+  const cpX =
+    state.level === 3
+      ? LEVEL3_CHECKPOINT_X
+      : state.level === 2
+        ? LEVEL2_CHECKPOINT_X
+        : LEVEL1_CHECKPOINT_X
+  const width =
+    state.level === 3
+      ? LEVEL3_WIDTH
+      : state.level === 2
+        ? LEVEL2_WIDTH
+        : LEVEL1_WIDTH
   fresh.checkpointReached = true
   fresh.score = state.score
   fresh.kills = state.kills
@@ -295,9 +357,11 @@ export function respawnAtCheckpoint(state: GameState): GameState {
     },
   ]
   fresh.bannerText =
-    state.level === 2
-      ? 'CHECKPOINT — STORM THE CITADEL'
-      : 'CHECKPOINT — ADVANCE TO CATHEDRAL'
+    state.level === 3
+      ? 'CHECKPOINT — BREACH THE ASTRAL NAVE'
+      : state.level === 2
+        ? 'CHECKPOINT — STORM THE CITADEL'
+        : 'CHECKPOINT — ADVANCE TO CATHEDRAL'
   fresh.bannerTimer = 2.0
   return fresh
 }
@@ -1010,31 +1074,44 @@ function updateEnemies(state: GameState, dt: number) {
       }
       e.attackCooldown -= dt
       if (!e.inCover && e.attackCooldown <= 0 && Math.abs(dx) < 320) {
-        e.attackCooldown = state.level === 2 ? 1.55 : 1.9
+        e.attackCooldown =
+          state.level === 3 ? 1.45 : state.level === 2 ? 1.55 : 1.9
         const muzzleX = e.x + e.width / 2 + e.facing * 15
         const muzzleY = e.y + 7
         const angle = Math.atan2(
           playerCenterY - muzzleY,
           playerCenterX - muzzleX
         )
+        const isL3 = state.level === 3
         const isL2 = state.level === 2
         state.projectiles.push({
           id: state.nextId++,
           fromPlayer: false,
-          kind: isL2 ? 'heretic_bolt' : 'acid',
+          kind: isL3 ? 'warp_bolt' : isL2 ? 'heretic_bolt' : 'acid',
           x: muzzleX,
           y: muzzleY,
-          vx: Math.cos(angle) * (isL2 ? 215 : 165),
-          vy: Math.sin(angle) * (isL2 ? 215 : 165),
+          vx: Math.cos(angle) * (isL3 ? 225 : isL2 ? 215 : 165),
+          vy: Math.sin(angle) * (isL3 ? 225 : isL2 ? 215 : 165),
           damage: 1,
           radius: 4,
-          gravity: isL2 ? 0 : 35,
+          gravity: isL2 || isL3 ? 0 : 35,
           life: 2.6,
         })
       }
     } else if (e.type === 'brute') {
       e.aiTimer += dt
-      if (state.level === 2 && Math.abs(dx) < 300) {
+      if (state.level === 3 && Math.abs(dx) < 300) {
+        // Exalted Warp Sorcerer teleport-blinks every ~3.4s with cyan-magenta sparks!
+        e.coverTimer = (e.coverTimer ?? 0) + dt
+        if (e.coverTimer > 3.4) {
+          e.coverTimer = 0
+          spawnBurst(state, e.x + e.width / 2, e.y + 18, 10, ['#38bdf8', '#e879f9'], 40, 120)
+          const blinkOffset = dx > 0 ? 70 : -70
+          e.x = clamp(e.x + blinkOffset, state.cameraX + 24, state.levelWidth - 60)
+          spawnBurst(state, e.x + e.width / 2, e.y + 18, 10, ['#38bdf8', '#e879f9'], 40, 120)
+        }
+        e.inCover = false
+      } else if (state.level === 2 && Math.abs(dx) < 300) {
         // Traitor Legionnaires brace in tactical cover periodically while advancing
         e.coverTimer = (e.coverTimer ?? 0) + dt
         e.inCover = e.coverTimer % 3.8 > 2.8
@@ -1044,12 +1121,19 @@ function updateEnemies(state: GameState, dt: number) {
       const charging = !e.inCover && Math.abs(dx) < 190 && e.aiTimer > 1.2
       e.vx = e.inCover
         ? 0
-        : e.facing * (charging ? (state.level === 2 ? 64 : 88) : 42)
-      if (state.level === 2 && !e.inCover) {
-        // Traitor Legionnaire fires heavy crimson bolts while advancing!
+        : e.facing *
+          (charging
+            ? state.level === 3
+              ? 56
+              : state.level === 2
+                ? 64
+                : 88
+            : 42)
+      if ((state.level === 2 || state.level === 3) && !e.inCover) {
+        // Traitor Legionnaire / Exalted Warp Sorcerer fires ranged bolts while advancing!
         e.attackCooldown -= dt
-        if (e.attackCooldown <= 0 && Math.abs(dx) < 280) {
-          e.attackCooldown = 1.65
+        if (e.attackCooldown <= 0 && Math.abs(dx) < 300) {
+          e.attackCooldown = state.level === 3 ? 1.5 : 1.65
           const muzzleX = e.x + e.width / 2 + e.facing * 18
           const muzzleY = e.y + 13
           const angle = Math.atan2(
@@ -1059,7 +1143,7 @@ function updateEnemies(state: GameState, dt: number) {
           state.projectiles.push({
             id: state.nextId++,
             fromPlayer: false,
-            kind: 'heretic_bolt',
+            kind: state.level === 3 ? 'warp_bolt' : 'heretic_bolt',
             x: muzzleX,
             y: muzzleY,
             vx: Math.cos(angle) * 235,
@@ -1611,37 +1695,65 @@ export function stepGame(
       activeTank.turretAim = elevationToAim(activeTank.turretElevation)
 
       const isWalker = activeTank.kind === 'walker'
+      const isHover = activeTank.kind === 'hover'
       activeTank.jetTimer = Math.max(0, (activeTank.jetTimer ?? 0) - dt)
 
-      if (jumpPressed && activeTank.grounded) {
-        // Mission 2 Sentinel Walker rocket-jumps high onto double-decker forge platforms!
-        activeTank.vy = isWalker ? -385 : TANK_JUMP_VY
-        activeTank.grounded = false
-        if (isWalker) {
-          activeTank.jetTimer = 0.36
-          pushSound(state, 'rocket')
+      if (isHover) {
+        // Mission 3 Astro-Slug Hover Gunship: true mid-air anti-grav flight!
+        const lift = input.jump || input.up
+        if (lift) {
+          activeTank.vy = clamp(activeTank.vy - 680 * dt, -155, 140)
+          activeTank.grounded = false
+          activeTank.jetTimer = 0.12
+        } else if (input.down) {
+          activeTank.vy = clamp(activeTank.vy + 460 * dt, -155, 175)
+        } else {
+          // Gentle anti-grav hover damping
+          activeTank.vy *= Math.pow(0.08, dt)
         }
+        activeTank.x = clamp(activeTank.x + activeTank.vx * dt, minX, maxX)
+        activeTank.y = clamp(
+          activeTank.y + activeTank.vy * dt,
+          44,
+          GROUND_Y - activeTank.height
+        )
+        activeTank.grounded = activeTank.y >= GROUND_Y - activeTank.height - 1
+      } else {
+        if (jumpPressed && activeTank.grounded) {
+          // Mission 2 Sentinel Walker rocket-jumps high onto double-decker forge platforms!
+          activeTank.vy = isWalker ? -385 : TANK_JUMP_VY
+          activeTank.grounded = false
+          if (isWalker) {
+            activeTank.jetTimer = 0.36
+            pushSound(state, 'rocket')
+          }
+        }
+
+        const prevBottom = activeTank.y + activeTank.height
+        const effGravity = state.level === 3 ? GRAVITY * 0.72 : GRAVITY
+        activeTank.vy += effGravity * dt
+        activeTank.x = clamp(activeTank.x + activeTank.vx * dt, minX, maxX)
+        activeTank.y += activeTank.vy * dt
+        resolveVerticalPlatforms(activeTank, prevBottom, state.platforms)
       }
 
-      if (isWalker && (activeTank.jetTimer ?? 0) > 0) {
+      if ((isWalker || isHover) && (activeTank.jetTimer ?? 0) > 0) {
         state.particles.push({
           x: activeTank.x + activeTank.width / 2 + (state.nextId % 5) - 2,
-          y: activeTank.y + activeTank.height - 6,
+          y: activeTank.y + activeTank.height - 4,
           vx: ((state.nextId % 7) - 3) * 14,
           vy: 140 + (state.nextId % 4) * 25,
           size: 3,
-          color: state.nextId % 2 === 0 ? '#38bdf8' : '#f97316',
+          color: isHover
+            ? '#38bdf8'
+            : state.nextId % 2 === 0
+              ? '#38bdf8'
+              : '#f97316',
           life: 0.16,
           maxLife: 0.16,
           gravity: 40,
         })
       }
-
-      const prevBottom = activeTank.y + activeTank.height
-      activeTank.vy += GRAVITY * dt
-      activeTank.x = clamp(activeTank.x + activeTank.vx * dt, minX, maxX)
-      activeTank.y += activeTank.vy * dt
-      resolveVerticalPlatforms(activeTank, prevBottom, state.platforms)
 
       // Keep player synced to tank position
       p.x = activeTank.x + activeTank.width / 2 - p.width / 2
@@ -1674,9 +1786,11 @@ export function stepGame(
           state,
           nearbyTank.x + 6,
           nearbyTank.y - 10,
-          nearbyTank.kind === 'walker'
-            ? 'SENTINEL WALKER!'
-            : 'BASTION TANKETTE!',
+          nearbyTank.kind === 'hover'
+            ? 'ASTRO-SLUG GUNSHIP!'
+            : nearbyTank.kind === 'walker'
+              ? 'SENTINEL WALKER!'
+              : 'BASTION TANKETTE!',
           '#60a5fa'
         )
       }
@@ -1748,7 +1862,8 @@ export function stepGame(
       }
 
       const prevBottom = p.y + p.height
-      p.vy += GRAVITY * dt
+      // Mission 3 Astral Voidship features low-gravity spaceship physics (floatier high jumps!)
+      p.vy += (state.level === 3 ? GRAVITY * 0.72 : GRAVITY) * dt
       p.x = clamp(p.x + p.vx * dt, minX, maxX)
       p.y += p.vy * dt
       resolveVerticalPlatforms(p, prevBottom, state.platforms, dropThrough)
@@ -1819,7 +1934,11 @@ export function stepGame(
 
   // Boss arena trigger
   const bossTriggerX =
-    state.level === 2 ? LEVEL2_BOSS_TRIGGER_X : LEVEL1_BOSS_TRIGGER_X
+    state.level === 3
+      ? LEVEL3_BOSS_TRIGGER_X
+      : state.level === 2
+        ? LEVEL2_BOSS_TRIGGER_X
+        : LEVEL1_BOSS_TRIGGER_X
   if (!state.bossArenaLocked && anchorX >= bossTriggerX) {
     state.bossArenaLocked = true
     state.boss.active = true
@@ -1828,9 +1947,11 @@ export function stepGame(
     pushSound(state, 'boss_roar')
     addShake(state, 0.4, 6)
     state.bannerText =
-      state.level === 2
-        ? 'WARNING — IRON ABOMINATION'
-        : 'WARNING — DREAD CARAPACE'
+      state.level === 3
+        ? 'WARNING — LORD OF CHANGE'
+        : state.level === 2
+          ? 'WARNING — IRON ABOMINATION'
+          : 'WARNING — DREAD CARAPACE'
     state.bannerTimer = 2.4
   }
 

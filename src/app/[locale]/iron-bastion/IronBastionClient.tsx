@@ -276,7 +276,7 @@ const IronBastionClient: React.FC = () => {
             aria-label={t('levelSelectLabel')}
             className="inline-flex rounded-lg border border-raised bg-surface p-0.5"
           >
-            {([1, 2] as const).map((lvl) => (
+            {([1, 2, 3] as const).map((lvl) => (
               <button
                 key={lvl}
                 type="button"
@@ -288,7 +288,11 @@ const IronBastionClient: React.FC = () => {
                     : 'text-muted hover:text-ink'
                 }`}
               >
-                {lvl === 1 ? t('level1Short') : t('level2Short')}
+                {lvl === 3
+                  ? t('level3Short')
+                  : lvl === 2
+                    ? t('level2Short')
+                    : t('level1Short')}
               </button>
             ))}
           </div>
@@ -333,16 +337,24 @@ const IronBastionClient: React.FC = () => {
         {summary.status === 'title' ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/72 p-4 text-center backdrop-blur-[2px]">
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.25em] text-amber-400">
-              {selectedLevel === 2 ? t('mission2Badge') : t('missionBadge')}
+              {selectedLevel === 3
+                ? t('mission3Badge')
+                : selectedLevel === 2
+                  ? t('mission2Badge')
+                  : t('missionBadge')}
             </p>
             <h2 className="mt-1 font-mono text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
               {t('title')}
             </h2>
             <p className="mt-2 max-w-md text-xs text-slate-300 sm:text-sm">
-              {selectedLevel === 2 ? t('briefing2') : t('briefing')}
+              {selectedLevel === 3
+                ? t('briefing3')
+                : selectedLevel === 2
+                  ? t('briefing2')
+                  : t('briefing')}
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              {([1, 2] as const).map((lvl) => (
+              {([1, 2, 3] as const).map((lvl) => (
                 <button
                   key={lvl}
                   type="button"
@@ -353,7 +365,11 @@ const IronBastionClient: React.FC = () => {
                       : 'border-white/20 bg-black/40 text-slate-300 hover:border-white/40'
                   }`}
                 >
-                  {lvl === 1 ? t('level1Title') : t('level2Title')}
+                  {lvl === 3
+                    ? t('level3Title')
+                    : lvl === 2
+                      ? t('level2Title')
+                      : t('level1Title')}
                 </button>
               ))}
             </div>
@@ -431,7 +447,11 @@ const IronBastionClient: React.FC = () => {
         {summary.status === 'victory' ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/75 p-4 text-center">
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-emerald-400">
-              {summary.level === 2 ? t('mission2Badge') : t('missionBadge')}
+              {summary.level === 3
+                ? t('mission3Badge')
+                : summary.level === 2
+                  ? t('mission2Badge')
+                  : t('missionBadge')}
             </p>
             <h2 className="mt-1 font-mono text-2xl font-extrabold text-amber-300 sm:text-3xl">
               {t('victoryTitle')}
@@ -446,10 +466,10 @@ const IronBastionClient: React.FC = () => {
               })}
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-3">
-              {summary.level === 1 ? (
+              {summary.level < 3 ? (
                 <button
                   type="button"
-                  onClick={() => startFreshRun(2)}
+                  onClick={() => startFreshRun((summary.level + 1) as LevelId)}
                   className={`rounded-xl bg-red-600 px-6 py-2.5 font-mono text-xs font-bold text-white transition hover:bg-red-500 ${focusRing}`}
                 >
                   {t('nextMission')}

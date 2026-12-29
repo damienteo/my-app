@@ -5,7 +5,7 @@ export const FIXED_DT = 1 / 60
 
 export type GameStatus = 'title' | 'playing' | 'paused' | 'victory' | 'gameover'
 
-export type LevelId = 1 | 2
+export type LevelId = 1 | 2 | 3
 
 export type LowerBodyState =
   'idle' | 'run' | 'jump' | 'fall' | 'land' | 'crouch' | 'crouch_walk'
@@ -118,7 +118,7 @@ export interface PlayerState {
 
 export interface TankState {
   id: number
-  kind?: 'tank' | 'walker'
+  kind?: 'tank' | 'walker' | 'hover'
   jetTimer?: number
   x: number
   y: number
@@ -229,6 +229,7 @@ export type ProjectileKind =
   | 'acid'
   | 'boss_mortar'
   | 'heretic_bolt'
+  | 'warp_bolt'
 
 export interface ProjectileState {
   id: number

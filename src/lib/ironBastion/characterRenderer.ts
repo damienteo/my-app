@@ -1378,7 +1378,13 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     elapsedTime: number
   ) {
     if (!e.alive) return
-    const sheet = getLoadedSprite(level === 2 ? 'hereticsSheet' : 'swarmSheet')
+    const sheet = getLoadedSprite(
+      level === 3
+        ? 'arcaneSheet'
+        : level === 2
+          ? 'hereticsSheet'
+          : 'swarmSheet'
+    )
     if (!sheet) {
       super.drawEnemy(mainCtx, e, level, sx, sy, elapsedTime)
       return
@@ -1474,14 +1480,15 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     elapsedTime: number
   ) {
     if (!boss.active || boss.defeated) return
-    const sheet = getLoadedSprite('bossesSheet')
+    const sheet = getLoadedSprite(level === 3 ? 'boss3Sheet' : 'bossesSheet')
     if (!sheet) {
       super.drawBoss(mainCtx, boss, level, sx, sy, elapsedTime)
       return
     }
 
     if (boss.state === 'charge_windup') {
-      mainCtx.fillStyle = 'rgba(239, 68, 68, 0.25)'
+      mainCtx.fillStyle =
+        level === 3 ? 'rgba(56, 189, 248, 0.25)' : 'rgba(239, 68, 68, 0.25)'
       mainCtx.fillRect(sx - 8, sy - 6, boss.width + 16, boss.height + 10)
     }
 
@@ -1494,6 +1501,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     } else if (boss.state === 'charging' || boss.state === 'charge_windup') {
       col = 2 + (Math.floor(boss.animTime * 10) % 2)
     }
+    const hoverBob = level === 3 ? Math.sin(elapsedTime * 5) * 6 - 10 : 0
 
     this.drawSheetFrame(
       mainCtx,
@@ -1501,8 +1509,8 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       col,
       row,
       sx + boss.width / 2,
-      sy + boss.height + 2,
-      98,
+      sy + boss.height + 2 + hoverBob,
+      level === 3 ? 104 : 98,
       {
         cellSize: BOSS_CELL,
         baselineY: BOSS_BASELINE_Y,
@@ -1524,6 +1532,33 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     elapsedTime: number
   ) {
     if (tank.destroyed) return
+
+    // Mission 3 Flying Astro-Slug Hover Gunship (arcane_sheet.png Row 3 Col 4..6)
+    if (tank.kind === 'hover') {
+      const arcaneSheet = getLoadedSprite('arcaneSheet')
+      if (arcaneSheet) {
+        const hoverBob = Math.sin(elapsedTime * 7) * 2.5
+        const col =
+          tank.recoil > 1.2 || tank.fireCooldown > 0.03
+            ? 6
+            : 4 + (Math.floor(elapsedTime * 8) % 2)
+        this.drawSheetFrame(
+          mainCtx,
+          arcaneSheet,
+          col,
+          3,
+          sx + tank.width / 2,
+          sy + tank.height + hoverBob,
+          60,
+          {
+            flipX: tank.facing === -1,
+            flash: tank.hitFlash > 0,
+          }
+        )
+        this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 4, elapsedTime)
+        return
+      }
+    }
 
     // Mission 2 Rocket-Jumping Sentinel Assault Walker (articulated bipedal mech!)
     if (tank.kind === 'walker') {

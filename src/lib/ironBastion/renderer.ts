@@ -250,8 +250,11 @@ function drawLivingAtmosphere(
 
 function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
   const isL2 = state.level === 2
+  const isL3 = state.level === 3
   const cam = state.cameraX
-  const bg = getLoadedSprite(isL2 ? 'backdropLevel2' : 'backdrop')
+  const bg = getLoadedSprite(
+    isL3 ? 'backdropLevel3' : isL2 ? 'backdropLevel2' : 'backdrop'
+  )
   if (bg) {
     const tileW = VIEW_W
     const scroll = cam * 0.22
@@ -270,15 +273,19 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
       }
       ctx.restore()
     }
-    ctx.fillStyle = isL2 ? 'rgba(18, 6, 10, 0.20)' : 'rgba(12, 10, 14, 0.24)'
+    ctx.fillStyle = isL3
+      ? 'rgba(10, 8, 28, 0.22)'
+      : isL2
+        ? 'rgba(18, 6, 10, 0.20)'
+        : 'rgba(12, 10, 14, 0.24)'
     ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
   } else if (isL2) {
     drawLevel2Backdrop(ctx, state)
   } else {
     const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y)
-    sky.addColorStop(0, '#18222e')
-    sky.addColorStop(0.5, '#3b2c35')
-    sky.addColorStop(1, '#9a4128')
+    sky.addColorStop(0, isL3 ? '#0f1030' : '#18222e')
+    sky.addColorStop(0.5, isL3 ? '#3b1566' : '#3b2c35')
+    sky.addColorStop(1, isL3 ? '#0e7490' : '#9a4128')
     ctx.fillStyle = sky
     ctx.fillRect(0, 0, VIEW_W, GROUND_Y)
   }
@@ -289,9 +296,10 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
 function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
   const cam = state.cameraX
   const isL2 = state.level === 2
+  const isL3 = state.level === 3
 
   // Ground trench / dark iron floor
-  ctx.fillStyle = isL2 ? '#231c1e' : '#302622'
+  ctx.fillStyle = isL3 ? '#151828' : isL2 ? '#231c1e' : '#302622'
   ctx.fillRect(0, GROUND_Y, VIEW_W, VIEW_H - GROUND_Y)
   ctx.fillStyle = isL2 ? '#4a3d42' : '#574a42'
   ctx.fillRect(0, GROUND_Y, VIEW_W, 6)
@@ -304,13 +312,27 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
   const tilesSheet = getLoadedSprite('tilesSheet')
   const jungleSheet = getLoadedSprite('jungleTilesSheet')
   const chaosPropsSheet = getLoadedSprite('chaosPropsSheet')
+  const voidSheet = getLoadedSprite('voidshipTilesSheet')
 
   const startTile = Math.floor(cam / 32) * 32
   for (let wx = startTile; wx < cam + VIEW_W + 32; wx += 32) {
     const sx = Math.floor(wx - cam)
     const idx = Math.abs(Math.floor(wx / 32))
 
-    if (!isL2 && jungleSheet) {
+    if (isL3 && voidSheet) {
+      const tileCol = idx % 4
+      ctx.drawImage(
+        voidSheet,
+        tileCol * 64,
+        0,
+        64,
+        64,
+        sx,
+        GROUND_Y,
+        32,
+        VIEW_H - GROUND_Y
+      )
+    } else if (!isL2 && !isL3 && jungleSheet) {
       // Mission 1: Overgrown Jungle City & Alien Bio-Growth ground cross-section (Row 0 Col 0..3)
       const tileCol = idx % 4
       ctx.drawImage(
@@ -351,9 +373,25 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
     }
 
     // Distinct biome midground props:
-    // Mission 1 -> Overgrown Jungle City & Alien Bio-Growth (jungle_tiles_sheet.png Row 1)
-    // Mission 2 -> Volcanic Chaos Forge Citadel (chaos_props_sheet.png Row 0)
-    if (!isL2 && jungleSheet) {
+    // Mission 1 -> Overgrown Jungle City (jungle_tiles_sheet.png Row 1)
+    // Mission 2 -> Volcanic Chaos Forge (chaos_props_sheet.png Row 0)
+    // Mission 3 -> Astral Voidship (voidship_tiles_sheet.png Row 1)
+    if (isL3 && voidSheet) {
+      if (idx % 12 === 1) {
+        const c = idx % 24 === 1 ? 0 : 7
+        ctx.drawImage(voidSheet, c * 64, 64, 64, 64, sx - 6, GROUND_Y - 36, 38, 38)
+      } else if (idx % 12 === 4) {
+        const c = idx % 24 === 4 ? 1 : 4
+        const sz = c === 1 ? 54 : 38
+        ctx.drawImage(voidSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - sz + 2, sz, sz)
+      } else if (idx % 12 === 7) {
+        const c = idx % 24 === 7 ? 2 : 5
+        ctx.drawImage(voidSheet, c * 64, 64, 64, 64, sx - 10, GROUND_Y - 52, 54, 54)
+      } else if (idx % 12 === 10) {
+        const c = idx % 24 === 10 ? 6 : 3
+        ctx.drawImage(voidSheet, c * 64, 64, 64, 64, sx - 8, GROUND_Y - 46, 48, 48)
+      }
+    } else if (!isL2 && !isL3 && jungleSheet) {
       if (idx % 12 === 1) {
         const c = idx % 24 === 1 ? 0 : 7
         ctx.drawImage(jungleSheet, c * 64, 64, 64, 64, sx - 6, GROUND_Y - 32, 36, 36)
@@ -418,12 +456,51 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
     }
   }
 
-  // Platforms: Mission 1 uses overgrown concrete viaducts; Mission 2 uses riveted steel forge catwalks!
+  // Platforms: M1 overgrown concrete viaducts, M2 riveted steel forge catwalks, M3 cyan energy hover-catwalks!
   for (const p of state.platforms) {
     const sx = Math.floor(p.x - cam)
     if (sx + p.w < -12 || sx > VIEW_W + 12) continue
 
-    if (!isL2 && jungleSheet) {
+    if (isL3 && voidSheet) {
+      ctx.drawImage(
+        voidSheet,
+        7 * 64,
+        0,
+        64,
+        64,
+        sx + 4,
+        p.y + 8,
+        18,
+        Math.min(54, GROUND_Y - p.y - 6)
+      )
+      ctx.drawImage(
+        voidSheet,
+        7 * 64,
+        0,
+        64,
+        64,
+        sx + p.w - 22,
+        p.y + 8,
+        18,
+        Math.min(54, GROUND_Y - p.y - 6)
+      )
+      const segW = 32
+      for (let ox = 0; ox < p.w; ox += segW) {
+        const drawW = Math.min(segW, p.w - ox)
+        const col = ox === 0 ? 4 : ox + segW >= p.w ? 6 : 5
+        ctx.drawImage(
+          voidSheet,
+          col * 64,
+          0,
+          64,
+          36,
+          sx + ox,
+          p.y - 2,
+          drawW,
+          18
+        )
+      }
+    } else if (!isL2 && !isL3 && jungleSheet) {
       ctx.drawImage(
         jungleSheet,
         7 * 64,
@@ -722,6 +799,19 @@ function drawProjectile(
     ctx.restore()
     return
   }
+  if (pr.kind === 'warp_bolt') {
+    ctx.save()
+    ctx.translate(sx, sy)
+    ctx.rotate(angle)
+    ctx.fillStyle = '#c026d3'
+    ctx.fillRect(-8, -4, 16, 8)
+    ctx.fillStyle = '#38bdf8'
+    ctx.fillRect(-6, -2, 12, 4)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(-3, -1, 6, 2)
+    ctx.restore()
+    return
+  }
   const vfx = getLoadedSprite('vfxSheet')
 
   if (vfx) {
@@ -980,7 +1070,12 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
     Math.round((state.player.x / (state.levelWidth - 180)) * 100)
   )
   ctx.fillStyle = '#94a3b8'
-  const stageLabel = state.level === 2 ? 'M2 CITADEL' : 'M1 BASILICA'
+  const stageLabel =
+    state.level === 3
+      ? 'M3 VOIDSHIP'
+      : state.level === 2
+        ? 'M2 CITADEL'
+        : 'M1 BASILICA'
   ctx.fillText(`${stageLabel}  ${pct}%`, VIEW_W - 8, 25)
   ctx.textAlign = 'left'
 
@@ -1021,7 +1116,12 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState) {
     const barW = 260
     const barX = (VIEW_W - barW) / 2
     const barY = VIEW_H - 22
-    const bossName = state.level === 2 ? 'IRON ABOMINATION' : 'DREAD CARAPACE'
+    const bossName =
+      state.level === 3
+        ? 'LORD OF CHANGE'
+        : state.level === 2
+          ? 'IRON ABOMINATION'
+          : 'DREAD CARAPACE'
     ctx.fillStyle = 'rgba(10, 12, 18, 0.88)'
     ctx.fillRect(barX - 4, barY - 12, barW + 8, 22)
     if (hud) {

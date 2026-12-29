@@ -24,6 +24,10 @@ const SOURCES = {
   jungleTiles: path.join(UPLOAD_DIR, 'media_1798519672417_5748cd89.jpg'),
   chaosProps: path.join(UPLOAD_DIR, 'media_1798519672406_46e69698.jpg'),
   playerExtra: path.join(UPLOAD_DIR, 'media_1798519672405_ff50801a.jpg'),
+  backdropL3Void: path.join(UPLOAD_DIR, 'media_1798520553909_ab485c55.jpg'),
+  voidTiles: path.join(UPLOAD_DIR, 'media_1798520553835_280ddd93.jpg'),
+  arcane: path.join(UPLOAD_DIR, 'media_1798520553914_3935929a.jpg'),
+  boss3: path.join(UPLOAD_DIR, 'media_1798520553854_35ad0f0c.jpg'),
 }
 
 /**
@@ -966,6 +970,184 @@ await processSheet({
     rowRange(1, 6, 7), // Tankette downward fire & idle
   ],
   getBandMode: (r, c) => (r === 0 && c >= 4 ? 'bottom' : 'bottom'),
+})
+
+// 17. Mission 3 Astral Voidship Pixelated Backdrop (320x180 nearest-neighbor WebP)
+const backdropL3Path = path.join(OUT_DIR, 'backdrop_level3.webp')
+await sharp(SOURCES.backdropL3Void)
+  .resize(320, 180, { kernel: sharp.kernel.nearest })
+  .webp({ quality: 88 })
+  .toFile(backdropL3Path)
+console.log(
+  `  -> Saved backdrop_level3.webp (320x180 Astral Voidship, ${(fs.statSync(backdropL3Path).size / 1024).toFixed(1)} KB)`
+)
+
+// 18. Mission 3 Voidship Deck Tileset & Arcane Props (8x2, 64x64)
+{
+  const { data, info } = await sharp(SOURCES.voidTiles)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  const { width: W, height: H, channels: C } = info
+  const { rowBands, colBands } = detectGrid(data, W, H, C, 8, 2, true)
+  const composites = []
+
+  // Row 0 Col 0..3: Edge-to-edge starship deck cross-section tiles
+  for (let c = 0; c < 4; c++) {
+    const inset = 4
+    const x0 = colBands[c].start + inset
+    const y0 = rowBands[0].start + inset
+    const cw = Math.max(1, colBands[c].end - colBands[c].start - inset * 2)
+    const ch = Math.max(1, rowBands[0].end - rowBands[0].start - inset * 2)
+    const bgR = data[(y0 * W + x0) * C]
+    const bgG = data[(y0 * W + x0) * C + 1]
+    const bgB = data[(y0 * W + x0) * C + 2]
+    let groundTop = Math.round(ch * 0.45)
+    let groundBottom = ch - 1
+    for (let y = 0; y < ch; y++) {
+      let solid = 0
+      for (let x = 0; x < cw; x++) {
+        const idx = ((y0 + y) * W + (x0 + x)) * C
+        const dr = data[idx] - bgR
+        const dg = data[idx + 1] - bgG
+        const db = data[idx + 2] - bgB
+        if (Math.sqrt(dr * dr + dg * dg + db * db) > 24) solid++
+      }
+      if (solid > cw * 0.4) {
+        groundTop = y
+        break
+      }
+    }
+    for (let y = ch - 1; y > groundTop; y--) {
+      let solid = 0
+      for (let x = 0; x < cw; x++) {
+        const idx = ((y0 + y) * W + (x0 + x)) * C
+        const dr = data[idx] - bgR
+        const dg = data[idx + 1] - bgG
+        const db = data[idx + 2] - bgB
+        if (Math.sqrt(dr * dr + dg * dg + db * db) > 24) solid++
+      }
+      if (solid > cw * 0.4) {
+        groundBottom = y
+        break
+      }
+    }
+    const tilePng = await sharp(SOURCES.voidTiles)
+      .extract({
+        left: x0,
+        top: y0 + groundTop,
+        width: cw,
+        height: Math.max(1, groundBottom - groundTop + 1),
+      })
+      .resize(64, 64, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+      .png()
+      .toBuffer()
+    composites.push({ input: tilePng, left: c * 64, top: 0 })
+  }
+
+  // Row 0 Col 4..6: Seamless glowing cyan hover-catwalk bridge segments
+  let bMinY = 9999
+  let bMaxY = 0
+  const bCleaned = []
+  for (let c = 4; c <= 6; c++) {
+    const cl = cleanCell(data, W, C, colBands[c], rowBands[0])
+    bCleaned.push(cl)
+    if (!cl.empty) {
+      if (cl.minY < bMinY) bMinY = cl.minY
+      if (cl.minY + cl.cropH > bMaxY) bMaxY = cl.minY + cl.cropH
+    }
+  }
+  const bH = Math.max(1, bMaxY - bMinY)
+  for (let i = 0; i < 3; i++) {
+    const cl = bCleaned[i]
+    const segPng = await sharp(cl.cell, {
+      raw: { width: cl.cw, height: cl.ch, channels: 4 },
+    })
+      .extract({
+        left: 0,
+        top: bMinY,
+        width: cl.cw,
+        height: Math.min(cl.ch - bMinY, bH),
+      })
+      .resize(64, 34, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+      .png()
+      .toBuffer()
+    const cellBuf = await sharp({
+      create: {
+        width: 64,
+        height: 64,
+        channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      },
+    })
+      .composite([{ input: segPng, left: 0, top: 0 }])
+      .png()
+      .toBuffer()
+    composites.push({ input: cellBuf, left: (4 + i) * 64, top: 0 })
+  }
+
+  // Row 0 Col 7: Brass warp-conduit pillar
+  {
+    const cl = cleanCell(data, W, C, colBands[7], rowBands[0])
+    const sc = Math.min(1, 60 / Math.max(1, cl.cropW), 60 / Math.max(1, cl.cropH))
+    const { buf } = await renderNormalizedCell(cl, 64, 62, sc, 'center', 'bottom')
+    composites.push({ input: buf, left: 7 * 64, top: 0 })
+  }
+
+  // Row 1 Col 0..7: Voidship & arcane midground props
+  for (let c = 0; c < 8; c++) {
+    const cl = cleanCell(data, W, C, colBands[c], rowBands[1])
+    const sc = Math.min(1, 60 / Math.max(1, cl.cropW), 60 / Math.max(1, cl.cropH))
+    const { buf } = await renderNormalizedCell(cl, 64, 62, sc, 'center', 'bottom')
+    composites.push({ input: buf, left: c * 64, top: 64 })
+  }
+
+  const voidOut = path.join(OUT_DIR, 'voidship_tiles_sheet.png')
+  await sharp({
+    create: {
+      width: 512,
+      height: 128,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite(composites)
+    .png({ compressionLevel: 9 })
+    .toFile(voidOut)
+  console.log(
+    `  -> Saved voidship_tiles_sheet.png (512x128, ${(fs.statSync(voidOut).size / 1024).toFixed(1)} KB)`
+  )
+}
+
+// 19. Mission 3 Arcane Legion Enemies + Astro-Slug Hover Gunship (8x4, 64x64)
+await processSheet({
+  srcPath: SOURCES.arcane,
+  outName: 'arcane_sheet.png',
+  cols: 8,
+  rows: 4,
+  cellSize: 64,
+  baselineY: 62,
+  maxDim: 58,
+  forceUniform: true,
+  scaleGroups: [
+    rowRange(0, 0, 7), // Warp Horror Imp
+    rowRange(1, 0, 7), // Arcane Rubric Marine
+    rowRange(2, 0, 7), // Exalted Warp Sorcerer
+    rowRange(3, 0, 3), // Arcane Warp Rift Portal
+    rowRange(3, 4, 7), // Astro-Slug Hover Gunship
+  ],
+})
+
+// 20. Mission 3 Boss: Winged Lord of Change (6x1 centered strip, 96x96)
+await processSheet({
+  srcPath: SOURCES.boss3,
+  outName: 'boss3_sheet.png',
+  cols: 6,
+  rows: 1,
+  cellSize: 96,
+  baselineY: 93,
+  maxDim: 90,
+  scaleGroups: [allCells(1, 6)],
 })
 
 // Remove legacy placeholder drone_sheet.png if present
