@@ -1,14 +1,16 @@
-export type SpriteAssetKey = 'backdrop'
+export type SpriteAssetKey = 'backdrop' | 'playerSheet' | 'droneSheet'
 
 const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   backdrop: '/iron-bastion/backdrop.webp',
+  playerSheet: '/iron-bastion/player_sheet.png',
+  droneSheet: '/iron-bastion/drone_sheet.png',
 }
 
 const loadedImages: Partial<Record<SpriteAssetKey, HTMLImageElement>> = {}
 let preloadStarted = false
 
 /**
- * Lazily preloads the pixelated Level 1 gothic backdrop on the client.
+ * Lazily preloads the cleaned sprite sheets and pixelated backdrop on the client.
  * Safe to call multiple times; no-ops during SSR.
  */
 export function preloadIronBastionSprites(): void {

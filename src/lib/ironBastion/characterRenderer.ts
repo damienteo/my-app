@@ -3,6 +3,7 @@ import {
   sampleAnimFrame,
   UPPER_BODY_ANIMS,
 } from './animation'
+import { getLoadedSprite } from './spriteAssets'
 import type {
   BossState,
   ComradeState,
@@ -994,5 +995,219 @@ export class ProceduralCharacterRenderer implements CharacterRenderer {
     ctx.fillRect(x, y, w, 5)
     ctx.fillStyle = '#ef4444'
     ctx.fillRect(x + 1, y + 1, Math.max(0, Math.round((w - 2) * ratio)), 3)
+  }
+}
+
+const SHEET_CELL = 64
+const SHEET_BASELINE_Y = 62
+
+/**
+ * Sprite-sheet implementation of `CharacterRenderer` using the cleaned 64x64
+ * bottom-center-anchored `player_sheet.png` and `drone_sheet.png` with
+ * `ProceduralCharacterRenderer` as fallback while loading and for vehicles,
+ * bosses, comrades, and Level 2 heretics.
+ */
+export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
+  private drawSheetFrame(
+    ctx: CanvasRenderingContext2D,
+    sheet: HTMLImageElement,
+    col: number,
+    row: number,
+    anchorX: number,
+    anchorY: number,
+    drawSize: number,
+    options?: {
+      flipX?: boolean
+      squashX?: number
+      squashY?: number
+      flash?: boolean
+    }
+  ) {
+    const scale = drawSize / SHEET_CELL
+    const offsetY = SHEET_BASELINE_Y * scale
+
+    ctx.save()
+    ctx.imageSmoothingEnabled = false
+    ctx.translate(Math.round(anchorX), Math.round(anchorY))
+    const sx = (options?.squashX ?? 1) * (options?.flipX ? -1 : 1)
+    const sy = options?.squashY ?? 1
+    ctx.scale(sx, sy)
+    if (options?.flash) {
+      ctx.filter = 'brightness(2.8) contrast(1.15)'
+    }
+    ctx.drawImage(
+      sheet,
+      col * SHEET_CELL,
+      row * SHEET_CELL,
+      SHEET_CELL,
+      SHEET_CELL,
+      -drawSize / 2,
+      -offsetY,
+      drawSize,
+      drawSize
+    )
+    ctx.restore()
+  }
+
+  override drawPlayer(
+    mainCtx: CanvasRenderingContext2D,
+    p: PlayerState,
+    sx: number,
+    sy: number,
+    elapsedTime: number
+  ) {
+    if (p.inTankId !== null) return
+    const sheet = getLoadedSprite('playerSheet')
+    if (!sheet) {
+      super.drawPlayer(mainCtx, p, sx, sy, elapsedTime)
+      return
+    }
+    if (
+      p.hp > 0 &&
+      p.invulnTimer > 0 &&
+      Math.floor(p.invulnTimer * 16) % 2 === 0
+    ) {
+      return
+    }
+
+    // Map Player state machine -> (row, col) on player_sheet.png
+    let row = 0
+    let col = 0
+
+    if (p.hp <= 0) {
+      // Row 5 frame 7: Death
+      row = 4
+      col = 7
+    } else if (p.invulnTimer > 0.85) {
+      // Row 5 frames 5-6: Hit / flinch
+      row = 4
+      col = Math.floor(elapsedTime * 12) % 2 === 0 ? 5 : 6
+    } else if (p.upperState === 'grenade') {
+      // Row 5 frames 0-1: Grenade throw
+      row = 4
+      col = p.upperAnimTime < 0.08 ? 0 : 1
+    } else if (p.upperState === 'melee') {
+      // Row 5 frames 2-3: Melee knife slash
+      row = 4
+      col = p.upperAnimTime < 0.09 ? 2 : 3
+    } else if (p.crouching) {
+      if (p.upperState === 'shoot' || p.muzzleFlashTimer > 0) {
+        // Row 3 frame 7: Crouch-shoot
+        row = 2
+        col = 7
+      } else {
+        // Row 4 frames 5-6: Crouch
+        row = 3
+        col = Math.floor(p.lowerAnimTime * 5) % 2 === 0 ? 5 : 6
+      }
+    } else if (!p.grounded) {
+      if (p.aim === 'down' || p.aim === 'down-diag') {
+        // Row 3 frame 6: Jump-shoot down
+        row = 2
+        col = 6
+      } else if (p.aim === 'up') {
+        row = 2
+        col = 5
+      } else if (p.aim === 'up-diag') {
+        row = 2
+        col = Math.floor(elapsedTime * 10) % 2 === 0 ? 3 : 4
+      } else if (p.vy < -230) {
+        // Row 4 frame 0: Jump anticipation / takeoff
+        row = 3
+        col = 0
+      } else {
+        // Row 4 frames 1-3: Jump / airborne
+        row = 3
+        col = p.vy < -40 ? 1 : p.vy < 90 ? 2 : 3
+      }
+    } else if (p.aim === 'up') {
+      // Row 3 frame 5: Aim straight up
+      row = 2
+      col = 5
+    } else if (p.aim === 'up-diag') {
+      // Row 3 frames 3-4: Aim diagonal-up
+      row = 2
+      col = Math.floor(elapsedTime * 10) % 2 === 0 ? 3 : 4
+    } else if (p.lowerState === 'land') {
+      // Row 4 frame 4: Landing squash
+      row = 3
+      col = 4
+    } else if (p.lowerState === 'run') {
+      if (p.upperState === 'shoot' || p.muzzleFlashTimer > 0) {
+        // Row 3 frames 0-2: Run & shoot horizontal
+        row = 2
+        col = Math.floor(p.lowerAnimTime * 14) % 3
+      } else {
+        // Row 2 frames 0-7: Player Run
+        row = 1
+        col = Math.floor(p.lowerAnimTime * 13) % 8
+      }
+    } else if (p.upperState === 'shoot' || p.muzzleFlashTimer > 0) {
+      // Standing shoot horizontal
+      row = 2
+      col = p.muzzleFlashTimer > 0 ? 1 : 0
+    } else {
+      // Row 1 frames 0-5: Player Idle loop
+      row = 0
+      col = Math.floor(p.lowerAnimTime * 6) % 6
+    }
+
+    const recoilKick =
+      p.recoilOffset > 0.3 ? -p.facing * Math.min(2, p.recoilOffset * 0.6) : 0
+
+    this.drawSheetFrame(
+      mainCtx,
+      sheet,
+      col,
+      row,
+      sx + p.width / 2 + recoilKick,
+      sy + p.height,
+      44,
+      {
+        flipX: p.facing === -1,
+        squashX: p.squashX,
+        squashY: p.squashY,
+      }
+    )
+  }
+
+  override drawEnemy(
+    mainCtx: CanvasRenderingContext2D,
+    e: EnemyState,
+    level: LevelId,
+    sx: number,
+    sy: number,
+    elapsedTime: number
+  ) {
+    if (!e.alive) return
+    if (level === 1 && e.type === 'skitterer') {
+      const sheet = getLoadedSprite('droneSheet')
+      if (sheet) {
+        let col = Math.floor(e.animTime * 11) % 4 // 0-3: walk/scurry loop
+        if (e.hitFlash > 0) {
+          col = 6 // 6: hit/spark
+        } else if (!e.grounded || Math.abs(e.vy) > 15) {
+          col = e.vy < 0 ? 4 : 5 // 4-5: lunge/attack
+        }
+
+        // Drone sprites in Row 6 face RIGHT natively, so flip when facing LEFT (-1)
+        this.drawSheetFrame(
+          mainCtx,
+          sheet,
+          col,
+          0,
+          sx + e.width / 2,
+          sy + e.height,
+          36,
+          {
+            flipX: e.facing === -1,
+            flash: e.hitFlash > 0,
+          }
+        )
+        return
+      }
+    }
+
+    super.drawEnemy(mainCtx, e, level, sx, sy, elapsedTime)
   }
 }

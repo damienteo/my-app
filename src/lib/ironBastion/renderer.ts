@@ -1,5 +1,5 @@
 import {
-  ProceduralCharacterRenderer,
+  SpriteSheetCharacterRenderer,
   type CharacterRenderer,
 } from './characterRenderer'
 import { getLoadedSprite } from './spriteAssets'
@@ -16,7 +16,7 @@ import {
 } from './types'
 
 const defaultCharacterRenderer: CharacterRenderer =
-  new ProceduralCharacterRenderer()
+  new SpriteSheetCharacterRenderer()
 
 let level2BgBuf: {
   canvas: HTMLCanvasElement
