@@ -571,4 +571,41 @@ describe('Iron Bastion game engine', () => {
     expect(crouchProj!.y).toBeGreaterThan(standingY)
     expect(crouchProj!.x).toBeLessThan(p.x + p.width / 2)
   })
+
+  it('applies gravity to destroyed M3 Hover Gunship, trims airlock plasma_deck, and engages instant downward aim on platforms', () => {
+    const m3 = createInitialState('playing', 3)
+    const hover = m3.tanks[0]
+    expect(hover.kind).toBe('hover')
+
+    // Destroyed mid-air Hover Gunship falls to GROUND_Y instead of floating frozen
+    hover.occupied = false
+    hover.destroyed = true
+    hover.grounded = false
+    hover.y = 95
+    hover.vy = 0
+    for (let i = 0; i < 90; i++) {
+      stepGame(m3, EMPTY_INPUT, FIXED_DT)
+    }
+    expect(hover.grounded).toBe(true)
+    expect(hover.y + hover.height).toBe(GROUND_Y)
+
+    // M3 Airlock Bulkhead plasma_deck has a safe on-foot entry step after x=2560
+    const airlockHazard = m3.hazards.find(
+      (h) => h.kind === 'plasma_deck' && h.x >= 2560 && h.x <= 2620
+    )
+    expect(airlockHazard).toBeDefined()
+    expect(airlockHazard!.x).toBeGreaterThanOrEqual(2584)
+
+    // Down + Shoot on an elevated one-way platform engages downward aim on Frame 1 without crouching
+    const m4 = createInitialState('playing', 4)
+    const plat = m4.platforms[0]
+    m4.player.x = plat.x + 20
+    m4.player.y = plat.y - m4.player.height
+    m4.player.grounded = true
+    m4.player.crouching = true
+    m4.player.aimElevation = 0
+    stepGame(m4, { ...EMPTY_INPUT, down: true, shoot: true }, FIXED_DT)
+    expect(m4.player.crouching).toBe(false)
+    expect(m4.player.aim).toBe('down')
+  })
 })

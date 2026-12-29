@@ -1192,6 +1192,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     const extraSheet = getLoadedSprite('playerExtraSheet')
     const weaponsExtraSheet = getLoadedSprite('playerWeaponsExtraSheet')
     const plasmaSheet = getLoadedSprite('plasmaCoverSheet')
+    const plasmaFullSheet = getLoadedSprite('playerPlasmaFullSheet')
     const firingNow = p.upperState === 'shoot' || p.muzzleFlashTimer > 0
 
     // Airborne or platform straight-down jump-shoot full-body poses for Thermic & Siege Rocket!
@@ -1220,18 +1221,33 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
         p.recoilOffset > 0.2
           ? -p.facing * Math.min(2.2, p.recoilOffset * 0.5)
           : 0
-      if (p.weapon === 'plasma' && plasmaSheet) {
-        this.drawSheetFrame(
-          mainCtx,
-          plasmaSheet,
-          4,
-          0,
-          anchorX + kick,
-          anchorY,
-          drawSize,
-          { flipX, squashX: p.squashX, squashY: p.squashY }
-        )
-        return
+      if (p.weapon === 'plasma' && (plasmaFullSheet || plasmaSheet)) {
+        if (!firing && plasmaFullSheet) {
+          this.drawSheetFrame(
+            mainCtx,
+            plasmaFullSheet,
+            5,
+            0,
+            anchorX + kick,
+            anchorY,
+            drawSize,
+            { flipX, squashX: p.squashX, squashY: p.squashY }
+          )
+          return
+        }
+        if (plasmaSheet) {
+          this.drawSheetFrame(
+            mainCtx,
+            plasmaSheet,
+            4,
+            0,
+            anchorX + kick,
+            anchorY,
+            drawSize,
+            { flipX, squashX: p.squashX, squashY: p.squashY }
+          )
+          return
+        }
       }
       if (
         (p.weapon === 'thermic' || p.weapon === 'rocket') &&
@@ -1376,6 +1392,20 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       } else {
         torsoRow = 3
         torsoCol = p.upperAnimTime < 0.09 ? 3 : 4
+      }
+    } else if (p.weapon === 'plasma' && plasmaFullSheet) {
+      // Normalized 6-frame Plasma Rifle upper torso (`player_plasma_full_sheet.webp`)
+      // Col 0: 0° idle | Col 1: 0° fire | Col 2: +45° | Col 3: +90° | Col 4: -45°/down
+      torsoSheet = plasmaFullSheet
+      torsoRow = 0
+      if (p.aim === 'up') {
+        torsoCol = 3
+      } else if (p.aim === 'up-diag') {
+        torsoCol = 2
+      } else if (p.aim === 'down' || p.aim === 'down-diag') {
+        torsoCol = 4
+      } else {
+        torsoCol = firing ? 1 : 0
       }
     } else if (p.weapon === 'plasma' && plasmaSheet) {
       torsoSheet = plasmaSheet
@@ -1581,9 +1611,24 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
 
     const ipPolish = getLoadedSprite('ipSafePolishSheet')
 
-    // Mission 4 Blood Frenzy visual rage aura + pulsing crimson indicator on wounded enemies (< 50% HP)!
+    // Mission 4 Blood Frenzy visual rage aura + pulsing crimson rim-tint & indicator on wounded enemies (< 50% HP)!
     const isM4Frenzy = level === 4 && e.alive && e.hp < e.maxHp * 0.5
     if (isM4Frenzy) {
+      const pulse = 0.5 + 0.5 * Math.sin(elapsedTime * 18 + e.id)
+      mainCtx.save()
+      mainCtx.fillStyle = `rgba(239, 68, 68, ${(0.18 + pulse * 0.22).toFixed(2)})`
+      mainCtx.beginPath()
+      mainCtx.ellipse(
+        Math.round(anchorX),
+        Math.round(anchorY - e.height * 0.5),
+        Math.round(e.width * 0.72),
+        Math.round(e.height * 0.62),
+        0,
+        0,
+        Math.PI * 2
+      )
+      mainCtx.fill()
+      mainCtx.restore()
       const vfxExtra = getLoadedSprite('vfxExtraSheet')
       if (vfxExtra) {
         const f = Math.floor(elapsedTime * 12 + e.id) % 2
@@ -1725,8 +1770,36 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       return
     }
 
-    // Play dedicated Col 7 Death / Corpse sprite fading out cleanly!
+    // Play dedicated 4-frame knockback/collapse death animation for M1 & M2, or Col 7 corpse fallback!
     if (isDyingCorpse) {
+      const deathsM12 = getLoadedSprite('enemyDeathsM12Sheet')
+      if (
+        deathsM12 &&
+        (level === 1 || level === 2) &&
+        (e.type === 'skitterer' || e.type === 'spitter')
+      ) {
+        const dRow = (level === 1 ? 0 : 2) + (e.type === 'skitterer' ? 0 : 1)
+        const progress = Math.max(
+          0,
+          Math.min(0.999, 1 - (e.deathTimer ?? 0) / 0.9)
+        )
+        const dCol = Math.min(3, Math.floor(progress * 4.5))
+        const drawSz = e.type === 'skitterer' ? 42 : 44
+        mainCtx.save()
+        mainCtx.globalAlpha = Math.min(1, (e.deathTimer ?? 0) * 2.2)
+        this.drawSheetFrame(
+          mainCtx,
+          deathsM12,
+          dCol,
+          dRow,
+          anchorX,
+          anchorY,
+          drawSz,
+          { flipX }
+        )
+        mainCtx.restore()
+        return
+      }
       const row =
         e.type === 'skitterer'
           ? 0
@@ -1747,8 +1820,25 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     }
 
     if (e.type === 'skitterer') {
-      let col = Math.floor(e.animTime * 12) % 4
       const airborne = !e.grounded || Math.abs(e.vy) > 15
+      const rusherLeap = getLoadedSprite('rusherLeapSheet')
+      if (airborne && rusherLeap && (level === 1 || level === 5)) {
+        // Dedicated rising-leap & descending-pounce frames for M1 (R0 c0..1) and M5 (R1 c2..3)
+        const lRow = level === 1 ? 0 : 1
+        const lCol = (level === 1 ? 0 : 2) + (e.vy < 20 ? 0 : 1)
+        this.drawSheetFrame(
+          mainCtx,
+          rusherLeap,
+          lCol,
+          lRow,
+          anchorX,
+          anchorY,
+          44,
+          { flipX, flash }
+        )
+        return
+      }
+      let col = Math.floor(e.animTime * 12) % 4
       if (flash) {
         col = 6
       } else if (airborne || e.attackCooldown > 0.55) {
@@ -1934,6 +2024,43 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       return
     }
 
+    const boss123Sheet = getLoadedSprite('boss123TelegraphsSheet')
+    if (boss123Sheet && level <= 3) {
+      let telCol: number | null = null
+      const baseCol = (level - 1) * 2
+      if (boss.state === 'dying') {
+        telCol = baseCol + 1 // Dedicated defeat collapse frame
+      } else if (
+        boss.state === 'charge_windup' ||
+        boss.state === 'acid_barrage'
+      ) {
+        telCol = baseCol // Dedicated attack/charge telegraph frame
+      }
+      if (telCol !== null) {
+        const jitterX =
+          boss.state === 'charge_windup'
+            ? Math.round(Math.sin(elapsedTime * 65) * 2)
+            : 0
+        const hoverBob = level === 3 ? Math.sin(elapsedTime * 5) * 6 - 10 : 0
+        this.drawSheetFrame(
+          mainCtx,
+          boss123Sheet,
+          telCol,
+          0,
+          sx + boss.width / 2 + jitterX,
+          sy + boss.height + hoverBob,
+          level === 3 ? 104 : 98,
+          {
+            cellSize: BOSS_CELL,
+            baselineY: BOSS_BASELINE_Y,
+            flipX: boss.facing === -1,
+            flash: boss.hitFlash > 0,
+          }
+        )
+        return
+      }
+    }
+
     const boss456Sheet = getLoadedSprite('boss456TelegraphsSheet')
     if (boss456Sheet && boss.state !== 'dying' && level >= 4) {
       let telCol: number | null = null
@@ -2067,8 +2194,46 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       return
     }
 
-    // Mission 5 Chem-Purifier Flame Tank (`plague_sheet.png` Row 3 Col 4..6)
+    const vehiclesAimExtra = getLoadedSprite('vehiclesAimExtraSheet')
+
+    // Mission 5 Chem-Purifier Flame Tank (4-angle `vehicles_aim_extra_sheet.webp` Row 0, fallback `plague_sheet`)
     if (tank.kind === 'chem_tank') {
+      const bounce =
+        Math.abs(tank.vx) > 2
+          ? Math.sin(tank.treadPhase * 1.8) * 1.0
+          : Math.sin(elapsedTime * 8) * 0.35
+      if (vehiclesAimExtra) {
+        let col = 1
+        if (!tank.occupied) {
+          col = 5 // Parked open top hatch
+        } else if (tank.recoil > 1.2) {
+          col = 4 // Heavy mortar cannon blast
+        } else if (tank.fireCooldown > 0.03) {
+          if (tank.turretElevation > 0.18) col = 0
+          else if (tank.turretElevation < -1.05) col = 3
+          else if (tank.turretElevation < -0.14) col = 2
+          else col = 1
+        } else {
+          col = 5
+        }
+        const landSq = tank.landSquash ?? 0
+        const pitch = -tank.facing * Math.min(0.08, tank.recoil * 0.022)
+        mainCtx.save()
+        mainCtx.translate(
+          Math.round(sx + tank.width / 2),
+          Math.round(sy + tank.height + bounce)
+        )
+        if (Math.abs(pitch) > 0.005) mainCtx.rotate(pitch)
+        this.drawSheetFrame(mainCtx, vehiclesAimExtra, col, 0, 0, 0, 68, {
+          flipX: tank.facing === -1,
+          flash: tank.hitFlash > 0,
+          squashX: 1 + landSq * 0.7,
+          squashY: 1 - landSq * 0.7,
+        })
+        mainCtx.restore()
+        this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 4, elapsedTime)
+        return
+      }
       const plagueSheet = getLoadedSprite('plagueSheet')
       if (plagueSheet) {
         const bounce =
@@ -2169,13 +2334,56 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       }
     }
 
-    // Mission 3 Flying Astro-Slug Hover Gunship (uses 4-angle vehicles_aim_sheet.png Row 0!)
+    // Mission 3 Flying Astro-Slug Hover Gunship (uses `vehicles_aim_extra_sheet` Row 1 articulated chin-turret + `vehicles_aim_sheet` Row 0!)
     if (tank.kind === 'hover') {
       const hoverBob = Math.sin(elapsedTime * 7) * 2.5
-      // Subtle banking pitch (±8 deg) based on horizontal strafe velocity!
       const bankTilt = tank.occupied
         ? Math.max(-0.14, Math.min(0.14, (tank.vx / 150) * 0.14))
         : 0
+      // Use dedicated pixel-art chin-turret frames from `vehicles_aim_extra_sheet.webp` Row 1 for downward aim, thrust, brake, or hit!
+      if (
+        vehiclesAimExtra &&
+        tank.occupied &&
+        (tank.turretElevation > 0.16 ||
+          tank.hitFlash > 0 ||
+          (tank.fireCooldown <= 0.03 && tank.recoil <= 1.2))
+      ) {
+        let exCol = 0
+        if (tank.hitFlash > 0) {
+          exCol = 5 // Cyan shield impact sparks
+        } else if (tank.turretElevation > 0.16) {
+          if (tank.fireCooldown > 0.03) {
+            exCol = tank.turretElevation > 0.85 ? 2 : 1 // Steep -65° or -35° firing chin-turret!
+          } else {
+            exCol = 0 // Articulated downward chin-turret idle
+          }
+        } else if (tank.vx * tank.facing > 25) {
+          exCol = 3 // Forward thrust banking
+        } else if (tank.vx * tank.facing < -25) {
+          exCol = 4 // Backward braking pitch
+        } else {
+          exCol = 0
+        }
+        mainCtx.save()
+        mainCtx.translate(
+          Math.round(sx + tank.width / 2),
+          Math.round(sy + tank.height / 2 + hoverBob)
+        )
+        if (Math.abs(bankTilt) > 0.004) mainCtx.rotate(bankTilt)
+        this.drawSheetFrame(
+          mainCtx,
+          vehiclesAimExtra,
+          exCol,
+          1,
+          0,
+          tank.height / 2,
+          62,
+          { flipX: tank.facing === -1, flash: tank.hitFlash > 0 }
+        )
+        mainCtx.restore()
+        this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 4, elapsedTime)
+        return
+      }
       if (vehiclesAim) {
         let col = 5
         if (!tank.occupied) {
@@ -2208,26 +2416,6 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
           60,
           { flipX: tank.facing === -1, flash: tank.hitFlash > 0 }
         )
-        // Articulated underside chin-turret barrel + directional flash when aiming/firing downward!
-        if (tank.occupied && tank.turretElevation > 0.16) {
-          mainCtx.save()
-          mainCtx.translate(tank.facing * 8, 6)
-          if (tank.facing === -1) mainCtx.scale(-1, 1)
-          mainCtx.rotate(tank.turretElevation)
-          mainCtx.fillStyle = '#0f172a'
-          mainCtx.fillRect(-2, -3, 14, 6)
-          mainCtx.fillStyle = '#94a3b8'
-          mainCtx.fillRect(-1, -2, 12, 4)
-          mainCtx.fillStyle = '#38bdf8'
-          mainCtx.fillRect(8, -1, 4, 2)
-          if (tank.fireCooldown > 0.04) {
-            mainCtx.fillStyle = '#e0f2fe'
-            mainCtx.fillRect(11, -3, 7, 6)
-            mainCtx.fillStyle = '#38bdf8'
-            mainCtx.fillRect(14, -2, 6, 4)
-          }
-          mainCtx.restore()
-        }
         mainCtx.restore()
         this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 4, elapsedTime)
         return
@@ -2256,8 +2444,37 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       }
     }
 
-    // Mission 2 Rocket-Jumping Strider Assault Mech (walker_sheet.png 8x2!)
+    // Mission 2 Rocket-Jumping Strider Assault Mech (`walker_jump_land_sheet` + `walker_sheet`)
     if (tank.kind === 'walker') {
+      const walkerJumpLand = getLoadedSprite('walkerJumpLandSheet')
+      const landSq = tank.landSquash ?? 0
+      if (
+        walkerJumpLand &&
+        tank.occupied &&
+        (!tank.grounded || landSq > 0.02)
+      ) {
+        // Col 0: takeoff crouch + starter flames | Col 1: blazing jet ascent | Col 2: descent tuck | Col 3: heavy landing crouch
+        const jCol =
+          landSq > 0.02
+            ? 3
+            : (tank.jetTimer ?? 0) > 0.28 && tank.vy < -280
+              ? 0
+              : tank.vy < 30
+                ? 1
+                : 2
+        this.drawSheetFrame(
+          mainCtx,
+          walkerJumpLand,
+          jCol,
+          0,
+          Math.round(sx + tank.width / 2),
+          Math.round(sy + tank.height),
+          66,
+          { flipX: tank.facing === -1, flash: tank.hitFlash > 0 }
+        )
+        this.drawBoardPrompt(mainCtx, tank, player, sx, sy - 6, elapsedTime)
+        return
+      }
       const walkerSheet = getLoadedSprite('walkerSheet')
       if (walkerSheet) {
         let row = 0
