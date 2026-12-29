@@ -1807,15 +1807,27 @@ function drawMuzzleFlash(
   ctx.save()
   ctx.translate(mx, my)
   ctx.rotate(m.worldAngle)
-  const scale = isHeavyWeapon && hasSpriteFlashes ? 0.72 : 1
-  ctx.scale(scale, scale)
-  ctx.fillStyle = outer
-  ctx.fillRect(0, -3, 9, 6)
-  ctx.fillRect(7, -1, 4, 2)
-  ctx.fillStyle = mid
-  ctx.fillRect(1, -2, 6, 4)
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, -1, 3, 2)
+  if (p.weapon === 'thermic') {
+    // Vivid tapered flame cone bridge connecting the rifle barrel tip to the 5-pellet flame arc!
+    ctx.fillStyle = 'rgba(234, 88, 12, 0.85)'
+    ctx.fillRect(-1, -4, 14, 8)
+    ctx.fillRect(11, -6, 9, 12)
+    ctx.fillStyle = '#facc15'
+    ctx.fillRect(0, -3, 12, 6)
+    ctx.fillRect(10, -4, 6, 8)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, -1, 7, 2)
+  } else {
+    const scale = isHeavyWeapon && hasSpriteFlashes ? 0.72 : 1
+    ctx.scale(scale, scale)
+    ctx.fillStyle = outer
+    ctx.fillRect(0, -3, 9, 6)
+    ctx.fillRect(7, -1, 4, 2)
+    ctx.fillStyle = mid
+    ctx.fillRect(1, -2, 6, 4)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, -1, 3, 2)
+  }
   ctx.restore()
 }
 
@@ -3006,11 +3018,17 @@ export function renderGame(
 
   ctx.font = 'bold 8px monospace'
   for (const ft of state.floatingTexts) {
+    const textW = ctx.measureText(ft.text).width
+    const drawX = Math.max(
+      6,
+      Math.min(VIEW_W - Math.ceil(textW) - 6, Math.floor(ft.x - cam))
+    )
+    const drawY = Math.max(36, Math.floor(ft.y))
     ctx.globalAlpha = Math.min(1, ft.life * 1.4)
     ctx.fillStyle = '#09090b'
-    ctx.fillText(ft.text, Math.floor(ft.x - cam) + 1, Math.floor(ft.y) + 1)
+    ctx.fillText(ft.text, drawX + 1, drawY + 1)
     ctx.fillStyle = ft.color
-    ctx.fillText(ft.text, Math.floor(ft.x - cam), Math.floor(ft.y))
+    ctx.fillText(ft.text, drawX, drawY)
   }
   ctx.globalAlpha = 1
 
