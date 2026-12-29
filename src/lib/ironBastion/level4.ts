@@ -111,7 +111,7 @@ export function createLevel4Enemies(startId: number): {
     makeL4Enemy(id++, 'skitterer', 2290, GROUND_Y),
     makeL4Enemy(id++, 'skitterer', 2350, GROUND_Y),
     makeL4Enemy(id++, 'spitter', 2380, 168),
-    makeL4Enemy(id++, 'spitter', 2615, 132),
+    makeL4Enemy(id++, 'spitter', 2645, 132),
     makeL4Enemy(id++, 'pod', 2700, GROUND_Y),
     makeL4Enemy(id++, 'brute', 2810, GROUND_Y), // Exalted Blood-Champion #4
     makeL4Enemy(id++, 'spitter', 2895, 168),
@@ -194,7 +194,7 @@ export function createLevel4Comrades(startId: number): {
     },
     {
       id: id++,
-      x: 2610,
+      x: 2595,
       y: 132 - 24,
       freed: false,
       saluteTimer: 0,

@@ -541,13 +541,13 @@ describe('Iron Bastion game engine', () => {
     p.aimElevation = 0
     p.weapon = 'plasma'
 
-    // Standing Plasma muzzle sits at waist/mid-torso height (p.y + 12), not chin level (p.y + 5)
+    // Standing Plasma muzzle sits at exact measured barrel tip (p.y + 1), aligned with sprite waist/mid-torso
     p.fireCooldown = 0
     stepGame(state, { ...EMPTY_INPUT, shoot: true }, FIXED_DT)
     const plasmaProj = state.projectiles.find((pr) => pr.kind === 'plasma')
     expect(plasmaProj).toBeDefined()
-    expect(plasmaProj!.y).toBeGreaterThanOrEqual(p.y + 10)
-    expect(plasmaProj!.y).toBeLessThanOrEqual(p.y + 14)
+    expect(plasmaProj!.y).toBeGreaterThanOrEqual(p.y - 2)
+    expect(plasmaProj!.y).toBeLessThanOrEqual(p.y + 3)
 
     // Heavy weapons (PLASMA) apply stronger recoil kick than PULSE (las)
     const plasmaRecoil = p.recoilOffset
@@ -607,5 +607,261 @@ describe('Iron Bastion game engine', () => {
     stepGame(m4, { ...EMPTY_INPUT, down: true, shoot: true }, FIXED_DT)
     expect(m4.player.crouching).toBe(false)
     expect(m4.player.aim).toBe('down')
+  })
+
+  it('shrinks the player hurtbox when crouching so head-height enemy shots pass overhead', () => {
+    const state = createInitialState('playing', 1)
+    const p = state.player
+    p.x = 120
+    p.y = GROUND_Y - p.height
+    p.grounded = true
+    p.invulnTimer = 0
+    const initialHp = p.hp
+
+    // Step 1: Crouching player ducks under a head-height horizontal enemy shot (pr.y = p.y + 4)
+    p.crouching = true
+    state.projectiles.push({
+      id: 9901,
+      fromPlayer: false,
+      x: p.x + p.width / 2,
+      y: p.y + 4,
+      vx: -180,
+      vy: 0,
+      gravity: 0,
+      radius: 3,
+      damage: 1,
+      life: 1.0,
+      kind: 'heretic_bolt',
+      explosive: false,
+    })
+    stepGame(state, { ...EMPTY_INPUT, down: true }, FIXED_DT)
+    expect(p.hp).toBe(initialHp)
+
+    // Step 2: Standing player gets hit by the same head-height shot (pr.y = p.y + 6)
+    p.crouching = false
+    state.projectiles = [
+      {
+        id: 9902,
+        fromPlayer: false,
+        x: p.x + p.width / 2,
+        y: p.y + 6,
+        vx: -180,
+        vy: 0,
+        gravity: 0,
+        radius: 3,
+        damage: 1,
+        life: 1.0,
+        kind: 'heretic_bolt',
+        explosive: false,
+      },
+    ]
+    stepGame(state, EMPTY_INPUT, FIXED_DT)
+    expect(p.hp).toBe(initialHp - 1)
+  })
+
+  it('prevents soft-locks on boss death, transition skip, duplicate pickups, and vehicle pickups', () => {
+    // 1. Transition skip grounds player, clears transition/shake/soundEvents, unlocks gameplay
+    const intro = createInitialState('missionIntro', 2)
+    intro.shakeTimer = 0.5
+    intro.soundQueue.push('gate_grind')
+    skipMissionTransition(intro)
+    expect(intro.status).toBe('playing')
+    expect(intro.transition).toBeNull()
+    expect(intro.player.grounded).toBe(true)
+    expect(intro.player.x).toBe(64)
+    expect(intro.shakeTimer).toBe(0)
+    expect(intro.soundQueue).toHaveLength(0)
+
+    // 2. Duplicate weapon pickup adds ammo instead of overwriting; vehicle pickup stashes into [Q]
+    const state = createInitialState('playing', 1)
+    state.player.weapon = 'plasma'
+    state.player.ammo = 20
+    state.pickups.push({
+      id: 9910,
+      x: state.player.x,
+      y: state.player.y + 8,
+      vy: 0,
+      type: 'plasma',
+      life: 10,
+    })
+    stepGame(state, EMPTY_INPUT, FIXED_DT)
+    expect(state.player.weapon).toBe('plasma')
+    expect(state.player.ammo).toBe(56)
+
+    // Inside vehicle: picking up a new special weapon stashes into [Q] Reserve instead of overwriting primary
+    const tank = state.tanks[0]
+    tank.occupied = true
+    state.player.inTankId = tank.id
+    state.pickups.push({
+      id: 9911,
+      x: tank.x + 12,
+      y: tank.y + 12,
+      vy: 0,
+      type: 'rocket',
+      life: 10,
+    })
+    stepGame(state, EMPTY_INPUT, FIXED_DT)
+    expect(state.player.weapon).toBe('plasma')
+    expect(state.player.reserveWeapon).toBe('rocket')
+    expect(state.player.reserveAmmo).toBe(18)
+
+    // 3. Player cannot die to stray damage while boss is already in 'dying' explosion state
+    const bossState = createInitialState('playing', 1)
+    bossState.player.hp = 1
+    bossState.player.invulnTimer = 0
+    bossState.boss.active = true
+    bossState.boss.state = 'dying'
+    bossState.boss.deathTimer = 1.5
+    bossState.projectiles.push({
+      id: 9912,
+      fromPlayer: false,
+      x: bossState.player.x + 8,
+      y: bossState.player.y + 12,
+      vx: 0,
+      vy: 0,
+      gravity: 0,
+      radius: 6,
+      damage: 5,
+      life: 1.0,
+      kind: 'heretic_bolt',
+      explosive: false,
+    })
+    stepGame(bossState, EMPTY_INPUT, FIXED_DT)
+    expect(bossState.status).toBe('playing')
+    expect(bossState.player.hp).toBe(1)
+  })
+
+  it('applies Arcade 1CC 2x score multiplier, +20% enemy projectile speed, and POW/Vehicle clear bonuses', () => {
+    const normal = createInitialState('playing', 1)
+    const hardcore = createInitialState('playing', 1, {
+      mutators: {
+        noVehicles: false,
+        lowGravity: false,
+        ironman1Hp: false,
+        arcade1cc: true,
+      },
+    })
+
+    // Enemy projectile moves 20% faster in Arcade 1CC Hardcore
+    normal.projectiles.push({
+      id: 9920,
+      fromPlayer: false,
+      kind: 'heretic_bolt',
+      x: 200,
+      y: 120,
+      vx: -100,
+      vy: 0,
+      gravity: 0,
+      radius: 3,
+      damage: 1,
+      life: 1.0,
+      explosive: false,
+    })
+    hardcore.projectiles.push({
+      id: 9921,
+      fromPlayer: false,
+      kind: 'heretic_bolt',
+      x: 200,
+      y: 120,
+      vx: -100,
+      vy: 0,
+      gravity: 0,
+      radius: 3,
+      damage: 1,
+      life: 1.0,
+      explosive: false,
+    })
+    stepGame(normal, EMPTY_INPUT, FIXED_DT)
+    stepGame(hardcore, EMPTY_INPUT, FIXED_DT)
+    const normalDx = 200 - normal.projectiles[0].x
+    const hardcoreDx = 200 - hardcore.projectiles[0].x
+    expect(hardcoreDx).toBeCloseTo(normalDx * 1.2, 4)
+
+    // Pickup score is 2x in Arcade 1CC Hardcore (300 vs 150)
+    hardcore.score = 0
+    hardcore.pickups.push({
+      id: 9922,
+      x: hardcore.player.x,
+      y: hardcore.player.y + 8,
+      vy: 0,
+      type: 'ammo',
+      life: 10,
+    })
+    stepGame(hardcore, EMPTY_INPUT, FIXED_DT)
+    expect(hardcore.score).toBe(300)
+  })
+
+  it('supports frontal shield deflection, THERM projectile burning, RKT 2x barricade + brute stagger, and PLASMA cover pierce', () => {
+    // 1. M2 Frontal-shielded brute deflects flat horizontal las shot from the front, but takes damage from elevated angle
+    const m2 = createInitialState('playing', 2)
+    const shieldedBrute = m2.enemies.find(
+      (e) => e.shielded && e.type === 'brute'
+    )
+    expect(shieldedBrute).toBeDefined()
+    shieldedBrute!.activated = true
+    shieldedBrute!.facing = -1
+    m2.player.x = shieldedBrute!.x - 100
+    m2.cameraX = m2.player.x - 60
+    const startHp = shieldedBrute!.hp
+
+    m2.projectiles.push({
+      id: 9930,
+      fromPlayer: true,
+      kind: 'las',
+      x: shieldedBrute!.x - 2,
+      y: shieldedBrute!.y + 12,
+      vx: 300,
+      vy: 0,
+      gravity: 0,
+      radius: 3,
+      damage: 2,
+      life: 1.0,
+    })
+    stepGame(m2, EMPTY_INPUT, FIXED_DT)
+    expect(shieldedBrute!.hp).toBe(startHp)
+
+    // 2. RKT deals 2x damage to barricades and staggers heavy brutes
+    const bar = m2.barricades[0]
+    m2.player.x = bar.x - 80
+    m2.cameraX = m2.player.x - 60
+    const barStartHp = bar.hp
+    m2.projectiles.push({
+      id: 9931,
+      fromPlayer: true,
+      kind: 'rocket',
+      x: bar.x + 2,
+      y: bar.y + 8,
+      vx: 180,
+      vy: 0,
+      gravity: 0,
+      radius: 5,
+      damage: 5,
+      life: 1.0,
+      explosive: true,
+    })
+    stepGame(m2, EMPTY_INPUT, FIXED_DT)
+    expect(bar.hp).toBe(barStartHp - 10)
+
+    // 3. THERM vaporizes incoming enemy projectiles in its frontal cone
+    const m1 = createInitialState('playing', 1)
+    m1.player.weapon = 'thermic'
+    m1.player.ammo = 10
+    m1.player.facing = 1
+    m1.player.fireCooldown = 0
+    m1.projectiles.push({
+      id: 9932,
+      fromPlayer: false,
+      kind: 'acid',
+      x: m1.player.x + 48,
+      y: m1.player.y + 10,
+      vx: -120,
+      vy: 0,
+      gravity: 0,
+      radius: 4,
+      damage: 1,
+      life: 1.5,
+    })
+    stepGame(m1, { ...EMPTY_INPUT, shoot: true }, FIXED_DT)
+    expect(m1.projectiles.some((pr) => pr.id === 9932)).toBe(false)
   })
 })

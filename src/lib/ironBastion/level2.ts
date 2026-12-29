@@ -96,9 +96,9 @@ export function createLevel2Enemies(startId: number): {
     makeL2Enemy(id++, 'spitter', 350, 174),
     makeL2Enemy(id++, 'skitterer', 480, GROUND_Y),
     makeL2Enemy(id++, 'spitter', 655, 162),
-    makeL2Enemy(id++, 'skitterer', 700, GROUND_Y),
+    makeL2Enemy(id++, 'skitterer', 735, GROUND_Y),
     makeL2Enemy(id++, 'spitter', 875, 170),
-    makeL2Enemy(id++, 'brute', 1075, GROUND_Y), // Traitor Legionnaire #1
+    { ...makeL2Enemy(id++, 'brute', 1050, GROUND_Y), shielded: true }, // Frontal-Shielded Legionnaire #1
 
     // Zone 2 — Forge Gantry (Tankette at x=1420)
     makeL2Enemy(id++, 'skitterer', 1160, GROUND_Y),
@@ -106,10 +106,10 @@ export function createLevel2Enemies(startId: number): {
     makeL2Enemy(id++, 'pod', 1340, GROUND_Y),
     makeL2Enemy(id++, 'skitterer', 1640, GROUND_Y),
     makeL2Enemy(id++, 'spitter', 1730, 172),
-    makeL2Enemy(id++, 'brute', 1840, GROUND_Y), // Traitor Legionnaire #2
+    { ...makeL2Enemy(id++, 'brute', 1840, GROUND_Y), shielded: true }, // Frontal-Shielded Legionnaire #2
     makeL2Enemy(id++, 'spitter', 2060, 166),
     makeL2Enemy(id++, 'skitterer', 2100, GROUND_Y),
-    makeL2Enemy(id++, 'brute', 2180, GROUND_Y), // Traitor Legionnaire #3
+    { ...makeL2Enemy(id++, 'brute', 2180, GROUND_Y), shielded: true }, // Frontal-Shielded Legionnaire #3
 
     // Zone 3 — Crimson Reliquary Gauntlet
     makeL2Enemy(id++, 'skitterer', 2340, GROUND_Y),
@@ -197,7 +197,7 @@ export function createLevel2Comrades(startId: number): {
   const comrades: ComradeState[] = [
     {
       id: id++,
-      x: 430,
+      x: 375,
       y: GROUND_Y - 24,
       freed: false,
       saluteTimer: 0,

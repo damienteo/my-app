@@ -150,6 +150,13 @@ function pushSound(state: GameState, sound: SoundEvent) {
   state.soundQueue.push(sound)
 }
 
+function addScore(state: GameState, basePoints: number): number {
+  const mult = state.mutators?.arcade1cc ? 2 : 1
+  const total = Math.round(basePoints * mult)
+  state.score += total
+  return total
+}
+
 function addShake(state: GameState, duration: number, intensity: number) {
   state.shakeTimer = Math.max(state.shakeTimer, duration)
   state.shakeIntensity = Math.max(state.shakeIntensity, intensity)
@@ -725,6 +732,8 @@ export function skipMissionTransition(state: GameState): GameState {
     p.squashX = 1
     p.squashY = 1
     state.particles = []
+    state.projectiles = []
+    state.soundQueue = []
     state.shakeTimer = 0
     state.shakeIntensity = 0
     state.transition = null
@@ -733,6 +742,8 @@ export function skipMissionTransition(state: GameState): GameState {
   }
   if (state.status === 'missionOutro') {
     state.particles = []
+    state.projectiles = []
+    state.soundQueue = []
     state.shakeTimer = 0
     state.shakeIntensity = 0
     state.transition = null
@@ -1208,6 +1219,43 @@ function getActiveTank(state: GameState): TankState | null {
   )
 }
 
+/**
+ * Returns the forgiving core-torso hurtbox for the player (or active vehicle hull).
+ * When the player is crouching on foot, the hurtbox drops and shrinks vertically so
+ * head-height horizontal enemy shots pass cleanly overhead.
+ */
+export function getPlayerHurtbox(state: GameState): {
+  x: number
+  y: number
+  width: number
+  height: number
+} {
+  const activeTank = getActiveTank(state)
+  if (activeTank) {
+    return {
+      x: activeTank.x + 2,
+      y: activeTank.y + 2,
+      width: activeTank.width - 4,
+      height: activeTank.height - 2,
+    }
+  }
+  const p = state.player
+  if (p.crouching) {
+    return {
+      x: p.x + 3,
+      y: p.y + 11,
+      width: p.width - 6,
+      height: p.height - 12,
+    }
+  }
+  return {
+    x: p.x + 3,
+    y: p.y + 4,
+    width: p.width - 6,
+    height: p.height - 5,
+  }
+}
+
 function resolveVerticalPlatforms(
   entity: {
     x: number
@@ -1289,44 +1337,98 @@ function stashCurrentWeapon(p: PlayerState, incoming: WeaponType) {
   }
 }
 
+const WEAPON_PICKUP_SPEC: Record<
+  Exclude<WeaponType, 'las'>,
+  { ammo: number; cap: number; label: string; color: string; burst: string[] }
+> = {
+  heavy: {
+    ammo: 120,
+    cap: 240,
+    label: 'HEAVY AUTOCANNON!',
+    color: '#facc15',
+    burst: ['#fde047', '#ffffff'],
+  },
+  thermic: {
+    ammo: 28,
+    cap: 56,
+    label: 'THERMAL SCATTER!',
+    color: '#fb923c',
+    burst: ['#fb923c', '#fde047'],
+  },
+  rocket: {
+    ammo: 18,
+    cap: 36,
+    label: 'SIEGE ROCKET!',
+    color: '#f87171',
+    burst: ['#f87171', '#fde047'],
+  },
+  plasma: {
+    ammo: 36,
+    cap: 72,
+    label: 'PLASMA RIFLE!',
+    color: '#38bdf8',
+    burst: ['#38bdf8', '#ffffff'],
+  },
+}
+
 function applyPickup(state: GameState, type: DropType, x: number, y: number) {
   const p = state.player
   const tank = getActiveTank(state)
   pushSound(state, 'pickup')
-  state.score += 150
+  addScore(state, 150)
 
-  if (type === 'heavy') {
-    stashCurrentWeapon(p, 'heavy')
-    p.weapon = 'heavy'
-    p.ammo = 120
+  if (
+    type === 'heavy' ||
+    type === 'thermic' ||
+    type === 'rocket' ||
+    type === 'plasma'
+  ) {
+    const spec = WEAPON_PICKUP_SPEC[type]
     p.squashX = 1.22
     p.squashY = 0.84
-    spawnBurst(state, x, y, 6, ['#fde047', '#ffffff'], 35, 95, 160)
-    addFloatingText(state, x, y - 10, 'HEAVY AUTOCANNON!', '#facc15')
-  } else if (type === 'thermic') {
-    stashCurrentWeapon(p, 'thermic')
-    p.weapon = 'thermic'
-    p.ammo = 28
-    p.squashX = 1.22
-    p.squashY = 0.84
-    spawnBurst(state, x, y, 6, ['#fb923c', '#fde047'], 35, 95, 160)
-    addFloatingText(state, x, y - 10, 'THERMAL SCATTER!', '#fb923c')
-  } else if (type === 'rocket') {
-    stashCurrentWeapon(p, 'rocket')
-    p.weapon = 'rocket'
-    p.ammo = 18
-    p.squashX = 1.22
-    p.squashY = 0.84
-    spawnBurst(state, x, y, 6, ['#f87171', '#fde047'], 35, 95, 160)
-    addFloatingText(state, x, y - 10, 'SIEGE ROCKET!', '#f87171')
-  } else if (type === 'plasma') {
-    stashCurrentWeapon(p, 'plasma')
-    p.weapon = 'plasma'
-    p.ammo = 36
-    p.squashX = 1.22
-    p.squashY = 0.84
-    spawnBurst(state, x, y, 6, ['#38bdf8', '#ffffff'], 35, 95, 160)
-    addFloatingText(state, x, y - 10, 'PLASMA RIFLE!', '#38bdf8')
+    spawnBurst(state, x, y, 6, spec.burst, 35, 95, 160)
+
+    // 1. Duplicate primary weapon -> add ammo cleanly up to cap
+    if (p.weapon === type) {
+      p.ammo = Math.min(spec.cap, p.ammo + spec.ammo)
+      addFloatingText(state, x, y - 10, `+${spec.ammo} AMMO!`, spec.color)
+      return
+    }
+    // 2. Duplicate reserve weapon -> add ammo to reserve cleanly without overwriting primary
+    if (p.reserveWeapon === type) {
+      p.reserveAmmo = Math.min(spec.cap, (p.reserveAmmo ?? 0) + spec.ammo)
+      addFloatingText(state, x, y - 10, '+RESERVE AMMO!', spec.color)
+      return
+    }
+    // 3. Driving a vehicle: never silently overwrite an existing on-foot special weapon!
+    if (tank) {
+      if (p.weapon === 'las') {
+        p.weapon = type
+        p.ammo = spec.ammo
+        addFloatingText(state, x, y - 10, `ON-FOOT: ${spec.label}`, spec.color)
+      } else if (!p.reserveWeapon || (p.reserveAmmo ?? 0) <= 0) {
+        p.reserveWeapon = type
+        p.reserveAmmo = spec.ammo
+        addFloatingText(
+          state,
+          x,
+          y - 10,
+          `STORED [Q]: ${spec.label}`,
+          spec.color
+        )
+      } else {
+        tank.shells = Math.min(tank.maxShells, tank.shells + 2)
+        const curSpec = WEAPON_PICKUP_SPEC[p.weapon]
+        p.ammo = Math.min(curSpec.cap, p.ammo + Math.ceil(curSpec.ammo * 0.35))
+        addFloatingText(state, x, y - 10, '+SHELLS & AMMO!', '#93c5fd')
+      }
+      return
+    }
+    // 4. On foot with a new weapon -> stash previous special into Reserve [Q] and equip
+    stashCurrentWeapon(p, type)
+    p.weapon = type
+    p.ammo = spec.ammo
+    addFloatingText(state, x, y - 10, spec.label, spec.color)
   } else if (type === 'medkit') {
     p.hp = Math.min(p.maxHp, p.hp + 2)
     if (tank) tank.hp = Math.min(tank.maxHp, tank.hp + 2)
@@ -1348,7 +1450,15 @@ function applyPickup(state: GameState, type: DropType, x: number, y: number) {
 
 function damagePlayer(state: GameState, amount: number) {
   const p = state.player
-  if (p.invulnTimer > 0 || state.status !== 'playing') return
+  // Never kill the player once the boss is already defeated / mid-death explosion
+  if (
+    p.invulnTimer > 0 ||
+    state.status !== 'playing' ||
+    state.boss.state === 'dying' ||
+    state.boss.defeated
+  ) {
+    return
+  }
 
   const tank = getActiveTank(state)
   if (tank) {
@@ -1400,7 +1510,7 @@ function ejectFromTank(
   tank.occupied = false
   if (slugAttack && !destroyTank) {
     tank.kamikaze = true
-    tank.kamikazeTimer = 0.85
+    tank.kamikazeTimer = 1.0
     tank.vx = tank.facing * 230
     addFloatingText(state, tank.x, tank.y - 16, 'SLUG ATTACK!', '#fb923c')
     pushSound(state, 'rocket')
@@ -1468,7 +1578,8 @@ function dealSplashDamage(
   cx: number,
   cy: number,
   radius: number,
-  damage: number
+  damage: number,
+  isRocket = false
 ) {
   for (const e of state.enemies) {
     if (!e.alive) continue
@@ -1476,6 +1587,13 @@ function dealSplashDamage(
     const dy = e.y + e.height / 2 - cy
     if (dx * dx + dy * dy <= (radius + e.width * 0.5) ** 2) {
       damageEnemy(state, e, damage)
+      // Siege Rockets briefly stagger heavy brutes on impact!
+      if (isRocket && e.alive && e.type === 'brute') {
+        e.staggerTimer = Math.max(e.staggerTimer ?? 0, 0.45)
+        e.vx = 0
+        e.attackCooldown = Math.max(e.attackCooldown, 0.5)
+        addFloatingText(state, e.x, e.y - 10, 'STAGGERED!', '#fde047')
+      }
     }
   }
   const boss = state.boss
@@ -1486,12 +1604,13 @@ function dealSplashDamage(
       damageBoss(state, damage)
     }
   }
+  const propDmg = isRocket ? damage * 2 : damage
   for (const c of state.crates) {
     if (c.broken) continue
     const dx = c.x + c.w / 2 - cx
     const dy = c.y + c.h / 2 - cy
     if (dx * dx + dy * dy <= (radius + 16) ** 2) {
-      damageCrate(state, c, damage)
+      damageCrate(state, c, propDmg)
     }
   }
   for (const b of state.barricades) {
@@ -1499,7 +1618,7 @@ function dealSplashDamage(
     const dx = b.x + b.w / 2 - cx
     const dy = b.y + b.h / 2 - cy
     if (dx * dx + dy * dy <= (radius + b.w * 0.5) ** 2) {
-      damageBarricade(state, b, damage)
+      damageBarricade(state, b, propDmg)
     }
   }
 }
@@ -1612,8 +1731,7 @@ function damageEnemy(
           : enemy.type === 'spitter'
             ? 200
             : 100
-    const points = basePoints * state.comboMultiplier
-    state.score += points
+    const points = addScore(state, basePoints * state.comboMultiplier)
     pushSound(
       state,
       enemy.type === 'brute' || enemy.type === 'pod' ? 'explosion' : 'enemy_die'
@@ -1709,14 +1827,22 @@ function damageBoss(state: GameState, dmg: number) {
     boss.deathTimer = 2.4
     boss.vx = 0
     boss.vy = 0
-    state.score += 3000
+    addScore(state, 3000)
+    // Simultaneous death/victory grace: prevent lingering hazards/shots from triggering Game Over
+    state.player.invulnTimer = Math.max(state.player.invulnTimer, 3.0)
+    if (state.status === 'gameover') {
+      state.status = 'playing'
+      state.player.hp = Math.max(1, state.player.hp)
+    }
     pushSound(state, 'boss_roar')
     addShake(state, 0.6, 8)
-    // Clear remaining minions & enemy shots cleanly
+    // Clear remaining minions, lethal orbital strikes, toxic spore clouds & enemy shots cleanly
     for (const e of state.enemies) {
       if (e.x >= state.bossArenaLockX - 60) e.alive = false
     }
     state.projectiles = state.projectiles.filter((pr) => pr.fromPlayer)
+    state.hazards = state.hazards.filter((h) => h.kind !== 'orbital_strike')
+    state.explosions = state.explosions.filter((ex) => ex.kind !== 'spore')
   }
 }
 
@@ -1746,41 +1872,42 @@ export type PlayerMuzzleStance =
   'idle_shoot' | 'run_shoot' | 'crouch_shoot' | 'jump_shoot'
 
 /**
- * Explicit per-stance & per-aim barrel tip offsets `(dx, dy)` relative to
+ * Pixel-measured per-stance & per-aim barrel tip offsets `(dx, dy)` relative to
  * `(player.x + player.width / 2, player.y)`, with `dx` mirrored by `player.facing`.
- * Calibrated to waist/mid-torso rifle height on the sliced sprites (not chin/chest).
+ * Projected directly from sliced 64x64 cell barrel-tip pixels through `drawSize = 46`,
+ * `scale = 46/64 = 0.71875`, and `SHEET_BASELINE_Y = 62` (`player.y + 26 = GROUND_Y`).
  */
 export const PLAYER_BARREL_OFFSETS: Record<
   PlayerMuzzleStance,
   Record<AimDirection, { dx: number; dy: number }>
 > = {
   idle_shoot: {
-    forward: { dx: 17, dy: 11 },
-    'up-diag': { dx: 13, dy: 1 },
-    up: { dx: 3, dy: -5 },
-    'down-diag': { dx: 13, dy: 18 },
-    down: { dx: 1, dy: 23 },
+    forward: { dx: 22, dy: 0 },
+    'up-diag': { dx: 20, dy: -15 },
+    up: { dx: 9, dy: -25 },
+    'down-diag': { dx: 12, dy: 9 },
+    down: { dx: 5, dy: 11 },
   },
   run_shoot: {
-    forward: { dx: 18, dy: 12 },
-    'up-diag': { dx: 14, dy: 2 },
-    up: { dx: 3, dy: -4 },
-    'down-diag': { dx: 14, dy: 19 },
-    down: { dx: 1, dy: 23 },
+    forward: { dx: 22, dy: -1 },
+    'up-diag': { dx: 20, dy: -16 },
+    up: { dx: 9, dy: -26 },
+    'down-diag': { dx: 12, dy: 8 },
+    down: { dx: 5, dy: 10 },
   },
   crouch_shoot: {
-    forward: { dx: 17, dy: 16 },
-    'up-diag': { dx: 13, dy: 6 },
-    up: { dx: 3, dy: 0 },
-    'down-diag': { dx: 13, dy: 21 },
-    down: { dx: 1, dy: 24 },
+    forward: { dx: 18, dy: 4 },
+    'up-diag': { dx: 16, dy: -10 },
+    up: { dx: 8, dy: -20 },
+    'down-diag': { dx: 12, dy: 14 },
+    down: { dx: 5, dy: 16 },
   },
   jump_shoot: {
-    forward: { dx: 17, dy: 12 },
-    'up-diag': { dx: 13, dy: 2 },
-    up: { dx: 3, dy: -4 },
-    'down-diag': { dx: 13, dy: 19 },
-    down: { dx: 1, dy: 24 },
+    forward: { dx: 17, dy: 0 },
+    'up-diag': { dx: 18, dy: -15 },
+    up: { dx: 9, dy: -25 },
+    'down-diag': { dx: 14, dy: 14 },
+    down: { dx: 15, dy: 18 },
   },
 }
 
@@ -1789,10 +1916,10 @@ const WEAPON_BARREL_DELTA: Record<
   { dx: number; dy: number }
 > = {
   las: { dx: 0, dy: 0 },
-  heavy: { dx: 2, dy: 2 },
-  thermic: { dx: 1, dy: 0 },
-  rocket: { dx: 3, dy: -4 },
-  plasma: { dx: 1, dy: 1 },
+  heavy: { dx: 1, dy: 3 },
+  thermic: { dx: -2, dy: 1 },
+  rocket: { dx: -4, dy: -3 },
+  plasma: { dx: -5, dy: 1 },
 }
 
 export function getPlayerMuzzle(p: PlayerState): {
@@ -1860,8 +1987,8 @@ export function getTankMuzzle(tank: TankState): {
   }
   if (tank.kind === 'hover') {
     return {
-      x: tank.x + tank.width / 2 + Math.cos(angle) * 18,
-      y: tank.y + 14 + Math.sin(angle) * 10,
+      x: tank.x + tank.width / 2 + Math.cos(angle) * 20,
+      y: tank.y + 16 + Math.sin(angle) * 14,
       angle,
     }
   }
@@ -2010,13 +2137,28 @@ function firePlayerWeapon(state: GameState) {
     p.fireCooldown = 0.34
     p.ammo -= 1
     pushSound(state, 'thermic')
-    // Role differentiation: Thermal Scatter burns away nearby M5 toxic death clouds on foot!
+    // Role differentiation: Thermal Scatter burns away M5 toxic death clouds AND vaporizes enemy projectiles in its cone!
     if (state.level === 5) {
       state.explosions = state.explosions.filter(
         (ex) =>
           ex.kind !== 'spore' || Math.hypot(ex.x - muzzleX, ex.y - muzzleY) > 76
       )
     }
+    const survivedProj: GameState['projectiles'] = []
+    for (const epr of state.projectiles) {
+      if (!epr.fromPlayer) {
+        const pdx = epr.x - muzzleX
+        const pdy = epr.y - muzzleY
+        const dist = Math.hypot(pdx, pdy)
+        const dot = dist > 0 ? (pdx * dirX + pdy * dirY) / dist : 1
+        if (dist <= 78 && dot >= 0.55) {
+          spawnBurst(state, epr.x, epr.y, 3, ['#fb923c', '#fde047'], 20, 75)
+          continue
+        }
+      }
+      survivedProj.push(epr)
+    }
+    state.projectiles = survivedProj
     addShake(state, 0.08, 2.5)
     const angles = [-0.26, -0.13, 0, 0.13, 0.26]
     for (const offset of angles) {
@@ -2197,7 +2339,7 @@ function freeComrade(state: GameState, comrade: GameState['comrades'][number]) {
   comrade.freed = true
   comrade.saluteTimer = 0.75
   state.comradesRescued += 1
-  state.score += 500
+  addScore(state, 500)
   pushSound(state, 'rescue')
   addFloatingText(
     state,
@@ -2299,6 +2441,17 @@ function updateEnemies(state: GameState, dt: number) {
           : 0
         if (m6Early && activeEnemyShots >= 2) {
           e.attackCooldown = 0.45
+        } else if (
+          (state.level === 3 || state.level === 6) &&
+          Math.abs(e.y + e.height - (state.player.y + state.player.height)) <
+            20 &&
+          (e.duckSweepTimer ?? 0) <= 0 &&
+          state.nextId % 2 === 0
+        ) {
+          // Telegraphed head-height horizontal beam/bolt sweep (M3/M6) forcing intentional crouch-ducking!
+          e.duckSweepTimer = 0.65
+          e.duckSweepY = e.y + e.height - 22
+          e.attackCooldown = 1.9 + (m6Early ? 0.3 : 0)
         } else {
           e.attackCooldown =
             (state.level === 3 ? 1.45 : state.level === 2 ? 1.55 : 1.9) +
@@ -2326,7 +2479,33 @@ function updateEnemies(state: GameState, dt: number) {
           })
         }
       }
+      // Fire the telegraphed head-height horizontal bolt sweep once the 0.65s telegraph completes!
+      if ((e.duckSweepTimer ?? 0) > 0) {
+        e.duckSweepTimer = Math.max(0, (e.duckSweepTimer ?? 0) - dt)
+        if (e.duckSweepTimer <= 0) {
+          const sweepY = e.duckSweepY ?? e.y + e.height - 22
+          const muzzleX = e.x + e.width / 2 + e.facing * 16
+          state.projectiles.push({
+            id: state.nextId++,
+            fromPlayer: false,
+            kind: 'warp_bolt',
+            x: muzzleX,
+            y: sweepY,
+            vx: e.facing * 285,
+            vy: 0,
+            damage: 1,
+            radius: 3,
+            gravity: 0,
+            life: 2.0,
+          })
+        }
+      }
     } else if (e.type === 'brute') {
+      if ((e.staggerTimer ?? 0) > 0) {
+        e.staggerTimer = Math.max(0, (e.staggerTimer ?? 0) - dt)
+        e.vx = 0
+        continue
+      }
       e.aiTimer += dt
       if (state.level === 3 && Math.abs(dx) < 300) {
         // Exalted Warp Sorcerer teleport-blinks every ~3.4s with cyan-magenta sparks!
@@ -2446,17 +2625,17 @@ function updateEnemies(state: GameState, dt: number) {
 
     // Contact damage with player / tank (+ Metal Slug Tankette tread crush & bumper pushback!)
     const activeTank = getActiveTank(state)
-    const targetBox = activeTank ?? state.player
+    const hurtbox = getPlayerHurtbox(state)
     if (
       rectsOverlap(
         e.x + 2,
         e.y + 2,
         e.width - 4,
         e.height - 2,
-        targetBox.x + 2,
-        targetBox.y + 2,
-        targetBox.width - 4,
-        targetBox.height - 2
+        hurtbox.x,
+        hurtbox.y,
+        hurtbox.width,
+        hurtbox.height
       )
     ) {
       if (activeTank) {
@@ -2517,15 +2696,17 @@ function updateBoss(state: GameState, dt: number) {
     if (boss.deathTimer <= 0) {
       boss.defeated = true
       // Classic Metal Slug POW Streak Bonus (if zero deaths!) + Vehicle Preservation Bonus
+      state.powStreakBonus = 0
+      state.vehiclePreservedBonus = 0
       if (state.deaths === 0 && state.comradesRescued > 0) {
-        state.score += state.comradesRescued * 1000
+        state.powStreakBonus = addScore(state, state.comradesRescued * 1000)
       }
       if (
         state.tanks.some(
           (t) => !t.destroyed && (t.occupied || t.hp === t.maxHp)
         )
       ) {
-        state.score += 2000
+        state.vehiclePreservedBonus = addScore(state, 2000)
       }
       if (state.bossRush && state.level < 6) {
         // Boss Rush: seamlessly advance to next boss with +2 HP & ammo refill!
@@ -2865,16 +3046,17 @@ function updateBoss(state: GameState, dt: number) {
   }
 
   // Contact damage
+  const bossHurtbox = getPlayerHurtbox(state)
   if (
     rectsOverlap(
       boss.x + 8,
       boss.y + 8,
       boss.width - 16,
       boss.height - 10,
-      targetBox.x + 2,
-      targetBox.y + 2,
-      targetBox.width - 4,
-      targetBox.height - 2
+      bossHurtbox.x,
+      bossHurtbox.y,
+      bossHurtbox.width,
+      bossHurtbox.height
     )
   ) {
     damagePlayer(state, 1)
@@ -2888,9 +3070,20 @@ function updateProjectiles(state: GameState, dt: number) {
     pr.life -= dt
     if (pr.life <= 0) continue
 
-    pr.vy += pr.gravity * dt
-    pr.x += pr.vx * dt
-    pr.y += pr.vy * dt
+    const speedScale = !pr.fromPlayer && state.mutators?.arcade1cc ? 1.2 : 1
+    pr.vy += pr.gravity * dt * speedScale
+    pr.x += pr.vx * dt * speedScale
+    pr.y += pr.vy * dt * speedScale
+
+    // Cull off-screen projectiles promptly so peak M4/M6 battles never accumulate stale shots
+    if (
+      pr.x < state.cameraX - 80 ||
+      pr.x > state.cameraX + VIEW_W + 80 ||
+      pr.y < -48 ||
+      pr.y > GROUND_Y + 96
+    ) {
+      continue
+    }
 
     let hit = false
 
@@ -2937,8 +3130,10 @@ function updateProjectiles(state: GameState, dt: number) {
       // Destructible Barricades / Bunkers / Explosive Barrels
       if (!hit) {
         for (const bar of state.barricades) {
+          const barHitKey = -bar.id
           if (
             !bar.destroyed &&
+            !(pr.piercing && pr.hitIds?.includes(barHitKey)) &&
             rectsOverlap(
               pr.x - prPad,
               pr.y - prPad,
@@ -2951,8 +3146,13 @@ function updateProjectiles(state: GameState, dt: number) {
             )
           ) {
             if (!pr.explosive) damageBarricade(state, bar, pr.damage)
-            hit = true
-            break
+            // PLASMA pierces thin cover/sandbags instead of stopping!
+            if (pr.piercing && bar.kind !== 'bunker') {
+              pr.hitIds?.push(barHitKey)
+            } else {
+              hit = true
+              break
+            }
           }
         }
       }
@@ -2997,6 +3197,41 @@ function updateProjectiles(state: GameState, dt: number) {
               enemy.height + 8
             )
           ) {
+            // Frontal-shielded troopers (M2/M6) deflect straight horizontal non-piercing bullets from the front!
+            const hittingFront =
+              (pr.vx > 0 && enemy.facing === -1) ||
+              (pr.vx < 0 && enemy.facing === 1)
+            const isFlatHorizontal = Math.abs(pr.vy) < 40
+            if (
+              enemy.shielded &&
+              hittingFront &&
+              isFlatHorizontal &&
+              !pr.piercing &&
+              !pr.explosive
+            ) {
+              enemy.hitFlash = 0.16
+              pushSound(state, 'hit')
+              spawnBurst(
+                state,
+                pr.x,
+                pr.y,
+                4,
+                ['#38bdf8', '#ffffff', '#e2e8f0'],
+                45,
+                125
+              )
+              if (state.nextId++ % 3 === 0) {
+                addFloatingText(
+                  state,
+                  enemy.x,
+                  enemy.y - 8,
+                  'DEFLECT!',
+                  '#38bdf8'
+                )
+              }
+              hit = true
+              break
+            }
             if (!pr.explosive) {
               damageEnemy(state, enemy, pr.damage, Boolean(pr.piercing))
             }
@@ -3073,17 +3308,17 @@ function updateProjectiles(state: GameState, dt: number) {
         }
       }
       if (!hit) {
-        const targetBox = getActiveTank(state) ?? state.player
+        const hurtbox = getPlayerHurtbox(state)
         if (
           rectsOverlap(
             pr.x - pr.radius,
             pr.y - pr.radius,
             pr.radius * 2,
             pr.radius * 2,
-            targetBox.x + 2,
-            targetBox.y + 2,
-            targetBox.width - 4,
-            targetBox.height - 2
+            hurtbox.x,
+            hurtbox.y,
+            hurtbox.width,
+            hurtbox.height
           )
         ) {
           damagePlayer(state, pr.damage)
@@ -3117,7 +3352,14 @@ function updateProjectiles(state: GameState, dt: number) {
           2,
           5
         )
-        dealSplashDamage(state, pr.x, pr.y, radius, pr.damage)
+        dealSplashDamage(
+          state,
+          pr.x,
+          pr.y,
+          radius,
+          pr.damage,
+          pr.kind === 'rocket'
+        )
       } else {
         spawnBurst(
           state,
@@ -3662,6 +3904,20 @@ export function stepGame(
     t.kamikazeTimer = Math.max(0, (t.kamikazeTimer ?? 0) - dt)
     t.x += t.vx * dt
     t.treadPhase += dt * 22
+    // Blazing flame trail while rocketing forward
+    if (state.nextId++ % 2 === 0) {
+      state.particles.push({
+        x: t.x + (t.facing === 1 ? 4 : t.width - 4),
+        y: t.y + t.height * 0.55,
+        vx: -t.facing * 75,
+        vy: -18 - (state.nextId % 24),
+        size: 3,
+        color: state.nextId % 3 === 0 ? '#fde047' : '#f97316',
+        life: 0.22,
+        maxLife: 0.22,
+        gravity: -20,
+      })
+    }
     const hitEnemy = state.enemies.some(
       (e) =>
         e.alive &&
@@ -4491,7 +4747,10 @@ export function stepGame(
     ex.age += dt
     if (ex.age < ex.duration) nextExplosions.push(ex)
   }
-  state.explosions = nextExplosions
+  state.explosions =
+    nextExplosions.length > 48
+      ? nextExplosions.slice(nextExplosions.length - 48)
+      : nextExplosions
 
   const nextTexts: GameState['floatingTexts'] = []
   for (const ft of state.floatingTexts) {
@@ -4500,7 +4759,12 @@ export function stepGame(
     ft.y -= 22 * dt
     nextTexts.push(ft)
   }
-  state.floatingTexts = nextTexts
+  state.floatingTexts =
+    nextTexts.length > 24 ? nextTexts.slice(nextTexts.length - 24) : nextTexts
+
+  if (state.projectiles.length > 120) {
+    state.projectiles = state.projectiles.slice(state.projectiles.length - 120)
+  }
 
   // High-water mark mission progress so backing up in ambushes/boss arenas never ticks HUD % backward
   const currentPct = Math.min(

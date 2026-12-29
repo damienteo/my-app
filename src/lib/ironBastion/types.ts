@@ -183,6 +183,13 @@ export interface EnemyState {
   alive: boolean
   deathTimer?: number
   inCover?: boolean
+  /** Frontal ballistic shield (M2/M6): deflects straight horizontal bullets from the front. */
+  shielded?: boolean
+  /** Brief rocket-impact stagger timer that pauses heavy brute movement/attacks. */
+  staggerTimer?: number
+  /** Telegraphed head-height horizontal sweep timer (M3/M6) forcing intentional crouch-ducking. */
+  duckSweepTimer?: number
+  duckSweepY?: number
   coverTimer?: number
   variant?:
     | 'default'
@@ -411,6 +418,7 @@ export interface ChallengeMutators {
   noVehicles: boolean
   lowGravity: boolean
   ironman1Hp: boolean
+  arcade1cc?: boolean
 }
 
 export interface TransitionState {
@@ -451,6 +459,8 @@ export interface GameState {
   kills: number
   comradesRescued: number
   totalComrades: number
+  powStreakBonus?: number
+  vehiclePreservedBonus?: number
   maxProgressPct: number
   comboCount: number
   comboTimer: number

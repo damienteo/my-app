@@ -50,7 +50,7 @@ function getLevel2BgBuf() {
 function drawLevel2Backdrop(ctx: CanvasRenderingContext2D, state: GameState) {
   const buf = getLevel2BgBuf()
   const t = state.elapsedTime
-  const cam = state.cameraX
+  const cam = Math.round(state.cameraX)
   if (!buf) return
 
   const bctx = buf.ctx
@@ -170,7 +170,7 @@ function drawLevel2Backdrop(ctx: CanvasRenderingContext2D, state: GameState) {
 
 function drawLivingAtmosphere(ctx: CanvasRenderingContext2D, state: GameState) {
   const t = state.elapsedTime
-  const cam = state.cameraX
+  const cam = Math.round(state.cameraX)
   const lvl = state.level
   const ambFx = getLoadedSprite('ambientBackdropFxSheet')
 
@@ -493,7 +493,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
   const isL4 = state.level === 4
   const isL5 = state.level === 5
   const isL6 = state.level === 6
-  const cam = state.cameraX
+  const cam = Math.round(state.cameraX)
   const bg = getLoadedSprite(
     isL6
       ? 'backdropLevel5'
@@ -658,7 +658,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: GameState) {
 }
 
 function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
-  const cam = state.cameraX
+  const cam = Math.round(state.cameraX)
   const isL2 = state.level === 2
   const isL3 = state.level === 3
   const isL4 = state.level === 4
@@ -2490,7 +2490,7 @@ function drawForegroundSilhouettes(
   ctx: CanvasRenderingContext2D,
   state: GameState
 ) {
-  const cam = state.cameraX
+  const cam = Math.round(state.cameraX)
   const lvl = state.level
   const fgScroll = cam * 1.25
   const progress = Math.max(
@@ -2610,7 +2610,7 @@ function drawAlly(
 }
 
 function drawDebugOverlay(ctx: CanvasRenderingContext2D, state: GameState) {
-  const cam = state.cameraX
+  const cam = Math.round(state.cameraX)
   const drawCross = (x: number, y: number, color: string, size = 3) => {
     ctx.strokeStyle = color
     ctx.lineWidth = 1
@@ -2699,13 +2699,15 @@ function drawDebugOverlay(ctx: CanvasRenderingContext2D, state: GameState) {
     const ty = Math.floor(t.y)
     if (tx + t.width < -20 || tx > VIEW_W + 20) continue
     const drawSize =
-      t.kind === 'flame_tank'
-        ? 68
-        : t.kind === 'walker'
-          ? 66
-          : t.kind === 'hover'
-            ? 60
-            : 64
+      t.kind === 'chem_tank'
+        ? 74
+        : t.kind === 'flame_tank'
+          ? 68
+          : t.kind === 'walker'
+            ? 66
+            : t.kind === 'hover'
+              ? 62
+              : 64
     const anchorX = tx + t.width / 2
     const anchorY = ty + t.height + (t.kind === 'hover' ? 0 : 2)
 
@@ -2846,7 +2848,7 @@ export function renderGame(
   drawBackdrop(ctx, state)
   drawWorldTerrain(ctx, state)
 
-  const cam = state.cameraX
+  const cam = Math.round(state.cameraX)
   for (const hz of state.hazards) drawHazard(ctx, hz, cam, state.elapsedTime)
   // M6 Siege Wave 2/3 Portal & Drop-Pod 0.85s warning telegraphs (pulsing reticle before spawn!)
   for (const ps of state.pendingSpawns) {
@@ -2894,14 +2896,53 @@ export function renderGame(
     )
   }
   for (const enemy of state.enemies) {
+    const esx = Math.floor(enemy.x - cam)
+    const esy = Math.floor(enemy.y)
     characterRenderer.drawEnemy(
       ctx,
       enemy,
       state.level,
-      Math.floor(enemy.x - cam),
-      Math.floor(enemy.y),
+      esx,
+      esy,
       state.elapsedTime
     )
+    // Fallback frontal shield bar only while shieldedTroopersSheet is still loading
+    if (
+      enemy.alive &&
+      enemy.shielded &&
+      !getLoadedSprite('shieldedTroopersSheet')
+    ) {
+      const shX = enemy.facing === -1 ? esx - 3 : esx + enemy.width
+      ctx.fillStyle = '#334155'
+      ctx.fillRect(shX, esy + 3, 4, enemy.height - 6)
+      ctx.fillStyle = '#38bdf8'
+      ctx.fillRect(
+        shX + (enemy.facing === -1 ? 0 : 2),
+        esy + 5,
+        2,
+        enemy.height - 10
+      )
+    }
+    // Telegraphed head-height horizontal beam/bolt sightline (M3/M6) — forces crouch-ducking!
+    if (enemy.alive && (enemy.duckSweepTimer ?? 0) > 0) {
+      const sweepY = Math.floor(enemy.duckSweepY ?? esy + enemy.height - 22)
+      const blink = Math.floor(state.elapsedTime * 22) % 2 === 0
+      const startX = esx + enemy.width / 2 + enemy.facing * 14
+      const endX = enemy.facing === -1 ? 0 : VIEW_W
+      ctx.save()
+      ctx.strokeStyle = blink
+        ? 'rgba(232, 121, 249, 0.85)'
+        : 'rgba(56, 189, 248, 0.55)'
+      ctx.lineWidth = blink ? 2 : 1
+      ctx.beginPath()
+      ctx.moveTo(startX, sweepY)
+      ctx.lineTo(endX, sweepY)
+      ctx.stroke()
+      ctx.fillStyle = '#fde047'
+      ctx.font = 'bold 6px monospace'
+      ctx.fillText('DUCK!', Math.max(8, Math.min(VIEW_W - 28, esx)), sweepY - 5)
+      ctx.restore()
+    }
   }
   characterRenderer.drawBoss(
     ctx,
@@ -3023,7 +3064,8 @@ export function renderGame(
       6,
       Math.min(VIEW_W - Math.ceil(textW) - 6, Math.floor(ft.x - cam))
     )
-    const drawY = Math.max(36, Math.floor(ft.y))
+    const maxCalloutY = state.boss.active && !state.boss.defeated ? 228 : 254
+    const drawY = Math.min(maxCalloutY, Math.max(36, Math.floor(ft.y)))
     ctx.globalAlpha = Math.min(1, ft.life * 1.4)
     ctx.fillStyle = '#09090b'
     ctx.fillText(ft.text, drawX + 1, drawY + 1)
@@ -3054,7 +3096,7 @@ function drawTransitionSetPieces(
 ) {
   const tr = state.transition
   if (!tr) return
-  const cam = state.cameraX
+  const cam = Math.round(state.cameraX)
   const t = state.elapsedTime
 
   const trSheet = getLoadedSprite('transitionSetpiecesSheet')
