@@ -1606,6 +1606,27 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       }
     }
 
+    // Dedicated 4x2 Shielded Trooper sprite sheet for M2 Crimson Breachers & M6 Siege Bulwarks!
+    if (e.alive && e.shielded && (level === 2 || level === 6)) {
+      const shieldSheet = getLoadedSprite('shieldedTroopersSheet')
+      if (shieldSheet) {
+        const baseCol = level === 2 ? 0 : 2
+        const col = e.hitFlash > 0 ? baseCol + 1 : baseCol
+        const row = Math.abs(e.vx) > 2 ? Math.floor(e.animTime * 6) % 2 : 0
+        this.drawSheetFrame(
+          mainCtx,
+          shieldSheet,
+          col,
+          row,
+          anchorX,
+          anchorY,
+          56,
+          { flipX, baselineY: 59 }
+        )
+        return
+      }
+    }
+
     // IP-safe enemy swaps: M3 Gilded Astrolabe Automaton (Row 0), M4 Iron-Helm Siege Berserker (Row 1)
     if (ipPolish && e.type === 'spitter' && (level === 3 || level === 4)) {
       const pRow = level === 3 ? 0 : 1
@@ -2319,8 +2340,36 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
     sy: number,
     elapsedTime: number
   ) {
-    // Render smoking Col 7 Burning Wreck for destroyed vehicles!
+    // Render dedicated charred smoking wreckage hull for destroyed vehicles!
     if (tank.destroyed) {
+      const dedicatedWrecks = getLoadedSprite('vehicleWrecksSheet')
+      if (dedicatedWrecks) {
+        const wreckCol =
+          tank.kind === 'flame_tank' || tank.kind === 'chem_tank'
+            ? 3
+            : tank.kind === 'hover'
+              ? 2
+              : tank.kind === 'walker'
+                ? 1
+                : 0
+        const drawSz =
+          tank.kind === 'flame_tank' || tank.kind === 'chem_tank'
+            ? 66
+            : tank.kind === 'walker'
+              ? 60
+              : 62
+        this.drawSheetFrame(
+          mainCtx,
+          dedicatedWrecks,
+          wreckCol,
+          0,
+          sx + tank.width / 2,
+          sy + tank.height + 2,
+          drawSz,
+          { flipX: tank.facing === -1, baselineY: 59 }
+        )
+        return
+      }
       const wreckSheet = getLoadedSprite(
         tank.kind === 'chem_tank'
           ? 'plagueSheet'

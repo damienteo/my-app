@@ -3209,6 +3209,7 @@ function updateProjectiles(state: GameState, dt: number) {
               !pr.piercing &&
               !pr.explosive
             ) {
+              enemy.hitFlash = 0.16
               pushSound(state, 'hit')
               spawnBurst(
                 state,

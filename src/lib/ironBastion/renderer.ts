@@ -2906,8 +2906,12 @@ export function renderGame(
       esy,
       state.elapsedTime
     )
-    // Frontal ballistic shield visual indicator on M2/M6 shielded troopers
-    if (enemy.alive && enemy.shielded) {
+    // Fallback frontal shield bar only while shieldedTroopersSheet is still loading
+    if (
+      enemy.alive &&
+      enemy.shielded &&
+      !getLoadedSprite('shieldedTroopersSheet')
+    ) {
       const shX = enemy.facing === -1 ? esx - 3 : esx + enemy.width
       ctx.fillStyle = '#334155'
       ctx.fillRect(shX, esy + 3, 4, enemy.height - 6)
