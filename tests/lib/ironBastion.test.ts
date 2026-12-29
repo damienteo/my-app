@@ -658,4 +658,76 @@ describe('Iron Bastion game engine', () => {
     stepGame(state, EMPTY_INPUT, FIXED_DT)
     expect(p.hp).toBe(initialHp - 1)
   })
+
+  it('prevents soft-locks on boss death, transition skip, duplicate pickups, and vehicle pickups', () => {
+    // 1. Transition skip grounds player, clears transition/shake/soundEvents, unlocks gameplay
+    const intro = createInitialState('missionIntro', 2)
+    intro.shakeTimer = 0.5
+    intro.soundQueue.push('gate_grind')
+    skipMissionTransition(intro)
+    expect(intro.status).toBe('playing')
+    expect(intro.transition).toBeNull()
+    expect(intro.player.grounded).toBe(true)
+    expect(intro.player.x).toBe(64)
+    expect(intro.shakeTimer).toBe(0)
+    expect(intro.soundQueue).toHaveLength(0)
+
+    // 2. Duplicate weapon pickup adds ammo instead of overwriting; vehicle pickup stashes into [Q]
+    const state = createInitialState('playing', 1)
+    state.player.weapon = 'plasma'
+    state.player.ammo = 20
+    state.pickups.push({
+      id: 9910,
+      x: state.player.x,
+      y: state.player.y + 8,
+      vy: 0,
+      type: 'plasma',
+      life: 10,
+    })
+    stepGame(state, EMPTY_INPUT, FIXED_DT)
+    expect(state.player.weapon).toBe('plasma')
+    expect(state.player.ammo).toBe(56)
+
+    // Inside vehicle: picking up a new special weapon stashes into [Q] Reserve instead of overwriting primary
+    const tank = state.tanks[0]
+    tank.occupied = true
+    state.player.inTankId = tank.id
+    state.pickups.push({
+      id: 9911,
+      x: tank.x + 12,
+      y: tank.y + 12,
+      vy: 0,
+      type: 'rocket',
+      life: 10,
+    })
+    stepGame(state, EMPTY_INPUT, FIXED_DT)
+    expect(state.player.weapon).toBe('plasma')
+    expect(state.player.reserveWeapon).toBe('rocket')
+    expect(state.player.reserveAmmo).toBe(18)
+
+    // 3. Player cannot die to stray damage while boss is already in 'dying' explosion state
+    const bossState = createInitialState('playing', 1)
+    bossState.player.hp = 1
+    bossState.player.invulnTimer = 0
+    bossState.boss.active = true
+    bossState.boss.state = 'dying'
+    bossState.boss.deathTimer = 1.5
+    bossState.projectiles.push({
+      id: 9912,
+      fromPlayer: false,
+      x: bossState.player.x + 8,
+      y: bossState.player.y + 12,
+      vx: 0,
+      vy: 0,
+      gravity: 0,
+      radius: 6,
+      damage: 5,
+      life: 1.0,
+      kind: 'heretic_bolt',
+      explosive: false,
+    })
+    stepGame(bossState, EMPTY_INPUT, FIXED_DT)
+    expect(bossState.status).toBe('playing')
+    expect(bossState.player.hp).toBe(1)
+  })
 })

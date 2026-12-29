@@ -725,6 +725,8 @@ export function skipMissionTransition(state: GameState): GameState {
     p.squashX = 1
     p.squashY = 1
     state.particles = []
+    state.projectiles = []
+    state.soundQueue = []
     state.shakeTimer = 0
     state.shakeIntensity = 0
     state.transition = null
@@ -733,6 +735,8 @@ export function skipMissionTransition(state: GameState): GameState {
   }
   if (state.status === 'missionOutro') {
     state.particles = []
+    state.projectiles = []
+    state.soundQueue = []
     state.shakeTimer = 0
     state.shakeIntensity = 0
     state.transition = null
@@ -1326,44 +1330,98 @@ function stashCurrentWeapon(p: PlayerState, incoming: WeaponType) {
   }
 }
 
+const WEAPON_PICKUP_SPEC: Record<
+  Exclude<WeaponType, 'las'>,
+  { ammo: number; cap: number; label: string; color: string; burst: string[] }
+> = {
+  heavy: {
+    ammo: 120,
+    cap: 240,
+    label: 'HEAVY AUTOCANNON!',
+    color: '#facc15',
+    burst: ['#fde047', '#ffffff'],
+  },
+  thermic: {
+    ammo: 28,
+    cap: 56,
+    label: 'THERMAL SCATTER!',
+    color: '#fb923c',
+    burst: ['#fb923c', '#fde047'],
+  },
+  rocket: {
+    ammo: 18,
+    cap: 36,
+    label: 'SIEGE ROCKET!',
+    color: '#f87171',
+    burst: ['#f87171', '#fde047'],
+  },
+  plasma: {
+    ammo: 36,
+    cap: 72,
+    label: 'PLASMA RIFLE!',
+    color: '#38bdf8',
+    burst: ['#38bdf8', '#ffffff'],
+  },
+}
+
 function applyPickup(state: GameState, type: DropType, x: number, y: number) {
   const p = state.player
   const tank = getActiveTank(state)
   pushSound(state, 'pickup')
   state.score += 150
 
-  if (type === 'heavy') {
-    stashCurrentWeapon(p, 'heavy')
-    p.weapon = 'heavy'
-    p.ammo = 120
+  if (
+    type === 'heavy' ||
+    type === 'thermic' ||
+    type === 'rocket' ||
+    type === 'plasma'
+  ) {
+    const spec = WEAPON_PICKUP_SPEC[type]
     p.squashX = 1.22
     p.squashY = 0.84
-    spawnBurst(state, x, y, 6, ['#fde047', '#ffffff'], 35, 95, 160)
-    addFloatingText(state, x, y - 10, 'HEAVY AUTOCANNON!', '#facc15')
-  } else if (type === 'thermic') {
-    stashCurrentWeapon(p, 'thermic')
-    p.weapon = 'thermic'
-    p.ammo = 28
-    p.squashX = 1.22
-    p.squashY = 0.84
-    spawnBurst(state, x, y, 6, ['#fb923c', '#fde047'], 35, 95, 160)
-    addFloatingText(state, x, y - 10, 'THERMAL SCATTER!', '#fb923c')
-  } else if (type === 'rocket') {
-    stashCurrentWeapon(p, 'rocket')
-    p.weapon = 'rocket'
-    p.ammo = 18
-    p.squashX = 1.22
-    p.squashY = 0.84
-    spawnBurst(state, x, y, 6, ['#f87171', '#fde047'], 35, 95, 160)
-    addFloatingText(state, x, y - 10, 'SIEGE ROCKET!', '#f87171')
-  } else if (type === 'plasma') {
-    stashCurrentWeapon(p, 'plasma')
-    p.weapon = 'plasma'
-    p.ammo = 36
-    p.squashX = 1.22
-    p.squashY = 0.84
-    spawnBurst(state, x, y, 6, ['#38bdf8', '#ffffff'], 35, 95, 160)
-    addFloatingText(state, x, y - 10, 'PLASMA RIFLE!', '#38bdf8')
+    spawnBurst(state, x, y, 6, spec.burst, 35, 95, 160)
+
+    // 1. Duplicate primary weapon -> add ammo cleanly up to cap
+    if (p.weapon === type) {
+      p.ammo = Math.min(spec.cap, p.ammo + spec.ammo)
+      addFloatingText(state, x, y - 10, `+${spec.ammo} AMMO!`, spec.color)
+      return
+    }
+    // 2. Duplicate reserve weapon -> add ammo to reserve cleanly without overwriting primary
+    if (p.reserveWeapon === type) {
+      p.reserveAmmo = Math.min(spec.cap, (p.reserveAmmo ?? 0) + spec.ammo)
+      addFloatingText(state, x, y - 10, '+RESERVE AMMO!', spec.color)
+      return
+    }
+    // 3. Driving a vehicle: never silently overwrite an existing on-foot special weapon!
+    if (tank) {
+      if (p.weapon === 'las') {
+        p.weapon = type
+        p.ammo = spec.ammo
+        addFloatingText(state, x, y - 10, `ON-FOOT: ${spec.label}`, spec.color)
+      } else if (!p.reserveWeapon || (p.reserveAmmo ?? 0) <= 0) {
+        p.reserveWeapon = type
+        p.reserveAmmo = spec.ammo
+        addFloatingText(
+          state,
+          x,
+          y - 10,
+          `STORED [Q]: ${spec.label}`,
+          spec.color
+        )
+      } else {
+        tank.shells = Math.min(tank.maxShells, tank.shells + 2)
+        const curSpec = WEAPON_PICKUP_SPEC[p.weapon]
+        p.ammo = Math.min(curSpec.cap, p.ammo + Math.ceil(curSpec.ammo * 0.35))
+        addFloatingText(state, x, y - 10, '+SHELLS & AMMO!', '#93c5fd')
+      }
+      return
+    }
+    // 4. On foot with a new weapon -> stash previous special into Reserve [Q] and equip
+    stashCurrentWeapon(p, type)
+    p.weapon = type
+    p.ammo = spec.ammo
+    addFloatingText(state, x, y - 10, spec.label, spec.color)
   } else if (type === 'medkit') {
     p.hp = Math.min(p.maxHp, p.hp + 2)
     if (tank) tank.hp = Math.min(tank.maxHp, tank.hp + 2)
@@ -1385,7 +1443,15 @@ function applyPickup(state: GameState, type: DropType, x: number, y: number) {
 
 function damagePlayer(state: GameState, amount: number) {
   const p = state.player
-  if (p.invulnTimer > 0 || state.status !== 'playing') return
+  // Never kill the player once the boss is already defeated / mid-death explosion
+  if (
+    p.invulnTimer > 0 ||
+    state.status !== 'playing' ||
+    state.boss.state === 'dying' ||
+    state.boss.defeated
+  ) {
+    return
+  }
 
   const tank = getActiveTank(state)
   if (tank) {
@@ -1747,13 +1813,21 @@ function damageBoss(state: GameState, dmg: number) {
     boss.vx = 0
     boss.vy = 0
     state.score += 3000
+    // Simultaneous death/victory grace: prevent lingering hazards/shots from triggering Game Over
+    state.player.invulnTimer = Math.max(state.player.invulnTimer, 3.0)
+    if (state.status === 'gameover') {
+      state.status = 'playing'
+      state.player.hp = Math.max(1, state.player.hp)
+    }
     pushSound(state, 'boss_roar')
     addShake(state, 0.6, 8)
-    // Clear remaining minions & enemy shots cleanly
+    // Clear remaining minions, lethal orbital strikes, toxic spore clouds & enemy shots cleanly
     for (const e of state.enemies) {
       if (e.x >= state.bossArenaLockX - 60) e.alive = false
     }
     state.projectiles = state.projectiles.filter((pr) => pr.fromPlayer)
+    state.hazards = state.hazards.filter((h) => h.kind !== 'orbital_strike')
+    state.explosions = state.explosions.filter((ex) => ex.kind !== 'spore')
   }
 }
 

@@ -4,7 +4,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
 import { trackEvent } from '@/lib/gtag'
-import { playSoundEvent } from '@/src/lib/ironBastion/audio'
+import {
+  playSoundEvent,
+  stopTransitionAudio,
+} from '@/src/lib/ironBastion/audio'
 import {
   computeMissionRank,
   createBossRushState,
@@ -135,6 +138,7 @@ const IronBastionClient: React.FC = () => {
 
   const startFreshRun = useCallback(
     (levelOverride?: LevelId) => {
+      stopTransitionAudio()
       const targetLevel = levelOverride ?? selectedLevel
       setSelectedLevel(targetLevel)
       preloadMissionAssets(targetLevel)
@@ -153,6 +157,7 @@ const IronBastionClient: React.FC = () => {
   )
 
   const startBossRush = useCallback(() => {
+    stopTransitionAudio()
     setSelectedLevel(1)
     preloadMissionAssets(1)
     preloadMissionAssets(2)
@@ -168,6 +173,7 @@ const IronBastionClient: React.FC = () => {
 
   const selectTitleLevel = useCallback(
     (level: LevelId) => {
+      stopTransitionAudio()
       setSelectedLevel(level)
       const isTitle = gameRef.current.status === 'title'
       if (isTitle) {
@@ -188,6 +194,7 @@ const IronBastionClient: React.FC = () => {
   )
 
   const continueFromCheckpoint = useCallback(() => {
+    stopTransitionAudio()
     const next = respawnAtCheckpoint(gameRef.current)
     gameRef.current = next
     inputRef.current = { ...EMPTY_INPUT }
@@ -223,6 +230,7 @@ const IronBastionClient: React.FC = () => {
   const handleSkipTransition = useCallback(() => {
     const status = gameRef.current.status
     if (status !== 'missionIntro' && status !== 'missionOutro') return
+    stopTransitionAudio()
     skipMissionTransition(gameRef.current)
     preloadMissionAssets(gameRef.current.level)
     inputRef.current = { ...EMPTY_INPUT }
