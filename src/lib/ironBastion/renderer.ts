@@ -1551,7 +1551,7 @@ function drawWorldTerrain(ctx: CanvasRenderingContext2D, state: GameState) {
         ? 'rgba(251, 191, 36, 0.78)'
         : isL5
           ? 'rgba(163, 230, 53, 0.65)'
-          : 'rgba(226, 232, 240, 0.65)'
+          : 'rgba(241, 245, 249, 0.82)'
     ctx.fillStyle = topHi
     ctx.fillRect(sx + 1, p.y, p.w - 2, 2)
     ctx.fillStyle = 'rgba(9, 9, 11, 0.55)'
@@ -2960,6 +2960,11 @@ export function renderGame(
         : ex.kind === 'spark'
           ? 6
           : 7
+    const isHitBurst = ex.kind === 'spark' || ex.kind === 'ichor'
+    if (isHitBurst) {
+      ctx.save()
+      ctx.globalAlpha = Math.max(0.15, 1 - prog * 0.7)
+    }
     ctx.drawImage(
       vfx,
       col * 48,
@@ -2971,6 +2976,9 @@ export function renderGame(
       ex.size,
       ex.size
     )
+    if (isHitBurst) {
+      ctx.restore()
+    }
   }
 
   for (const pt of state.particles) {

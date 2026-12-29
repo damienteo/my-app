@@ -2404,11 +2404,11 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       // 2. Draw Independent 4-Angle Firing Vulcan Turret (Row 1) docked on roof
       const mgFiring = tank.fireCooldown > 0.03
       let turretCol = 2
-      if (tank.turretElevation > 0.22) {
+      if (tank.turretElevation > 0.18) {
         turretCol = mgFiring ? 1 : 0 // Aim / Fire DOWNWARD (-30 deg)
-      } else if (tank.turretElevation < -1.1) {
+      } else if (tank.turretElevation < -1.05) {
         turretCol = mgFiring ? 7 : 6 // Aim / Fire STRAIGHT UP (+90 deg)
-      } else if (tank.turretElevation < -0.3) {
+      } else if (tank.turretElevation < -0.14) {
         turretCol = mgFiring ? 5 : 4 // Aim / Fire DIAGONAL-UP (+45 deg)
       } else {
         turretCol = mgFiring ? 3 : 2 // Aim / Fire FORWARD (0 deg)

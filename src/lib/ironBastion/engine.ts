@@ -1613,10 +1613,10 @@ function damageEnemy(
       enemy.x + enemy.width / 2,
       enemy.y + enemy.height / 2,
       enemy.type === 'brute' || enemy.type === 'pod'
-        ? 26
-        : state.level === 3 || state.level === 4 || state.level === 5
-          ? 12
-          : 15,
+        ? 18
+        : state.level === 1 || state.level === 5
+          ? 9
+          : 8,
       enemy.type === 'brute' || enemy.type === 'pod'
         ? 'fireball'
         : state.level === 1 || state.level === 5
@@ -1648,7 +1648,7 @@ function damageEnemy(
       state,
       enemy.x + enemy.width / 2,
       enemy.y + enemy.height / 2,
-      10,
+      6,
       state.level === 1 ? 'ichor' : 'spark'
     )
   }
@@ -1800,10 +1800,10 @@ export function getTankMuzzle(tank: TankState): {
       angle,
     }
   }
-  // Bastion Tankette roof vulcan turret
+  // Bastion Tankette roof vulcan turret (upper barrel tip aligned across all aim angles)
   return {
-    x: tank.x + tank.width / 2 + Math.cos(angle) * 14,
-    y: tank.y + 8 + Math.sin(angle) * 10,
+    x: tank.x + tank.width / 2 + Math.cos(angle) * 16,
+    y: tank.y + 1 + Math.sin(angle) * 14,
     angle,
   }
 }
@@ -1818,7 +1818,7 @@ export function getTankCannonMuzzle(tank: TankState): { x: number; y: number } {
   if (tank.kind === 'flame_tank' || tank.kind === 'chem_tank') {
     return { x: tank.x + tank.width / 2 + tank.facing * 20, y: tank.y + 7 }
   }
-  return { x: tank.x + tank.width / 2 + tank.facing * 18, y: tank.y + 5 }
+  return { x: tank.x + tank.width / 2 + tank.facing * 20, y: tank.y + 2 }
 }
 
 function firePlayerWeapon(state: GameState) {
@@ -2001,9 +2001,31 @@ function firePlayerWeapon(state: GameState) {
   }
 
   if (p.weapon !== 'las' && p.ammo <= 0) {
-    p.weapon = 'las'
-    p.ammo = Infinity
-    addFloatingText(state, p.x, p.y - 10, 'PULSE CARBINE', '#fca5a5')
+    const reserveAmmo = p.reserveAmmo ?? 0
+    if (p.reserveWeapon && reserveAmmo > 0) {
+      p.weapon = p.reserveWeapon
+      p.ammo = reserveAmmo
+      p.reserveWeapon = null
+      p.reserveAmmo = 0
+      pushSound(state, 'pickup')
+      const swapLabels: Record<string, string> = {
+        heavy: 'HEAVY AUTOCANNON!',
+        thermic: 'THERMAL SCATTER!',
+        rocket: 'SIEGE ROCKET!',
+        plasma: 'PLASMA RIFLE!',
+      }
+      addFloatingText(
+        state,
+        p.x,
+        p.y - 10,
+        swapLabels[p.weapon] ?? 'RESERVE EQUIPPED!',
+        '#fde047'
+      )
+    } else {
+      p.weapon = 'las'
+      p.ammo = Infinity
+      addFloatingText(state, p.x, p.y - 10, 'PULSE CARBINE', '#fca5a5')
+    }
   }
 }
 
@@ -4126,13 +4148,35 @@ export function stepGame(
     } else if (comrade.saluteTimer > 0) {
       comrade.saluteTimer -= dt
     } else {
-      // Freed comrade sprints off-screen WITH proper gravity & platform/ground landing!
+      // Freed comrade sprints off-screen WITH proper gravity, platform/ground landing, & hazard hops!
       comrade.landTimer = Math.max(0, (comrade.landTimer ?? 0) - dt)
       if (comrade.landTimer <= 0.08) {
         comrade.x -= 95 * dt
       }
       const prevBottom = comrade.y + 24
       const wasGrounded = comrade.grounded !== false
+      if (wasGrounded && prevBottom >= GROUND_Y - 2) {
+        const hazardAhead = state.hazards.some(
+          (hz) =>
+            (hz.phase === 'active' || hz.phase === 'telegraph') &&
+            comrade.x - 16 < hz.x + hz.w &&
+            comrade.x + 14 > hz.x
+        )
+        if (hazardAhead) {
+          comrade.vy = -180
+          comrade.grounded = false
+          spawnBurst(
+            state,
+            comrade.x + 8,
+            comrade.y + 23,
+            3,
+            ['#d6d3d1', '#a8a29e'],
+            18,
+            45,
+            100
+          )
+        }
+      }
       const effGravity = state.level === 3 ? GRAVITY * 0.72 : GRAVITY
       comrade.vy = (comrade.vy ?? 0) + effGravity * dt
       comrade.y += comrade.vy * dt
