@@ -1742,6 +1742,59 @@ function elevationToWorldAngle(facing: 1 | -1, elev: number): number {
   return facing === 1 ? elev : Math.PI - elev
 }
 
+export type PlayerMuzzleStance =
+  'idle_shoot' | 'run_shoot' | 'crouch_shoot' | 'jump_shoot'
+
+/**
+ * Explicit per-stance & per-aim barrel tip offsets `(dx, dy)` relative to
+ * `(player.x + player.width / 2, player.y)`, with `dx` mirrored by `player.facing`.
+ * Calibrated to waist/mid-torso rifle height on the sliced sprites (not chin/chest).
+ */
+export const PLAYER_BARREL_OFFSETS: Record<
+  PlayerMuzzleStance,
+  Record<AimDirection, { dx: number; dy: number }>
+> = {
+  idle_shoot: {
+    forward: { dx: 17, dy: 11 },
+    'up-diag': { dx: 13, dy: 1 },
+    up: { dx: 3, dy: -5 },
+    'down-diag': { dx: 13, dy: 18 },
+    down: { dx: 1, dy: 23 },
+  },
+  run_shoot: {
+    forward: { dx: 18, dy: 12 },
+    'up-diag': { dx: 14, dy: 2 },
+    up: { dx: 3, dy: -4 },
+    'down-diag': { dx: 14, dy: 19 },
+    down: { dx: 1, dy: 23 },
+  },
+  crouch_shoot: {
+    forward: { dx: 17, dy: 16 },
+    'up-diag': { dx: 13, dy: 6 },
+    up: { dx: 3, dy: 0 },
+    'down-diag': { dx: 13, dy: 21 },
+    down: { dx: 1, dy: 24 },
+  },
+  jump_shoot: {
+    forward: { dx: 17, dy: 12 },
+    'up-diag': { dx: 13, dy: 2 },
+    up: { dx: 3, dy: -4 },
+    'down-diag': { dx: 13, dy: 19 },
+    down: { dx: 1, dy: 24 },
+  },
+}
+
+const WEAPON_BARREL_DELTA: Record<
+  PlayerState['weapon'],
+  { dx: number; dy: number }
+> = {
+  las: { dx: 0, dy: 0 },
+  heavy: { dx: 2, dy: 2 },
+  thermic: { dx: 1, dy: 0 },
+  rocket: { dx: 3, dy: -4 },
+  plasma: { dx: 1, dy: 1 },
+}
+
 export function getPlayerMuzzle(p: PlayerState): {
   shoulderX: number
   shoulderY: number
@@ -1755,31 +1808,28 @@ export function getPlayerMuzzle(p: PlayerState): {
   const worldAngle = elevationToWorldAngle(facing, p.aimElevation)
   const dirX = Math.cos(worldAngle)
   const dirY = Math.sin(worldAngle)
-  const isStraightDown = p.aim === 'down'
-  const shoulderX = p.x + p.width / 2 + facing * (isStraightDown ? 0 : 3)
+  const stance: PlayerMuzzleStance = p.crouching
+    ? 'crouch_shoot'
+    : !p.grounded
+      ? 'jump_shoot'
+      : p.lowerState === 'run'
+        ? 'run_shoot'
+        : 'idle_shoot'
 
-  // Measured per-weapon & per-stance barrel heights (aligned with sliced sprites!)
-  const shoulderY = p.crouching
-    ? p.weapon === 'rocket'
-      ? p.y + 6
-      : p.weapon === 'thermic' || p.weapon === 'plasma'
-        ? p.y + 10
-        : p.weapon === 'heavy'
-          ? p.y + 13
-          : p.y + 11
-    : p.weapon === 'rocket'
-      ? p.y + 2
-      : p.weapon === 'heavy'
-        ? p.y + 9
-        : p.weapon === 'thermic'
-          ? p.y + 6
-          : p.y + 5
-  const barrelLen = p.weapon === 'rocket' ? 18 : p.weapon === 'heavy' ? 17 : 15
+  const base = PLAYER_BARREL_OFFSETS[stance][p.aim]
+  const wDelta = WEAPON_BARREL_DELTA[p.weapon]
+  const isVerticalAim = p.aim === 'up' || p.aim === 'down'
+  const dx = base.dx + (isVerticalAim ? 0 : wDelta.dx)
+  const dy = base.dy + (p.aim === 'up' ? -wDelta.dx * 0.5 : wDelta.dy)
+
+  const shoulderX = p.x + p.width / 2 + facing * (isVerticalAim ? 0 : 3)
+  const shoulderY = p.y + (p.crouching ? 15 : 11) + wDelta.dy
+
   return {
     shoulderX,
     shoulderY,
-    muzzleX: shoulderX + dirX * barrelLen,
-    muzzleY: shoulderY + dirY * barrelLen,
+    muzzleX: p.x + p.width / 2 + facing * dx,
+    muzzleY: p.y + dy,
     dirX,
     dirY,
     worldAngle,
@@ -1900,7 +1950,12 @@ function firePlayerWeapon(state: GameState) {
   p.muzzleFlashTimer = 0.06
   p.upperState = 'shoot'
   p.upperAnimTime = 0
-  p.recoilOffset = weapon === 'thermic' || weapon === 'rocket' ? 4 : 2.2
+  p.recoilOffset =
+    weapon === 'rocket' || weapon === 'plasma' || weapon === 'thermic'
+      ? 4.2
+      : weapon === 'heavy'
+        ? 2.4
+        : 1.2
 
   if (weapon === 'las') {
     p.fireCooldown = 0.17
@@ -4002,7 +4057,7 @@ export function stepGame(
       // Secondary-drag scarf/ribbon lags smoothly behind velocity
       const targetDrag = clamp(-p.vx * 0.045, -6, 6)
       p.scarfDrag += (targetDrag - p.scarfDrag) * Math.min(1, dt * 10)
-      p.recoilOffset = Math.max(0, p.recoilOffset - dt * 24)
+      p.recoilOffset = Math.max(0, p.recoilOffset - dt * 28)
       // Spring-damp squash & stretch back to (1, 1)
       p.squashX += (1 - p.squashX) * Math.min(1, dt * 14)
       p.squashY += (1 - p.squashY) * Math.min(1, dt * 14)

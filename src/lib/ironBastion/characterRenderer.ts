@@ -1218,7 +1218,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       const firing = firingNow
       const kick =
         p.recoilOffset > 0.2
-          ? -p.facing * Math.min(1.5, p.recoilOffset * 0.4)
+          ? -p.facing * Math.min(2.2, p.recoilOffset * 0.5)
           : 0
       if (p.weapon === 'plasma' && plasmaSheet) {
         this.drawSheetFrame(
@@ -1492,6 +1492,17 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       torsoCol = firing ? 1 : 0
     }
 
+    // Normalize draw sizes across sheets so `jump` / `fall` / `jump_shoot` never pop in scale or bulk!
+    const legDrawSize = legSheet === jumpLegsSheet ? drawSize * 0.9 : drawSize
+    const torsoDrawSize =
+      torsoSheet === extraSheet
+        ? drawSize * 0.9
+        : torsoSheet === weaponsSheet && torsoRow === 1 && torsoCol >= 4
+          ? drawSize * 1.05
+          : torsoSheet === plasmaSheet && torsoRow === 0 && torsoCol === 1
+            ? drawSize * 1.06
+            : drawSize
+
     // Draw LEGS layer first at ground anchor (with per-frame center-of-mass X stabilization)
     const legDriftX =
       (legRow === 0 && legCol === 7) || (legRow === 1 && legCol === 0)
@@ -1504,7 +1515,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       legRow,
       anchorX + legDriftX,
       anchorY,
-      drawSize,
+      legDrawSize,
       {
         flipX,
         squashX: p.squashX,
@@ -1512,22 +1523,26 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       }
     )
 
-    // Dock TORSO layer seamlessly onto the legs' waist with independent recoil & idle breath
+    // Dock TORSO layer seamlessly onto the legs' waist with directional weapon recoil & idle breath
     const breathY =
       p.lowerState === 'idle' ? Math.sin(elapsedTime * 5) * 0.7 : 0
     const isDownAim = p.aim === 'down' || p.aim === 'down-diag'
-    // Compensate measured 9px plasma-fire muzzle shift (`plasma_cover_sheet` R0 c1)
+    // Compensate measured plasma-fire muzzle shift (`plasma_cover_sheet` R0 c1)
     const plasmaFireFixX =
       torsoSheet === plasmaSheet && torsoRow === 0 && torsoCol === 1
         ? p.facing * 4
         : 0
     const torsoForwardX = p.facing * (isDownAim ? 1.5 : 2.5) + plasmaFireFixX
-    const torsoKickX =
-      p.recoilOffset > 0.25
-        ? -p.facing * Math.min(1.0, p.recoilOffset * 0.3)
-        : 0
+    const kickMag =
+      p.recoilOffset > 0.2 ? Math.min(2.2, p.recoilOffset * 0.5) : 0
+    const aimWorld = p.facing === 1 ? p.aimElevation : Math.PI - p.aimElevation
+    const torsoKickX = -Math.cos(aimWorld) * kickMag
+    const torsoKickY = -Math.sin(aimWorld) * kickMag * 0.65
     const torsoAnchorY =
-      anchorY - (waistHeight - WAIST_OVERLAP_PX) * scale * p.squashY + breathY
+      anchorY -
+      (waistHeight - WAIST_OVERLAP_PX) * scale * p.squashY +
+      breathY +
+      torsoKickY
 
     this.drawSheetFrame(
       mainCtx,
@@ -1536,7 +1551,7 @@ export class SpriteSheetCharacterRenderer extends ProceduralCharacterRenderer {
       torsoRow,
       anchorX + torsoForwardX + torsoKickX,
       torsoAnchorY,
-      drawSize,
+      torsoDrawSize,
       {
         flipX,
         squashX: p.squashX,

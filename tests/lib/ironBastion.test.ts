@@ -530,4 +530,45 @@ describe('Iron Bastion game engine', () => {
       m2.pickups.filter((pk) => pk.type === 'medkit').length
     ).toBeGreaterThan(medkitsBefore)
   })
+
+  it('aligns per-stance player muzzle offsets cleanly across flips and applies stronger recoil for heavy weapons', () => {
+    const state = createInitialState('playing', 1)
+    const p = state.player
+    p.x = 100
+    p.y = GROUND_Y - p.height
+    p.facing = 1
+    p.aim = 'forward'
+    p.aimElevation = 0
+    p.weapon = 'plasma'
+
+    // Standing Plasma muzzle sits at waist/mid-torso height (p.y + 12), not chin level (p.y + 5)
+    p.fireCooldown = 0
+    stepGame(state, { ...EMPTY_INPUT, shoot: true }, FIXED_DT)
+    const plasmaProj = state.projectiles.find((pr) => pr.kind === 'plasma')
+    expect(plasmaProj).toBeDefined()
+    expect(plasmaProj!.y).toBeGreaterThanOrEqual(p.y + 10)
+    expect(plasmaProj!.y).toBeLessThanOrEqual(p.y + 14)
+
+    // Heavy weapons (PLASMA) apply stronger recoil kick than PULSE (las)
+    const plasmaRecoil = p.recoilOffset
+    p.weapon = 'las'
+    p.ammo = Infinity
+    p.fireCooldown = 0
+    stepGame(state, { ...EMPTY_INPUT, shoot: true }, FIXED_DT)
+    expect(plasmaRecoil).toBeGreaterThan(p.recoilOffset)
+
+    // Crouching lowers the muzzle Y relative to standing
+    const standingY = plasmaProj!.y
+    p.crouching = true
+    p.weapon = 'plasma'
+    p.ammo = 10
+    p.fireCooldown = 0
+    p.facing = -1
+    state.projectiles = []
+    stepGame(state, { ...EMPTY_INPUT, down: true, shoot: true }, FIXED_DT)
+    const crouchProj = state.projectiles.find((pr) => pr.kind === 'plasma')
+    expect(crouchProj).toBeDefined()
+    expect(crouchProj!.y).toBeGreaterThan(standingY)
+    expect(crouchProj!.x).toBeLessThan(p.x + p.width / 2)
+  })
 })
