@@ -47,6 +47,7 @@ export type SpriteAssetKey =
   | 'hazardsBarricadesSheet'
   | 'cleanSafeFloorsSheet'
   | 'landmarkPropsSheet'
+  | 'transitionSetpiecesSheet'
   | 'tankSheet'
   | 'walkerSheet'
   | 'vehiclesAimSheet'
@@ -100,6 +101,7 @@ const ASSET_PATHS: Record<SpriteAssetKey, string> = {
   hazardsBarricadesSheet: '/iron-bastion/hazards_barricades_sheet.webp',
   cleanSafeFloorsSheet: '/iron-bastion/clean_safe_floors_sheet.webp',
   landmarkPropsSheet: '/iron-bastion/landmark_props_sheet.webp',
+  transitionSetpiecesSheet: '/iron-bastion/transition_setpieces_sheet.webp',
   tankSheet: '/iron-bastion/tank_sheet.webp',
   walkerSheet: '/iron-bastion/walker_sheet.webp',
   vehiclesAimSheet: '/iron-bastion/vehicles_aim_sheet.webp',
@@ -149,6 +151,7 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
     'tankSheet',
     'bossesSheet',
     'bossLeapSlamsSheet',
+    'transitionSetpiecesSheet',
   ],
   2: [
     'backdropLevel2',
@@ -183,6 +186,7 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
     'plagueSheet',
     'bossPlagueSheet',
     'boss456TelegraphsSheet',
+    'transitionSetpiecesSheet',
   ],
   6: [
     'backdropLevel5',
@@ -195,6 +199,7 @@ const MISSION_KEYS: Record<LevelId, SpriteAssetKey[]> = {
     'walkerSheet',
     'boss5Sheet',
     'boss456TelegraphsSheet',
+    'transitionSetpiecesSheet',
   ],
 }
 

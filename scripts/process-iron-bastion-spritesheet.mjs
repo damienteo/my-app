@@ -59,6 +59,7 @@ const SOURCES = {
   landmarkProps: path.join(UPLOAD_DIR, 'media_1798527222023_bd6cea7e.jpg'),
   comradeFall: path.join(UPLOAD_DIR, 'media_1798529797942_31aad8b3.jpg'),
   boss456Telegraphs: path.join(UPLOAD_DIR, 'media_1798538483277_1a26a9fc.jpg'),
+  transitionSetpieces: path.join(UPLOAD_DIR, 'media_1798540125880_ef214b3b.jpg'),
 }
 
 /**
@@ -2028,6 +2029,19 @@ await processSheet({
   maxDim: 92,
   forceUniform: true,
   scaleGroups: [allCells(1, 6)],
+})
+
+// 51. Mission Transition Set-Pieces: Friendly VTOL Dropship & M1 Citadel Gate (4x1, 96x96)
+await processSheet({
+  srcPath: SOURCES.transitionSetpieces,
+  outName: 'transition_setpieces_sheet.webp',
+  cols: 4,
+  rows: 1,
+  cellSize: 96,
+  baselineY: 93,
+  maxDim: 92,
+  forceUniform: true,
+  scaleGroups: [allCells(1, 4)],
 })
 
 // Remove legacy placeholder drone_sheet.png if present

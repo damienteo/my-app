@@ -3017,25 +3017,27 @@ function drawTransitionSetPieces(
   const cam = state.cameraX
   const t = state.elapsedTime
 
+  const trSheet = getLoadedSprite('transitionSetpiecesSheet')
+
   // 1. M1 Outro: Heavy iron Citadel Gate sliding open at lockX + 440
   if (state.level === 1 && tr.gateOpen !== undefined) {
-    const gx = Math.floor(state.bossArenaLockX + 432 - cam)
-    const openPx = Math.round(tr.gateOpen * 54)
-    ctx.save()
-    // Dark interior archway behind gate
-    ctx.fillStyle = '#09090b'
-    ctx.fillRect(gx, GROUND_Y - 76, 48, 76)
-    // Heavy riveted gothic blast frame
-    ctx.fillStyle = '#3f3f46'
-    ctx.fillRect(gx - 6, GROUND_Y - 82, 8, 82)
-    ctx.fillRect(gx - 6, GROUND_Y - 84, 56, 10)
-    // Sliding iron blast door leaf
-    const doorH = Math.max(4, 72 - openPx)
-    ctx.fillStyle = '#27272a'
-    ctx.fillRect(gx + 2, GROUND_Y - 74, 44, doorH)
-    ctx.fillStyle = '#71717a'
-    ctx.fillRect(gx + 4, GROUND_Y - 74 + doorH - 6, 40, 4)
-    ctx.restore()
+    const gx = Math.floor(state.bossArenaLockX + 412 - cam)
+    if (trSheet) {
+      const gateCol = tr.gateOpen > 0.35 ? 3 : 2
+      ctx.drawImage(trSheet, gateCol * 96, 0, 96, 96, gx, GROUND_Y - 104, 108, 108)
+    } else {
+      const openPx = Math.round(tr.gateOpen * 54)
+      ctx.save()
+      ctx.fillStyle = '#09090b'
+      ctx.fillRect(gx + 20, GROUND_Y - 76, 48, 76)
+      ctx.fillStyle = '#3f3f46'
+      ctx.fillRect(gx + 14, GROUND_Y - 82, 8, 82)
+      ctx.fillRect(gx + 14, GROUND_Y - 84, 56, 10)
+      const doorH = Math.max(4, 72 - openPx)
+      ctx.fillStyle = '#27272a'
+      ctx.fillRect(gx + 22, GROUND_Y - 74, 44, doorH)
+      ctx.restore()
+    }
   }
 
   // 2. M2 Outro / M3 Intro: Pulsing purple/cyan tractor-beam column (w = 44px)
@@ -3075,36 +3077,39 @@ function drawTransitionSetPieces(
     ctx.restore()
   }
 
-  // 4. M5 Outro / M6 Intro & Outro: Friendly Armored Troop Dropship (placeholder until Flow sprite)
+  // 4. M5 Outro / M6 Intro & Outro: Friendly Armored VTOL Troop Dropship!
   if (tr.dropshipX !== undefined && tr.dropshipY !== undefined) {
     const dx = Math.floor(tr.dropshipX - cam)
     const dy = Math.floor(tr.dropshipY)
     const thrust = tr.dropshipThrust ?? 1
-    const flick = Math.floor(t * 32) % 2
-    ctx.save()
-    // Thruster flame plumes
-    const flameH = Math.round((12 + flick * 5) * thrust)
-    ctx.fillStyle = '#f97316'
-    ctx.fillRect(dx - 24, dy + 14, 10, flameH)
-    ctx.fillRect(dx + 14, dy + 14, 10, flameH)
-    ctx.fillStyle = '#fde047'
-    ctx.fillRect(dx - 22, dy + 14, 6, Math.max(4, flameH - 4))
-    ctx.fillRect(dx + 16, dy + 14, 6, Math.max(4, flameH - 4))
-    // Armored olive-steel transport hull
-    ctx.fillStyle = '#18181b'
-    ctx.fillRect(dx - 38, dy - 16, 76, 30)
-    ctx.fillStyle = '#4b5563'
-    ctx.fillRect(dx - 36, dy - 14, 72, 26)
-    ctx.fillStyle = '#6b7280'
-    ctx.fillRect(dx - 32, dy - 12, 64, 6)
-    // Cyan armored cockpit visor + rear troop ramp + friendly blue stripe
-    ctx.fillStyle = '#38bdf8'
-    ctx.fillRect(dx + 16, dy - 8, 16, 8)
-    ctx.fillStyle = '#2563eb'
-    ctx.fillRect(dx - 28, dy - 2, 38, 4)
-    ctx.fillStyle = '#1f2937'
-    ctx.fillRect(dx - 12, dy + 4, 22, 8)
-    ctx.restore()
+    if (trSheet) {
+      // Col 0: Hover / Open Ramp | Col 1: Full Forward Afterburner Burn
+      const col = thrust > 1.1 || (state.level === 6 && state.status === 'missionOutro') ? 1 : 0
+      const sz = 108
+      ctx.drawImage(
+        trSheet,
+        col * 96,
+        0,
+        96,
+        96,
+        Math.round(dx - sz / 2),
+        Math.round(dy - sz / 2),
+        sz,
+        sz
+      )
+    } else {
+      const flick = Math.floor(t * 32) % 2
+      ctx.save()
+      const flameH = Math.round((12 + flick * 5) * thrust)
+      ctx.fillStyle = '#f97316'
+      ctx.fillRect(dx - 24, dy + 14, 10, flameH)
+      ctx.fillRect(dx + 14, dy + 14, 10, flameH)
+      ctx.fillStyle = '#4b5563'
+      ctx.fillRect(dx - 36, dy - 14, 72, 26)
+      ctx.fillStyle = '#38bdf8'
+      ctx.fillRect(dx + 16, dy - 8, 16, 8)
+      ctx.restore()
+    }
   }
 }
 
